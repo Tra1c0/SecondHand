@@ -1,3 +1,9 @@
+# Neu: Leiste zeigt dein Wort auch in Apps, die Vorschläge verbieten
+
+- **Immer Vorschläge anzeigen** ist jetzt von Anfang an an. Verbietet eine App Vorschläge (die Leiste blieb schwarz), zeigt sie dein getipptes Wort unverändert und die Korrekturen. Passwortfelder bleiben ausgenommen. Wer den Schalter ausgeschaltet hat, behält ihn aus.
+
+Nur mit automatischen Tests geprüft, noch nicht auf deinem Telefon.
+
 # Neu: Nachkorrektur im Satz und Satzzeichen
 
 - **Nachkorrektur im Satz**: Zeigt der Rest eines deutschen Satzes, dass ein früheres Wort falsch war, korrigiert die Tastatur es von selbst: „Ich haben das“ → „Ich habe das“, „Mir gehen es gut“ → „Mir geht es gut“, „Er habe mir“ → „Er hat mir“, „Ihr seit schon da“ → „Ihr seid schon da“, „zu hause“ → „zu Hause“, „mit der Polen Zeit“ → „mit der Polizei“, „die Haus Tür“ → „die Haustür“. Namen, Slang, Englisch und Spanisch bleiben stehen. Noch nicht: „einen Gefallen“, „seit gestern“, „keinen Sinn“.
