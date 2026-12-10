@@ -868,6 +868,10 @@ Flacher Stil (jeweils nur ein Aufruf in `FlatStyle`, Details im Abschnitt „Fla
   Autofill über `showInlineAutofill` und merkt sich die View; `isShowingInlineAutofill` sagt, ob
   sie noch in der Leiste hängt (`removeExternalSuggestions` vergisst sie). `InputLogic` selbst ist
   unverändert.
+- Autofill-Chips und feste Leiste: Die Chips sind Surfaces des Autofill-Dienstes. Ein `SurfaceView` folgt nur seiner
+  eigenen Sichtbarkeit, nicht einem ausgeblendeten Elternteil. Blendet die feste Leiste `suggestionsStrip` aus (Werkzeuge),
+  bliebe der Chip an alter Stelle über den Tasten stehen. `SuggestionStripView.syncInlineSurfaces` setzt nach jedem
+  Sichtbarkeitswechsel der Zeile über `InlineAutofillUtils.showSurfaces` die Surfaces passend.
 - Etappe 79 (Autofill-Chips robust): `latin/utils/InlineAutofillUtils.java` (neu in der Liste der geänderten
   Upstream-Dateien) und `LatinIME.java`; die neue Datei `A/InlineAutofill.kt` enthält die drei reinen Helfer
   `InlineAutofillSizing`, `InlineAutofillSlots` und `InlineAutofillGeneration` (kein Android, kein Text der Vorschläge). `createInlineSuggestionRequest(context, stripWidthPx)` nimmt die Breite

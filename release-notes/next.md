@@ -1,3 +1,9 @@
+# Behoben: Autofill-Kasten bleibt über den Tasten hängen
+
+- Ein Autofill-Vorschlag (zum Beispiel dein Benutzername) blieb über den Tasten stehen, wenn die Leiste auf die Werkzeuge wechselte, zuletzt in ChatGPT. Er wird jetzt mit der Vorschlagszeile aus- und wieder eingeblendet.
+
+Nur gebaut, noch nicht auf deinem Telefon geprüft.
+
 # Neu: Leiste zeigt dein Wort auch in Apps, die Vorschläge verbieten
 
 - **Immer Vorschläge anzeigen** ist jetzt von Anfang an an. Verbietet eine App Vorschläge (die Leiste blieb schwarz), zeigt sie dein getipptes Wort unverändert und die Korrekturen. Passwortfelder bleiben ausgenommen. Wer den Schalter ausgeschaltet hat, behält ihn aus.
