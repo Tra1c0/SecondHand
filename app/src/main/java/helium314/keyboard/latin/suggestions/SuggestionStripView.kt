@@ -5,6 +5,7 @@
  */
 package helium314.keyboard.latin.suggestions
 
+import android.os.Build
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -1009,8 +1010,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     /** One consistent set of visibilities for the state of the bar; the only place that decides it in the fixed bar. */
     /** Inline autofill chips are surfaces of another process: they must be hidden with the strip that holds them. */
-    private fun syncInlineSurfaces() =
+    private fun syncInlineSurfaces() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return // inline autofill exists from Android 11 on
         helium314.keyboard.latin.utils.InlineAutofillUtils.showSurfaces(suggestionsStrip, suggestionsStrip.visibility == VISIBLE)
+    }
 
     private fun applyBarState() {
         if (!fixedBar) return
