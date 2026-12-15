@@ -54,7 +54,10 @@ object RuleCorrections {
     @JvmStatic fun onUndone(typed: String, correction: String) {
         if (lastCommittedKey == key(typed, correction)) {
             lastCommittedKey = null
-            kept.updateAndGet { if (it > 0) it - 1 else 0 }
+            while (true) {
+                val cur = kept.get()
+                if (cur <= 0 || kept.compareAndSet(cur, cur - 1)) break
+            }
         }
     }
 

@@ -41,7 +41,9 @@ object EmojiSuggestions {
     fun recordEmojiPicked(emoji: String, settings: SettingsValues?) {
         if (emoji.isBlank() || settings == null) return
         if (settings.mLearningPaused || settings.mIncognitoModeEnabled || settings.mInputAttributes.mIsPasswordField) return
-        usageCounts.merge(emoji, 1) { old, inc -> (old + inc).coerceAtMost(1000) }
+        synchronized(usageCounts) {
+            usageCounts[emoji] = ((usageCounts[emoji] ?: 0) + 1).coerceAtMost(1000)
+        }
     }
 
     /** Starts reading the table once, off the calling thread. */
