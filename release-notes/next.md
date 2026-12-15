@@ -1,3 +1,11 @@
+# Neu: Autokorrektur, Prediction, Lösch-Wortstand & Blöcke 1–5
+
+- **Autokorrektur & Vorhersage repariert:** Prediction-Cache aktualisiert sich jetzt live, „Richtige Wörter nie ändern“ & Umlaut-Schutz werden nicht mehr vom Verlauf überschrieben, Satzanfänge nutzen Kontext, Rückgängigmachen verfälscht keine Gewichte mehr.
+- **Sofort-Wortstand beim Löschen & reaktive Leiste:** 0-ms-Wortstand links beim Löschen und Zurückgehen ins vorige Wort ohne Einfrieren oder Doppelanzeige; dezente Pillen-Hervorhebung bei aktiver Autokorrektur; kompakter Ein-Tipp-Chip (`↩`) nach Auto-/Nachkorrektur; keine Auswahl-Chips mehr beim Wisch-Löschen.
+- **Kurzformen, Slang, Emojis, E-Mail/Passwort & Bigramme:** `gibt´s → gibt's`, erweiterte DE/EN-Kurzformen, produktives Denglisch & Slang-Lernen, Gboard-Emoji-Ranking & Phrasen (Opt-in für bis zu 5 Emojis), heuristische Passwort-Erkennung & `@`-Domain-Chips, eingebaute DE/EN-Bigramme, Worttrennung (`ichbin → ich bin`) & Ambiguitäts-Bremse. Alles einzeln abschaltbar unter **Einstellungen → Tippen & Korrektur**.
+
+Nur mit automatischen Tests geprüft, noch nicht auf deinem Telefon.
+
 # Behoben: Autofill-Kasten bleibt über den Tasten hängen
 
 - Ein Autofill-Vorschlag (zum Beispiel dein Benutzername) blieb über den Tasten stehen, wenn die Leiste auf die Werkzeuge wechselte, zuletzt in ChatGPT. Er wird jetzt mit der Vorschlagszeile aus- und wieder eingeblendet.
