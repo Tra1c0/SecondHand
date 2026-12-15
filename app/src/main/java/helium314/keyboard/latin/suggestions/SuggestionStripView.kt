@@ -188,7 +188,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun isWritingSession(): Boolean = barState.calmWriting
 
     /** A character key, a wipe or a delete went to the field (the hook of the listener); starts the session, ends a pinned choice of the tools. */
-    fun onTyped() {
+    @JvmOverloads
+    fun onTyped(isDelete: Boolean = false) {
         if (!fixedBar) return
         updateCalm()
         barState.onTyped()
@@ -196,8 +197,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         cancelPause()
         if (barState.calmWriting) calmHandler.postDelayed(writingPause, BarState.WRITING_PAUSE_MS)
         // the words that wait for the next list get their time from the last key, not from the neutral update: at a normal typing pace the
-        // bar does not blink empty between two words, only in a real pause
-        if (staleWords) {
+        // bar does not blink empty between two words, only in a real pause.
+        // On repeated Backspace, do not keep pushing the release timer forward forever or dead words from an already-deleted word stay frozen.
+        if (staleWords && !isDelete) {
             calmHandler.removeCallbacks(releaseWords)
             calmHandler.postDelayed(releaseWords, BarState.CALM_DEBOUNCE_MS)
         }
@@ -669,7 +671,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val index = view.tag as? Int ?: return false
         val words = suggestedWords
         if (index != helium314.keyboard.agent.CurrentWordShown.LEFT_INDEX || index >= words.size() || words.isPunctuationSuggestions) return false
-        return words.getInfo(index).mSourceDict == Dictionary.DICTIONARY_USER_TYPED
+        return words.mWillAutoCorrect || words.getInfo(index).mSourceDict == Dictionary.DICTIONARY_USER_TYPED
     }
 
     private fun cancelRestore() {

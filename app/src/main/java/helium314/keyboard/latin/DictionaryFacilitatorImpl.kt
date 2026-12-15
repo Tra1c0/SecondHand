@@ -80,6 +80,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     private var mValidSpellingWordWriteCache: LruCache<String, Boolean>? = null
 
     private val scope = CoroutineScope(Dispatchers.Default)
+    /** Incremented whenever user history or editable dictionaries change so Suggest's next-word cache never goes stale. */
+    val historyVersion = java.util.concurrent.atomic.AtomicLong(0L)
 
     override fun setValidSpellingWordReadCache(cache: LruCache<String, Boolean>) {
         mValidSpellingWordReadCache = cache
@@ -397,6 +399,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         // We don't add words with 0-frequency (assuming they would be profanity etc.).
         val isValid = mainFreq > 0
         UserHistoryDictionary.addToDictionary(userHistoryDictionary, ngramContext, wordToUse, isValid, timeStampInSeconds)
+        historyVersion.incrementAndGet()
     }
 
     private fun addToPersonalDictionaryIfInvalidButInHistory(word: String) {
@@ -408,6 +411,13 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             return // valid word, no reason to auto-add it to personal dict
         if (userDict.isInDictionary(word))
             return // should never happen, but better be safe
+        // Do not poison Android's personal dictionary with obvious typos that our rule layers fix.
+        val lang = dictionaryGroup.locale.language
+        val lower = word.lowercase(dictionaryGroup.locale)
+        if (dev.agentkeyboard.core.SwappedLetters.candidate(lower, lang, { false }) { mainFrequency(it, lang) } != null
+            || dev.agentkeyboard.core.NeighborKeys.candidate(lower, lang) { mainFrequency(it, lang) } != null) {
+            return
+        }
 
         // User history always reports words as invalid, so we check the frequency instead.
         // Testing shows that after 2 times adding, the frequency is 111, and then rises slowly with usage (values vary slightly).
@@ -483,11 +493,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         // TODO: Decide whether or not to remove the word on BACKSPACE.
         if (event != DictionaryFacilitator.UnlearnEvent.BACKSPACE) {
             currentlyPreferredDictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
+            historyVersion.incrementAndGet()
         }
 
         // Update the spelling cache after unlearning. Words that are removed from user history
         // and appear in no other language model are not considered valid.
-        putWordIntoValidSpellingWordCache("unlearnFromUserHistory", word.lowercase(Locale.getDefault()))
+        putWordIntoValidSpellingWordCache("unlearnFromUserHistory", word.lowercase(currentLocale))
     }
 
     // TODO: Revise the way to fusion suggestion results.
@@ -634,12 +645,14 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.removeWord(word)
         }
+        historyVersion.incrementAndGet()
     }
 
     override fun clearUserHistoryDictionary(context: Context) {
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.clear()
         }
+        historyVersion.incrementAndGet()
     }
 
     override fun localesAndConfidences(): String? {

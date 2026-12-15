@@ -54,10 +54,17 @@ import kotlin.math.min
 class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     private var mAutoCorrectionThreshold = 0f
     private val mPlausibilityThreshold = 0f
-    private val nextWordSuggestionsCache = HashMap<NgramContext, SuggestionResults>()
+    private val nextWordCacheLock = Any()
+    private var nextWordCacheVersion = -1L
+    private val nextWordSuggestionsCache = object : LinkedHashMap<NgramContext, SuggestionResults>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<NgramContext, SuggestionResults>?) = size > 64
+    }
 
-    // cache cleared whenever LatinIME.loadSettings is called, notably on changing layout and switching input fields
-    fun clearNextWordSuggestionsCache() = nextWordSuggestionsCache.clear()
+    // cache cleared whenever LatinIME.loadSettings is called or user history changes
+    fun clearNextWordSuggestionsCache() = synchronized(nextWordCacheLock) {
+        nextWordSuggestionsCache.clear()
+        nextWordCacheVersion = -1L
+    }
 
     /**
      * Set the normalized-score threshold for a suggestion to be considered strong enough that we
@@ -129,7 +136,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 val first = suggestionsContainer.firstOrNull() ?: suggestionResults.first()
                 val suggestions = getNextWordSuggestions(ngramContext, keyboard, inputStyleIfNotPrediction, settingsValuesForSuggestion)
                 val suggestionForFirstInContainer = suggestions.firstOrNull { it.mWord == first.word }
+                    ?: suggestions.firstOrNull { it.mWord.equals(first.word, ignoreCase = true) }
                 val suggestionForTypedWord = suggestions.firstOrNull { it.mWord == capitalizedTypedWord }
+                    ?: suggestions.firstOrNull { it.mWord.equals(capitalizedTypedWord, ignoreCase = true) }
                 suggestionForFirstInContainer to suggestionForTypedWord
             },
             isCorrectionEnabled,
@@ -160,7 +169,14 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { after }
             || applyRareWord(typedWordString, capsMode, ngramContext, suggestionResults,
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { nextWords }
+            || applySmartTypoRecovery(typedWordString, capsMode, ngramContext, suggestionResults,
+                suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection)
             || guardedAutoCorrection
+        // Reversible: boost tap-typing suggestions that match next-word predictions when not overriding autocorrection
+        if (!resultsArePredictions && !hasAutoCorrection && Settings.getValues().mEnhancedAutocorrectRanking
+            && typedWordString.isNotEmpty() && suggestionsContainer.size > 1) {
+            boostByNextWordContext(suggestionsContainer, nextWords)
+        }
         // fork, stage 46: own words of the memory (offered while typing, behind the correction) and its next word
         addFromMemory(typedWordString, resultsArePredictions, suggestionResults, suggestionsContainer, ngramContext, hasAutoCorrection)
         // fork, stage 51: words of other languages the owner kept (offered while typing, behind the correction)
@@ -422,8 +438,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     private fun guardAllows(typed: String, first: SuggestedWordInfo?, typedInfo: SuggestedWordInfo?,
                             results: Collection<SuggestedWordInfo>, ngramContext: NgramContext): Boolean {
         val correction = first?.mWord ?: return true
-        val typedIsDictionaryWord = typedInfo != null && typedInfo.mSourceDict.mDictType == Dictionary.TYPE_MAIN
-            && typedInfo.mSourceDict.mLocale == first.mSourceDict.mLocale
+        val typedIsDictionaryWord = (typedInfo != null && typedInfo.mSourceDict.mDictType == Dictionary.TYPE_MAIN
+            && typedInfo.mSourceDict.mLocale == first.mSourceDict.mLocale) ||
+            results.any { it.mWord == typed && it.mSourceDict.mDictType == Dictionary.TYPE_MAIN
+                && it.mSourceDict.mLocale == first.mSourceDict.mLocale }
         val settings = Settings.getValues()
         val context = Settings.getCurrentContext()
         // stage 46: an own word of the memory (slang, a deliberate spelling) stays as typed; the correction stays a suggestion
@@ -617,6 +635,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             if (!EnglishI.applies(keyboard, forEnglish, forKeyboard)) return false
         }
         if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
+        if (settings.mRememberRejectedCorrections && context != null && RejectedCorrections.contains(context, typed, wanted)) return false
         val index = suggestions.indexOfFirst { it.mWord == wanted }
         val info = if (index >= 0) suggestions.removeAt(index)
             else SuggestedWordInfo(wanted, "", SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_CORRECTION,
@@ -729,6 +748,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     ): Boolean {
         val facilitator = mDictionaryFacilitator as? DictionaryFacilitatorImpl ?: return false
         if (facilitator.mainLocale.language != "de" || typed.length <= GermanShortForms.MIN_LETTERS || !typed.endsWith("s")) return false
+        if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
         if (!ruleMayCorrect(typed, isCorrectionEnabled, wordComposer)) return false
         val lower = typed.lowercase(Locale.GERMAN)
         if (typed.drop(1) != lower.drop(1)) return false
@@ -802,12 +822,67 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val historyTyped = forms.maxOf { facilitator.historyFrequency(it, language) }
         val historyCandidate = facilitator.historyFrequency(meant, language)
         val predicted = nextWords()
-        val contextCandidate = predicted.firstOrNull { it.mWord == meant }?.mScore
+        val contextCandidate = predicted.filter { it.mWord.equals(meant, ignoreCase = true) }.maxOfOrNull { it.mScore }
         val contextTyped = predicted.filter { it.mWord.equals(typed, ignoreCase = true) }.maxOfOrNull { it.mScore }
         if (!RareWordWeights.corrects(typedFrequency, facilitator.mainFrequency(meant, language), language, rejected,
                 facilitator.hasHistory(language), historyTyped, historyCandidate, contextCandidate, contextTyped)) return false
         putRuleCorrectionFirst(typed, capitalize(meant, capsMode, locale), suggestions, RARE_WORD_DICTIONARY)
         return true
+    }
+
+    /**
+     * Reversible (SettingsValues.mEnhancedAutocorrectRanking): recovers longer adjacent transpositions (6..12 letters)
+     * and omitted doubled letters ("komt" -> "kommt", "kan" -> "kann") when unambiguous in the main dictionary.
+     */
+    private fun applySmartTypoRecovery(
+        typed: String, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
+        suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
+        engineCorrection: String?,
+    ): Boolean {
+        val settings = Settings.getValues()
+        if (!settings.mEnhancedAutocorrectRanking || !settings.mSwappedLettersCorrection) return false
+        if (engineCorrection != null) return false
+        if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
+        if (!ruleMayCorrect(typed, isCorrectionEnabled, wordComposer)) return false
+        val facilitator = mDictionaryFacilitator as? DictionaryFacilitatorImpl ?: return false
+        val locale = facilitator.mainLocale
+        val language = locale.language
+        if (results.any {
+                it.mWord.equals(typed, ignoreCase = true) && (it.mSourceDict.mDictType == Dictionary.TYPE_MAIN
+                    || it.mSourceDict.mDictType == Dictionary.TYPE_USER
+                    || it.mSourceDict.mDictType == Dictionary.TYPE_CONTACTS
+                    || it.mSourceDict.mDictType == Dictionary.TYPE_APPS)
+            }) return false
+        val context = Settings.getCurrentContext()
+        if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
+        if (helium314.keyboard.agent.InformalWordsStore.protects(context, typed, ForeignWords.languageOf(settings), language)) return false
+        if (ForeignWords.isRemembered(context, settings, ForeignWords.languageOf(settings), typed)) return false
+        if (isUnknownGermanVerbForm(typed)) return false
+        if (sentenceLeansToOtherLanguage(ngramContext, language)) return false
+        val recovered = dev.agentkeyboard.core.SmartTypoRecovery.recover(typed, locale) { facilitator.mainFrequency(it, language) }
+            ?: return false
+        if (context != null && RejectedCorrections.contains(context, typed, recovered)) return false
+        putRuleCorrectionFirst(typed, capitalize(recovered, capsMode, locale), suggestions, SMART_TYPO_DICTIONARY)
+        return true
+    }
+
+    /**
+     * Reversible (SettingsValues.mEnhancedAutocorrectRanking): promotes a top tap-typing candidate when
+     * the next-word model strongly predicts it in the current ngram context.
+     */
+    private fun boostByNextWordContext(suggestions: ArrayList<SuggestedWordInfo>, nextWords: SuggestionResults) {
+        if (nextWords.isEmpty()) return
+        val topNext = nextWords.firstOrNull() ?: return
+        if (topNext.mScore <= 0) return
+        val limit = minOf(suggestions.size, 5)
+        for (i in 1 until limit) {
+            val cand = suggestions[i]
+            if (cand.isEmoji || cand.isKindOf(SuggestedWordInfo.KIND_SHORTCUT)) continue
+            if (cand.mWord.equals(topNext.mWord, ignoreCase = true)) {
+                suggestions.add(0, suggestions.removeAt(i))
+                return
+            }
+        }
     }
 
     /** Fork, stage 92: [first] comes from the typing history or the personal dictionary only, and no main dictionary or informal list knows it. */
@@ -905,8 +980,12 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             || suggestionResults.isEmpty() // If we don't have suggestion results, we can't evaluate the first suggestion for auto-correction
             || wordComposer.hasDigits() // If the word has digits, we never auto-correct because it's likely the word was type with a lot of care // todo: but what if user touched the number row?
             || (wordComposer.isMostlyCaps && !wordComposer.isAllUpperCase) // If the word is mostly caps, we never auto-correct because this is almost certainly intentional
-            // fork, stage 91: acronyms and exchanged German prefixes stay a suggestion (rules of AdaptKey)
-            || helium314.keyboard.agent.CorrectionGuards.blocks(typedWordString, firstSuggestionInContainer?.mWord, firstSuggestionInContainer?.mSourceDict?.mLocale)
+            // fork, stage 91: acronyms and exchanged German prefixes stay a suggestion (rules of AdaptKey);
+            // when mEnhancedAutocorrectRanking is on, OOV prefix typos like "berstehen" -> "verstehen" are allowed.
+            || helium314.keyboard.agent.CorrectionGuards.blocks(typedWordString, firstSuggestionInContainer?.mWord,
+                firstSuggestionInContainer?.mSourceDict?.mLocale,
+                typedWordInfo != null && typedWordInfo.mSourceDict.mDictType == Dictionary.TYPE_MAIN,
+                Settings.getValues().mEnhancedAutocorrectRanking)
             // fork, stage 101 (C): no silent "aif" -> "AIF" or "lame" -> "Lamé" (unless a shortcut or the dictionary's whitelist wants it)
             || helium314.keyboard.agent.CorrectionGuards.blocksTarget(typedWordString, firstSuggestionInContainer?.mWord,
                 firstSuggestionInContainer?.mSourceDict?.mLocale, firstSuggestionInContainer?.let {
@@ -1060,11 +1139,22 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     /** get suggestions based on the current ngram context, with an empty typed word (that's what next word suggestions do)  */
     private fun getNextWordSuggestions(ngramContext: NgramContext, keyboard: Keyboard, inputStyle: Int,
                                        settingsValuesForSuggestion: SettingsValuesForSuggestion): SuggestionResults {
-        val cachedResults = nextWordSuggestionsCache[ngramContext]
-        if (cachedResults != null) return cachedResults
+        val currentVersion = (mDictionaryFacilitator as? DictionaryFacilitatorImpl)?.historyVersion?.get() ?: 0L
+        synchronized(nextWordCacheLock) {
+            if (nextWordCacheVersion != currentVersion) {
+                nextWordSuggestionsCache.clear()
+                nextWordCacheVersion = currentVersion
+            } else {
+                nextWordSuggestionsCache[ngramContext]?.let { return it }
+            }
+        }
         val newResults = mDictionaryFacilitator.getSuggestionResults(ComposedData(InputPointers(1),
             false, ""), ngramContext, keyboard, settingsValuesForSuggestion, SESSION_ID_TYPING, inputStyle)
-        nextWordSuggestionsCache[ngramContext] = newResults
+        synchronized(nextWordCacheLock) {
+            if (nextWordCacheVersion == currentVersion) {
+                nextWordSuggestionsCache[ngramContext] = newResults
+            }
+        }
         return newResults
     }
 
@@ -1078,6 +1168,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
         /** Fork, stage 75: source of a swapped-letters correction that the engine did not offer itself. */
         private val SWAPPED_LETTERS_DICTIONARY = Dictionary.PhonyDictionary("agent_swapped_letters")
+        /** Source of a SmartTypoRecovery correction (longer swaps / omitted doubled letters). */
+        private val SMART_TYPO_DICTIONARY = Dictionary.PhonyDictionary("agent_smart_typo")
         /** Fork, stage 101: sources of a neighbouring-key correction and of the English "I" that the engine did not offer itself. */
         private val NEIGHBOR_KEY_DICTIONARY = Dictionary.PhonyDictionary("agent_neighbor_key")
         private val ENGLISH_I_DICTIONARY = Dictionary.PhonyDictionary("agent_english_i")

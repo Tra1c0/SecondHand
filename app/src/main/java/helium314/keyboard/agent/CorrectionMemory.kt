@@ -149,7 +149,8 @@ object RejectedCorrections {
     /**
      * Called when an automatic correction was undone (also tells [Memory] and [ForeignWords]); [at] is the field position
      * where the restored [typed] word starts, or -1 when unknown. Pairs that differ only in case are not stored.
-     * Adds one rejection to the pair's weights.
+     * Adds one rejection to the pair's weights and cancels an immediate prior confirmation of the same pair
+     * (from the Space commit that preceded Backspace).
      */
     @JvmStatic @JvmOverloads
     fun remember(context: Context, typed: String, correction: String, settings: SettingsValues, at: Int = -1) {
@@ -158,7 +159,10 @@ object RejectedCorrections {
         if (!typed.equals(correction, ignoreCase = true)) Memory.onCorrectionUndone(context, typed, settings, at)
         // stage 51: a word of another language kept against the correction is remembered (its own rules)
         ForeignWords.onCorrectionUndone(context, typed, correction, settings, at)
-        if (RuleCorrections.wasOffered(typed, correction)) RuleCorrections.undone.incrementAndGet()
+        if (RuleCorrections.wasOffered(typed, correction)) {
+            RuleCorrections.undone.incrementAndGet()
+            RuleCorrections.onUndone(typed, correction)
+        }
         add(context, typed, correction, settings, confirmed = 0.0, rejected = 1.0)
     }
 
@@ -177,8 +181,11 @@ object RejectedCorrections {
      * at the next word sees the restored word): a rejection of the same pair within this time counts once.
      */
     const val SAME_REJECTION_MILLIS = 60_000L
+    private const val UNDO_CANCEL_CONFIRM_MILLIS = 15_000L
     private var lastRejection: String? = null
     private var lastRejectionTime = 0L
+    private var lastConfirmedKey: String? = null
+    private var lastConfirmedTime = 0L
 
     private fun add(context: Context, typed: String, correction: String, settings: SettingsValues, confirmed: Double, rejected: Double) {
         if (!mayStore(settings, typed, correction)) return
@@ -187,13 +194,23 @@ object RejectedCorrections {
         synchronized(lock) {
             val current = loaded(context)
             val now = clock()
+            var confirmDelta = confirmed
+            if (confirmed > 0.0) {
+                lastConfirmedKey = key
+                lastConfirmedTime = now
+            }
             if (rejected > 0.0) {
                 if (key == lastRejection && now - lastRejectionTime in 0 until SAME_REJECTION_MILLIS) return
                 lastRejection = key
                 lastRejectionTime = now
+                // Cancel the phantom +1.0 confirmation recorded on Space right before Backspace undid it.
+                if (key == lastConfirmedKey && now - lastConfirmedTime in 0 until UNDO_CANCEL_CONFIRM_MILLIS) {
+                    confirmDelta -= 1.0
+                    lastConfirmedKey = null
+                }
             }
             val old = current.remove(key)?.let { faded(it, now) } ?: Weights(0.0, 0.0)
-            current[key] = Entry(old.confirmed + confirmed, old.rejected + rejected, now)
+            current[key] = Entry((old.confirmed + confirmDelta).coerceAtLeast(0.0), old.rejected + rejected, now)
             while (current.size > MAX_PAIRS) current.remove(current.keys.first())
             lookup = HashMap(current)
             save(context, current)

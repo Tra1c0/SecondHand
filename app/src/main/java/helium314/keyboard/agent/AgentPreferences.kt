@@ -34,6 +34,14 @@ object AgentPreferences {
     const val AUTOCORRECT_REMEMBER_REJECTED = "agent_autocorrect_remember_rejected"
     /** Opt-in: learn own typos from words picked in the suggestion strip (stage 20b). */
     const val AUTOCORRECT_LEARN_TYPOS = "agent_autocorrect_learn_typos"
+    /** Reversible: context-boosted tap-typing ranking, OOV prefix recovery, and smart typo recovery (default on). */
+    const val AUTOCORRECT_ENHANCED_RANKING = "agent_autocorrect_enhanced_ranking"
+    /** Reversible: instant 0ms live word state in the strip while deleting / backing into a previous word (default on). */
+    const val REACTIVE_DELETE_LIVE_WORD = "agent_reactive_delete_live_word"
+    /** Reversible: pill highlight on the active autocorrect candidate and clearer slot hierarchy in the strip (default on). */
+    const val REACTIVE_STRIP_HIGHLIGHT = "agent_reactive_strip_highlight"
+    /** Reversible: compact one-tap revert chip in the strip after autocorrect or retro-correction (default on). */
+    const val REACTIVE_CORRECTION_UNDO_CHIP = "agent_reactive_correction_undo_chip"
     /** Opt-in: personal hit boxes for letter keys (stage 22). */
     const val ADAPT_TOUCH = "agent_adapt_touch"
     /**

@@ -93,6 +93,10 @@ public class SettingsValues {
     public final boolean mKeepUmlautVariants;
     public final boolean mRememberRejectedCorrections;
     public final boolean mLearnTypos;
+    public final boolean mEnhancedAutocorrectRanking;
+    public final boolean mReactiveDeleteLiveWord;
+    public final boolean mReactiveStripHighlight;
+    public final boolean mReactiveCorrectionUndoChip;
     public final boolean mAdaptTouch;
     public final boolean mUseDoubleSpacePeriod;
     public final boolean mBlockPotentiallyOffensive;
@@ -249,6 +253,10 @@ public class SettingsValues {
         mKeepUmlautVariants = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.AUTOCORRECT_KEEP_UMLAUT_VARIANTS, true);
         mRememberRejectedCorrections = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.AUTOCORRECT_REMEMBER_REJECTED, false);
         mLearnTypos = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.AUTOCORRECT_LEARN_TYPOS, false);
+        mEnhancedAutocorrectRanking = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.AUTOCORRECT_ENHANCED_RANKING, false);
+        mReactiveDeleteLiveWord = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.REACTIVE_DELETE_LIVE_WORD, true);
+        mReactiveStripHighlight = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.REACTIVE_STRIP_HIGHLIGHT, true);
+        mReactiveCorrectionUndoChip = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP, true);
         mAdaptTouch = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.ADAPT_TOUCH, false);
         mUseDoubleSpacePeriod = prefs.getBoolean(Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, Defaults.PREF_KEY_USE_DOUBLE_SPACE_PERIOD)
                 && inputAttributes.mIsGeneralTextInput && !SpaceGestures.doubleTapAssigned(prefs);

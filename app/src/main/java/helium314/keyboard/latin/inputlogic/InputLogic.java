@@ -331,7 +331,12 @@ public final class InputLogic {
      * comes first; the next word end checks again).
      */
     public boolean mayCheckRetro() {
+        return mayCheckRetro(Constants.NOT_A_CODE);
+    }
+
+    public boolean mayCheckRetro(final int codePoint) {
         if (mWordComposer.isComposingWord() || mConnection.hasSelection() || mInputLogicHandler.hasPendingBatchInput()) return false;
+        if (codePoint == Constants.CODE_ENTER) return true;
         return !(mLastComposedWord.canRevertCommit() && Settings.getValues().mBackspaceRevertsAutocorrect);
     }
 
@@ -836,8 +841,14 @@ public final class InputLogic {
         InputTransaction inputTransaction = new InputTransaction(settingsValues,
                 processedEvent, SystemClock.uptimeMillis(), mSpaceState,
                 getActualCapsMode(settingsValues, keyboardCapsMode));
-        mLastKeyWasDelete = processedEvent.getKeyCode() == KeyCode.DELETE; // fork, stage 94
-        if (!mLastKeyWasDelete) mWordBeforeDelete.clear(); // fork, stage 96: any other key ends the deleting
+        final int eventKeyCode = processedEvent.getKeyCode();
+        final boolean isNonEditingKey = eventKeyCode == KeyCode.SHIFT || eventKeyCode == KeyCode.CAPS_LOCK
+                || eventKeyCode == KeyCode.SYMBOL || eventKeyCode == KeyCode.ALPHA || eventKeyCode == KeyCode.SYMBOL_ALPHA;
+        if (!isNonEditingKey) {
+            mLastKeyWasDelete = eventKeyCode == KeyCode.DELETE; // fork, stage 94
+            if (!mLastKeyWasDelete) mWordBeforeDelete.clear(); // fork, stage 96: any other editing key ends the deleting
+            helium314.keyboard.agent.CorrectionUndoChip.clear();
+        }
         if (processedEvent.getKeyCode() != KeyCode.DELETE
                 || inputTransaction.getTimestamp() > mLastKeyTime + Constants.LONG_PRESS_MILLISECONDS) {
             mDeleteCount = 0;
@@ -1677,7 +1688,8 @@ public final class InputLogic {
             // We also need to unlearn the original word that is now being corrected.
             unlearnWord(mWordComposer.getTypedWord(), inputTransaction.getSettingsValues(), DictionaryFacilitator.UnlearnEvent.BACKSPACE);
             resetEntireInputState(mConnection.getExpectedSelectionStart(),
-                    mConnection.getExpectedSelectionEnd(), true /* clearSuggestionStrip */);
+                    mConnection.getExpectedSelectionEnd(),
+                    !inputTransaction.getSettingsValues().mReactiveDeleteLiveWord /* clearSuggestionStrip */);
             // When we exit this if-clause, mWordComposer.isComposingWord() will return false.
         }
         if (mWordComposer.isComposingWord()) {
@@ -1707,7 +1719,11 @@ public final class InputLogic {
                 mConnection.commitText("", 1);
             }
             // fork, stage 96: the word as it stands now; a word deleted completely is forgotten
-            mWordBeforeDelete.afterDelete(mWordComposer.isComposingWord() ? mWordComposer.getTypedWord() : "");
+            final String liveRemaining = mWordComposer.isComposingWord() ? mWordComposer.getTypedWord() : "";
+            mWordBeforeDelete.afterDelete(liveRemaining);
+            if (inputTransaction.getSettingsValues().mReactiveDeleteLiveWord && !liveRemaining.isEmpty()) {
+                showLiveDeleteWord(liveRemaining);
+            }
             updateInlineEmojiSearch();
             inputTransaction.setRequiresUpdateSuggestions();
         } else {
@@ -1720,7 +1736,9 @@ public final class InputLogic {
             if (mLastComposedWord.canRevertCommit() && inputTransaction.getSettingsValues().mBackspaceRevertsAutocorrect
                     && revertTargetIsBeforeCursor()) { // fork, stage 92 (Codex P0): never delete text that is not the correction
                 final String lastComposedWord = mLastComposedWord.mTypedWord;
-                revertCommit(inputTransaction);
+                final boolean willRestart = inputTransaction.getSettingsValues().needsToLookupSuggestions()
+                        && inputTransaction.getSettingsValues().mSpacingAndPunctuations.mCurrentLanguageHasSpaces;
+                revertCommit(inputTransaction, !willRestart);
                 StatsUtils.onRevertAutoCorrect();
                 StatsUtils.onWordCommitUserTyped(lastComposedWord, mWordComposer.isBatchMode());
                 // Restart suggestions when backspacing into a reverted word. This is required for
@@ -1729,8 +1747,7 @@ public final class InputLogic {
                 //
                 // Note: restartSuggestionsOnWordTouchedByCursor is already called for normal
                 // (non-revert) backspace handling.
-                if (inputTransaction.getSettingsValues().needsToLookupSuggestions()
-                        && inputTransaction.getSettingsValues().mSpacingAndPunctuations.mCurrentLanguageHasSpaces) {
+                if (willRestart) {
                     restartSuggestionsOnWordTouchedByCursor(inputTransaction.getSettingsValues(), currentKeyboardScript);
                 }
                 return;
@@ -1856,7 +1873,11 @@ public final class InputLogic {
                         }
                     }
                     StatsUtils.onBackspacePressed(totalDeletedLength);
-                    mWordBeforeDelete.afterDelete(wordEndingAtCursor()); // fork, stage 96: empty (no word left) forgets it
+                    final String remainingWord = wordEndingAtCursor();
+                    mWordBeforeDelete.afterDelete(remainingWord); // fork, stage 96: empty (no word left) forgets it
+                    if (inputTransaction.getSettingsValues().mReactiveDeleteLiveWord && !remainingWord.isEmpty()) {
+                        showLiveDeleteWord(remainingWord);
+                    }
                 }
             }
             if (!hasUnlearnedWordBeingDeleted) {
@@ -1865,7 +1886,9 @@ public final class InputLogic {
                         inputTransaction.getSettingsValues(), currentKeyboardScript);
             }
             if (mConnection.hasSlowInputConnection()) {
-                mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+                if (!inputTransaction.getSettingsValues().mReactiveDeleteLiveWord || wordEndingAtCursor().isEmpty()) {
+                    mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+                }
                 // fork, stage 89b: a slow app no longer loses the word for ten minutes; resume once the deleting pauses (debounced, off the key)
                 mLatinIME.mHandler.postResumeSuggestions(true /* shouldDelay */);
             } else if (inputTransaction.getSettingsValues().needsToLookupSuggestions()
@@ -1873,6 +1896,17 @@ public final class InputLogic {
                 restartSuggestionsOnWordTouchedByCursor(inputTransaction.getSettingsValues(), currentKeyboardScript);
             }
         }
+    }
+
+    /**
+     * Reversible (mReactiveDeleteLiveWord): pushes the live edited/previous word stem to the left slot
+     * immediately on Backspace without waiting for the 100ms suggestion debounce or dictionary thread.
+     */
+    private void showLiveDeleteWord(final String liveWord) {
+        if (liveWord.isEmpty() || !Settings.getValues().needsToLookupSuggestions()) return;
+        final SuggestedWords arranged = helium314.keyboard.agent.CurrentWordShown.arrange(
+                SuggestedWords.getEmptyInstance(), liveWord, liveWord, null);
+        mLatinIME.mHandler.setSuggestions(arranged);
     }
 
     String getWordAtCursor(final SettingsValues settingsValues, final String currentKeyboardScript) {
@@ -2304,7 +2338,10 @@ public final class InputLogic {
         }
         // If for some strange reason (editor bug or so) we measure the text before the cursor as
         // longer than what the entire text is supposed to be, the safe thing to do is bail out.
-        if (range.mHasUrlSpans) return;
+        if (range.mHasUrlSpans) {
+            mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+            return;
+        }
         // If there are links, we don't resume suggestions. Making
         // edits to a linkified text through batch commands would ruin the URL spans, and unless
         // we take very complicated steps to preserve the whole link, we can't do things right so
@@ -2345,11 +2382,12 @@ public final class InputLogic {
             }
         }
         // fork, stage 48: the typed form of a corrected word comes first in the strip
-        final String typedFirst = mTypedWordFirst.resumed(expectedCursorPosition - numberOfCharsInWordBeforeCursor, typedWordString);
+        final int wordStart = expectedCursorPosition - numberOfCharsInWordBeforeCursor;
+        final String typedFirst = mTypedWordFirst.resumed(wordStart, typedWordString);
         final int[] codePoints = StringUtils.toCodePointArray(typedWordString);
         mWordComposer.setComposingWord(codePoints, mLatinIME.getCoordinatesForCurrentKeyboard(codePoints));
         mWordComposer.setCursorPositionWithinWord(typedWordString.codePointCount(0, numberOfCharsInWordBeforeCursor));
-        mConnection.setComposingRegion(expectedCursorPosition - numberOfCharsInWordBeforeCursor,
+        mConnection.setComposingRegion(wordStart,
                 expectedCursorPosition + range.getNumberOfCharsInWordAfterCursor());
         if (suggestions.size() <= 1) {
             // If there weren't any suggestion spans on this word, suggestions#size() will be 1
@@ -2366,8 +2404,11 @@ public final class InputLogic {
                     null /* rawSuggestions */, typedWordInfo, false /* typedWordValid */,
                     false /* willAutoCorrect */, false /* isObsoleteSuggestions */,
                     SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER);
-            doShowSuggestionsAndClearAutoCorrectionIndicator(typedFirst == null ? suggestedWords
-                    : helium314.keyboard.agent.TypedWordFirst.arrange(suggestedWords, typedFirst));
+            final String original = mWordComposer.isCursorFrontOrMiddleOfComposingWord() ? null
+                    : mWordBeforeDelete.originalFor(wordStart, typedWordString);
+            final String left = original != null ? typedWordString : typedFirst != null ? typedFirst : typedWordString;
+            doShowSuggestionsAndClearAutoCorrectionIndicator(
+                    helium314.keyboard.agent.CurrentWordShown.arrange(suggestedWords, typedWordString, left, typedFirst));
         }
     }
 
@@ -2397,6 +2438,10 @@ public final class InputLogic {
      * @param inputTransaction The transaction in progress.
      */
     private void revertCommit(final InputTransaction inputTransaction) {
+        revertCommit(inputTransaction, true);
+    }
+
+    private void revertCommit(final InputTransaction inputTransaction, final boolean requestUpdateSuggestions) {
         final CharSequence originallyTypedWord = mLastComposedWord.mTypedWord;
         final CharSequence committedWord = mLastComposedWord.mCommittedWord;
         final String committedWordString = committedWord.toString();
@@ -2484,7 +2529,9 @@ public final class InputLogic {
         mLastComposedWord = LastComposedWord.NOT_A_COMPOSED_WORD;
 
         // We have a separator between the word and the cursor: we should show predictions.
-        inputTransaction.setRequiresUpdateSuggestions();
+        if (requestUpdateSuggestions) {
+            inputTransaction.setRequiresUpdateSuggestions();
+        }
     }
 
     /**
@@ -2900,6 +2947,12 @@ public final class InputLogic {
                         mConnection.getExpectedSelectionEnd() - stringToCommit.length(), stringToCommit, typedWord);
                 // fork, stage 49: changing it back later remembers "do not correct" like backspace
                 if (!isBatchMode) mFieldCorrections.autoCorrected(typedWord, stringToCommit, settingsValues);
+                if (!isBatchMode && settingsValues.mReactiveCorrectionUndoChip && settingsValues.mBackspaceRevertsAutocorrect) {
+                    helium314.keyboard.agent.CorrectionUndoChip.offer(
+                            typedWord, stringToCommit,
+                            helium314.keyboard.agent.CorrectionUndoChip.Kind.AUTOCORRECT,
+                            mLatinIME.getAgentEditorGeneration());
+                }
                 // This will make the correction flash for a short while as a visual clue
                 // to the user that auto-correction happened. It has no other effect; in particular
                 // note that this won't affect the text inside the text field AT ALL: it only makes
