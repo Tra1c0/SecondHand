@@ -346,6 +346,14 @@ object Memory {
         return completion?.takeIf { !deviceLocked(context) }
     }
 
+    /** Snapshot of learned own/slang words for typo recovery & completions; empty when blocked, locked, or off. */
+    @JvmStatic fun ownWordSnapshot(context: Context?, settings: SettingsValues?): Set<String> {
+        if (context == null || !isEnabled(context) || isBlocked(context, settings)) return emptySet()
+        val lookup = ownLookup ?: locked(context) { lookup() }
+        if (lookup.isEmpty() || deviceLocked(context)) return emptySet()
+        return lookup
+    }
+
     /** The memory's next word after the words the engine knows ([ngramContext], up to three), or null. */
     @JvmStatic fun nextWord(context: Context?, settings: SettingsValues?, ngramContext: NgramContext): String? {
         if (context == null || !isEnabled(context) || isBlocked(context, settings)) return null

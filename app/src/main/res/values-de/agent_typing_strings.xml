@@ -83,4 +83,12 @@
     <string name="agent_typing_reactive_highlight_sub">Hebt den Vorschlag in der Mitte mit einer dezenten Pille hervor, wenn die Leertaste ihn übernimmt.</string>
     <string name="agent_typing_undo_chip">Rückgängig-Chip nach Korrektur</string>
     <string name="agent_typing_undo_chip_sub">Zeigt nach einer Auto- oder Nachkorrektur kurz einen Ein-Tipp-Chip zum Zurücknehmen in der Leiste.</string>
+    <string name="agent_typing_slang_learning">Slang &amp; Denglisch lernen</string>
+    <string name="agent_typing_slang_learning_sub">Erkennt Denglisch-Verbformen, lernt eigene Slang-Wörter aktiv mit und ergänzt/korrigiert Tippfehler dorthin.</string>
+    <string name="agent_typing_emoji_ranking">Schlaues Emoji-Ranking</string>
+    <string name="agent_typing_emoji_ranking_sub">Zeigt bis zu 5 sortierte Emojis, bevorzugt häufig genutzte Emojis und erkennt Phrasen („alles gute“ → 🎂).</string>
+    <string name="agent_typing_smart_fields">Smarte E-Mail- &amp; Passwort-Erkennung</string>
+    <string name="agent_typing_smart_fields_sub">Schützt Passwortfelder auch ohne App-Flag und bietet bei „@“ Ein-Tipp-Domain-Chips.</string>
+    <string name="agent_typing_smart_bigrams">Schlaue Vorhersagen &amp; Worttrennung</string>
+    <string name="agent_typing_smart_bigrams_sub">Eingebaute DE/EN-Folgewörter, bremst knappe Fehlkorrekturen und trennt zusammengerutschte Wörter („ichbin“ → „ich bin“).</string>
 </resources>

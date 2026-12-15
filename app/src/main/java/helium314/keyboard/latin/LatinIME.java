@@ -241,6 +241,15 @@ public class LatinIME extends InputMethodService implements
         mSuggestionStripView.setExternalSuggestionView(chip, false);
         return true;
     }
+
+    /** Reversible one-tap email domain chips shown when typing <name>@... */
+    private boolean tryShowEmailDomainChips() {
+        if (!hasSuggestionStripView() || !onEvaluateInputViewShown()) return false;
+        final View chips = helium314.keyboard.agent.EmailDomainChips.createChipsView(this, mSuggestionStripView);
+        if (chips == null) return false;
+        mSuggestionStripView.setExternalSuggestionView(chips, false);
+        return true;
+    }
     public void onAgentTextSubmitted() {
         mGestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER;
         setGestureDataGatheringMode(getCurrentInputEditorInfo(), true);
@@ -1834,6 +1843,8 @@ public class LatinIME extends InputMethodService implements
                 && style != SuggestedWords.INPUT_STYLE_APPLICATION_SPECIFIED && tryShowSelectionChips()) return;
         // Reversible: right after an automatic or retroactive correction (not composing), show compact one-tap undo chip
         if (tryShowCorrectionUndoChip()) return;
+        // Reversible: one-tap email domain chips when typing <name>@...
+        if (tryShowEmailDomainChips()) return;
         // between words a fresh screenshot comes before next-word suggestions (stage 23g); the
         // suggestions above stay with InputLogic, so autocorrection is unchanged
         if (tryShowScreenshotChip()) return;
@@ -1965,6 +1976,7 @@ public class LatinIME extends InputMethodService implements
         if (tryShowSymbolChips()) return;
         if (tryShowSelectionChips()) return; // stage 82
         if (tryShowCorrectionUndoChip()) return;
+        if (tryShowEmailDomainChips()) return;
         if (tryShowClipboardSuggestion()) {
             // clipboard suggestion has been set
             if (hasSuggestionStripView() && currentSettings.mAutoHideToolbar)

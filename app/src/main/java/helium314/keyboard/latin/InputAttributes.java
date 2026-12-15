@@ -57,7 +57,9 @@ public final class InputAttributes {
         mInputType = AppWorkarounds.INSTANCE.adjustInputType(null != editorInfo ? editorInfo.inputType : 0, mTargetApplicationPackageName);
         final int inputClass = mInputType & InputType.TYPE_MASK_CLASS;
         mIsPasswordField = InputTypeUtils.isPasswordInputType(mInputType)
-                || InputTypeUtils.isVisiblePasswordInputType(mInputType);
+                || InputTypeUtils.isVisiblePasswordInputType(mInputType)
+                || (editorInfo != null && dev.agentkeyboard.core.suggest.SmartFieldDetector.looksLikePasswordField(
+                        editorInfo.hintText, editorInfo.label, editorInfo.fieldName, null));
         if (inputClass != InputType.TYPE_CLASS_TEXT) {
             // If we are not looking at a TYPE_CLASS_TEXT field, the following strange
             // cases may arise, so we do a couple sanity checks for them. If it's a

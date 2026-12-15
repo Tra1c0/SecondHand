@@ -83,4 +83,12 @@
     <string name="agent_typing_reactive_highlight_sub">Shows a subtle pill highlight on the candidate that Space will insert.</string>
     <string name="agent_typing_undo_chip">Undo chip after correction</string>
     <string name="agent_typing_undo_chip_sub">Offers a compact one-tap chip in the strip right after an automatic or retroactive correction.</string>
+    <string name="agent_typing_slang_learning">Slang &amp; Denglish learning</string>
+    <string name="agent_typing_slang_learning_sub">Recognises Denglish verb forms, learns your own slang words, and completes or corrects typos toward them.</string>
+    <string name="agent_typing_emoji_ranking">Smart emoji ranking</string>
+    <string name="agent_typing_emoji_ranking_sub">Shows up to 5 ranked emojis per word, boosts your frequently used emojis, and matches common phrases.</string>
+    <string name="agent_typing_smart_fields">Smart email &amp; password detection</string>
+    <string name="agent_typing_smart_fields_sub">Protects password fields even without app flags and offers one-tap email domain chips on “@”.</string>
+    <string name="agent_typing_smart_bigrams">Smart predictions &amp; word splits</string>
+    <string name="agent_typing_smart_bigrams_sub">Built-in DE/EN next-word pairs, avoids ambiguous autocorrections, and splits merged words (“ichbin” → “ich bin”).</string>
 </resources>

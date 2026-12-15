@@ -42,6 +42,14 @@ object AgentPreferences {
     const val REACTIVE_STRIP_HIGHLIGHT = "agent_reactive_strip_highlight"
     /** Reversible: compact one-tap revert chip in the strip after autocorrect or retro-correction (default on). */
     const val REACTIVE_CORRECTION_UNDO_CHIP = "agent_reactive_correction_undo_chip"
+    /** Reversible: productive Denglish/slang recognition and active slang learning with typo correction (default on). */
+    const val AUTOCORRECT_SLANG_LEARNING = "agent_autocorrect_slang_learning"
+    /** Reversible: Gboard-style emoji ranking (up to 5 emojis, recency boost, phrase-to-emoji) (default on). */
+    const val REACTIVE_EMOJI_RANKING = "agent_reactive_emoji_ranking"
+    /** Reversible: heuristic email/password field detection and one-tap email domain chips on '@' (default on). */
+    const val SMART_FIELD_DETECTION = "agent_smart_field_detection"
+    /** Reversible: built-in DE/EN bigram predictions, ambiguity margin check, and merged-word split recovery (default on). */
+    const val SMART_BIGRAM_PREDICTIONS = "agent_smart_bigram_predictions"
     /** Opt-in: personal hit boxes for letter keys (stage 22). */
     const val ADAPT_TOUCH = "agent_adapt_touch"
     /**

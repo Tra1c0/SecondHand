@@ -161,8 +161,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // fork, stages 107/108: "gibts" -> "gibt's", and a rare dictionary word -> its very common neighbour by the owner's weights
         val nextWords by lazy { getNextWordSuggestions(ngramContext, keyboard, inputStyleIfNotPrediction, settingsValuesForSuggestion) }
         val hasAutoCorrection = learnedCorrection
+            || applyAccentApostrophe(typedWordString, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyEnglishI(typedWordString, ngramContext, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyShortForm(typedWordString, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
+            || applyEnglishContraction(typedWordString, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
+            || applyMergedWordSplit(typedWordString, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applySwappedLetters(typedWordString, capsMode, ngramContext, suggestionResults,
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { after }
             || applyNeighborKey(typedWordString, capsMode, ngramContext, suggestionResults,
@@ -171,24 +174,32 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { nextWords }
             || applySmartTypoRecovery(typedWordString, capsMode, ngramContext, suggestionResults,
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection)
+            || applyLearnedSlangTypo(typedWordString, suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection)
             || guardedAutoCorrection
         // Reversible: boost tap-typing suggestions that match next-word predictions when not overriding autocorrection
         if (!resultsArePredictions && !hasAutoCorrection && Settings.getValues().mEnhancedAutocorrectRanking
             && typedWordString.isNotEmpty() && suggestionsContainer.size > 1) {
             boostByNextWordContext(suggestionsContainer, nextWords)
         }
+        // Block 5: built-in DE/EN next-word bigrams when predicting after a space (fills the gap since main_de.dict has no bigrams)
+        if (resultsArePredictions && Settings.getValues().mSmartBigramPredictions && Settings.getValues().mBigramPredictionEnabled) {
+            addBuiltInBigramPredictions(suggestionsContainer, ngramContext)
+        }
         // fork, stage 46: own words of the memory (offered while typing, behind the correction) and its next word
         addFromMemory(typedWordString, resultsArePredictions, suggestionResults, suggestionsContainer, ngramContext, hasAutoCorrection)
         // fork, stage 51: words of other languages the owner kept (offered while typing, behind the correction)
         addForeignWord(typedWordString, resultsArePredictions, suggestionResults, suggestionsContainer, capsMode, hasAutoCorrection)
-        // fork, stage 35: tolerant emoji suggestions behind the first two words, never the autocorrection
+        // fork, stage 35 + Block 3: tolerant emoji suggestions with Gboard-style phrase & usage ranking
         if (typedWordString.isNotEmpty() && !resultsArePredictions) {
             val mainLocale = mDictionaryFacilitator.mainLocale
             // the language of the dictionary that knows the typed word, if one does
             val wordLanguage = suggestionResults.firstOrNull { it.mWord.equals(typedWordString, ignoreCase = true) && !it.isEmoji }
                 ?.let { it.mSourceDict.mLocale?.language ?: mainLocale.language }
+            val prevWord = if (ngramContext.prevWordCount > 0 && !ngramContext.isNthPrevWordBeginningOfSentence(1)) {
+                ngramContext.getNthPrevWord(1)?.toString()
+            } else null
             EmojiSuggestions.addTo(suggestionsContainer, typedWordString, mainLocale, wordLanguage,
-                hasAutoCorrection, Settings.getValues(), Settings.getCurrentContext())
+                hasAutoCorrection, Settings.getValues(), Settings.getCurrentContext(), prevWord)
         }
         val typedWordInfo = SuggestedWordInfo(typedWordString, "", SuggestedWordInfo.MAX_SCORE,
             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.mSourceDict ?: Dictionary.DICTIONARY_USER_TYPED,
@@ -747,15 +758,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
     ): Boolean {
         val facilitator = mDictionaryFacilitator as? DictionaryFacilitatorImpl ?: return false
-        if (facilitator.mainLocale.language != "de" || typed.length <= GermanShortForms.MIN_LETTERS || !typed.endsWith("s")) return false
+        if (facilitator.mainLocale.language != "de" || typed.length <= GermanShortForms.MIN_LETTERS) return false
         if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
         if (!ruleMayCorrect(typed, isCorrectionEnabled, wordComposer)) return false
         val lower = typed.lowercase(Locale.GERMAN)
         if (typed.drop(1) != lower.drop(1)) return false
         if (typed.first().isUpperCase() && !ngramContext.isBeginningOfSentenceContext) return false
         val context = Settings.getCurrentContext() ?: return false
-        val meant = GermanShortForms.target(lower, { facilitator.mainFrequency(it, "de") >= 0 }) { GermanVerbLemmas.contains(context, it) }
-            ?: return false
+        val meant = (if (typed.endsWith("s")) GermanShortForms.target(lower, { facilitator.mainFrequency(it, "de") >= 0 }) {
+            GermanVerbLemmas.contains(context, it)
+        } else null) ?: dev.agentkeyboard.core.ApostropheShortForms.germanExtra(lower) ?: return false
         val locale = facilitator.mainLocale
         val known = listOf(lower, lower.replaceFirstChar { it.uppercase(locale) }, lower.uppercase(locale))
             .any { facilitator.mainLocalesKnowing(it).isNotEmpty() } ||
@@ -881,6 +893,109 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             if (cand.mWord.equals(topNext.mWord, ignoreCase = true)) {
                 suggestions.add(0, suggestions.removeAt(i))
                 return
+            }
+        }
+    }
+
+    /** Block 1: normalizes acute/grave accents typed between letters ("gibt´s" -> "gibt's", "hat´s" -> "hat's", "sein´s" -> "sein's"). */
+    private fun applyAccentApostrophe(
+        typed: String, suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
+    ): Boolean {
+        val settings = Settings.getValues()
+        if (!settings.mContextualAutocorrection || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
+            || wordComposer.isCursorFrontOrMiddleOfComposingWord
+            || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
+        val normalized = dev.agentkeyboard.core.ApostropheShortForms.normalizeAccentApostrophe(typed) ?: return false
+        val context = Settings.getCurrentContext()
+        if (context != null && RejectedCorrections.contains(context, typed, normalized)) return false
+        putRuleCorrectionFirst(typed, normalized, suggestions, SHORT_FORM_DICTIONARY)
+        return true
+    }
+
+    /** Block 1: English contractions ("dont" -> "don't", "cant" -> "can't", "youre" -> "you're", "im" -> "I'm"). */
+    private fun applyEnglishContraction(
+        typed: String, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
+        suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
+    ): Boolean {
+        val settings = Settings.getValues()
+        if (!settings.mContextualAutocorrection || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
+            || wordComposer.isCursorFrontOrMiddleOfComposingWord
+            || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
+        if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
+        val keyboardLang = mDictionaryFacilitator.mainLocale.language
+        val isEnglishKeyboard = keyboardLang == "en"
+        val allowAmbiguous = if (isEnglishKeyboard) true else {
+            val active = activeLanguages()
+            val context = Settings.getCurrentContext()
+            if ("en" !in active && "en" !in OtherLanguageDictionaries.languages(context, active)) return false
+            val (forKeyboard, forEnglish) = sentenceLean(ngramContext, keyboardLang, "en")
+            forEnglish > forKeyboard
+        }
+        val target = dev.agentkeyboard.core.ApostropheShortForms.englishContraction(typed, allowAmbiguous) ?: return false
+        // On non-English keyboards, only apply unambiguous English contractions when English is enabled or sentence leans English
+        if (!isEnglishKeyboard && !allowAmbiguous) {
+            val active = activeLanguages()
+            val context = Settings.getCurrentContext()
+            if ("en" !in active && "en" !in OtherLanguageDictionaries.languages(context, active)) return false
+        }
+        // Do not override a word known in the active keyboard language's main dictionary
+        if (results.any { it.mWord.equals(typed, ignoreCase = true) && it.mSourceDict.mDictType == Dictionary.TYPE_MAIN && it.mSourceDict.mLocale?.language == keyboardLang }) return false
+        val context = Settings.getCurrentContext()
+        if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
+        if (context != null && RejectedCorrections.contains(context, typed, target)) return false
+        putRuleCorrectionFirst(typed, capitalize(target, capsMode, Locale.ENGLISH), suggestions, SHORT_FORM_DICTIONARY)
+        return true
+    }
+
+    /** Block 5: splits common merged typos ("ichbin" -> "ich bin", "nichtmal" -> "nicht mal", "thankyou" -> "thank you"). */
+    private fun applyMergedWordSplit(
+        typed: String, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
+        suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
+    ): Boolean {
+        val settings = Settings.getValues()
+        if (!settings.mSmartBigramPredictions || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
+            || wordComposer.isCursorFrontOrMiddleOfComposingWord
+            || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
+        if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
+        val locale = mDictionaryFacilitator.mainLocale
+        val split = dev.agentkeyboard.core.BuiltInBigrams.splitMerged(typed, locale.language) ?: return false
+        if (results.any { it.mWord.equals(typed, ignoreCase = true) && it.mSourceDict.mDictType == Dictionary.TYPE_MAIN }) return false
+        val context = Settings.getCurrentContext()
+        if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
+        if (context != null && RejectedCorrections.contains(context, typed, split)) return false
+        putRuleCorrectionFirst(typed, capitalize(split, capsMode, locale), suggestions, BUILTIN_BIGRAM_DICTIONARY)
+        return true
+    }
+
+    /** Block 2: recovers 1-edit typos toward user-learned slang/own words ("cring" -> "cringe", "diggaa" -> "digga"). */
+    private fun applyLearnedSlangTypo(
+        typed: String, suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean,
+        wordComposer: WordComposer, engineCorrection: String?,
+    ): Boolean {
+        val settings = Settings.getValues()
+        if (!settings.mSlangLearning || engineCorrection != null) return false
+        if (!isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
+            || wordComposer.isCursorFrontOrMiddleOfComposingWord
+            || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
+        val context = Settings.getCurrentContext() ?: return false
+        val learned = helium314.keyboard.agent.Memory.ownWordSnapshot(context, settings)
+        if (learned.isEmpty()) return false
+        val target = dev.agentkeyboard.core.SlangMatcher.nearestLearnedSlang(typed, learned) ?: return false
+        if (RejectedCorrections.contains(context, typed, target)) return false
+        putRuleCorrectionFirst(typed, target, suggestions, SLANG_DICTIONARY)
+        return true
+    }
+
+    /** Block 5: appends compact built-in DE/EN bigram next-word predictions when predicting after a space. */
+    private fun addBuiltInBigramPredictions(suggestions: ArrayList<SuggestedWordInfo>, ngramContext: NgramContext) {
+        if (ngramContext.prevWordCount <= 0 || ngramContext.isNthPrevWordBeginningOfSentence(1)) return
+        val prev = ngramContext.getNthPrevWord(1)?.toString() ?: return
+        val lang = mDictionaryFacilitator.mainLocale.language
+        val predicted = dev.agentkeyboard.core.BuiltInBigrams.nextWords(prev, lang, limit = 3)
+        for (word in predicted) {
+            if (suggestions.none { it.mWord.equals(word, ignoreCase = true) }) {
+                suggestions.add(SuggestedWordInfo(word, "", 1, SuggestedWordInfo.KIND_PREDICTION,
+                    BUILTIN_BIGRAM_DICTIONARY, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
             }
         }
     }
@@ -1014,6 +1129,23 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 // Score is too low for autocorrect
                 // todo: maybe also do something here depending on ngram context?
                 return true to false
+            }
+            // Block 5: Gboard-style ambiguity margin check — when #1 and #2 are nearly tied distinct words,
+            // suggest both instead of blindly replacing with a coin-flip guess.
+            if (Settings.getValues().mSmartBigramPredictions
+                && !firstSuggestion.isKindOf(SuggestedWordInfo.KIND_WHITELIST)
+                && !firstSuggestion.isKindOf(SuggestedWordInfo.KIND_SHORTCUT)
+                && firstSuggestion.mScore > 0
+            ) {
+                val runnerUp = suggestionResults.firstOrNull {
+                    !it.isEmoji
+                        && !it.mWord.equals(firstSuggestion.mWord, ignoreCase = true)
+                        && !it.mWord.equals(typedWordString, ignoreCase = true)
+                }
+                if (runnerUp != null && runnerUp.mScore <= firstSuggestion.mScore
+                    && runnerUp.mScore >= (firstSuggestion.mScore * 0.985).toInt()) {
+                    return true to false
+                }
             }
             // We have a high score, so we need to check if this suggestion is in the correct
             // form to allow auto-correcting to it in this language. For details of how this
@@ -1170,6 +1302,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         private val SWAPPED_LETTERS_DICTIONARY = Dictionary.PhonyDictionary("agent_swapped_letters")
         /** Source of a SmartTypoRecovery correction (longer swaps / omitted doubled letters). */
         private val SMART_TYPO_DICTIONARY = Dictionary.PhonyDictionary("agent_smart_typo")
+        /** Source of built-in DE/EN bigram predictions and merged-word splits. */
+        private val BUILTIN_BIGRAM_DICTIONARY = Dictionary.PhonyDictionary("agent_builtin_bigram")
+        /** Source of typo recovery toward learned slang words. */
+        private val SLANG_DICTIONARY = Dictionary.PhonyDictionary("agent_slang_learned")
         /** Fork, stage 101: sources of a neighbouring-key correction and of the English "I" that the engine did not offer itself. */
         private val NEIGHBOR_KEY_DICTIONARY = Dictionary.PhonyDictionary("agent_neighbor_key")
         private val ENGLISH_I_DICTIONARY = Dictionary.PhonyDictionary("agent_english_i")

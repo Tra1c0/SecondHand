@@ -672,6 +672,7 @@ public final class InputLogic {
 
         if (suggestionInfo.isEmoji()) {
             RecentEmojis.add(suggestion);
+            helium314.keyboard.agent.EmojiSuggestions.recordEmojiPicked(suggestion, settingsValues);
         }
 
         // Space state must be updated before calling updateShiftState
