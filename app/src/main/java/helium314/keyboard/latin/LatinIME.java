@@ -245,7 +245,7 @@ public class LatinIME extends InputMethodService implements
     /** Reversible one-tap email domain chips shown when typing <name>@... */
     private boolean tryShowEmailDomainChips() {
         if (!hasSuggestionStripView() || !onEvaluateInputViewShown()) return false;
-        final View chips = helium314.keyboard.agent.EmailDomainChips.createChipsView(this, mSuggestionStripView);
+        final View chips = helium314.keyboard.agent.EmailDomainChips.createChipsView(this, mSuggestionStripView, mInputLogic.mConnection);
         if (chips == null) return false;
         mSuggestionStripView.setExternalSuggestionView(chips, false);
         return true;

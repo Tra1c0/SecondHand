@@ -15,14 +15,13 @@ object EmailDomainChips {
     @Volatile private var sawAtGeneration = -1L
 
     @JvmStatic
-    fun createChipsView(ime: LatinIME, parent: ViewGroup): View? {
+    fun createChipsView(ime: LatinIME, parent: ViewGroup, conn: helium314.keyboard.latin.RichInputConnection): View? {
         val settings = Settings.getValues()
         if (!settings.mSmartFieldDetection) return null
         if (FormatGuardChips.isBlocked(settings, ime.currentInputEditorInfo)
             || ime.agentEditorController.isBlockingInput
             || LockState.isLocked(ime)) return null
         val generation = ime.agentEditorGeneration
-        val conn = ime.mInputLogic.mConnection
         val cp = conn.codePointBeforeCursor
         if (cp == '@'.code) {
             sawAtGeneration = generation
