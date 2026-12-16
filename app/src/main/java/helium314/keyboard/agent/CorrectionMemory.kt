@@ -181,11 +181,8 @@ object RejectedCorrections {
      * at the next word sees the restored word): a rejection of the same pair within this time counts once.
      */
     const val SAME_REJECTION_MILLIS = 60_000L
-    private const val UNDO_CANCEL_CONFIRM_MILLIS = 15_000L
     private var lastRejection: String? = null
     private var lastRejectionTime = 0L
-    private var lastConfirmedKey: String? = null
-    private var lastConfirmedTime = 0L
 
     private fun add(context: Context, typed: String, correction: String, settings: SettingsValues, confirmed: Double, rejected: Double) {
         if (!mayStore(settings, typed, correction)) return
@@ -194,23 +191,13 @@ object RejectedCorrections {
         synchronized(lock) {
             val current = loaded(context)
             val now = clock()
-            var confirmDelta = confirmed
-            if (confirmed > 0.0) {
-                lastConfirmedKey = key
-                lastConfirmedTime = now
-            }
             if (rejected > 0.0) {
                 if (key == lastRejection && now - lastRejectionTime in 0 until SAME_REJECTION_MILLIS) return
                 lastRejection = key
                 lastRejectionTime = now
-                // Cancel the phantom +1.0 confirmation recorded on Space right before Backspace undid it.
-                if (key == lastConfirmedKey && now - lastConfirmedTime in 0 until UNDO_CANCEL_CONFIRM_MILLIS) {
-                    confirmDelta -= 1.0
-                    lastConfirmedKey = null
-                }
             }
             val old = current.remove(key)?.let { faded(it, now) } ?: Weights(0.0, 0.0)
-            current[key] = Entry((old.confirmed + confirmDelta).coerceAtLeast(0.0), old.rejected + rejected, now)
+            current[key] = Entry(old.confirmed + confirmed, old.rejected + rejected, now)
             while (current.size > MAX_PAIRS) current.remove(current.keys.first())
             lookup = HashMap(current)
             save(context, current)

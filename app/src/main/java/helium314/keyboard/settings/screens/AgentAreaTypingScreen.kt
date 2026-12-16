@@ -237,7 +237,7 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
                     Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS, stripShown,
                     stringResource(R.string.agent_typing_show_suggestions_hidden), ::bool, ::put)
                 PrefSwitch(R.string.agent_typing_reactive_delete, stringResource(R.string.agent_typing_reactive_delete_sub),
-                    AgentPreferences.REACTIVE_DELETE_LIVE_WORD, true, stripShown,
+                    AgentPreferences.REACTIVE_DELETE_LIVE_WORD, false, stripShown,
                     stringResource(R.string.agent_typing_show_suggestions_hidden), ::bool, ::put)
                 PrefSwitch(R.string.agent_typing_reactive_highlight, stringResource(R.string.agent_typing_reactive_highlight_sub),
                     AgentPreferences.REACTIVE_STRIP_HIGHLIGHT, true, stripShown,

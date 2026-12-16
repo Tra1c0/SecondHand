@@ -1841,13 +1841,13 @@ public class LatinIME extends InputMethodService implements
         final int style = suggestedWords.mInputStyle;
         if (style != SuggestedWords.INPUT_STYLE_UPDATE_BATCH && style != SuggestedWords.INPUT_STYLE_TAIL_BATCH
                 && style != SuggestedWords.INPUT_STYLE_APPLICATION_SPECIFIED && tryShowSelectionChips()) return;
+        // between words a fresh screenshot comes before next-word suggestions (stage 23g); the
+        // suggestions above stay with InputLogic, so autocorrection is unchanged
+        if (tryShowScreenshotChip()) return;
         // Reversible: right after an automatic or retroactive correction (not composing), show compact one-tap undo chip
         if (tryShowCorrectionUndoChip()) return;
         // Reversible: one-tap email domain chips when typing <name>@...
         if (tryShowEmailDomainChips()) return;
-        // between words a fresh screenshot comes before next-word suggestions (stage 23g); the
-        // suggestions above stay with InputLogic, so autocorrection is unchanged
-        if (tryShowScreenshotChip()) return;
 
         final boolean isEmptyApplicationSpecifiedCompletions =
                 currentSettingsValues.mInputAttributes.mApplicationSpecifiedCompletionOn

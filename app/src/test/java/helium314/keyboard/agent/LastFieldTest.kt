@@ -32,7 +32,9 @@ class LastFieldTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
     @Before fun setUp() {
-        app.prefs().edit().clear().commit()
+        app.prefs().edit().clear()
+            .putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false)
+            .commit()
         LastField.clear()
     }
 

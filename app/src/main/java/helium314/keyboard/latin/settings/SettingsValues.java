@@ -258,7 +258,7 @@ public class SettingsValues {
         mRememberRejectedCorrections = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.AUTOCORRECT_REMEMBER_REJECTED, false);
         mLearnTypos = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.AUTOCORRECT_LEARN_TYPOS, false);
         mEnhancedAutocorrectRanking = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.AUTOCORRECT_ENHANCED_RANKING, false);
-        mReactiveDeleteLiveWord = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.REACTIVE_DELETE_LIVE_WORD, true);
+        mReactiveDeleteLiveWord = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.REACTIVE_DELETE_LIVE_WORD, false);
         mReactiveStripHighlight = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.REACTIVE_STRIP_HIGHLIGHT, true);
         mReactiveCorrectionUndoChip = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP, true);
         mSlangLearning = prefs.getBoolean(helium314.keyboard.agent.AgentPreferences.AUTOCORRECT_SLANG_LEARNING, true);

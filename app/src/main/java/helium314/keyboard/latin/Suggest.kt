@@ -921,6 +921,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         if (!settings.mContextualAutocorrection || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
             || wordComposer.isCursorFrontOrMiddleOfComposingWord
             || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
+        // Fast exit before touching any other-language dictionaries (stage 51)
+        if (dev.agentkeyboard.core.ApostropheShortForms.englishContraction(typed, allowAmbiguousWithGerman = true) == null) return false
         if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
         val keyboardLang = mDictionaryFacilitator.mainLocale.language
         val isEnglishKeyboard = keyboardLang == "en"
@@ -929,10 +931,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             val context = Settings.getCurrentContext()
             if ("en" !in active && "en" !in OtherLanguageDictionaries.languages(context, active)) return false
             val (forKeyboard, forEnglish) = sentenceLean(ngramContext, keyboardLang, "en")
-            forEnglish > forKeyboard
+            dev.agentkeyboard.core.EnglishI.applies(keyboardLang, forEnglish, forKeyboard)
         }
         val target = dev.agentkeyboard.core.ApostropheShortForms.englishContraction(typed, allowAmbiguous) ?: return false
-        // On non-English keyboards, only apply unambiguous English contractions when English is enabled or sentence leans English
+        // On non-English keyboards, only apply unambiguous English contractions when English is enabled
         if (!isEnglishKeyboard && !allowAmbiguous) {
             val active = activeLanguages()
             val context = Settings.getCurrentContext()
@@ -953,7 +955,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
     ): Boolean {
         val settings = Settings.getValues()
-        if (!settings.mSmartBigramPredictions || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
+        if (!settings.mEnhancedAutocorrectRanking || !settings.mSmartBigramPredictions
+            || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
             || wordComposer.isCursorFrontOrMiddleOfComposingWord
             || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
         if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false

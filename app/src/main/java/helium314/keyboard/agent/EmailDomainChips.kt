@@ -12,6 +12,8 @@ import helium314.keyboard.latin.settings.Settings
  * `<name>@` or `<name>@gm` (Block 4). Never shown in password, incognito, or locked fields.
  */
 object EmailDomainChips {
+    @Volatile private var sawAtGeneration = -1L
+
     @JvmStatic
     fun createChipsView(ime: LatinIME, parent: ViewGroup): View? {
         val settings = Settings.getValues()
@@ -19,12 +21,20 @@ object EmailDomainChips {
         if (FormatGuardChips.isBlocked(settings, ime.currentInputEditorInfo)
             || ime.agentEditorController.isBlockingInput
             || LockState.isLocked(ime)) return null
-        val before = try {
-            ime.currentInputConnection?.getTextBeforeCursor(48, 0)
-        } catch (_: RuntimeException) { null } ?: return null
-        val completions = SmartFieldDetector.emailDomainCompletions(before, limit = 4)
-        if (completions.isEmpty()) return null
         val generation = ime.agentEditorGeneration
+        val conn = ime.mInputLogic.mConnection
+        val cp = conn.codePointBeforeCursor
+        if (cp == '@'.code) {
+            sawAtGeneration = generation
+        } else if (sawAtGeneration != generation) {
+            return null
+        } else if (!Character.isLetterOrDigit(cp) && cp != '.'.code) {
+            return null
+        }
+        val cached = conn.getTextBeforeCursor(48, 0) ?: return null
+        if (!cached.contains('@')) return null
+        val completions = SmartFieldDetector.emailDomainCompletions(cached, limit = 4)
+        if (completions.isEmpty()) return null
         val chips = completions.map { (label, suffix) ->
             KeyboardCommands.Chip(label, label) {
                 if (ime.agentEditorGeneration != generation) return@Chip
