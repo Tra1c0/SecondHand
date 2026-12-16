@@ -117,47 +117,24 @@ fun AgentDesignScreen(onClickBack: () -> Unit) {
         }
         return
     }
-    SearchSettingsScreen(onClickBack, stringResource(R.string.agent_design_title), emptyList()) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Text(
-                stringResource(R.string.agent_design_section_mine),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
-            )
-            val mine: List<MyDesigns.Design?> = listOf(null) + designs
-            mine.chunked(COLUMNS).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { design ->
-                        if (design == null) AddTile(Modifier.weight(1f), enabled = designs.size < MyDesigns.MAX_DESIGNS) { editing = NEW_DESIGN }
-                        else MyDesignTile(design, design.themeName == selected, look, Modifier.weight(1f),
-                            onEdit = { editing = design.id }) {
-                            if (design.themeName != selected) {
-                                MyDesigns.select(context, design)
-                                taps++
-                            }
-                        }
-                    }
-                    repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            sections.forEach { (section, tiles) ->
-                if (tiles.isEmpty()) return@forEach
+    AgentSettingsTheme {
+        SearchSettingsScreen(onClickBack, stringResource(R.string.agent_design_title), emptyList()) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 Text(
-                    stringResource(sectionTitle(section)),
+                    stringResource(R.string.agent_design_section_mine),
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
                 )
-                if (section == Section.TEMPLATES)
-                    Text(stringResource(R.string.agent_design_flat_note), style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(bottom = 10.dp))
-                tiles.chunked(COLUMNS).forEach { row ->
+                val mine: List<MyDesigns.Design?> = listOf(null) + designs
+                mine.chunked(COLUMNS).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { tile ->
-                            DesignTile(tile, tile.id == selected, look, Modifier.weight(1f)) {
-                                if (tile.id != selected) {
-                                    DesignTiles.select(context, tile)
+                        row.forEach { design ->
+                            if (design == null) AddTile(Modifier.weight(1f), enabled = designs.size < MyDesigns.MAX_DESIGNS) { editing = NEW_DESIGN }
+                            else MyDesignTile(design, design.themeName == selected, look, Modifier.weight(1f),
+                                onEdit = { editing = design.id }) {
+                                if (design.themeName != selected) {
+                                    MyDesigns.select(context, design)
                                     taps++
                                 }
                             }
@@ -165,18 +142,43 @@ fun AgentDesignScreen(onClickBack: () -> Unit) {
                         repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+                sections.forEach { (section, tiles) ->
+                    if (tiles.isEmpty()) return@forEach
+                    Text(
+                        stringResource(sectionTitle(section)),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
+                    )
+                    if (section == Section.TEMPLATES)
+                        Text(stringResource(R.string.agent_design_flat_note), style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 10.dp))
+                    tiles.chunked(COLUMNS).forEach { row ->
+                        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { tile ->
+                                DesignTile(tile, tile.id == selected, look, Modifier.weight(1f)) {
+                                    if (tile.id != selected) {
+                                        DesignTiles.select(context, tile)
+                                        taps++
+                                    }
+                                }
+                            }
+                            repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+                Preference(
+                    name = stringResource(R.string.agent_rgb_title),
+                    description = stringResource(R.string.agent_rgb_summary),
+                    onClick = { SettingsDestination.navigateTo(SettingsDestination.AgentRgb) },
+                    modifier = Modifier.padding(top = 8.dp).testTag("agent_design_rgb"),
+                )
+                Preference(
+                    name = stringResource(R.string.agent_design_more),
+                    onClick = { SettingsDestination.navigateTo(SettingsDestination.Appearance) },
+                    modifier = Modifier.padding(top = 8.dp, bottom = 16.dp).testTag("agent_design_more"),
+                )
             }
-            Preference(
-                name = stringResource(R.string.agent_rgb_title),
-                description = stringResource(R.string.agent_rgb_summary),
-                onClick = { SettingsDestination.navigateTo(SettingsDestination.AgentRgb) },
-                modifier = Modifier.padding(top = 8.dp).testTag("agent_design_rgb"),
-            )
-            Preference(
-                name = stringResource(R.string.agent_design_more),
-                onClick = { SettingsDestination.navigateTo(SettingsDestination.Appearance) },
-                modifier = Modifier.padding(top = 8.dp, bottom = 16.dp).testTag("agent_design_more"),
-            )
         }
     }
 }

@@ -6,6 +6,7 @@
 - **Tastatur & Farbwähler**: Eckenrundung isoliert gezeichnete Hintergründe sauber, rundet die Leertaste mit und lässt Popups sowie „Mehr Vorschläge“ unverändert; interne Designs (`agent_design_*`) bleiben im HeliBoard-Farbwähler verborgen.
 - **RGB- & Muster-Editor**: Live-Vorschau zeigt dein wirklich aktives Design samt Hintergrundbild; alle Schieberegler nutzen `AgentSlider` mit Ticks und Rastpunkten.
 - **Design-Profile**: Sichern und laden zusätzlich Farben (Tag/Nacht), Tag/Nacht-Schalter, Symbolstil, Eckenrundung, Schrift, Tastaturhöhe und Tastenabstand (ältere Profile bleiben kompatibel).
+- **Dunkles Einstellungs-Theme & Navigation**: Design-Übersicht, Design-Editor, RGB-Beleuchtung, Muster-Editor und Tastaturprofile nutzen jetzt einheitlich das dunkle Einstellungs-Design; wiederholte Sprünge auf dieselbe Einstellungsseite reagieren direkt ohne Verzögerung.
 
 Nur mit automatischen und UI-Tests geprüft, noch nicht auf deinem Telefon.
 

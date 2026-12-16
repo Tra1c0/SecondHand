@@ -286,7 +286,8 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
         return
     }
 
-    SearchSettingsScreen(onClickBack, stringResource(R.string.agent_rgb_title), emptyList()) {
+    AgentSettingsTheme {
+        SearchSettingsScreen(onClickBack, stringResource(R.string.agent_rgb_title), emptyList()) {
         // the large live preview, fixed above the options
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             LivePreview(previewLook, { draft.value ?: settings }, animate, previewImage)
@@ -476,19 +477,20 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
             Spacer(Modifier.size(24.dp))
         }
     }
-    colorToPick?.let { index ->
-        val palette = look.palette
-        if (index !in palette.indices) {
-            colorToPick = null
-            return
+        colorToPick?.let { index ->
+            val palette = look.palette
+            if (index !in palette.indices) {
+                colorToPick = null
+            } else {
+                ColorPickerDialog(
+                    onDismissRequest = { colorToPick = null },
+                    initialColor = palette[index],
+                    title = stringResource(R.string.agent_rgb_color_n, index + 1),
+                    showDefault = false,
+                    onDefault = {},
+                ) { color -> changeLook { it.copy(palette = palette.toMutableList().also { list -> list[index] = color }) } }
+            }
         }
-        ColorPickerDialog(
-            onDismissRequest = { colorToPick = null },
-            initialColor = palette[index],
-            title = stringResource(R.string.agent_rgb_color_n, index + 1),
-            showDefault = false,
-            onDefault = {},
-        ) { color -> changeLook { it.copy(palette = palette.toMutableList().also { list -> list[index] = color }) } }
     }
 }
 

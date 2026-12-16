@@ -1011,7 +1011,10 @@ Speicher, Datenschutz und Identität:
   sonst für verwaist).
 - `SettingsNavHost.kt` und `MainSettingsScreen.kt`: Ziele der Agent-Einstellungsseiten (dazu
   `agent_design`) und seit 38a die sieben Bereichs-Routen `area_*` (`SettingsDestination.Area*`,
-  je ein `composable` aus `SettingsArea.entries`). `MainSettingsScreen(onNavigate, onClickBack)`
+  je ein `composable` aus `SettingsArea.entries`). `SettingsDestination.navigateTo` sendet seit 113
+  über `MutableSharedFlow(extraBufferCapacity = 8)` an ein `LaunchedEffect(navController)` statt
+  `MutableStateFlow` mit `delay`-Poll, sodass auch wiederholte Navigationen auf dasselbe Ziel
+  zuverlässig greifen. `MainSettingsScreen(onNavigate, onClickBack)`
   zeigt für jeden Tastenstil die neue Startseite `AgentStartScreen`; die Upstream-Liste der
   Einträge gibt es nicht mehr, jeder Eintrag steht auf einer Bereichsseite (`SettingsAreas`).
 - `SearchScreen.kt` (23e): optionaler Parameter `largeTitle` vor `content` (Fallstrick P46) und
@@ -2255,7 +2258,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Mindestgröße 44 dp, Schalter 52 × 30 mit Knopf 22), `AgentSettingsType` (Schriftstile),
   `SettingsArea` (sieben Bereiche: Route, Nummer, Texte, Verlauf, Punktfarbe, breite Kachel),
   `cssGradient` (CSS-Winkel und -Länge des Verlaufs), `AgentSettingsTheme` (dunkles Schema, auch
-  für die Upstream-Suchtreffer), `AgentLineIcon`/`AgentRoundButton` (Lupe, Zurück, Pfeil als
+  für die Upstream-Suchtreffer sowie seit 113 auf `AgentDesignScreen`, `AgentDesignEditor`,
+  `AgentRgbScreen`, `AgentRgbPatternEditor` und `AgentProfilesScreen`), `AgentLineIcon`/`AgentRoundButton` (Lupe, Zurück, Pfeil als
   Canvas-Linien), `BackHeader`, `AreaHero`, `SectionCard` (Zeilenkarte, 8 dp innen),
   `FeatureCard` (freie Karte, 18 dp innen, Titel optional gesperrt in Großbuchstaben),
   `SettingRow` (Punkt, Titel, Untertitel, Wert, Pfeil; ganze Zeile ein Knopf, „… öffnen“),

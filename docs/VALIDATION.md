@@ -1,5 +1,27 @@
 # Prüfnachweise
 
+## Etappe 113 — Einheitliches Dark Theme auf Agent-Screens & Event-gesteuerte Settings-Navigation (2026-12-16)
+
+- **UI-/Robolectric-Prüfung (14 Suiten, alle bestanden: 175 Tests, 0 fehlgeschlagen, 0 übersprungen):**
+  `./gradlew :app:testDebugUnitTest --tests helium314.keyboard.agent.{MyDesignsTest,DesignEditorTest,DesignTilesTest,SettingsLookScreenTest,SettingsStartScreenTest,RgbSettingsScreenTest,RgbPatternEditorTest,RgbFrameRateCardTest,RgbLightingRenderTest,KeyboardProfileStoreTest,SettingsSystemAreaTest,SettingsSearchTest,SettingsKitTest,AgentSliderTest}`:
+  - `AgentSliderTest`: 7/7 bestanden
+  - `DesignEditorTest`: 8/8 bestanden
+  - `DesignTilesTest`: 4/4 bestanden
+  - `KeyboardProfileStoreTest`: 10/10 bestanden
+  - `MyDesignsTest`: 16/16 bestanden
+  - `RgbFrameRateCardTest`: 14/14 bestanden (`renderTheCardAndCheckTheChosenArea` prüft nach Einführung von `AgentSettingsTheme` auf `AgentRgbScreen` die Token `AgentSettingsTokens.Text` und `AgentSettingsTokens.Card`, plus `theTextOfBothAreasKeepsItsContrastInBothThemes` ergänzt um `AgentSettingsTokens.Card` bei unveränderten Dark/Light-Assertions)
+  - `RgbLightingRenderTest`: 30/30 bestanden
+  - `RgbPatternEditorTest`: 11/11 bestanden
+  - `RgbSettingsScreenTest`: 14/14 bestanden
+  - `SettingsKitTest`: 6/6 bestanden
+  - `SettingsLookScreenTest`: 24/24 bestanden
+  - `SettingsSearchTest`: 6/6 bestanden
+  - `SettingsStartScreenTest`: 13/13 bestanden (inkl. `theNavigationHostAcceptsConsecutiveSameRouteNavigationsWithoutDelay`)
+  - `SettingsSystemAreaTest`: 12/12 bestanden
+- **Sichtprüfung (generierte Preview-PNGs geöffnet und geprüft):**
+  `app/build/agent-previews/settings-start.png`, `settings-area_look.png`, `rgb-settings-top.png`, `rgb-settings-curve.png`, `rgb-framerate-card.png`, `rgb-pattern-editor.png`, `app/build/reports/design-editor/my-designs.png`, `editor.png`, `app/build/reports/design-tiles/design.png`: alle prüfen `AgentSettingsTheme` (dunkler Hintergrund, Kartenkontrast, klare Umrandungen und lesbare Texte/Regler). `AgentProfilesScreen` nutzt dasselbe `AgentSettingsTheme`-Muster, besitzt aber keinen eigenen Preview-Schnappschuss.
+- **Offen:** Gerätetest auf echtem Telefon.
+
 ## Etappe 112 — Design-Bereich: Bugfixes, echte Vorschauen, Haptik-Regler und vollständige Design-Profile (2026-12-16)
 
 Umgesetzt:

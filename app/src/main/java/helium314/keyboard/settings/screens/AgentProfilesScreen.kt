@@ -71,92 +71,94 @@ fun AgentProfilesScreen(onClickBack: () -> Unit) {
         runCatching(change).onSuccess { revision++; error = false }.onFailure { error = true }
     }
 
-    SearchSettingsScreen(onClickBack, stringResource(R.string.agent_profiles_title), emptyList()) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Text(stringResource(R.string.agent_profiles_intro), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(12.dp))
-            key(revision) {
-                val flatPreset = remember { FlatPreset(context) }
-                Card(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.agent_flat_preset_title), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.agent_flat_preset_description), style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(enabled = !busy, onClick = { runChange { flatPreset.apply() } }) {
-                                Text(stringResource(R.string.agent_flat_preset_apply))
-                            }
-                            TextButton(enabled = !busy && flatPreset.canRestore, onClick = { runChange { flatPreset.restore() } }) {
-                                Text(stringResource(R.string.agent_flat_preset_restore))
-                            }
-                        }
-                    }
-                }
-                store.availableGroups.forEach { group ->
+    AgentSettingsTheme {
+        SearchSettingsScreen(onClickBack, stringResource(R.string.agent_profiles_title), emptyList()) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Text(stringResource(R.string.agent_profiles_intro), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                key(revision) {
+                    val flatPreset = remember { FlatPreset(context) }
                     Card(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Column(Modifier.padding(16.dp)) {
-                            Text(stringResource(group.titleResource()), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(group.descriptionResource()), style = MaterialTheme.typography.bodyMedium)
-                            if (group == ProfileGroup.GESTURES) {
-                                // all space bar gestures, including the opt-in wheel on hold
-                                TextButton(onClick = { SettingsDestination.navigateTo(SettingsDestination.AgentSpace) }) {
-                                    Text(stringResource(R.string.agent_space_title))
+                            Text(stringResource(R.string.agent_flat_preset_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.agent_flat_preset_description), style = MaterialTheme.typography.bodyMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(enabled = !busy, onClick = { runChange { flatPreset.apply() } }) {
+                                    Text(stringResource(R.string.agent_flat_preset_apply))
+                                }
+                                TextButton(enabled = !busy && flatPreset.canRestore, onClick = { runChange { flatPreset.restore() } }) {
+                                    Text(stringResource(R.string.agent_flat_preset_restore))
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(enabled = !busy, onClick = {
-                                    if (store.hasSaved(group)) pending = group to false
-                                    else runChange { store.saveCurrent(group) }
-                                }) { Text(stringResource(R.string.agent_profile_save)) }
-                                TextButton(enabled = !busy && store.hasSaved(group), onClick = {
-                                    runChange { store.restoreSaved(group) }
-                                }) { Text(stringResource(R.string.agent_profile_apply)) }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(enabled = !busy && store.hasSaved(group), onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        try {
-                                            exportContent = withContext(Dispatchers.IO) { requireNotNull(store.exportSaved(group)) }
-                                            saveFile.launch("SecondHand-${group.name.lowercase(java.util.Locale.ROOT)}-profile.json")
-                                        } catch (_: Exception) { error = true }
-                                        finally { busy = false }
+                        }
+                    }
+                    store.availableGroups.forEach { group ->
+                        Card(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(stringResource(group.titleResource()), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(group.descriptionResource()), style = MaterialTheme.typography.bodyMedium)
+                                if (group == ProfileGroup.GESTURES) {
+                                    // all space bar gestures, including the opt-in wheel on hold
+                                    TextButton(onClick = { SettingsDestination.navigateTo(SettingsDestination.AgentSpace) }) {
+                                        Text(stringResource(R.string.agent_space_title))
                                     }
-                                }) { Text(stringResource(R.string.agent_file_export)) }
-                                TextButton(enabled = !busy, onClick = {
-                                    importGroup = group.name
-                                    openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
-                                }) { Text(stringResource(R.string.agent_file_import)) }
-                            }
-                            TextButton(enabled = !busy, onClick = { pending = group to true }) {
-                                Text(stringResource(R.string.agent_profile_reset))
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(enabled = !busy, onClick = {
+                                        if (store.hasSaved(group)) pending = group to false
+                                        else runChange { store.saveCurrent(group) }
+                                    }) { Text(stringResource(R.string.agent_profile_save)) }
+                                    TextButton(enabled = !busy && store.hasSaved(group), onClick = {
+                                        runChange { store.restoreSaved(group) }
+                                    }) { Text(stringResource(R.string.agent_profile_apply)) }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(enabled = !busy && store.hasSaved(group), onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                exportContent = withContext(Dispatchers.IO) { requireNotNull(store.exportSaved(group)) }
+                                                saveFile.launch("SecondHand-${group.name.lowercase(java.util.Locale.ROOT)}-profile.json")
+                                            } catch (_: Exception) { error = true }
+                                            finally { busy = false }
+                                        }
+                                    }) { Text(stringResource(R.string.agent_file_export)) }
+                                    TextButton(enabled = !busy, onClick = {
+                                        importGroup = group.name
+                                        openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+                                    }) { Text(stringResource(R.string.agent_file_import)) }
+                                }
+                                TextButton(enabled = !busy, onClick = { pending = group to true }) {
+                                    Text(stringResource(R.string.agent_profile_reset))
+                                }
                             }
                         }
                     }
                 }
+                if (notice != 0) Text(stringResource(notice))
             }
-            if (notice != 0) Text(stringResource(notice))
         }
-    }
-    pending?.let { (group, reset) ->
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text(stringResource(group.titleResource())) },
-            text = { Text(stringResource(if (reset) R.string.agent_profile_reset_confirm else R.string.agent_profile_overwrite_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pending = null
-                    runChange { if (reset) store.reset(group) else store.saveCurrent(group) }
-                }) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(android.R.string.cancel)) } },
-        )
-    }
-    if (error) {
-        AlertDialog(
-            onDismissRequest = { error = false },
-            text = { Text(stringResource(R.string.agent_profile_error)) },
-            confirmButton = { TextButton(onClick = { error = false }) { Text(stringResource(android.R.string.ok)) } },
-        )
+        pending?.let { (group, reset) ->
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                title = { Text(stringResource(group.titleResource())) },
+                text = { Text(stringResource(if (reset) R.string.agent_profile_reset_confirm else R.string.agent_profile_overwrite_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pending = null
+                        runChange { if (reset) store.reset(group) else store.saveCurrent(group) }
+                    }) { Text(stringResource(android.R.string.ok)) }
+                },
+                dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(android.R.string.cancel)) } },
+            )
+        }
+        if (error) {
+            AlertDialog(
+                onDismissRequest = { error = false },
+                text = { Text(stringResource(R.string.agent_profile_error)) },
+                confirmButton = { TextButton(onClick = { error = false }) { Text(stringResource(android.R.string.ok)) } },
+            )
+        }
     }
 }
 

@@ -152,7 +152,8 @@ fun AgentDesignEditor(initial: Design, isNew: Boolean, onClose: () -> Unit) {
     }
     val title = if (isNew) stringResource(R.string.agent_design_new) else stringResource(R.string.agent_design_edit)
     androidx.activity.compose.BackHandler(onBack = ::requestClose)
-    SearchSettingsScreen(::requestClose, title, emptyList()) {
+    AgentSettingsTheme {
+        SearchSettingsScreen(::requestClose, title, emptyList()) {
         DesignPreview(design, image, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
@@ -284,7 +285,8 @@ fun AgentDesignEditor(initial: Design, isNew: Boolean, onClose: () -> Unit) {
             onConfirmed = ::close,
             content = { Text(stringResource(R.string.agent_design_discard)) },
         )
-    if (imageError) InfoDialog(stringResource(R.string.agent_design_image_error)) { imageError = false }
+        if (imageError) InfoDialog(stringResource(R.string.agent_design_image_error)) { imageError = false }
+    }
     // a pending image from an editor that was closed by the system does not belong to this one
     LaunchedEffect(Unit) { if (!pendingImage) pendingFile.delete() }
 }

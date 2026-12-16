@@ -150,7 +150,8 @@ internal fun RgbPatternEditor(
     fun dragLayer(edit: (RgbPatternLayer) -> RgbPatternLayer) { draft.value = withLayer(edit) }
     fun finishDrag() { draft.value?.let { commit(it) } }
 
-    SearchSettingsScreen(::back, stringResource(R.string.agent_rgb_pattern_editor_title), emptyList()) {
+    AgentSettingsTheme {
+        SearchSettingsScreen(::back, stringResource(R.string.agent_rgb_pattern_editor_title), emptyList()) {
         val previewContext = androidx.compose.ui.platform.LocalContext.current
         val shownLook = look ?: remember(design) { PreviewLook.of(previewContext, requireNotNull(design)) }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -314,30 +315,31 @@ internal fun RgbPatternEditor(
             Spacer(Modifier.size(24.dp))
         }
     }
-    colorToPick?.let { index ->
-        val stops = layer.stops
-        if (index !in stops.indices) {
-            colorToPick = null
-            return
-        }
-        ColorPickerDialog(
-            onDismissRequest = { colorToPick = null },
-            initialColor = stops[index].color,
-            title = stringResource(R.string.agent_rgb_pattern_stop_n, index + 1),
-            showDefault = false,
-            onDefault = {},
-        ) { color -> editLayer { it.copy(stops = stops.toMutableList().also { list -> list[index] = list[index].copy(color = color) }) } }
-    }
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        text = { Text(stringResource(R.string.agent_rgb_pattern_delete_question, pattern.name)) },
-        confirmButton = {
-            TextButton({ confirmDelete = false; onDelete() }, Modifier.testTag("agent_rgb_pattern_delete_confirm")) {
-                Text(stringResource(R.string.agent_rgb_pattern_delete), color = MaterialTheme.colorScheme.error)
+        colorToPick?.let { index ->
+            val stops = layer.stops
+            if (index !in stops.indices) {
+                colorToPick = null
+            } else {
+                ColorPickerDialog(
+                    onDismissRequest = { colorToPick = null },
+                    initialColor = stops[index].color,
+                    title = stringResource(R.string.agent_rgb_pattern_stop_n, index + 1),
+                    showDefault = false,
+                    onDefault = {},
+                ) { color -> editLayer { it.copy(stops = stops.toMutableList().also { list -> list[index] = list[index].copy(color = color) }) } }
             }
-        },
-        dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.agent_rgb_pattern_cancel)) } },
-    )
+        }
+        if (confirmDelete) AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            text = { Text(stringResource(R.string.agent_rgb_pattern_delete_question, pattern.name)) },
+            confirmButton = {
+                TextButton({ confirmDelete = false; onDelete() }, Modifier.testTag("agent_rgb_pattern_delete_confirm")) {
+                    Text(stringResource(R.string.agent_rgb_pattern_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.agent_rgb_pattern_cancel)) } },
+        )
+    }
 }
 
 /**

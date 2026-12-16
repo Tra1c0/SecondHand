@@ -286,6 +286,19 @@ class SettingsStartScreenTest {
         compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaSystem).assertDoesNotExist()
     }
 
+    @Test fun theNavigationHostAcceptsConsecutiveSameRouteNavigationsWithoutDelay() {
+        initPreview(app)
+        compose.setContent { Theme(dark = true) { SettingsNavHost(onClickBack = {}) } }
+        compose.waitForIdle()
+        SettingsDestination.navigateTo(SettingsDestination.Appearance)
+        compose.waitUntil(2_000) { compose.onAllNodesWithText(app.getString(R.string.settings_screen_appearance)).fetchSemanticsNodes().isNotEmpty() }
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        SettingsDestination.navigateTo(SettingsDestination.Appearance)
+        compose.waitUntil(2_000) { compose.onAllNodesWithText(app.getString(R.string.settings_screen_appearance)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(START_TAG).assertDoesNotExist()
+    }
+
     @Test fun lookCardShowsRgbAccentOnlyWhenRgbEnabled() {
         initPreview(app)
         val p = app.prefs()
