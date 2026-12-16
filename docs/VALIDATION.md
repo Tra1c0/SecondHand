@@ -1,5 +1,38 @@
 # Prüfnachweise
 
+## Etappe 64c — Befehlserkennung einmal je Aktualisierung, Fangnetze je Befehl (2026-12-16)
+
+Behebt P3, P4, P9, S9, K4, Z9 aus `docs/PRUEFBERICHT-2026-11-16.md`. Begonnen von einer anderen Sitzung (WIP-Commit ac1cf81, ein Test rot,
+Docs offen), fertiggestellt und nachgeprüft in dieser Sitzung.
+
+- **Rote Stelle im WIP:** `StripRequestsTest.readCacheSkipsPartialCacheAndNullBeforeCursorReads` ersetzte per Reflection `mIC` in
+  `RichInputConnection` durch einen Proxy; `getTextBeforeCursorAndDetectLaggyConnection` holt die Verbindung aber bei jedem Lesen neu
+  (`mIC = mParent.getCurrentInputConnection()`), der Proxy kam nie zum Zug. Behoben im Test-Shadow (`ShadowInputMethodService.nullTextBeforeCursor`),
+  der Test prüft zusätzlich, dass das Lesen die App erreicht hat (`TypingPerf.appRequestCount`). Keine Assertion abgeschwächt.
+- **Prüfer (unabhängig, nur lesend), Runde 1:** keine Befunde hoch; mittel M1 (Forget-Test lief über den nicht mehr benutzten `updateGuard`),
+  niedrig N1 (Lese-Speicher nicht auf installierte Apps und `dropReadings` geschlüsselt), N2 (Worker-Analyse konnte nach `forget()` Lesungen
+  im Speicher lassen), N3 (`load` nur je Befehl, nicht als Ganzes abgesichert), N4 (Tests schwächer als ihre Namen). Alle behoben:
+  gemeinsames `applyGuard`, Forget-Test über echte Tasten (`TypingRig` → `LatinIME` → `updateForStrip`), `CommandSystem.readingsStamp()`
+  im Schlüssel, `commandsDirty` aus `guardsTextBefore`/`find`, Fangnetz um `load` (Feld startet dann ohne Befehle), Fehlerzähler je Pfad,
+  Test für `VirtualMachineError`, Test für geänderte Lesungen und abgeschaltete Befehle bei gleichem Text.
+- **Prüfer, Runde 2 (Nachprüfung):** M1, N1–N4 korrekt behoben; neu mittel R1 (falsche Vorbedingung im neuen Forget-Test, der Testbefehl
+  schützte sein Argument nicht) – behoben (`protectsArgument = true`) und grün; niedrig R2 (einmal mehr Lesen nach dem Verlassen eines
+  Befehls, weil `forget()` die Lesungen verwirft – gewollt, sicher), R3 (enge Lücke bei Sperre mitten im Feld, dokumentiert in
+  `docs/ARCHITECTURE.md` → P510; dieselbe Lücke besteht für gewöhnlichen Text schon vorher).
+- **Verhaltensänderung (Entscheidung des Leads):** In gesperrten Feldern (Passwort, Inkognito, gesperrt, kein Textfeld) liest und analysiert
+  die Befehlserkennung nichts mehr und schützt Argumentwörter nicht mehr vor der Autokorrektur (vorher las `updateGuard` dort und schützte).
+  Lernen bleibt dort geschützt bzw. aus.
+- **Tests (lokal, Robolectric, JDK 17 + Java 21 für die Tests):**
+  - `./gradlew :agent-core:test`: 819 Tests, 0 Fehler (inkl. `CommandSyntaxTest.precomputedAliasTableMatchesInlineAliases`).
+  - `./gradlew --continue :app:testDebugUnitTest` mit den 38 Klassen, die Befehle, Leiste oder Diagnose berühren (u. a. `StripRequestsTest`,
+    `KeyboardCommandsTest`, `LongCommandTest`, `ContactCommandTest`, `SnipCommandTest`, `CommandSystemTest`, `LanguageCommandTest`,
+    `TranslateCommandTest`, `FormatGuardChipsTest`, `FieldSuggestionChipsTest`, `TypingPerfTest`, `LastFieldTest`, `InputLogicTest`,
+    `SymbolLatencyTest`, `StripCalmLogTest`, `TypingEquivalenceTest`): 916 Tests, 2 Fehler: `InputLogicTest.insertLetterIntoWordHangulFails`
+    (geerbt, Baseline) und der Forget-Test vor der Behebung von R1. Danach `StripRequestsTest` allein: 26/26 grün.
+  - Voller Lauf `agent-tests`/`upstream-tests`: auf GitHub (Workflow `agent-tests.yml` beim Push), Ergebnis siehe unten bzw. `docs/HANDOFF.md`.
+- **Nicht geprüft:** Gerätetest (Karte „Tippen“ vor/nach mit Screenshot, langer Text nach viel Löschen, `@ki` über 519 Zeichen),
+  Messung der Zeit je Taste auf dem Xiaomi 15.
+
 ## Etappe 113 — Einheitliches Dark Theme auf Agent-Screens & Event-gesteuerte Settings-Navigation (2026-12-16)
 
 - **UI-/Robolectric-Prüfung (14 Suiten, alle bestanden: 175 Tests, 0 fehlgeschlagen, 0 übersprungen):**

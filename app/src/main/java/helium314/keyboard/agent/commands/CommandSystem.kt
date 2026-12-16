@@ -152,6 +152,18 @@ object CommandSystem {
         readingsCache[text]?.takeIf { it.prefix == prefix && it.apps === apps && it.generation == generation && it.areas == areas }?.readings
     }
 
+    /**
+     * Stage 64c (review): equal while a parse of the same text reads the same apps and nothing was dropped
+     * ([dropReadings]); [KeyboardCommands] keys its last parse on it, because a chain decision reads both.
+     */
+    internal fun readingsStamp(): ReadingsStamp = ReadingsStamp(InstalledApps.apps, readingsGeneration)
+
+    /** The apps list by identity (a refresh replaces it) and the generation of [dropReadings]. */
+    internal class ReadingsStamp(private val apps: List<CommandGrammar.AppName>, private val generation: Int) {
+        override fun equals(other: Any?) = other is ReadingsStamp && other.apps === apps && other.generation == generation
+        override fun hashCode() = System.identityHashCode(apps) * 31 + generation
+    }
+
     /** Forgets every cached reading: what the words of a command can name may have changed. */
     @JvmStatic fun dropReadings() {
         synchronized(readingsCache) {

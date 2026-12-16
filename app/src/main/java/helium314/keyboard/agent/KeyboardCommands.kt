@@ -251,6 +251,8 @@ object KeyboardCommands {
         val cursor: Int,
         val reqLen: Int,
         val cachedText: String,
+        /** Review of 64c: a chain parse also reads the installed apps and what [CommandSystem.dropReadings] drops. */
+        val readingsStamp: helium314.keyboard.agent.commands.CommandSystem.ReadingsStamp,
         val before: CharSequence?,
         val rawContext: CommandContext?,
     )
@@ -365,7 +367,18 @@ object KeyboardCommands {
     @JvmStatic fun load(context: Context) = load(context, FieldKey.of((context as? LatinIME)?.currentInputEditorInfo))
 
     /** [field]: the field of the input view that starts, null when unknown (then a long command in progress is dropped). */
-    internal fun load(context: Context, field: FieldKey?) = TypingPerf.measure(TypingPerf.Hook.FIELD_START) { loadNow(context, field) }
+    internal fun load(context: Context, field: FieldKey?) = TypingPerf.measure(TypingPerf.Hook.FIELD_START) {
+        try {
+            loadNow(context, field)
+        } catch (e: Throwable) {
+            // review of 64c (S9): whatever breaks while the commands load, the field starts without commands
+            recordFailure("load", e)
+            active = null
+            inCommand = false
+            endLong()
+            invalidateReadCache()
+        }
+    }
 
     private fun loadNow(context: Context, field: FieldKey?) {
         invalidateReadCache()
@@ -436,6 +449,8 @@ object KeyboardCommands {
             recordFailure("parse", e)
             null
         }
+        // review of 64c: this parse (also on the suggestion worker) may cache readings of the command; forget() must run once it is gone
+        if (context != null) commandsDirty = true
         if (context == null) {
             val run = longRun ?: return false
             // a longer window than the short one was read for the long command itself (its argument may have several lines)
@@ -581,10 +596,13 @@ object KeyboardCommands {
         val hit = lastRead
         if (cached != null && (cached.length >= reqLen || cached.length >= position) && hit != null &&
             hit.field == currentField && hit.active === current && hit.registry === currentReg &&
-            hit.cursor == position && hit.reqLen == reqLen && hit.cachedText == cached) {
+            hit.cursor == position && hit.reqLen == reqLen && hit.cachedText == cached &&
+            hit.readingsStamp == helium314.keyboard.agent.commands.CommandSystem.readingsStamp()) {
             return ParsedRead(hit.before, reqLen, hit.rawContext)
         }
         readsFromIme++
+        // taken before the parse: a parse that reads newer apps or readings is stored under the older stamp and only misses once
+        val stamp = helium314.keyboard.agent.commands.CommandSystem.readingsStamp()
         val before = ime.getAgentTextBeforeCursor(reqLen)
         var parseFailed = false
         val rawFound = if (current == null || before == null) null else try {
@@ -598,7 +616,7 @@ object KeyboardCommands {
         val postCached = ime.agentCachedTextBeforeCursor
         if (!parseFailed && before != null && postCached != null &&
             (postCached.length >= reqLen || postCached.length >= position)) {
-            lastRead = ReadCache(currentField, current, currentReg, position, reqLen, postCached, before, rawFound)
+            lastRead = ReadCache(currentField, current, currentReg, position, reqLen, postCached, stamp, before, rawFound)
         }
         return ParsedRead(before, reqLen, rawFound)
     }
@@ -619,11 +637,11 @@ object KeyboardCommands {
     }
 
     /**
-     * Called with the text before the cursor whenever the strip is updated, also when no strip is
-     * shown; null while text is selected. Without a command before the cursor, every command drops
-     * what it found, so nothing stays in memory when the chips are never built.
+     * The guard from a given text before the cursor (null while text is selected), for tests. Since 64c the
+     * keyboard calls [updateForStrip], which reads once, checks [isBlocked] first and then runs the same
+     * [applyGuard]: leaving a command lets every command drop what it found, also when no chips are built.
      */
-    @JvmStatic fun updateGuard(before: CharSequence?) = TypingPerf.measure(TypingPerf.Hook.COMMAND) { updateGuardNow(before) }
+    @JvmStatic internal fun updateGuard(before: CharSequence?) = TypingPerf.measure(TypingPerf.Hook.COMMAND) { updateGuardNow(before) }
 
     private fun updateGuardNow(before: CharSequence?) {
         val current = active
@@ -634,8 +652,13 @@ object KeyboardCommands {
             recordFailure("parse", e)
             null
         }
+        applyGuard(current, found, before, readCursor)
+    }
+
+    /** The guard, the long command and forget-on-leaving from one parse (shared by [updateGuard] and [updateForStrip]). */
+    private fun applyGuard(current: Active?, found: CommandContext?, before: CharSequence?, cursor: Int) {
         inCommand = current != null && guards(current, found)
-        trackLong(found, before, readCursor)
+        trackLong(found, before, cursor)
         readCursor = -1
         if (found != null) commandsDirty = true else forgetIfDirty()
     }
@@ -657,11 +680,7 @@ object KeyboardCommands {
             } else {
                 val read = readAndParse(ime, position)
                 parsed = read
-                val rawFound = read.rawContext
-                inCommand = current != null && guards(current, rawFound)
-                trackLong(rawFound, read.before, position)
-                readCursor = -1
-                if (rawFound != null) commandsDirty = true else forgetIfDirty()
+                applyGuard(current, read.rawContext, read.before, position)
             }
         }
         if (parent == null) return null
@@ -694,7 +713,7 @@ object KeyboardCommands {
         } catch (e: Throwable) {
             recordFailure("parse", e)
             null
-        }
+        }.also { if (it != null) commandsDirty = true } // review of 64c: see guardsTextBefore
     }
 
     /**

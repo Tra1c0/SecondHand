@@ -169,6 +169,8 @@ class ShadowInputMethodService {
         var shortAnswer: Pair<Int, Int>? = null
         /** Stage 87: an editor that answers null for getSelectedText whatever is selected (some editors do). */
         var nullSelectedText = false
+        /** Stage 64c: the editor answers null to getTextBeforeCursor (a transient failure of the app). */
+        var nullTextBeforeCursor = false
         /** Stage 84: sees every call of the keyboard into the editor (name, and the text of a write), none by default. */
         var callListener: ((String, String?) -> Unit)? = null
 
@@ -206,6 +208,7 @@ class ShadowInputMethodService {
             dpadIgnored = false
             shortAnswer = null
             nullSelectedText = false
+            nullTextBeforeCursor = false
             callListener = null
         }
     }
@@ -232,7 +235,11 @@ class ShadowInputMethodService {
         // pretty clear (though this may be slow depending on the editor)
         // bad return value here is likely the cause for that weird bug improved/fixed by fixIncorrectLength
         // the n characters right before the cursor, as Android returns them (not the first n of the field)
-        override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence { callListener?.invoke("getTextBeforeCursor", null); return textBeforeCursor.takeLast(shortAnswer?.takeIf { it.first == p0 }?.second ?: p0) }
+        override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence? {
+            callListener?.invoke("getTextBeforeCursor", null)
+            if (nullTextBeforeCursor) return null
+            return textBeforeCursor.takeLast(shortAnswer?.takeIf { it.first == p0 }?.second ?: p0)
+        }
         // pretty clear (though this may be slow depending on the editor)
         override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence { callListener?.invoke("getTextAfterCursor", null); return textAfterCursor.take(shortAnswer?.takeIf { it.first == p0 }?.second ?: p0) }
         // pretty clear

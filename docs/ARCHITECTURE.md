@@ -480,7 +480,10 @@ Engine-Einbindung (nur eng ändern, jede Änderung von einem Prüfer lesen lasse
 - `LatinIME.java`: erzeugt `AgentEditorController`, meldet Editorstart/-ende, abgeschickten Text
   und unterdrückte Lernhistorie. Etappe 59: `tryShowCommandChips` liest die Länge für
   `updateGuard` mit `KeyboardCommands.readLength(cursor)` statt der festen Länge `LOOKBACK + 1`
-  (wirft nie; P244). `switchToSubtypeByCommand` (Sprachbefehle) und die Prüfung
+  (wirft nie; P244). Seit 64c ruft `tryShowCommandChips` nur noch `KeyboardCommands.updateForStrip(this, Leiste oder null)`:
+  ein Lesen und eine Analyse für Schutz und Chips (P3); `getAgentCachedTextBeforeCursor` gibt den Textspeicher von
+  `RichInputConnection` ohne Anfrage an die App. `setSuggestedWords(words, chipsAlreadyChecked)`: `setNeutralSuggestionStrip`
+  übergibt `true`, damit Befehls-, Symbol- und Auswahl-Chips je leerer Leiste nur einmal laufen (P9, P510). `switchToSubtypeByCommand` (Sprachbefehle) und die Prüfung
   `SubtypeChoice.holds` am Anfang von `onStartInputInternal` (P66). Engine-Speicher läuft über `AgentStorageContexts.keyboard`.
   Diagnose (30): je eine Zeile in `onCurrentInputMethodSubtypeChanged` (`SubtypeSwitchLog.onSwitched`
   nach den frühen Rücksprüngen), `switchToSubtype` (`internalSwitch`), `switchToSubtypeByCommand`
@@ -758,7 +761,7 @@ Befehle (Etappe 24a, Details im Abschnitt „Befehle“):
 
 - `LatinIME.java`: `setSuggestedWords` und `setNeutralSuggestionStrip` zeigen zuerst die Chips
   eines getippten Befehls (`tryShowCommandChips`); `getAgentTextBeforeCursor`,
-  `getAgentCommandCursor`, `replaceCommandText` für `KeyboardCommands`;
+  `getAgentCachedTextBeforeCursor` (64c), `getAgentCommandCursor`, `replaceCommandText` für `KeyboardCommands`;
   `onStartInputViewInternal` lädt die Befehlseinstellungen; `onCreate`/`onDestroy` hängen
   `SensitiveClips.attach` an die Zwischenablage (eigener Listener, der Verlauf bleibt unverändert).
   Nachprüfung 44/45: `onPrivateTextInput` (wie `onTextInput`, merkt den Text danach über
@@ -1233,6 +1236,9 @@ eigenen Designs, alle anderen ihren Standard; die Höhe bleibt. Test: `ForkUpgra
   schreibende Aufrufe (`commitText`, `setComposingText`, `deleteSurroundingText`, `sendKeyEvent`, `setSelection`), das
   `getExtractedText` in `copyText` (sein `getSelectedText` zählt, einmal) und die statischen Ersetzungs-Helfer (Antippen, nicht Tippen).
   Der Zähler wirft nie. `LatinIME.onEvent` zählt jeden Tastenbefehl, auch Dauerfeuer und Pfeile des Touchpads (verzerrt nur die Karte „Tippen“).
+- `RichInputConnection.java` (64c): neue Methode `getCachedTextBeforeCursor()`, nur lesend: gibt den Textspeicher (festgeschriebener
+  Text plus Composing) als `String` zurück, `null` bei unbekannter Schreibmarke oder Auswahl; fragt die App nie und ändert nichts.
+  Nur im Hauptthread (wie die übrigen Zugriffe auf `mCommittedTextBeforeComposingText`). Nutzer: `KeyboardCommands.readAndParse` (P510).
 - `LatinIME.java` (64a): `onEvent` beginnt mit `TypingPerf.keyPress()` (ein Tastendruck beginnt; nur Zahlen).
 - `LatinIME.java` und `MainKeyboardView.java` (104/105): `KeyLatency.eventStarted`/`eventEnded` am Anfang und Ende von `onEvent`,
   `KeyLatency.touch` am Anfang von `onTouchEvent` (Messpunkte, aus ohne Log-Eigenschaft).
@@ -1697,7 +1703,12 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   41, Feld-Vorschlägen 45, Gedächtnis 46, Emoji-Mix aus `KeyboardCommands.buildChips`), Symbol-Chips
   (27), Auswahl-Chips (82, `A/SelectionChips.kt`: bei jeder Markierung Kopieren, Ausschneiden, Einfügen,
   Löschen; ersetzen Wortvorschläge, solange markiert ist; Texte in `agent_selection_strings.xml`, Englisch und Deutsch), Zwischenablage-Pille mit Smart Paste (40), dann der
-  Update-Chip (54, `UpdateChip`), zuletzt Satzzeichen oder leer. In `setSuggestedWords` kommt der Update-Chip nicht vor: Wortvorschläge und
+  Update-Chip (54, `UpdateChip`), dann der Screenshot-Chip (23g, `tryShowScreenshotChip` in `setSuggestedWords`, dort auch zwischen
+  Wörtern vor den Folgewort-Vorschlägen), zuletzt Satzzeichen oder leer. Seit 64c übergibt `setNeutralSuggestionStrip` an
+  `setSuggestedWords` `chipsAlreadyChecked = true`: Befehls-, Symbol- und Auswahl-Chips laufen je leerer Leiste einmal (P9).
+  Autofill-Chips (Inline-Vorschläge, 79) stehen außerhalb dieser Reihenfolge: `showInlineAutofill` setzt sie, sobald die Antwort
+  des Autofill-Dienstes da ist; die Pille weicht ihnen (`isShowingInlineAutofill` in `ClipboardHistoryManager`), die nächste
+  Leistenaktualisierung ersetzt sie. In `setSuggestedWords` kommt der Update-Chip nicht vor: Wortvorschläge und
   Vorhersagen verdeckt er nie (Entscheidung des Leads, P212). Seit 56 findet ihn die Prüfung beim
   Öffnen; `UpdateOnOpen.refresh` ruft dann einmal `setNeutralSuggestionStrip`, aber nur, wenn die
   Tastatur noch im selben Feld steht und die Leiste zuletzt leer war (`LastField.stripNeutral`), sonst
@@ -1715,9 +1726,11 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Wort, die Engine sieht nur `math`. `guardsTextBefore` entscheidet deshalb nach dem Text vor der
   Schreibmarke (Name angefangen oder vollständig ohne Argument, oder Argument eines Befehls mit
   `protectsArgument`). `InputLogic` prüft das beim Lernen direkt; für `Suggest` (Worker-Thread)
-  setzt `updateGuard` bei jeder Leistenaktualisierung ein `@Volatile`-Flag, auch ohne sichtbare
-  Leiste. Steht dabei kein Befehl vor der Schreibmarke (oder ist Text markiert), ruft `updateGuard`
-  `forget()`: Gefundenes bleibt auch ohne Leiste nicht im Speicher. Liefert ein Neuaufbau
+  setzt `updateForStrip` (64c; vorher `updateGuard`) bei jeder Leistenaktualisierung ein `@Volatile`-Flag, auch ohne
+  sichtbare Leiste. Seit 64c ruft es `forget()` nur noch beim Übergang aus einem Befehl (`commandsDirty`: gesetzt bei jedem
+  Fund, auch aus `guardsTextBefore` im Worker, in `chipsFor` und `onEnter`) und `load` immer: Gefundenes bleibt auch ohne
+  Leiste nicht im Speicher, normales Tippen setzt aber nicht mehr je Taste alle Befehle zurück (P4). In gesperrten Feldern
+  (`isBlocked`) liest und analysiert `updateForStrip` nichts, der Schutz ist dort aus (P510). Liefert ein Neuaufbau
   (`Host.refresh`) keine Chips mehr, zeigt die Leiste wieder ihren Normalzustand
   (`setNeutralSuggestionStrip`) statt der alten Zeile.
 - Ersetzen (`RichInputConnection.replaceTextBeforeCursorIfUnchanged`): vorher relativer Text und,
@@ -2603,8 +2616,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   500 ein: Zeit des Tastendrucks, Anfragen an App und Android. `snapshot()` rechnet Median, 95. Perzentil (nächster Rang),
   Maximum und Durchschnitt, `reset()` leert alles und setzt „seit“. Es gibt keine Zeichenketten in der Schnittstelle außer
   `commandFailed(name, error)` (64c: Name des eingebauten Befehls und Klasse der Ausnahme, nie die Meldung). Die Zeit kommt
-  aus `nanoSource` (Tests). Gemessene Stellen: `KeyboardCommands` (`updateGuard`, `createChipsView`, die drei
-  Chip-Quellen, `load`), `UpdateChip.createView`, `UpdateOnOpen.onStartInputView`, `TouchModel.load` und
+  aus `nanoSource` (Tests). Gemessene Stellen: `KeyboardCommands` (`updateForStrip` als `COMMAND` und `STRIP_CHIPS`, seit 64c;
+  `updateGuard` und `createChipsView` für Tests und Altaufrufe, die drei Chip-Quellen, `load`), `UpdateChip.createView`, `UpdateOnOpen.onStartInputView`, `TouchModel.load` und
   `learnFromWord`, `Memory.onWordCommitted`, `TypoMemory.confirm`, `FieldCorrectionWatcher.checkpoint`; dort ist der
   Rumpf in eine `…Now`-Funktion gewandert und die öffentliche Funktion ruft sie über `measure`. Karte: `Diagnose.typing`
   (`Part.TYPING`), in `AgentDiagnoseScreen` als eigene Liste `shown` vor „App und Telefon“ eingefügt (`sections`
@@ -6010,7 +6023,8 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   (dokumentiert, kein Fehler). `guardsTextBefore` (InputLogic, kurzes Fenster) bleibt für Wörter
   eines laufenden langen Befehls `true` (`longRun.guards`), sonst würden sie gelernt und
   korrigiert. `updateGuard` und `readLength` hängen über `readCursor` zusammen (gleicher Thread,
-  unmittelbar nacheinander). Test: `LongCommandTest` zählt die angeforderten Zeichen.
+  unmittelbar nacheinander); seit 64c ruft `readAndParse` `readLength` direkt vor dem Lesen, auch bei einem Treffer im
+  Lese-Speicher, und `applyGuard` setzt `readCursor` danach zurück. Test: `LongCommandTest` zählt die angeforderten Zeichen.
 - **P245** Ausgabetoken und Abschneiden (59): `max_output_tokens`/`max_tokens`/`maxOutputTokens`
   zählen Denk-Token mit; ein fester Wert ließ lange Texte als „abgeschnitten“ enden. Die Grenze
   folgt der Eingabe (`ModelBudget`), mindestens 8192 bei allen drei Anbietern (auch eine kurze Frage
@@ -6975,6 +6989,28 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   das für eine Bewegung des Nutzers (es erwartet nur Schritte vorwärts), setzt die Eingabe zurück und der nächste Buchstabe erscheint
   doppelt (Emulator-Läufe 45794233933 „eein“, 45799645646 „nnicht“). Im Batch der Taste meldet der Editor Taste und Ersetzung als eine
   Änderung. Test: `InputLogicTest` „stage 104 a shortening correction with late editor reports doubles no letter“.
+- **P510** Befehlserkennung einmal je Leiste (64c, `KeyboardCommands.updateForStrip`, `readAndParse`): Schutz (`inCommand`), langer
+  KI-Befehl (`trackLong`) und Chips kommen aus genau einem Lesen und einer Analyse. Der letzte Fund (`ReadCache`) gilt nur, wenn Feld,
+  `active` (jedes `load` baut ein neues), `registry` (beide per Identität), Schreibmarke, Leselänge (`readLength`, wächst mit einem
+  langen Befehl), der ganze Textspeicher von `RichInputConnection` (`getCachedTextBeforeCursor`) und `CommandSystem.readingsStamp()`
+  (Liste der installierten Apps per Identität und Generation von `dropReadings`, denn eine Kette liest beides) gleich sind, UND der
+  Textspeicher die Lesung vollständig deckt (`Länge ≥ Leselänge` oder `≥ Schreibmarke`, dieselbe Bedingung wie
+  `RichInputConnection.getTextBeforeCursor`). Ein unvollständiger Speicher wird nie gemerkt: die App kann dort Text geändert haben, ohne
+  dass sich der Speicher ändert; dann wird jedes Mal (einmal) gelesen. Ein Lesen, das `null` liefert, und eine Analyse, die wirft, werden
+  nie gemerkt. Jedes Ersetzen (`Host.replace…`, `insert`), `Host.refresh`, `onEnter` mit Ergebnis und `load` verwerfen den Speicher
+  (`invalidateReadCache`). `isBlocked` (Passwort, Inkognito, gesperrt, kein Textfeld) wird VOR dem Speicher geprüft: dort wird nichts
+  gelesen und nichts analysiert, und der Schutz vor Korrektur ist aus. Das ist eine Verhaltensänderung gegenüber dem alten
+  `updateGuard`, der auch in gesperrten Feldern las und schützte (Entscheidung des Leads in 64c, weil Befehle dort aus sind; das
+  Lernen schützt `InputLogic` weiter über `guardsTextBefore`, unverändert; Namen schützt `isCommandWord` weiter). Enge Lücke (Nachprüfung
+  64c): wird das Gerät mitten im Feld gesperrt (`LockState` gesperrt, `SettingsValues.mIsLocked` noch falsch), kann das Tippfehler-Lernen
+  in `Suggest` Wörter eines dort getippten Befehlsarguments sehen; dasselbe gilt dort schon vorher für jeden gewöhnlichen Text
+  (`TypoMemory` fragt `LockState` nicht), also kein eigener Weg für Befehle. `forget()` läuft nur beim Übergang aus einem Befehl
+  (`commandsDirty`); wer neuen Zustand in einem Befehl hält, der nicht über `chipsFor`, `onEnter` oder einen Fund entsteht, muss
+  `commandsDirty` selbst setzen, sonst bleibt er bis zum nächsten Feld. Fangnetze (S9, K4): `load` (ganz und je Befehl), `reset`,
+  `claims`, `protects` (Fehler = geschützt), `chips`, `templates`, Chip-Quellen, `onEnter` und jeder Chip-Tipp (`safeTap`) zählen
+  über `TypingPerf.commandFailed(Name, Ausnahme)` nur Name und Klasse; `VirtualMachineError` wird immer weitergeworfen.
+  `updateGuard` ruft der Fork nicht mehr auf (nur Tests); er teilt `applyGuard` mit `updateForStrip`, prüft aber `isBlocked` nicht.
+  Tests: `AT/StripRequestsTest.kt` (Abschnitt „Stage 64c“).
 
 ## Datei-Inventar
 

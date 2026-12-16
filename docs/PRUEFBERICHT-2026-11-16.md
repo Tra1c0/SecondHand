@@ -44,13 +44,13 @@ Die Spalte „Plan“ nennt die Etappe, in der der Befund behoben wird (Nachweis
 | --- | --- | --- | --- | --- | --- |
 | P1 | In Feldern mit Ziel (E-Mail, Telefon, Zahl, Code, Name, Adresse) fragt jede Leistenaktualisierung den Sperrzustand, den Text hinter der Schreibmarke und die Zwischenablage ab und sortiert den Clip zweimal ein. | hoch | `FieldSuggestionChips.kt:131–156`, `ClipVault.kt:141–158` | L | erledigt (Etappe 64b): Text hinter der Schreibmarke nur beim ersten Bauen je Feld und beim Tipp, Clip und Einordnung einmal je Clip; die Pille liest ihren Clip in `ClipboardHistoryManager` weiterhin selbst (gehört zu Etappe 65), nicht auf einem Gerät gemessen |
 | P2 | Der Sperrzustand wird nirgends zwischengespeichert: je Wort und je Leerzeichen mehrere Systemaufrufe, auch im normalen Textfeld. | mittel | `Memory.kt:62`, `MemoryChips.kt:62`, `ForeignWords.kt:122–124` | L | erledigt (Etappe 64b): gemeinsamer Sperrzustand `LockState`, nicht auf einem Gerät gemessen |
-| P3 | Nach viel Löschen in langen Texten reicht der Textspeicher der Tastatur nicht mehr; die Befehlserkennung liest dann je Aktualisierung zweimal 519 Zeichen aus der App. | hoch | `LatinIME.java:187–188`, `KeyboardCommands.kt:425, 435`, `RichInputConnection.java:627–650` | L | 64 |
-| P4 | Die Befehlsanalyse läuft drei- bis fünfmal je Tastendruck und baut ihre Namenstabelle jedes Mal neu. | mittel | `KeyboardCommands.kt:360–378`, `Commands.kt` | – | 64 |
+| P3 | Nach viel Löschen in langen Texten reicht der Textspeicher der Tastatur nicht mehr; die Befehlserkennung liest dann je Aktualisierung zweimal 519 Zeichen aus der App. | hoch | `LatinIME.java:187–188`, `KeyboardCommands.kt:425, 435`, `RichInputConnection.java:627–650` | L | erledigt (Etappe 64c): ein Lesen je Aktualisierung für Schutz und Chips, keins bei gleicher Schreibmarke und vollständigem, gleichem Textspeicher; bei unvollständigem Speicher weiter einmal je Aktualisierung (die App kann dort Text geändert haben), nicht auf einem Gerät gemessen |
+| P4 | Die Befehlsanalyse läuft drei- bis fünfmal je Tastendruck und baut ihre Namenstabelle jedes Mal neu. | mittel | `KeyboardCommands.kt:360–378`, `Commands.kt` | – | erledigt (Etappe 64c): Namenstabelle einmal je Feld, eine Analyse je Aktualisierung, `forget()` nur beim Verlassen eines Befehls, Regex als Konstanten, nicht auf einem Gerät gemessen |
 | P5 | „Tippfehler lernen“ liest je Wort 300 Zeichen hinter der Schreibmarke aus der App, ohne die Zeit zu messen. | mittel | `FieldCorrections.kt:139–140` | – | 64 |
 | P6 | „Meine Daten“ wird nach jedem Schließen der Tastatur verworfen und im nächsten Zielfeld im Hauptthread neu entschlüsselt; ein Fehlschlag wird nicht gemerkt und wiederholt sich je Taste. | mittel | `LatinIME.java:919`, `MyData.kt:164–170` | – | 64 |
 | P7 | Zwischenablage-Pille und Smart Paste werden bis 3 Minuten nach dem Kopieren bei jeder leeren Leiste neu erkannt und neu gebaut. | mittel | `ClipboardHistoryManager.kt:360–418`, `SmartPasteChips.kt:77–82` | – | erledigt (Etappe 64b): Erkennung je Clip gemerkt; die Pille selbst baut `ClipboardHistoryManager` weiter je Aktualisierung (Etappe 65), nicht auf einem Gerät gemessen |
 | P8 | Chip-Zeilen und der Update-Chip werden je Aktualisierung neu gebaut, auch bei gleichem Inhalt. | mittel | `KeyboardCommands.kt:560–620`, `UpdatePrompts.kt` | – | erledigt (Etappe 64b): Zeile der Chips und Update-Chip bei gleichem Inhalt nicht neu gebaut; die Pille mit Smart Paste ausgenommen (wie P7), nicht auf einem Gerät gemessen |
-| P9 | Die Chip-Quellen laufen je leerer Leiste zweimal. | niedrig | `LatinIME.java:1813–1829`, `1694–1712` | – | 64 |
+| P9 | Die Chip-Quellen laufen je leerer Leiste zweimal. | niedrig | `LatinIME.java:1813–1829`, `1694–1712` | – | erledigt (Etappe 64c): `setNeutralSuggestionStrip` fragt Befehls-, Symbol- und Auswahl-Chips einmal, nicht auf einem Gerät gemessen |
 | P10 | Beim Feldstart laufen mehrere Systemaufrufe im Hauptthread (Update-Prüfung, Trefferzonen). | niedrig | `UpdateOnOpen.kt:83–114`, `TouchModel.kt:113–139` | – | erledigt (Etappe 64b): Sperrprüfung des Feldstarts über den gemeinsamen Zustand, Datensparmodus, Netz und Version der Update-Prüfung im Hintergrund, nicht auf einem Gerät gemessen |
 | P11 | Lernspeicher schreiben ihre ganze Datei im Hauptthread (Tippfehler, abgelehnte Korrekturen, Feldkorrekturen); das Gedächtnis wird beim ersten Wort im Hauptthread eingelesen. | niedrig | `TypoMemory.kt:131`, `Memory.kt:146–176` | – | 64 |
 | P12 | Private Bereiche lesen je Wort aus der App, solange ein privater Wert im Feld steht. | niedrig | `PrivateRanges.kt:115–226` | – | offen |
@@ -93,7 +93,7 @@ Gerätetest einzelne Seiten zum Absturz bringen: eigener Test-Build nach Entsche
 | S6 | Weitere Protokollzeilen von HeliBoard nennen im Fehlerfall gelernte Wörter. | niedrig | `ExpandableBinaryDictionary.java:283, 300, 326` | – | erledigt (Etappe 65; Zeilen hinter `DebugFlags.DEBUG_ENABLED` bleiben, nur im Debug-Modus) |
 | S7 | Die Einstellungen kopieren eine von außen übergebene Datei im Hauptthread. | niedrig | `SettingsActivity.kt:165–171` | – | erledigt (Etappe 65) |
 | S8 | Der Tresor und ein Verweis auf den Tastaturdienst bleiben nach dem Beenden im Speicher. | niedrig | `ClipboardHistoryManager.kt:64, 78–81` | – | erledigt (Etappe 65) |
-| S9 | Eine Ausnahme in einem einzelnen Befehl kann den Feldstart abbrechen (Schleife ohne Fangnetz). | niedrig | `KeyboardCommands.kt:312` | – | 64 |
+| S9 | Eine Ausnahme in einem einzelnen Befehl kann den Feldstart abbrechen (Schleife ohne Fangnetz). | niedrig | `KeyboardCommands.kt:312` | – | erledigt (Etappe 64c): Fangnetz um `load` (ganz und je Befehl), Zähler mit Befehlsname und Fehlerklasse |
 | S10 | Ein KI-Ergebnis bleibt nach „Kopieren“ unbegrenzt in der System-Zwischenablage (als vertraulich markiert). | niedrig | `AgentEditorController.kt:1150–1157` | – | offen |
 | S11 | Die Gestendaten-Sammlung für das HeliBoard-Projekt ist noch erreichbar. | niedrig | `GestureDataGathering.kt:174–190`, `AgentAreaSystemScreen.kt:291` | – | 68 |
 | S12 | Der Feldtext des letzten Felds (bis etwa 1300 Zeichen) bleibt bis zum nächsten Feldstart im Arbeitsspeicher. | niedrig | `InputLogic.java:388–396`, `FieldCorrections.kt` | – | erledigt (Etappe 65) |
@@ -128,7 +128,7 @@ Browser nach Tipp.
 | K1 | `@ki` nimmt höchstens 200 Zeichen, `@translate` 500; markierter Text 8.192; Antwort 2.048 Token; Abbruch nach 10 Sekunden ohne Antwort. | hoch | `Commands.kt:32–36`, `CloudTransport.kt:37`, `OpenAiProvider.kt:28–31, 57` | L | erledigt (Etappe 59), mit keiner echten Anfrage geprüft |
 | K2 | Der QR-Chip reagiert nach einem Fehlschlag nicht mehr, teils ohne Meldung. | mittel | `QrCommand.kt:117–143` | – | 67 |
 | K3 | Der Chip „Kein Schlüssel“ öffnet nicht sicher die KI-Einstellungen, wenn die Einstellungen schon offen waren. | mittel | `AgentEditorController.kt:813–817` | L | 67 |
-| K4 | Enter und Chip-Tipps haben kein Fangnetz. | niedrig | `KeyboardCommands.kt:432–440, 598` | – | 64 |
+| K4 | Enter und Chip-Tipps haben kein Fangnetz. | niedrig | `KeyboardCommands.kt:432–440, 598` | – | erledigt (Etappe 64c): Fangnetz um `onEnter`, Chip-Tipps, `chips`, `templates` und die Chip-Quellen |
 | K5 | Eingefügte Kontaktdaten werden nicht als privat markiert und können als Kontext gelernt werden. | niedrig | `ContactCommand.kt:221–224` | – | 67 |
 | K6 | Das Panel zeigt „Senden“ auch ohne gespeicherten Schlüssel; der Fehler kommt erst danach. | niedrig | `AgentEditorController.kt:933–968` | – | 67 |
 | K7 | Die Vorlagen von `@wecker` und `@timer` sind immer deutsch. | niedrig | `AlarmCommand.kt:30–31`, `TimerCommand.kt:23–24` | – | 67 |
@@ -176,7 +176,7 @@ Browser nach Tipp.
 | Z6 | Beim Feldstart kann die Zwischenablage-Pille gerade gezeigte Chips überschreiben (mit zwei Nicht-Standard-Schaltern). | niedrig | `LatinIME.java:1146–1148` | – | erledigt (Etappe 70) |
 | Z7 | Datum ohne passende Sprache: Bausteine fallen auf Deutsch zurück, Befehle auf Englisch. | niedrig | `SnippetTemplate.kt:98–104`, `DateFormatting.kt:33–39` | – | 67 |
 | Z8 | „Zuletzt gemischt“ (Emoji-Mix) beachtet die Lernpause nicht und bleibt bei „Gelernte Wörter löschen“. | niedrig | `EmojiMixRecents.kt:34` | – | 68 |
-| Z9 | Die Reihenfolge der Leiste in `ARCHITECTURE.md` nennt Screenshot-Chip und Autofill nicht. | niedrig | `docs/ARCHITECTURE.md` (Befehle → Leiste) | – | 64 |
+| Z9 | Die Reihenfolge der Leiste in `ARCHITECTURE.md` nennt Screenshot-Chip und Autofill nicht. | niedrig | `docs/ARCHITECTURE.md` (Befehle → Leiste) | – | erledigt (Etappe 64c): Screenshot-Chip und Autofill in der Reihenfolge der Leiste |
 
 ## Ideen aus den Berichten (nicht geplant, Owner entscheidet)
 

@@ -582,14 +582,14 @@ Reihenfolge von oben nach unten.
   höchstens eine Sekunde alter Sperrzustand; Text hinter der Schreibmarke und Clip in Feldern mit Ziel
   nicht bei jeder Aktualisierung; Chip-Zeilen, Update-Chip und Smart-Paste-Erkennung bei gleichem
   Inhalt nicht neu; Feldstart der Update-Prüfung im Hintergrund; Haptik einmal je Vibrator).
-  Offen: ein Gerätetest mit Screenshot der Karte (vor und nach 64b bis 64d), 64c und 64d.
-  **Offen für eine spätere Sitzung (64c, 64d; Entwurf liegt nicht im Repository):**
-  - 64c: Befehlserkennung (P3) höchstens ein Lesen je Aktualisierung, geteilt, keins bei gleicher Schreibmarke und
-    gleichem Textstand (nur lesender Zugriff auf den Textspeicher in `RichInputConnection`); (P4) Namenstabelle einmal
-    bauen, eine Analyse je Aktualisierung, `forget()` nur beim Übergang, Regex in `ContextSuggest` als Konstanten;
-    (P9) Chip-Quellen je leerer Leiste einmal (kleinste Änderung in `LatinIME`); (S9, K4) Fangnetz je Befehl in `load`,
-    `onEnter` und Chip-Tipps, Zähler mit Befehlsname und Fehlerklasse auf der Karte „Tippen“; (Z9) Reihenfolge der Leiste
-    in `docs/ARCHITECTURE.md` um Screenshot-Chip und Autofill ergänzen. `TypingPerf.commandFailed` gibt es noch nicht.
+  **64c Befehlserkennung einmal je Aktualisierung ist gebaut** (siehe FEATURES.md, Nachweis in `docs/VALIDATION.md` →
+  Etappe 64c): ein Lesen und eine Analyse für Schutz und Chips, keins bei gleicher Schreibmarke und gleichem, vollständigem
+  Textspeicher; Namenstabelle einmal je Feld; `forget()` nur beim Verlassen eines Befehls; Chip-Quellen je leerer Leiste
+  einmal; Fangnetze je Befehl mit Zähler auf der Karte „Tippen“; Reihenfolge der Leiste in `docs/ARCHITECTURE.md` ergänzt.
+  Verhaltensänderung (Entscheidung des Leads, vom Owner änderbar): In Passwortfeldern, Inkognito und bei gesperrtem Gerät liest
+  die Befehlserkennung nichts mehr, ein dort getipptes „@math“ wird nicht mehr eigens vor der Autokorrektur geschützt.
+  Offen: ein Gerätetest mit Screenshot der Karte (vor und nach 64b bis 64d) und 64d.
+  **Offen für eine spätere Sitzung (64d; Entwurf liegt nicht im Repository):**
   - 64d: (P5) Text hinter der Schreibmarke in `FieldCorrectionWatcher.checkpoint` nur lesen, wenn es etwas lernen kann;
     (P6) „Meine Daten“ im Hintergrund laden, Fehlschlag bis Feld oder Entsperren merken, beim Sperren weg;
     (P11) Lernspeicher gesammelt im Hintergrund schreiben (Feldende und Zerstören schreiben aus), Gedächtnis beim Start
@@ -630,7 +630,7 @@ Reihenfolge von oben nach unten.
   70 (unabhängig voneinander), danach 66, 67, 68.
   Stand 2026-11-18: 64a, 64b, 65, 69 und 70 sind gebaut und seit Build 32 auf `main` (eigene
   Einträge „… ist gebaut“ in dieser Liste, Prüferbefunde in `docs/HANDOFF.md` → Offene Punkte und
-  `docs/VALIDATION.md`), ohne Gerätetest. Offen: 64c, 64d, 66, 67, 68. Angehalten auf Wunsch des Owners.
+  `docs/VALIDATION.md`), ohne Gerätetest. 64c gebaut am 2026-12-16 (ohne Gerätetest). Offen: 64d, 66, 67, 68.
   - **64 Tipp-Leistung** (P1 bis P11, P13, S9, K4, Z9): 64a messen (Zähler ohne Inhalt für die Zeit
     der eigenen Hooks und für Anfragen an die App und an Android je Tastendruck; Diagnose-Karte
     „Tippen“ mit Median, 95 %, Maximum und den zehn langsamsten Stellen); 64b weniger

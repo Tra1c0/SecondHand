@@ -1,4 +1,4 @@
-# Neu: Korrekturen im Design-Bereich, Live-Vorschauen & vollständige Design-Profile
+# Neu: Korrekturen im Design-Bereich, Live-Vorschauen, vollständige Design-Profile & schnellere Befehlserkennung
 
 - **Startseite „Dein Look“-Karte**: Zeigt jetzt die echten Farben deiner aktiven Tastatur und oben nur dann eine dezente RGB-Linie, wenn RGB eingeschaltet ist.
 - **Bereich Aussehen & eigene Designs**: Kacheln zeigen echte Mini-Tastaturen (bei Tag/Nacht geteilt hell/dunkel). „Bearbeiten“ funktioniert auch bei aktiven Tag/Nacht-Designs sowie eigenen HeliBoard-Farbsätzen. „Tastenabstand“ steht einheitlich in Prozent; Tastaturhöhe (ab 30 %) und Tastenabstand werden ins aktive eigene Design zurückgeschrieben.
@@ -7,6 +7,7 @@
 - **RGB- & Muster-Editor**: Live-Vorschau zeigt dein wirklich aktives Design samt Hintergrundbild; alle Schieberegler nutzen `AgentSlider` mit Ticks und Rastpunkten.
 - **Design-Profile**: Sichern und laden zusätzlich Farben (Tag/Nacht), Tag/Nacht-Schalter, Symbolstil, Eckenrundung, Schrift, Tastaturhöhe und Tastenabstand (ältere Profile bleiben kompatibel).
 - **Dunkles Einstellungs-Theme & Navigation**: Design-Übersicht, Design-Editor, RGB-Beleuchtung, Muster-Editor und Tastaturprofile nutzen jetzt einheitlich das dunkle Einstellungs-Design; wiederholte Sprünge auf dieselbe Einstellungsseite reagieren direkt ohne Verzögerung.
+- **Schnellere Befehlserkennung**: Die Vorschlagsleiste erkennt getippte Befehle (`@math`, `@ki` …) je Tastendruck nur noch einmal statt mehrfach und fragt die App dafür höchstens einmal; Befehle setzen ihre Funde nicht mehr bei jeder Taste zurück. Ein fehlerhafter Befehl blockiert weder Feldstart noch Enter noch Chips und erscheint mit Namen auf der Diagnose-Karte „Tippen“. In Passwortfeldern, Inkognito und bei gesperrtem Gerät liest die Befehlserkennung nichts mehr.
 
 Nur mit automatischen und UI-Tests geprüft, noch nicht auf deinem Telefon.
 
