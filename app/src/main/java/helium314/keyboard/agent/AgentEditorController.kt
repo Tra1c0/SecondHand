@@ -116,6 +116,9 @@ class AgentEditorController @JvmOverloads constructor(
 
     init {
         KeyboardCommands.aiRequests = java.lang.ref.WeakReference(this)
+        // stage 64d (P6): "Meine Daten" are read in the background; held weakly, the cache is a singleton
+        val self = java.lang.ref.WeakReference(this)
+        MyDataCache.onLoaded = { self.get()?.myDataLoaded() }
         editor.commitInsertion = { target, text ->
             inputLogic.insertGeneratedText(text, target.position).also {
                 if (it != ApplyOutcome.REJECTED) ime.onAgentTextSubmitted()
@@ -172,9 +175,27 @@ class AgentEditorController @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Stage 64d (P6): "Meine Daten" arrived from the background read ([MyDataCache]); called only when they are not
+     * empty. Nothing happens unless a strip of this field asked for them and got none
+     * ([FieldSuggestionChips.takeOwnDataMissed]) and the keyboard is visible. An empty neutral strip ([LastField.stripNeutral])
+     * is made again; otherwise (review of 64d: a cue like "meine E-Mail ist " on a strip with words) the strip is
+     * updated once as after a key, so the chips come exactly where they would have come with the data read on the main
+     * thread before stage 64d. Not while a word is composed or a gesture runs (second review of 64d: that strip belongs
+     * to the word or the gesture preview) and not when an update is already waiting; then the next key brings them.
+     * Never in password, incognito or locked fields: there no strip asks for own data.
+     */
+    private fun myDataLoaded() {
+        if (!FieldSuggestionChips.takeOwnDataMissed() || !ime.isInputViewShown) return
+        if (LastField.stripNeutral()) ime.setNeutralSuggestionStrip()
+        else if (!inputLogic.hasActiveComposition() && !ime.mHandler.hasPendingUpdateSuggestions())
+            ime.mHandler.postUpdateSuggestionStrip(helium314.keyboard.latin.SuggestedWords.INPUT_STYLE_TYPING)
+    }
+
     fun startEditor(info: EditorInfo) {
         close()
         Memory.onFieldChanged(ime) // stage 46: no run of words carries over to another field
+        Memory.preload(ime) // stage 64d (P11): read in the background, not at the first word on the main thread
         ForeignWords.onFieldChanged(ime) // stage 51: another place for a word of another language (and words used are written)
         chosenWorkflowId = null
         needsCursorRefresh = false
@@ -189,6 +210,7 @@ class AgentEditorController @JvmOverloads constructor(
         close()
         Memory.onFieldChanged(ime, finishing = true) // stage 46: and what was learned is written, at once (second review)
         ForeignWords.onFieldChanged(ime)
+        LearningWrites.writeSoon() // stage 64d (P11): the learned pairs of this field go to the background thread now
         chosenWorkflowId = null
         needsCursorRefresh = false
         editor.finishEditor()
@@ -1350,6 +1372,7 @@ class AgentEditorController @JvmOverloads constructor(
 
     fun destroy() {
         finishEditor()
+        LearningWrites.flush() // stage 64d (P11): the keyboard ends, what waits is written here
         ForeignWords.closeDictionaries() // review of stage 51 (N3): the dictionaries it opened for its checks
         actionScope.cancel()
         if (KeyboardCommands.aiRequests?.get() === this) KeyboardCommands.aiRequests = null

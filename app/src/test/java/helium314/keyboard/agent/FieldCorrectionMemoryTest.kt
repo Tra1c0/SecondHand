@@ -51,7 +51,7 @@ class FieldCorrectionMemoryTest {
     private val on = AgentPreferences.AUTOCORRECT_LEARN_TYPOS to true
     private fun entries() = FieldCorrectionMemory.all(app).map { Triple(it.typed, it.meant, it.learned) }
 
-    @Before fun clear() { FieldCorrectionMemory.clear(app); TypoMemory.clear(app) }
+    @Before fun clear() { LearningWrites.runInlineForTest(); FieldCorrectionMemory.clear(app); TypoMemory.clear(app) } // stage 64d: writes at once
     @After fun restore() { FieldCorrectionMemory.clear(app); TypoMemory.clear(app); settings() }
 
     @Test fun secondOccurrenceAtAnotherPlaceLearns() {

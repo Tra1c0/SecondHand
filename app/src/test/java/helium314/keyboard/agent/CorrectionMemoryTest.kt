@@ -33,6 +33,7 @@ class CorrectionMemoryTest {
     }
 
     @Before fun clear() {
+        LearningWrites.runInlineForTest() // stage 64d: writes at once
         RejectedCorrections.clear(app)
     }
 

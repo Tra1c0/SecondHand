@@ -1,5 +1,39 @@
 # Prüfnachweise
 
+## Etappe 64d — Lernspeicher und „Meine Daten“ ohne Hauptthread (2026-12-16)
+
+Behebt P6 und P11 aus `docs/PRUEFBERICHT-2026-11-16.md`; P5 bewusst nicht gebaut (Begründung in `docs/ARCHITECTURE.md` → P511).
+Entwurf und Bau in dieser Sitzung (die Vorgänger-Sitzung hatte nur den Plan in `docs/ROADMAP.md`).
+
+- **Gebaut:** `A/LearningWrites.kt` (gesammeltes Schreiben nach 5 s auf einem Hintergrund-Thread für `TypoMemory`,
+  `RejectedCorrections`, `FieldCorrectionMemory`; Feldende `writeSoon`, Beenden `flush`, Löschen/Übernehmen auf der Seite sofort,
+  `clear` verwirft Wartendes); `Memory.preload` beim Feldstart; `MyDataCache` liest im Hintergrund, merkt Fehlschläge bis zum
+  nächsten Feld oder `drop`, verwirft Antworten nach `drop` oder Feldstart, meldet nicht leere Daten; `AgentEditorController.myDataLoaded`
+  baut die Leiste neu, wenn sie vergeblich gefragt hatte.
+- **Prüfer (unabhängig, nur lesend), Runde 1:** keine Befunde hoch. Mittel 1: ein Hinweis („meine E-Mail ist “) auf einer Leiste mit
+  Wörtern verlor seinen Chip, weil nur eine leere neutrale Leiste neu gebaut wurde → behoben (`ownDataMissed`, sonst einmal
+  `postUpdateSuggestionStrip`). Niedrig: `onLoaded` auch bei leeren Daten → behoben; ein Fehlschlag aus Feld A galt für Feld B →
+  behoben (`fieldStarted` verwirft ein laufendes Lesen); Serialisierung unter der Sperre des Speichers → angenommen, Kommentar
+  angepasst; Test-Determinismus (echte Hintergrund-Threads in anderen Testklassen) → `TypingRig.setUp` und die `@Before` der
+  Lern-Tests schreiben sofort. Geprüft ohne Befund: verlorene Schreibvorgänge, `clear` gegen laufendes Schreiben, Reihenfolge der
+  Sperren, entschlüsselte Daten nur bei sichtbarer Tastatur, kein Protokoll von Inhalten, P5 nicht bauen ist vertretbar.
+- **Prüfer, Runde 2:** niedrig bis mittel: der Neubau nach einer Taste lief auch während einer Komposition oder Geste und doppelt
+  neben einer wartenden Aktualisierung → behoben (`hasActiveComposition`, `hasPendingUpdateSuggestions`). Niedrig: `fieldStarted` auch
+  beim Neustart desselben Felds → angenommen und in P511 beschrieben (konvergiert). Doku: dieser Abschnitt fehlte → ergänzt.
+- **Eigener Fund beim Testen:** `InputLogicTest` „stage 51 learned typo pairs and field corrections stay in their language“ schrieb
+  die Datei von Hand, während ein echtes 5-s-Schreiben wartete; `resetForTest` schrieb es zuerst und überschrieb die Hand-Daten.
+  Behoben in der Test-Einrichtung (`LearningWrites.runInlineForTest()` in `@BeforeTest`), Assertion unverändert.
+- **Tests (JVM/Robolectric, in dieser Sitzung gelaufen):** 25 Klassen, die Lernspeicher, Gedächtnis, „Meine Daten“, Leiste oder
+  `TypingRig` berühren (darunter `InputLogicTest`, `SuggestTest`, `AutocorrectReportTest`, `StripRequestsTest` 28, `MyDataStoreTest` 10,
+  neu `LearningWritesTest` 6): 787 Tests, 1 Fehler = bekannter Altfehler `InputLogicTest.insertLetterIntoWordHangulFails`
+  (`docs/HANDOFF.md` → Offene Punkte). Neu: zwei Änderungen ein Schreiben und keins im Aufrufer-Thread, je Speicher eine Datei,
+  Änderung überlebt Feldende ohne Wartezeit, Beenden schreibt direkt, `clear` verwirft, Löschen/Übernehmen sofort, Gedächtnis beim
+  Feldstart im Hintergrund; „Meine Daten“ im Hintergrund, Fehlschlag gemerkt, Antwort nach Verbergen/Sperren/Speichern/Feldwechsel
+  verworfen, leere Daten ohne Neubau, Leiste kommt für ein leeres Feld und für einen schon getippten Hinweis. Die volle Suite läuft
+  auf GitHub („SecondHand Tests“).
+- **Nicht geprüft:** kein Gerät, keine Messung der Hauptthread-Zeit (Karte „Tippen“ vor/nach); nicht gemessen, wie lange das
+  Entschlüsseln auf einem Telefon dauert; nicht geprüft, wie sich der Neubau der Leiste bei echten Apps mit Gesten anfühlt.
+
 ## Etappe 64c — Befehlserkennung einmal je Aktualisierung, Fangnetze je Befehl (2026-12-16)
 
 Behebt P3, P4, P9, S9, K4, Z9 aus `docs/PRUEFBERICHT-2026-11-16.md`. Begonnen von einer anderen Sitzung (WIP-Commit ac1cf81, ein Test rot,

@@ -415,6 +415,109 @@ class StripRequestsTest {
         assertTrue(other.abilityQuestions > 0)
     }
 
+    // --- Stage 64d (P6): "Meine Daten" are read in the background and come to the empty strip of the field ---
+
+    @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,
+        ShadowProximityInfo::class, helium314.keyboard.ShadowBinaryDictionaryUtils::class, helium314.keyboard.ShadowLocaleManagerCompat::class], qualifiers = "de")
+    @Test fun myDataReadInTheBackgroundComeToTheEmptyStripOfTheField() {
+        val rig = helium314.keyboard.latin.TypingRig(latinIME)
+        rig.setUp()
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val store = MyDataStore(latinIME, helium314.keyboard.agent.security.AesGcmSecretCipher { key }) { true }
+        val defaultStore = MyDataCache.store
+        val defaultExecutor = MyDataCache.executor
+        val defaultToMain = MyDataCache.toMain
+        val background = ArrayDeque<Runnable>()
+        val main = ArrayDeque<Runnable>()
+        try {
+            MyDataCache.runInlineForTest()
+            MyDataCache.store = { store }
+            store.save(MyData(emails = listOf("max@example.com")))
+            MyDataCache.executor = java.util.concurrent.Executor { background.addLast(it) }
+            MyDataCache.toMain = { main.addLast(it) }
+            fun chips() = (KeyboardCommands.createChipsView(latinIME, FrameLayout(latinIME)) as android.view.ViewGroup?)
+                ?.let { row -> (row.getChildAt(0) as android.view.ViewGroup).let { r -> (0 until r.childCount).map { (r.getChildAt(it) as android.widget.TextView).text.toString() } } }
+                .orEmpty()
+            rig.startField("", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+            // the field asked for own data: the read waits for the background thread, the strip shows no entry yet
+            assertEquals(1, background.size, "one read started, not on the main thread")
+            assertEquals(1, MyDataCache.reads)
+            assertFalse(chips().contains("✉️ max@example.com"))
+            assertEquals(1, MyDataCache.reads, "asked again while it runs: no second read")
+            val t = rig.record {
+                while (background.isNotEmpty()) background.removeFirst().run()
+                while (main.isNotEmpty()) main.removeFirst().run()
+                rig.idle()
+            }
+            assertEquals(1, t.stripNeutral, "the empty strip of the field is made again once\n${t.names()}")
+            assertEquals(listOf("✉️ max@example.com"), chips())
+            assertEquals(1, MyDataCache.reads)
+            // hidden while a read runs (the next field): the answer is thrown away and nothing is shown
+            MyDataCache.drop()
+            assertTrue(chips().isEmpty())
+            assertEquals(1, background.size)
+            latinIME.onFinishInputView(true)
+            val hidden = rig.record {
+                while (background.isNotEmpty()) background.removeFirst().run()
+                while (main.isNotEmpty()) main.removeFirst().run()
+                rig.idle()
+            }
+            assertEquals(0, hidden.stripNeutral, hidden.names())
+        } finally {
+            runCatching { store.delete() }
+            MyDataCache.store = defaultStore
+            MyDataCache.executor = defaultExecutor
+            MyDataCache.toMain = defaultToMain
+            MyDataCache.drop()
+        }
+    }
+
+    @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,
+        ShadowProximityInfo::class, helium314.keyboard.ShadowBinaryDictionaryUtils::class, helium314.keyboard.ShadowLocaleManagerCompat::class], qualifiers = "de")
+    @Test fun aCueTypedBeforeMyDataArrivedGetsItsChipWhenTheyArriveAndEmptyDataChangeNothing() {
+        val rig = helium314.keyboard.latin.TypingRig(latinIME)
+        rig.setUp()
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val store = MyDataStore(latinIME, helium314.keyboard.agent.security.AesGcmSecretCipher { key }) { true }
+        val defaultStore = MyDataCache.store
+        val defaultExecutor = MyDataCache.executor
+        val defaultToMain = MyDataCache.toMain
+        val background = ArrayDeque<Runnable>()
+        val main = ArrayDeque<Runnable>()
+        fun arrive() = rig.record {
+            while (background.isNotEmpty()) background.removeFirst().run()
+            while (main.isNotEmpty()) main.removeFirst().run()
+            rig.idle()
+        }
+        try {
+            MyDataCache.store = { store }
+            store.save(MyData(phones = listOf("+49 151 12345678")))
+            MyDataCache.drop()
+            MyDataCache.executor = java.util.concurrent.Executor { background.addLast(it) }
+            MyDataCache.toMain = { main.addLast(it) }
+            // the cue asked while the data were still being read
+            rig.startField("meine Nummer ist ")
+            assertEquals(1, background.size, "the cue started the read")
+            val t = arrive()
+            assertTrue(t.stripNeutral + t.stripWords >= 1, "the strip of the cue is built again once the data are there\n${t.names()}")
+            assertTrue(t.chipEvaluations >= 1, t.names())
+            // no data stored: kept as empty, nothing is built again
+            store.delete()
+            rig.startField("meine Nummer ist ")
+            assertEquals(1, background.size)
+            val empty = arrive()
+            assertEquals(0, empty.stripNeutral + empty.stripWords, empty.names())
+            kotlin.test.assertNull(MyDataCache.get(latinIME, false)?.takeIf { !it.isEmpty })
+            assertTrue(background.isEmpty(), "empty data are kept: not read again")
+        } finally {
+            runCatching { store.delete() }
+            MyDataCache.store = defaultStore
+            MyDataCache.executor = defaultExecutor
+            MyDataCache.toMain = defaultToMain
+            MyDataCache.drop()
+        }
+    }
+
     // --- Stage 64c: command recognition once per strip, transition-only forget, neutral pass, error nets (P3, P4, P9, S9, K4) ---
 
     @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,

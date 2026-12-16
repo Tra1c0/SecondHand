@@ -8,6 +8,14 @@ gehören nach `docs/ARCHITECTURE.md`, nicht hierher.
 
 ## Aktueller Stand
 
+### Stand 2026-12-16 (Fortsetzung der Arbeit einer anderen Sitzung)
+
+Zweig `claude/admiring-carson-zs66kv` = `claude/fix-runde-konsolidierung` (Etappen 112, 113 einer anderen Sitzung, ohne
+eigenen Prüfer) + 64c (fertiggestellt und nachgeprüft) + 64d (P6, P11; P5 bewusst nicht, ARCHITECTURE P511). Nichts davon ist auf
+`main` oder auf einem Gerät geprüft. Offen nach Plan: Owner-Entscheidung zu P5, dann 66, 67, 68, danach 114 (Sicherung um die
+Daten des Forks) und das Design-Konzept „Minimal-Smooth-Edge“. Hinweis: Der Owner hat „Meine Tippfehler lernen“ und „Rückgängig
+gemachte Korrekturen merken“ an (siehe unten), für ihn läuft der Wächter aus P5 also bei jedem Wort.
+
 ### Nächste Sitzung: hier anfangen (Stand 2026-11-21, Build 44 beim Owner)
 
 Die Entwicklung ist nicht pausiert, nur unterbrochen (Kontingent des Owners). Sparsam arbeiten: wenige Agenten

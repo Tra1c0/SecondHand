@@ -1556,7 +1556,14 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Schlüsselzugriff), manipulierte Datei = `UNAVAILABLE` ohne Löschen, leere Daten löschen die
   Datei. `MyDataCache`: gelesen erst, wenn ein Feld oder Hinweis eigene Daten braucht; bei
   gesperrtem Gerät verworfen, nach Speichern und Löschen verworfen, und in
-  `LatinIME.onFinishInputView` (Bildschirm aus und Sperre blenden die Tastatur vorher aus). `ContextLearning` siehe
+  `LatinIME.onFinishInputView` (Bildschirm aus und Sperre blenden die Tastatur vorher aus).
+  Seit 64d (P6) liest und entschlüsselt `MyDataCache.get` nie im Hauptthread: der erste Aufruf startet
+  höchstens ein Lesen auf `executor` und gibt `null`; die Antwort kommt über `toMain` und gilt nur, wenn
+  kein `drop` und kein Feldstart dazwischen lag (`generation`). Ein Fehlschlag wird bis `fieldStarted`
+  (aus `FieldSuggestionChips.fieldStarted`) oder `drop` gemerkt. Nicht leere Daten melden `onLoaded`;
+  `AgentEditorController.myDataLoaded` baut die Leiste dann neu, aber nur, wenn eine Leiste des Felds
+  vergeblich nach eigenen Daten fragte (`FieldSuggestionChips.takeOwnDataMissed`): leere neutrale Leiste
+  über `setNeutralSuggestionStrip`, sonst einmal wie nach einer Taste (`postUpdateSuggestionStrip`), siehe P511. `ContextLearning` siehe
   „Lerndaten“. `K/settings/screens/AgentMyDataScreen.kt`: Seite „Meine Daten & Vorschläge“ (Route
   `agent_my_data`, auch in `SETTINGS_DESTINATIONS`): Schalter (Tastatur-Einstellungen, keine
   Daten), Karte mit neun Feldern (Name, je zwei E-Mail, Telefon, Adresse, IBAN; IBAN-Hinweis über
@@ -3302,7 +3309,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Bestätigungen und 80 % aller Bestätigungen dieser Form; eine Form, die selbst Wort eines
   Hauptwörterbuchs ist, nur über den Kontext. Nicht gezählt: Vervollständigungen (gemeintes Wort
   beginnt mit dem getippten), Formen mit Ziffern, unter zwei Zeichen, nur andere Großschreibung.
-  Tests: `TypoMemoryTest`, Fälle „stage 20b“ in `SuggestTest` und `InputLogicTest`.
+  Geschrieben seit 64d (P11) über `LearningWrites` (wie `RejectedCorrections` und `FieldCorrectionMemory`, siehe P511).
+  Tests: `TypoMemoryTest`, Fälle „stage 20b“ in `SuggestTest` und `InputLogicTest`, `AT/LearningWritesTest.kt`.
 - Getipptes Wort vorne (48): `K/agent/TypedWordFirst.kt` (nur im Speicher, je Feld, höchstens 32
   Korrekturen, kein Lernspeicher), `K/agent/Abbreviations.kt` (feste Listen, keine Lerndaten); `K/agent/CorrectionGuards.kt` (Etappe 91: Veto gegen das stille Ersetzen von Abkürzungen in Großbuchstaben und von Wörtern, deren deutsche Vorsilbe die Korrektur austauschen würde; nach AdaptKey D-404/D-354, aufgerufen in `Suggest.shouldBeAutoCorrected`; Test `AT/CorrectionGuardsTest.kt`);
   Einbindung im Abschnitt „Geänderte Upstream-Dateien“ → Autokorrektur. Tests:
@@ -3477,6 +3485,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   (Nachprüfung 46 N1, gemessen: 2000 Folgen kopieren und kodieren rund 11 ms auf der JVM).
   Beim Verlassen des Felds (`finishEditor` → `onFieldChanged(finishing = true)`) schreibt `saveNow`
   auf dem Aufrufer-Thread und macht ältere wartende Schreibvorgänge ungültig (zweite Nachprüfung 46).
+  Seit 64d (P11) liest `preload` (aus `AgentEditorController.startEditor`) den Speicher bei eingeschaltetem Gedächtnis
+  auf `saver` ein; das erste Wort wartet höchstens auf die Sperre, solange das Lesen noch läuft.
   Rest-Risiko: Beim Tippen liegt bis zu 30 s Gelerntes nur im Speicher; stirbt der Prozess in dieser
   Zeit, ohne dass das Feld verlassen wurde, geht es verloren (vorsichtig: nichts Falsches gespeichert).
   `resetForTest` schreibt sofort, `dropBackgroundWritesForTest` verwirft Schreibvorgänge auf `saver`. Datei `agent_phrase_memory`
@@ -7011,13 +7021,40 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   über `TypingPerf.commandFailed(Name, Ausnahme)` nur Name und Klasse; `VirtualMachineError` wird immer weitergeworfen.
   `updateGuard` ruft der Fork nicht mehr auf (nur Tests); er teilt `applyGuard` mit `updateForStrip`, prüft aber `isBlocked` nicht.
   Tests: `AT/StripRequestsTest.kt` (Abschnitt „Stage 64c“).
+- **P511** Lernspeicher und „Meine Daten“ ohne Hauptthread (64d). `A/LearningWrites.kt`: `TypoMemory`, `RejectedCorrections` und
+  `FieldCorrectionMemory` rufen nach jeder Änderung `writer.changed(context)` auf, unter ihrer eigenen Sperre und NACH der Änderung;
+  der `Writer` (je Speicher, `pending` unter derselben Sperre) plant ein Schreiben nach `DELAY_MILLIS` (5 s) auf einem
+  Hintergrund-Thread, Änderungen bis dahin gehen in dasselbe Schreiben. Wer einen neuen Lernspeicher anlegt oder einen bestehenden
+  ändert, schreibt nie selbst im Hauptthread, sondern über einen eigenen `LearningWrites.writer(lock) { … }`. `clear()` schreibt
+  weiter sofort (`commit`) und muss `writer.drop()` rufen, sonst schreibt ein wartendes Schreiben den alten Stand nicht zurück, aber
+  den neuen früher. Was der Owner auf einer Seite löscht oder übernimmt (`FieldCorrectionMemory.delete`/`adopt`), schreibt mit
+  `now = true` sofort: es darf nach einem Neustart nicht wiederkommen. `AgentEditorController.finishEditor` gibt Wartendes sofort an
+  den Hintergrund-Thread (`writeSoon`), `destroy` schreibt es auf dem Aufrufer-Thread (`flush`). Rest-Risiko: stirbt der Prozess bei
+  offener Tastatur, fehlen höchstens die Änderungen der letzten 5 s (eine Bestätigung mehr nötig). `resetForTest` der Speicher
+  schreibt Wartendes und stellt auf sofortiges Schreiben um (wie `Memory.resetForTest`); `TypingRig.setUp` tut das auch.
+  `MyDataCache` (`A/MyData.kt`): `get` gibt beim ersten Aufruf eines Felds `null` und liest im Hintergrund; Aufrufer müssen
+  `null` als „noch nicht“ behandeln und dürfen nichts davon merken, was nicht beim nächsten Leistenbau neu gefragt wird.
+  Die Antwort wird verworfen, wenn `drop` (Tastatur verborgen, gesperrt, gespeichert, gelöscht) oder ein Feldstart dazwischen lag;
+  entschlüsselte Daten leben weiter nur, solange die Tastatur sichtbar ist (Nachprüfung 45, B7). Neu gebaut wird die Leiste nur,
+  wenn eine Leiste des Felds vergeblich fragte, die Tastatur sichtbar ist und die Daten nicht leer sind; eine leere neutrale Leiste
+  wie beim Update-Chip (P238), sonst einmal wie nach einer Taste (nicht während ein Wort komponiert wird oder eine Geste läuft und nicht,
+  wenn schon eine Aktualisierung wartet; dann bringt sie die nächste Taste), damit ein schon getippter Hinweis („meine Nummer ist “)
+  seinen Chip bekommt wie vor 64d. Ein Chip, der ohne Taste kam (Befehl, Pille), kann bei diesem Neubau so wechseln wie nach einer Taste.
+  `KeyboardCommands.load` ruft `FieldSuggestionChips.fieldStarted` auch bei einem Neustart desselben Felds und nach einer Änderung
+  der Befehlseinstellungen: ein laufendes Lesen wird dann verworfen und beim nächsten Leistenbau neu gestartet (Nachprüfung 64d,
+  angenommen: es konvergiert, nur später). P5 (300 Zeichen hinter der Schreibmarke je Wort in `FieldCorrectionWatcher.checkpoint`) ist bewusst nicht
+  geändert: Wo der Wächter läuft (nur mit „Tippfehler lernen“ oder „Abgelehnte Korrekturen merken“, beide Standard aus), kann er
+  fast immer etwas lernen (`ForeignWords.onReplaced` hängt an „Personalisierte Vorschläge“). Ein Lesen sparen ginge nur mit der
+  Annahme „Schreibmarke am Feldende, nichts dahinter“; die stimmt nach einer eigenen Bewegung der Tastatur (Leertasten-Wischen,
+  `RichInputConnection.setSelection` ohne Prüfpunkt) nicht, und dann hielte `CorrectionRules.diff` den Rest des Felds für gelöscht.
+  Tests: `AT/LearningWritesTest.kt`, `AT/MyDataStoreTest.kt`, `AT/StripRequestsTest.kt` (Abschnitt „Stage 64d“).
 
 ## Datei-Inventar
 
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (830 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (832 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7028,7 +7065,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (110): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (111): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, CalculatorView,
   CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning, ConvertCommand,
@@ -7038,16 +7075,16 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   FieldSuggestionChips, FlatMenuView, FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords,
   FormatGuardChips, GermanVerbLemmas, HapticChain, InformalWordsStore, InlineAutofill,
   JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands, KeyboardProfileStore, LastField,
-  LearningData, LoadingDotsView, LockState, ManualWorkflowDraft, Memory, MemoryChips, ModelSettings,
-  MyData, MyDesigns, OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors, PlaceCommand,
-  PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture,
-  RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand,
-  SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel, SliderHaptics,
-  SmartPasteChips, SpaceDetents, SpaceGestures, SubtypeSwitchLog, SymbolDrawing, SymbolInk,
-  SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration, TouchModel,
-  TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete,
-  WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner,
-  WorkflowInputSummary, WorkflowStore
+  LearningData, LearningWrites, LoadingDotsView, LockState, ManualWorkflowDraft, Memory,
+  MemoryChips, ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine, OtherLanguageDictionaries,
+  PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting,
+  RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec,
+  SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore,
+  SkillLabels, SliderFeel, SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures,
+  SubtypeSwitchLog, SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView,
+  ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf,
+  UndoOffer, WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract,
+  WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7060,7 +7097,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (135): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (136): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, BarCalmCountersTest, BarEditModeTest,
   BarIconVisibilityTest, BarToolsTest, BundledEmojiDictTest, CalculatorViewTest,
@@ -7076,22 +7113,22 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   HardeningClipHistoryTest, InformalWordsStoreTest, InlineAutofillCardTest,
   InlineAutofillGenerationTest, InlineAutofillResponseTest, InlineAutofillSizingTest,
   InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest, KeyNodePositionTest,
-  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest, LiveLockGateTest,
-  LoadingDotsViewTest, LongTextBudgetTest, ManualWorkflowDraftTest, MemoryScreenTest,
-  MoreCommandsTest, MoreProvidersTest, MyDataScreenTest, MyDataStoreTest, MyDesignsTest,
-  OpenAiProviderTest, PromptStoreTest, PromptsScreenTest, PromptsWindowTest, RgbFrameRateCardTest,
-  RgbLightingRenderTest, RgbPatternEditorTest, RgbSettingsScreenTest, RgbTilesTest,
-  ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest, SelectedTextCommitTest, SettingsAreaAiTest,
-  SettingsAreaGesturesTest, SettingsBarAreaTest, SettingsKeysScreenTest, SettingsKitTest,
-  SettingsLookScreenTest, SettingsSearchTest, SettingsStartScreenTest, SettingsSystemAreaTest,
-  SettingsTypingAreaTest, SkillBindingStoreTest, SkillSettingsTest, SliderFeelTest,
-  SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest, SpaceGesturesTest, StripRequestsTest,
-  SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest, TestRunJournal, ToolRunnerTest,
-  TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest, TypedWordFirstTest, TypingPerfTest,
-  TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest, UpdateCheckTest, UpdateChipTest,
-  UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest, WorkflowBuilderContractTest,
-  WorkflowBuilderSettingsTest, WorkflowCommandTest, WorkflowConditionSummaryTest,
-  WorkflowDraftRunnerTest, WorkflowSettingsTest, WorkflowStoreTest
+  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest,
+  LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
+  ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
+  MyDataStoreTest, MyDesignsTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
+  PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,
+  RgbSettingsScreenTest, RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest,
+  SelectedTextCommitTest, SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest,
+  SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest, SettingsSearchTest,
+  SettingsStartScreenTest, SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest,
+  SkillSettingsTest, SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest,
+  SpaceGesturesTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
+  TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest,
+  TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest,
+  UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,
+  WorkflowBuilderContractTest, WorkflowBuilderSettingsTest, WorkflowCommandTest,
+  WorkflowConditionSummaryTest, WorkflowDraftRunnerTest, WorkflowSettingsTest, WorkflowStoreTest
 - `AT/commands/` (10): ClockCommandsTest, CommandSystemTest, EmojiMixCommandTest,
   LanguageCommandTest, LongCommandTest, QrCommandTest, ScreenReaderServiceTest, SubtypeChoiceTest,
   TranslateCommandTest, UrlCommandTest

@@ -184,6 +184,19 @@ object Memory {
         }
     }
 
+    /**
+     * Stage 64d (P11): with the memory on, its storage is read and parsed on [saver] when a field starts, so the first
+     * word or suggestion of the field does not read it on the main thread (it waits for the lock if the read still runs,
+     * as long as the read on the main thread took before). Nothing when it is read already or the memory is off. Never throws.
+     */
+    @JvmStatic fun preload(context: Context) {
+        runCatching {
+            if (phrases != null || !isEnabled(context)) return
+            val saverNow = synchronized(lock) { saver }
+            saverNow.execute { runCatching { synchronized(lock) { loaded(context) } } }
+        }
+    }
+
     /** Writes what was learned (the field was left or the keyboard closes). */
     @JvmStatic fun flush(context: Context) = synchronized(lock) { if (phrases != null) save(context) }
 
@@ -462,6 +475,9 @@ object Memory {
 
     /** Tests only: counted uses of words that are not own yet. */
     internal fun candidates(context: Context): List<Pair<String, Int>> = locked(context) { ownWords!!.candidates }
+
+    /** Tests only: whether the storage was read into memory (stage 64d, [preload]). */
+    internal fun loadedForTest(): Boolean = synchronized(lock) { phrases != null }
 
     /** Tests only: writes handed to [saver] are dropped, so only a write on the calling thread reaches storage. */
     internal fun dropBackgroundWritesForTest() = synchronized(lock) { saver = Executor { } }

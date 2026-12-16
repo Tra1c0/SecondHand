@@ -154,20 +154,96 @@ class MyDataStore(
  * What the keyboard read from [MyDataStore], kept in memory only while the device stays unlocked:
  * [get] drops it as soon as it is asked while locked, and every save or delete drops it. Read only
  * when a field or a cue asks for own data, never at start.
+ *
+ * Stage 64d (P6): the file is read and decrypted on a background thread ([executor]), never on the main thread. The
+ * first [get] of a field starts the read and returns null; the answer arrives on the main thread ([toMain]) and is
+ * kept only if nothing dropped the cache in between (keyboard hidden, locked, saved, deleted) and no other field started,
+ * and then [onLoaded] tells the keyboard (not for empty data), which builds the strip again if a strip of the field
+ * asked for the data in vain (`AgentEditorController.myDataLoaded`). A failed read is remembered until the next
+ * field ([fieldStarted]) or [drop] (keyboard hidden, locked): it is not tried again at every key.
  */
 object MyDataCache {
     @Volatile private var cached: MyData? = null
+    @Volatile private var failed = false
+    @Volatile private var loading = false
+    /** [drop] may come from a save on another thread: it and [arrived] change the state under this lock. */
+    private val lock = Any()
+    /** Raised by [drop]: an answer of a read started before is thrown away. */
+    private val generation = java.util.concurrent.atomic.AtomicInteger()
     /** Replaced in tests. */
     @JvmStatic var store: (Context) -> MyDataStore = { MyDataStore(it) }
+    /** Where the file is read and decrypted; replaced in tests. */
+    @JvmStatic var executor: java.util.concurrent.Executor =
+        java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "agent-mydata-read").apply { isDaemon = true } }
+    /** Hands the answer to the main thread; replaced in tests. */
+    @JvmStatic var toMain: (Runnable) -> Unit = { android.os.Handler(android.os.Looper.getMainLooper()).post(it) }
+    /** On the main thread when a read brought data (not after a failure). Set by the keyboard; nothing in it may throw. */
+    @JvmStatic var onLoaded: (() -> Unit)? = null
+    /** How often a read was started (tests). */
+    @Volatile var reads = 0
+        private set
 
-    /** The owner's data, or null while locked or unreadable. */
+    /**
+     * The owner's data, or null while locked, unreadable or still being read. Called on the main thread; never reads
+     * the file here.
+     */
     fun get(context: Context, locked: Boolean): MyData? {
         if (locked) { drop(); return null }
         cached?.let { return it }
-        val read = runCatching { store(context).read() }.getOrNull() ?: return null
-        cached = read
-        return read
+        val started = synchronized(lock) {
+            if (failed || loading) return null
+            loading = true
+            reads++
+            generation.get()
+        }
+        val app = context.applicationContext ?: context
+        try {
+            executor.execute {
+                val read = try { store(app).read() } catch (e: Exception) { null }
+                toMain(Runnable { arrived(started, read) })
+            }
+        } catch (_: Exception) {
+            synchronized(lock) { if (generation.get() == started) loading = false } // no thread: asked again next time
+            return null
+        }
+        return cached // set already when the seams run at once (tests)
     }
 
-    fun drop() { cached = null }
+    /** On the main thread: the answer of the read started at [started]. */
+    private fun arrived(started: Int, read: MyData?) {
+        val data = synchronized(lock) {
+            if (generation.get() != started) return // hidden, locked, saved or deleted in between: not kept
+            loading = false
+            if (read == null) { failed = true; return }
+            cached = read
+            read
+        }
+        // nothing to show for empty data (review of 64d): kept, so it is not read again, but the strip stays as it is
+        if (!data.isEmpty) runCatching { onLoaded?.invoke() }
+    }
+
+    /**
+     * A new field starts: a failed read may be tried again there, and the answer of a read still under way for the old
+     * field is thrown away (review of 64d: its failure would otherwise count for the new field). What was read stays.
+     */
+    fun fieldStarted() = synchronized(lock) {
+        if (loading) { generation.incrementAndGet(); loading = false }
+        failed = false
+    }
+
+    /** Forgets what was read, a failure and a read under way (its answer is thrown away). */
+    fun drop() = synchronized(lock) {
+        generation.incrementAndGet()
+        cached = null
+        failed = false
+        loading = false
+    }
+
+    /** Tests: reads run at once on the calling thread; the counter starts at zero ([onLoaded] stays the keyboard's). */
+    internal fun runInlineForTest() {
+        drop()
+        executor = java.util.concurrent.Executor { it.run() }
+        toMain = { it.run() }
+        reads = 0
+    }
 }

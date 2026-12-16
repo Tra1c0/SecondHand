@@ -77,6 +77,8 @@ object RejectedCorrections {
     /** Immutable copy for lock-free reads from the suggestion thread; replaced as a whole. */
     @Volatile private var lookup: Map<String, Entry> = emptyMap()
     private val lock = Any()
+    /** Stage 64d (P11): the file is built and written on the background thread of [LearningWrites], batched. */
+    private val writer = LearningWrites.writer(lock) { context -> pairs?.let { save(context, it) } }
     @JvmField var clock: () -> Long = System::currentTimeMillis
 
     private fun key(typed: String, correction: String) =
@@ -196,7 +198,7 @@ object RejectedCorrections {
             current[key] = Entry(old.confirmed + confirmed, old.rejected + rejected, now)
             while (current.size > MAX_PAIRS) current.remove(current.keys.first())
             lookup = HashMap(current)
-            save(context, current)
+            writer.changed(context)
         }
     }
 
@@ -219,9 +221,16 @@ object RejectedCorrections {
             pairs = LinkedHashMap()
             lookup = emptyMap()
             lastRejection = null
+            writer.drop()
         }
     }
 
-    /** Tests only: forget what is held in memory so the next access reads storage again. */
-    internal fun resetForTest() = synchronized(lock) { pairs = null; lookup = emptyMap(); lastRejection = null }
+    /**
+     * Tests only: forget what is held in memory so the next access reads storage again, as after the keyboard ended
+     * ([LearningWrites.flush]) and started again; later writes run at once.
+     */
+    internal fun resetForTest() {
+        LearningWrites.runInlineForTest()
+        synchronized(lock) { pairs = null; lookup = emptyMap(); lastRejection = null }
+    }
 }

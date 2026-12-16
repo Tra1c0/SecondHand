@@ -8,6 +8,7 @@
 - **Design-Profile**: Sichern und laden zusätzlich Farben (Tag/Nacht), Tag/Nacht-Schalter, Symbolstil, Eckenrundung, Schrift, Tastaturhöhe und Tastenabstand (ältere Profile bleiben kompatibel).
 - **Dunkles Einstellungs-Theme & Navigation**: Design-Übersicht, Design-Editor, RGB-Beleuchtung, Muster-Editor und Tastaturprofile nutzen jetzt einheitlich das dunkle Einstellungs-Design; wiederholte Sprünge auf dieselbe Einstellungsseite reagieren direkt ohne Verzögerung.
 - **Schnellere Befehlserkennung**: Die Vorschlagsleiste erkennt getippte Befehle (`@math`, `@ki` …) je Tastendruck nur noch einmal statt mehrfach und fragt die App dafür höchstens einmal; Befehle setzen ihre Funde nicht mehr bei jeder Taste zurück. Ein fehlerhafter Befehl blockiert weder Feldstart noch Enter noch Chips und erscheint mit Namen auf der Diagnose-Karte „Tippen“. In Passwortfeldern, Inkognito und bei gesperrtem Gerät liest die Befehlserkennung nichts mehr.
+- **Weniger Arbeit beim Tippen**: Gelernte Tippfehler und Korrekturen werden gesammelt im Hintergrund gespeichert statt bei jeder Änderung während des Tippens; das Gedächtnis wird beim Öffnen eines Felds im Hintergrund geladen. „Meine Daten“ werden im Hintergrund entschlüsselt und erscheinen, sobald sie bereit sind; klappt das Lesen nicht, versucht die Tastatur es erst im nächsten Feld wieder statt bei jeder Taste.
 
 Nur mit automatischen und UI-Tests geprüft, noch nicht auf deinem Telefon.
 

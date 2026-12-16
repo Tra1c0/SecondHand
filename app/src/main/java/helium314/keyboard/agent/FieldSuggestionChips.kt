@@ -123,8 +123,23 @@ object FieldSuggestionChips {
      */
     private var emptyAfterCursorAt = -1
 
-    /** A new field starts (called from [KeyboardCommands.load]): what was known about the old one is gone. */
-    internal fun fieldStarted() { emptyAfterCursorAt = -1 }
+    /**
+     * A new field starts (called from [KeyboardCommands.load]): what was known about the old one is gone, and a failed
+     * read of "Meine Daten" may be tried again (stage 64d, P6).
+     */
+    internal fun fieldStarted() { emptyAfterCursorAt = -1; ownDataMissed = false; MyDataCache.fieldStarted() }
+
+    /**
+     * Stage 64d (P6, review): a strip of this field asked for "Meine Daten" and got none (still being read in the
+     * background). When they arrive the keyboard builds that strip again ([takeOwnDataMissed]), so a cue typed before
+     * ("meine E-Mail ist ") still gets its chip, as when the data were read on the main thread.
+     */
+    @Volatile private var ownDataMissed = false
+
+    private fun ownData(context: Context): MyData? = myData(context, false).also { if (it == null) ownDataMissed = true }
+
+    /** Whether a strip asked for own data and got none since the last call; resets it. */
+    internal fun takeOwnDataMissed(): Boolean = ownDataMissed.also { ownDataMissed = false }
 
     private fun nothingAfterCursor(host: KeyboardCommands.Host): Boolean {
         val cursor = host.cursor
@@ -177,7 +192,7 @@ object FieldSuggestionChips {
         if (!nothingAfterCursor(host)) return emptyList()
         val context = host.context
         val values = ArrayList<Item>()
-        myData(context, false)?.entries(kind)?.forEach { values += Item(kind, it, own = true, score = 0.0, offer = null) }
+        ownData(context)?.entries(kind)?.forEach { values += Item(kind, it, own = true, score = 0.0, offer = null) }
         clipKind(kind)?.let { clip ->
             val maxAge = when {
                 kind != SuggestKind.OTP -> ContextScorer.MAX_AGE_MILLIS
@@ -198,7 +213,7 @@ object FieldSuggestionChips {
         val app = AppCategory.of(editorInfo?.packageName)
         val weights = ContextLearning.weights(context, settings)
         val field = "${editorInfo?.packageName}:${editorInfo?.fieldId}"
-        val data by lazy { myData(context, false) }
+        val data by lazy { ownData(context) }
         val items = ArrayList<Item>()
         for (match in matches) {
             val offer = Offer(match.cueId, match.kind, field)

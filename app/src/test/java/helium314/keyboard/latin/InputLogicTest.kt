@@ -9225,6 +9225,8 @@ class InputLogicTest {
     // should be called before every test, so the same state is guaranteed
     @BeforeTest
     fun reset() {
+        // stage 64d: the learning stores write at once here, no write waits on a background thread across a test
+        helium314.keyboard.agent.LearningWrites.runInlineForTest()
         // reset input connection & facilitator
         currentScript = ScriptUtils.SCRIPT_LATIN
         ShadowInputMethodService.reset()

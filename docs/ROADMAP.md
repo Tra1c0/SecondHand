@@ -588,12 +588,15 @@ Reihenfolge von oben nach unten.
   einmal; Fangnetze je Befehl mit Zähler auf der Karte „Tippen“; Reihenfolge der Leiste in `docs/ARCHITECTURE.md` ergänzt.
   Verhaltensänderung (Entscheidung des Leads, vom Owner änderbar): In Passwortfeldern, Inkognito und bei gesperrtem Gerät liest
   die Befehlserkennung nichts mehr, ein dort getipptes „@math“ wird nicht mehr eigens vor der Autokorrektur geschützt.
-  Offen: ein Gerätetest mit Screenshot der Karte (vor und nach 64b bis 64d) und 64d.
-  **Offen für eine spätere Sitzung (64d; Entwurf liegt nicht im Repository):**
-  - 64d: (P5) Text hinter der Schreibmarke in `FieldCorrectionWatcher.checkpoint` nur lesen, wenn es etwas lernen kann;
-    (P6) „Meine Daten“ im Hintergrund laden, Fehlschlag bis Feld oder Entsperren merken, beim Sperren weg;
-    (P11) Lernspeicher gesammelt im Hintergrund schreiben (Feldende und Zerstören schreiben aus), Gedächtnis beim Start
-    im Hintergrund lesen; Tests: Änderung überlebt Feldende, zwei Änderungen ein Schreiben.
+  **64d Lernspeicher und „Meine Daten“ ohne Hauptthread ist gebaut** (siehe FEATURES.md, Nachweis in `docs/VALIDATION.md` →
+  Etappe 64d): (P11) Tippfehler, abgelehnte Korrekturen und Feldkorrekturen schreiben gesammelt nach 5 s im Hintergrund
+  (`LearningWrites`), Feldende gibt Wartendes sofort an den Hintergrund, Beenden schreibt direkt, Löschen und Übernehmen auf der
+  Seite sofort; Gedächtnis beim Feldstart im Hintergrund gelesen. (P6) „Meine Daten“ im Hintergrund entschlüsselt, Fehlschlag bis
+  zum nächsten Feld oder Verbergen gemerkt, beim Sperren und Verbergen weiter verworfen; die Leiste kommt neu, wenn sie vergeblich
+  gefragt hatte. (P5) bewusst nicht gebaut: wo der Wächter läuft, kann er fast immer etwas lernen; ein Lesen sparen ginge nur mit
+  einer Annahme über das Feldende, die nach eigenen Bewegungen der Schreibmarke falsch ist (Begründung in `docs/ARCHITECTURE.md` →
+  P511). Entscheidung des Owners offen, ob P5 mit einem Zähler eigener Bewegungen in `RichInputConnection` doch gebaut werden soll.
+  Offen: ein Gerätetest mit Screenshot der Karte „Tippen“ (vor und nach 64b bis 64d).
 - **69 Einstellungen und Texte** (Befunde E1 nur Text, E2, E3, E5, E6, E7, E9, E10, S5 der Prüfung vom
   2026-11-16) ist gebaut (siehe FEATURES.md, Nachweis in `docs/VALIDATION.md` → Etappe 69). Die Suche
   findet jede Seite des Forks (Titel und deutsche und englische Stichwörter); „Sichern und
@@ -630,7 +633,7 @@ Reihenfolge von oben nach unten.
   70 (unabhängig voneinander), danach 66, 67, 68.
   Stand 2026-11-18: 64a, 64b, 65, 69 und 70 sind gebaut und seit Build 32 auf `main` (eigene
   Einträge „… ist gebaut“ in dieser Liste, Prüferbefunde in `docs/HANDOFF.md` → Offene Punkte und
-  `docs/VALIDATION.md`), ohne Gerätetest. 64c gebaut am 2026-12-16 (ohne Gerätetest). Offen: 64d, 66, 67, 68.
+  `docs/VALIDATION.md`), ohne Gerätetest. 64c und 64d gebaut am 2026-12-16 (ohne Gerätetest; P5 bewusst nicht). Offen: 66, 67, 68.
   - **64 Tipp-Leistung** (P1 bis P11, P13, S9, K4, Z9): 64a messen (Zähler ohne Inhalt für die Zeit
     der eigenen Hooks und für Anfragen an die App und an Android je Tastendruck; Diagnose-Karte
     „Tippen“ mit Median, 95 %, Maximum und den zehn langsamsten Stellen); 64b weniger
