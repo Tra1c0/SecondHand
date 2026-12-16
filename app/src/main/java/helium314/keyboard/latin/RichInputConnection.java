@@ -626,6 +626,27 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return mCommittedTextBeforeComposingText.charAt(length - 2);
     }
 
+    /**
+     * Fork, stage 64c (P3): read-only snapshot of the cached text before the cursor without IPC to
+     * the edited app. Returns null when cursor position is unknown or text is selected.
+     * Must only be called on the main thread (matches {@link #mCommittedTextBeforeComposingText} access).
+     */
+    @Nullable
+    public String getCachedTextBeforeCursor() {
+        if (INVALID_CURSOR_POSITION == mExpectedSelStart || hasSelection()) {
+            return null;
+        }
+        final int committedLen = mCommittedTextBeforeComposingText.length();
+        final int composingLen = mComposingText.length();
+        if (committedLen == 0 && composingLen == 0) {
+            return "";
+        }
+        final StringBuilder s = new StringBuilder(committedLen + composingLen);
+        s.append(mCommittedTextBeforeComposingText);
+        s.append(mComposingText);
+        return s.toString();
+    }
+
     @Nullable public CharSequence getTextBeforeCursor(final int n, final int flags) {
         final int cachedLength = mCommittedTextBeforeComposingText.length() + mComposingText.length();
         // If we have enough characters to satisfy the request, or if we have all characters in

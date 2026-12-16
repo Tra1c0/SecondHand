@@ -114,9 +114,12 @@ object FieldTargets {
     private val NAME_HINTS = setOf("name", "ihr name", "dein name", "vollständiger name", "vor- und nachname", "full name", "your name",
         "nombre", "nombre completo", "tu nombre", "fullname", "personname")
 
+    private val CAMEL_SPLIT = Regex("([a-z])([A-Z])")
+    private val CODE_CLASSES = setOf(FieldClass.TEXT, FieldClass.NUMBER, FieldClass.PHONE)
+
     /** Hint text, label and id name, lower case, camel case and `_` split into words. */
     private fun words(field: FieldSignals): String {
-        val id = field.fieldName.replace(Regex("([a-z])([A-Z])"), "$1 $2").replace('_', ' ').replace('.', ' ')
+        val id = field.fieldName.replace(CAMEL_SPLIT, "$1 $2").replace('_', ' ').replace('.', ' ')
         return (field.hint + " " + id).lowercase(Locale.ROOT).trim()
     }
 
@@ -128,7 +131,7 @@ object FieldTargets {
         }
         if (field.fieldClass == FieldClass.OTHER) return null
         val words = words(field)
-        val codeLike = field.fieldClass in setOf(FieldClass.TEXT, FieldClass.NUMBER, FieldClass.PHONE)
+        val codeLike = field.fieldClass in CODE_CLASSES
         if (codeLike && OTP_WORDS.containsMatchIn(words) && !NOT_OTP.containsMatchIn(words)) return FieldTarget(SuggestKind.OTP)
         when (field.fieldClass) {
             FieldClass.EMAIL -> return FieldTarget(SuggestKind.EMAIL)
@@ -224,9 +227,11 @@ object ContextCues {
 
     private fun isLetter(c: Char) = c.isLetterOrDigit() || c == '-'
 
+    private val DOMAIN_PATH = Regex("[a-z0-9-]+\\.[a-z]{2,}/")
+
     /** Whether the text after a cue already holds what the cue announces (then nothing is offered). */
     private fun alreadyThere(kind: SuggestKind, after: String): Boolean = when (kind) {
-        SuggestKind.LINK -> after.contains("http") || after.contains("www.") || Regex("[a-z0-9-]+\\.[a-z]{2,}/").containsMatchIn(after)
+        SuggestKind.LINK -> after.contains("http") || after.contains("www.") || DOMAIN_PATH.containsMatchIn(after)
         SuggestKind.EMAIL -> after.contains('@')
         SuggestKind.PHONE, SuggestKind.IBAN, SuggestKind.OTP -> after.count { it.isDigit() } >= 3
         SuggestKind.ADDRESS, SuggestKind.NAME -> after.any { it.isLetterOrDigit() }

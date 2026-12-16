@@ -63,6 +63,7 @@ class StripRequestsTest {
     }
 
     @After fun tearDown() {
+        helium314.keyboard.ShadowInputMethodService.reset()
         LockState.resetForTest()
         ClipVault.currentClip = defaultClip
         ClipVault.clear()
@@ -413,4 +414,282 @@ class StripRequestsTest {
         assertEquals(1, other.played)
         assertTrue(other.abilityQuestions > 0)
     }
+
+    // --- Stage 64c: command recognition once per strip, transition-only forget, neutral pass, error nets (P3, P4, P9, S9, K4) ---
+
+    @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,
+        ShadowProximityInfo::class, helium314.keyboard.ShadowBinaryDictionaryUtils::class, helium314.keyboard.ShadowLocaleManagerCompat::class], qualifiers = "de")
+    @Test fun commandDetectionReadsAndParsesOnceWhileCursorAndCachedTextAreUnchanged() {
+        val rig = helium314.keyboard.latin.TypingRig(latinIME)
+        rig.setUp()
+        rig.startField("@math 2+3")
+        val parent = FrameLayout(latinIME)
+        KeyboardCommands.invalidateReadCache()
+        val readsBefore = KeyboardCommands.readsFromIme
+        val parsesBefore = KeyboardCommands.parses
+        repeat(5) {
+            val view = KeyboardCommands.updateForStrip(latinIME, parent)
+            assertTrue(view != null, "math chips built")
+        }
+        assertEquals(1, KeyboardCommands.readsFromIme - readsBefore, "five calls at unchanged cursor+cache: one read")
+        assertEquals(1, KeyboardCommands.parses - parsesBefore, "five calls at unchanged cursor+cache: one parse")
+        // cache invalidation triggers a fresh read & parse
+        KeyboardCommands.invalidateReadCache()
+        KeyboardCommands.updateForStrip(latinIME, parent)
+        assertEquals(2, KeyboardCommands.readsFromIme - readsBefore)
+        assertEquals(2, KeyboardCommands.parses - parsesBefore)
+        // typing updates cached text & cursor and triggers a fresh read & parse; repeat strip calls hit the cache
+        rig.type("4")
+        val readsAfterType = KeyboardCommands.readsFromIme
+        val parsesAfterType = KeyboardCommands.parses
+        assertTrue(readsAfterType - readsBefore >= 3, "typing updated text and read again")
+        assertTrue(parsesAfterType - parsesBefore >= 3, "typing updated text and parsed again")
+        KeyboardCommands.updateForStrip(latinIME, parent)
+        KeyboardCommands.updateForStrip(latinIME, parent)
+        assertEquals(0, KeyboardCommands.readsFromIme - readsAfterType, "repeated strip calls after typing reuse cache")
+        assertEquals(0, KeyboardCommands.parses - parsesAfterType)
+    }
+
+    @Test fun commandsForgetOnlyWhenLeavingACommandNotOnNormalKeystrokes() {
+        var resets = 0
+        val spy = object : KeyboardCommands.Command {
+            override val name = "spy"
+            override fun description(context: Context) = "spy"
+            override fun chips(host: KeyboardCommands.Host, call: dev.agentkeyboard.core.CommandCall) = emptyList<KeyboardCommands.Chip>()
+            override fun reset() { resets++ }
+        }
+        val prev = KeyboardCommands.registry
+        try {
+            KeyboardCommands.registry = listOf(spy)
+            KeyboardCommands.load(latinIME)
+            resets = 0
+            // repeated normal typing: reset() must NOT run
+            repeat(6) { i -> KeyboardCommands.updateGuard("hallo $i") }
+            assertEquals(0, resets, "normal typing skips forget()")
+            // typing a command activates dirty tracking
+            KeyboardCommands.updateGuard("hallo @spy 1")
+            assertEquals(0, resets)
+            // leaving the command runs forget() once
+            KeyboardCommands.updateGuard("hallo welt")
+            assertEquals(1, resets, "leaving command forgets once")
+            // subsequent normal typing stays silent
+            repeat(5) { i -> KeyboardCommands.updateGuard("weiter $i") }
+            assertEquals(1, resets, "stays silent after leaving")
+        } finally {
+            KeyboardCommands.registry = prev
+            KeyboardCommands.load(latinIME)
+        }
+    }
+
+    @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,
+        ShadowProximityInfo::class, helium314.keyboard.ShadowBinaryDictionaryUtils::class, helium314.keyboard.ShadowLocaleManagerCompat::class], qualifiers = "de")
+    @Test fun neutralStripEvaluatesEachChipSourceOnceAndStillChecksScreenshot() {
+        val rig = helium314.keyboard.latin.TypingRig(latinIME)
+        rig.setUp()
+        val timeline = rig.record {
+            latinIME.setNeutralSuggestionStrip()
+            rig.idle()
+        }
+        assertEquals(1, timeline.count("CHIPS_COMMAND"), timeline.names())
+        assertEquals(1, timeline.count("CHIPS_SYMBOL"), timeline.names())
+        assertEquals(1, timeline.count("CHIPS_SELECTION"), timeline.names())
+        assertEquals(1, timeline.count("CHIPS_CLIPBOARD"), timeline.names())
+        assertEquals(1, timeline.count("CHIPS_UPDATE"), timeline.names())
+        assertEquals(1, timeline.count("CHIPS_SCREENSHOT"), timeline.names())
+    }
+
+    @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,
+        ShadowProximityInfo::class, helium314.keyboard.ShadowBinaryDictionaryUtils::class, helium314.keyboard.ShadowLocaleManagerCompat::class], qualifiers = "de")
+    @Test fun throwingCommandIsCaughtRecordedWithoutSecretAndDoesNotBlockOtherCommands() {
+        val secret = "GEHEIMER-INHALT-64C"
+        val broken = object : KeyboardCommands.Command {
+            override val name = "broken"
+            override fun description(context: Context) = "broken"
+            override fun load(context: Context) = throw IllegalStateException(secret)
+            override fun claims(word: String): Boolean = throw IllegalArgumentException(secret)
+            override fun protects(context: Context, call: dev.agentkeyboard.core.CommandCall): Boolean = throw IllegalStateException(secret)
+            override fun templates(host: KeyboardCommands.Host): List<KeyboardCommands.Template> = throw IllegalStateException(secret)
+            override fun chips(host: KeyboardCommands.Host, call: dev.agentkeyboard.core.CommandCall): List<KeyboardCommands.Chip> =
+                throw IllegalStateException(secret)
+            override fun onEnter(host: KeyboardCommands.Host, call: dev.agentkeyboard.core.CommandCall): Boolean =
+                throw IllegalStateException(secret)
+            override fun reset() = throw IllegalStateException(secret)
+        }
+        val prev = KeyboardCommands.registry
+        TypingPerf.resetFailures()
+        try {
+            val rig = helium314.keyboard.latin.TypingRig(latinIME)
+            rig.setUp()
+            KeyboardCommands.registry = listOf(broken, MathCommand)
+            KeyboardCommands.load(latinIME)
+            // @broken argument: updateForStrip & onEnter survive without crashing; protection stays on
+            rig.startField("@broken test")
+            KeyboardCommands.invalidateReadCache()
+            assertEquals(null, KeyboardCommands.updateForStrip(latinIME, FrameLayout(latinIME)))
+            assertTrue(KeyboardCommands.suppressesCorrection(), "failing protects() fails safe to protected")
+            assertFalse(KeyboardCommands.onEnter(latinIME))
+            // @math still works despite broken sibling command
+            rig.startField("@math 2+3")
+            KeyboardCommands.invalidateReadCache()
+            val mathView = KeyboardCommands.updateForStrip(latinIME, FrameLayout(latinIME))
+            assertTrue(mathView != null, "other commands stay functional")
+            // failing chip tap is also caught cleanly under the command source name
+            val boomChip = KeyboardCommands.Chip("Boom") { throw ArithmeticException(secret) }.also { it.source = "broken" }
+            val stripRow = KeyboardCommands.rowFor(FrameLayout(latinIME), listOf(boomChip))
+            (stripRow.getChildAt(0) as LinearLayout).getChildAt(0).performClick()
+
+            val brokenFailure = TypingPerf.failures().firstOrNull { it.name == "broken" }
+            assertTrue(brokenFailure != null && brokenFailure.count >= 4, "failures recorded for broken: ${TypingPerf.failures()}")
+            val diagnose = Diagnose.text(latinIME, listOf(Diagnose.typing(latinIME, TypingPerf.snapshot(), 0L)))
+            assertFalse(secret in diagnose, "exception message must never appear in diagnose output")
+            assertTrue("broken" in diagnose, diagnose)
+        } finally {
+            KeyboardCommands.registry = prev
+            KeyboardCommands.load(latinIME)
+            TypingPerf.resetFailures()
+        }
+    }
+
+    @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,
+        ShadowProximityInfo::class, helium314.keyboard.ShadowBinaryDictionaryUtils::class, helium314.keyboard.ShadowLocaleManagerCompat::class], qualifiers = "de")
+    @Test fun readCacheSkipsPartialCacheAndNullBeforeCursorReads() {
+        val rig = helium314.keyboard.latin.TypingRig(latinIME)
+        rig.setUp()
+        val parent = FrameLayout(latinIME)
+        val logicField = LatinIME::class.java.getDeclaredField("mInputLogic").apply { isAccessible = true }
+        val logic = logicField.get(latinIME)!!
+        val connField = logic.javaClass.getDeclaredField("mConnection").apply { isAccessible = true }
+        val rich = connField.get(logic)!!
+        val committedField = rich.javaClass.getDeclaredField("mCommittedTextBeforeComposingText").apply { isAccessible = true }
+        val icField = rich.javaClass.getDeclaredField("mIC").apply { isAccessible = true }
+
+        // Partial cache: cursor at 610 while RichInputConnection only caches trailing "+3"
+        rig.startField("a".repeat(600) + " @math 2+3")
+        val sb = committedField.get(rich) as StringBuilder
+        sb.setLength(0)
+        sb.append("+3")
+        val cursor = latinIME.agentCommandCursor
+        val cached = latinIME.agentCachedTextBeforeCursor
+        assertTrue(cached == "+3" && cached.length < KeyboardCommands.readLength(cursor) && cached.length < cursor,
+            "precondition: cached='$cached' shorter than reqLen and cursor=$cursor")
+        KeyboardCommands.invalidateReadCache()
+        val readsStart = KeyboardCommands.readsFromIme
+        assertTrue(KeyboardCommands.updateForStrip(latinIME, parent) != null)
+        assertTrue(KeyboardCommands.updateForStrip(latinIME, parent) != null)
+        assertEquals(2, KeyboardCommands.readsFromIme - readsStart, "partial cache must never satisfy ReadCache")
+
+        // App-side change at same cursor (610) and same partial tail ("+3") must still be read fresh
+        helium314.keyboard.ShadowInputMethodService.text = "b".repeat(600) + " @math 9+3"
+        assertTrue(KeyboardCommands.updateForStrip(latinIME, parent) != null)
+        assertEquals(3, KeyboardCommands.readsFromIme - readsStart, "partial cache miss reads updated editor text")
+
+        // Null read: transient null from InputConnection.getTextBeforeCursor must never be cached.
+        // The RichInputConnection cache is kept partial so the read really reaches the (proxied) editor.
+        val nullField = "a".repeat(600) + " @math 2+3"
+        rig.startField(nullField)
+        (committedField.get(rich) as StringBuilder).apply { setLength(0); append("+3") }
+        KeyboardCommands.invalidateReadCache()
+        val realIc = icField.get(rich) as android.view.inputmethod.InputConnection
+        val nullReadIc = java.lang.reflect.Proxy.newProxyInstance(
+            android.view.inputmethod.InputConnection::class.java.classLoader,
+            arrayOf(android.view.inputmethod.InputConnection::class.java),
+        ) { _, method, args ->
+            if (method.name == "getTextBeforeCursor") null else method.invoke(realIc, *(args ?: emptyArray()))
+        } as android.view.inputmethod.InputConnection
+
+        val beforeNull = KeyboardCommands.readsFromIme
+        try {
+            icField.set(rich, nullReadIc)
+            assertEquals(null, KeyboardCommands.updateForStrip(latinIME, parent))
+            assertEquals(beforeNull + 1, KeyboardCommands.readsFromIme)
+        } finally {
+            icField.set(rich, realIc)
+        }
+        // Editor answers again and the cache is complete: ReadCache must miss and re-read instead of reusing the null result
+        (committedField.get(rich) as StringBuilder).apply { setLength(0); append(nullField) }
+        assertTrue(KeyboardCommands.updateForStrip(latinIME, parent) != null)
+        assertEquals(beforeNull + 2, KeyboardCommands.readsFromIme)
+        // Now the complete non-null read IS cached cleanly
+        assertTrue(KeyboardCommands.updateForStrip(latinIME, parent) != null)
+        assertEquals(beforeNull + 2, KeyboardCommands.readsFromIme)
+    }
+
+    @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,
+        ShadowProximityInfo::class, helium314.keyboard.ShadowBinaryDictionaryUtils::class, helium314.keyboard.ShadowLocaleManagerCompat::class], qualifiers = "de")
+    @Test fun blockedIncognitoAndLockedFieldsSkipCommandParsingAndOverflowChip() {
+        val rig = helium314.keyboard.latin.TypingRig(latinIME)
+        rig.setUp()
+        // TypingRig.setUp() calls LockState.resetForTest(); rewire the test seam here
+        LockState.clock = { t }
+        LockState.normal.read = { raw }
+        val parent = FrameLayout(latinIME)
+        fun startOverflowingAi() {
+            rig.startField("@ki a")
+            assertTrue(KeyboardCommands.updateForStrip(latinIME, parent) != null)
+            latinIME.onTextInput("w".repeat(dev.agentkeyboard.core.CommandSyntax.MAX_AI_ARGUMENT + 20))
+            rig.idle()
+            assertTrue(KeyboardCommands.updateForStrip(latinIME, parent) != null)
+            assertTrue(KeyboardCommands.overflowHint, "precondition: overflowing active in normal text field")
+        }
+
+        // Password field: commands and overflowing chip stay off, zero command reads/parses
+        startOverflowingAi()
+        rig.startField("@math 2+3", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        KeyboardCommands.invalidateReadCache()
+        val pwReads = KeyboardCommands.readsFromIme
+        val pwParses = KeyboardCommands.parses
+        assertEquals(null, KeyboardCommands.updateForStrip(latinIME, parent))
+        assertEquals(pwReads, KeyboardCommands.readsFromIme, "password field skips command read")
+        assertEquals(pwParses, KeyboardCommands.parses, "password field skips command parse")
+        assertFalse(KeyboardCommands.overflowHint)
+        assertFalse(KeyboardCommands.suppressesCorrection())
+
+        // Incognito mode: commands and command reads stay off
+        latinIME.prefs().edit().putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true).commit()
+        rig.startField("@math 2+3")
+        KeyboardCommands.invalidateReadCache()
+        val incReads = KeyboardCommands.readsFromIme
+        val incParses = KeyboardCommands.parses
+        assertEquals(null, KeyboardCommands.updateForStrip(latinIME, parent))
+        assertEquals(incReads, KeyboardCommands.readsFromIme, "incognito field skips command read")
+        assertEquals(incParses, KeyboardCommands.parses, "incognito field skips command parse")
+        assertFalse(KeyboardCommands.suppressesCorrection())
+
+        // Mid-field lock while an AI command is overflowing must drop overflowing and hide ai_limit
+        latinIME.prefs().edit().putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false).commit()
+        startOverflowingAi()
+        raw = true
+        t += LockState.UNLOCKED_MILLIS
+        val lockReads = KeyboardCommands.readsFromIme
+        val lockParses = KeyboardCommands.parses
+        assertEquals(null, KeyboardCommands.updateForStrip(latinIME, parent))
+        assertEquals(lockReads, KeyboardCommands.readsFromIme, "locked state skips command read")
+        assertEquals(lockParses, KeyboardCommands.parses, "locked state skips command parse")
+        assertFalse(KeyboardCommands.overflowHint, "ai_limit chip must be suppressed when locked")
+        assertFalse(KeyboardCommands.suppressesCorrection())
+    }
+
+    @Config(shadows = [ShadowInputMethodManager2::class, helium314.keyboard.ShadowInputMethodService::class,
+        ShadowProximityInfo::class, helium314.keyboard.ShadowBinaryDictionaryUtils::class, helium314.keyboard.ShadowLocaleManagerCompat::class], qualifiers = "de")
+    @Test fun phoneAndNumberFieldsStillShowFieldSuggestionsAndFormatGuardViaUpdateForStrip() {
+        val rig = helium314.keyboard.latin.TypingRig(latinIME)
+        rig.setUp()
+        FieldSuggestionChips.myData = { _, _ -> MyData(phones = listOf("+49 151 12345678")) }
+        val parent = FrameLayout(latinIME)
+
+        // Phone field: KeyboardCommands.isBlocked is true, but FieldSuggestionChips still runs in STRIP_CHIPS
+        rig.startField("", inputType = InputType.TYPE_CLASS_PHONE)
+        val parsesPhone = KeyboardCommands.parses
+        val phoneChips = KeyboardCommands.updateForStrip(latinIME, parent)
+        assertTrue(phoneChips != null, "phone field keeps MyData field suggestion chip")
+        assertEquals(parsesPhone, KeyboardCommands.parses, "phone field still skips command parsing")
+
+        // Decimal number field: FormatGuardChips still runs in STRIP_CHIPS
+        rig.startField("12,34", inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        val parsesNumber = KeyboardCommands.parses
+        val numberChips = KeyboardCommands.updateForStrip(latinIME, parent)
+        assertTrue(numberChips != null, "decimal number field keeps FormatGuard chip")
+        assertEquals(parsesNumber, KeyboardCommands.parses, "number field still skips command parsing")
+    }
 }
+

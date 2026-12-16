@@ -265,4 +265,22 @@ class CommandSyntaxTest {
         assertNull(CommandSyntax.parse("@?", '@', areaNames)) // only when asked for
         assertNull(withAliases("@? "))
     }
+
+    @Test fun precomputedAliasTableMatchesInlineAliases() {
+        val table = CommandSyntax.aliasTable(aliases, areaNames)
+        for (sample in listOf("@sprache de", "@Wächter signal", "@waechter", "hi @gruppe x", "@gruppenchat", "@spr")) {
+            assertEquals(
+                CommandSyntax.parse(sample, '@', areaNames, fuzzyNames = true, aliases = aliases),
+                CommandSyntax.parse(sample, '@', areaNames, fuzzyNames = true, normalizedAliases = table),
+                sample,
+            )
+        }
+        for (word in listOf("@Sprache", "@Wächter", "@waechter", "@gruppe", "@gruppen")) {
+            assertEquals(
+                CommandSyntax.isCommandWord(word, '@', areaNames, aliases = aliases),
+                CommandSyntax.isCommandWord(word, '@', areaNames, normalizedAliases = table),
+                word,
+            )
+        }
+    }
 }

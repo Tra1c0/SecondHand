@@ -156,6 +156,11 @@ public class LatinIME extends InputMethodService implements
     public CharSequence getAgentTextBeforeCursor(final int length) {
         return mInputLogic.mConnection.getTextBeforeCursor(length, 0);
     }
+    /** Stage 64c (P3): read-only snapshot of the cached text before the cursor (no IPC). */
+    @Nullable
+    public String getAgentCachedTextBeforeCursor() {
+        return mInputLogic.mConnection.getCachedTextBeforeCursor();
+    }
     /** Stage 24: the cursor for a typed command, or -1 while text is selected or the position is unknown. */
     public int getAgentCommandCursor() {
         final RichInputConnection connection = mInputLogic.mConnection;
@@ -184,11 +189,8 @@ public class LatinIME extends InputMethodService implements
     }
     private boolean tryShowCommandChips() {
         helium314.keyboard.agent.TypingPerf.work(helium314.keyboard.agent.TypingPerf.Work.CHIPS_COMMAND); // fork, stage 84: numbers only
-        // also without a visible strip: the guard keeps the autocorrection off a typed command name
-        helium314.keyboard.agent.KeyboardCommands.updateGuard(
-                getAgentCommandCursor() < 0 ? null : getAgentTextBeforeCursor(helium314.keyboard.agent.KeyboardCommands.readLength(getAgentCommandCursor())));
-        if (!hasSuggestionStripView() || !onEvaluateInputViewShown()) return false;
-        final View chips = helium314.keyboard.agent.KeyboardCommands.createChipsView(this, mSuggestionStripView);
+        final boolean canShow = hasSuggestionStripView() && onEvaluateInputViewShown();
+        final View chips = helium314.keyboard.agent.KeyboardCommands.updateForStrip(this, canShow ? mSuggestionStripView : null);
         if (chips == null) return false;
         mSuggestionStripView.setExternalSuggestionView(chips, false);
         // the chips live in the suggestion area, which an expandable toolbar may cover; a toolbar that
@@ -1800,24 +1802,30 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void setSuggestedWords(final SuggestedWords suggestedWords) {
+        setSuggestedWords(suggestedWords, false);
+    }
+
+    private void setSuggestedWords(final SuggestedWords suggestedWords, final boolean chipsAlreadyChecked) {
         helium314.keyboard.agent.TypingPerf.work(helium314.keyboard.agent.TypingPerf.Work.STRIP_WORDS); // fork, stage 84: numbers only
         final SettingsValues currentSettingsValues = mSettings.getCurrent();
         mInputLogic.setSuggestedWords(suggestedWords);
         // TODO: Modify this when we support suggestions with hard keyboard
         if (!hasSuggestionStripView()) {
-            tryShowCommandChips(); // only updates the command guard here
+            if (!chipsAlreadyChecked) tryShowCommandChips(); // only updates the command guard here
             return;
         }
         if (!onEvaluateInputViewShown()) {
             return;
         }
-        // a typed command shows its chips instead of word suggestions (stage 24)
-        if (tryShowCommandChips()) return;
-        if (tryShowSymbolChips()) return; // stage 27: alternatives of a drawn symbol
-        // stage 82: actions while text is selected; gesture typing over a selection and the app's own completions keep their words
-        final int style = suggestedWords.mInputStyle;
-        if (style != SuggestedWords.INPUT_STYLE_UPDATE_BATCH && style != SuggestedWords.INPUT_STYLE_TAIL_BATCH
-                && style != SuggestedWords.INPUT_STYLE_APPLICATION_SPECIFIED && tryShowSelectionChips()) return;
+        if (!chipsAlreadyChecked) {
+            // a typed command shows its chips instead of word suggestions (stage 24)
+            if (tryShowCommandChips()) return;
+            if (tryShowSymbolChips()) return; // stage 27: alternatives of a drawn symbol
+            // stage 82: actions while text is selected; gesture typing over a selection and the app's own completions keep their words
+            final int style = suggestedWords.mInputStyle;
+            if (style != SuggestedWords.INPUT_STYLE_UPDATE_BATCH && style != SuggestedWords.INPUT_STYLE_TAIL_BATCH
+                    && style != SuggestedWords.INPUT_STYLE_APPLICATION_SPECIFIED && tryShowSelectionChips()) return;
+        }
         // between words a fresh screenshot comes before next-word suggestions (stage 23g); the
         // suggestions above stay with InputLogic, so autocorrection is unchanged
         if (tryShowScreenshotChip()) return;
@@ -1962,7 +1970,7 @@ public class LatinIME extends InputMethodService implements
         final boolean writingSession = hasSuggestionStripView() && mSuggestionStripView.isWritingSession();
         if (hasSuggestionStripView())
             mSuggestionStripView.setFieldEmpty(writingSession && isAgentFieldEmpty());
-        setSuggestedWords(neutralSuggestions);
+        setSuggestedWords(neutralSuggestions, true);
         if (hasSuggestionStripView() && currentSettings.mAutoShowToolbar) {
             final int codePointBeforeCursor = mInputLogic.mConnection.getCodePointBeforeCursor();
             if (mInputLogic.mConnection.hasSelection()
