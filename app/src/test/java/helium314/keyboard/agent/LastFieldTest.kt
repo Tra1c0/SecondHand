@@ -34,6 +34,7 @@ class LastFieldTest {
     @Before fun setUp() {
         app.prefs().edit().clear()
             .putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false)
+            .putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, true)
             .commit()
         LastField.clear()
     }

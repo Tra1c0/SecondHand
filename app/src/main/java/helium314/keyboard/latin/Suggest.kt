@@ -918,7 +918,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
     ): Boolean {
         val settings = Settings.getValues()
-        if (!settings.mContextualAutocorrection || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
+        if (!settings.mEnhancedAutocorrectRanking || !settings.mContextualAutocorrection
+            || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
             || wordComposer.isCursorFrontOrMiddleOfComposingWord
             || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
         // Fast exit before touching any other-language dictionaries (stage 51)

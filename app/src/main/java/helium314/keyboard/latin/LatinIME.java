@@ -238,6 +238,7 @@ public class LatinIME extends InputMethodService implements
         if (!hasSuggestionStripView() || !onEvaluateInputViewShown() || mInputLogic.hasActiveComposition()) return false;
         final View chip = helium314.keyboard.agent.CorrectionUndoChip.createChipView(this, mSuggestionStripView);
         if (chip == null) return false;
+        mInputLogic.setSuggestedWords(SuggestedWords.getEmptyInstance());
         mSuggestionStripView.setExternalSuggestionView(chip, false);
         return true;
     }

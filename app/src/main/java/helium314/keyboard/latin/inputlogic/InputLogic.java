@@ -1739,7 +1739,7 @@ public final class InputLogic {
                 final String lastComposedWord = mLastComposedWord.mTypedWord;
                 final boolean willRestart = inputTransaction.getSettingsValues().needsToLookupSuggestions()
                         && inputTransaction.getSettingsValues().mSpacingAndPunctuations.mCurrentLanguageHasSpaces;
-                revertCommit(inputTransaction, !willRestart);
+                revertCommit(inputTransaction, !(willRestart && inputTransaction.getSettingsValues().mReactiveDeleteLiveWord));
                 StatsUtils.onRevertAutoCorrect();
                 StatsUtils.onWordCommitUserTyped(lastComposedWord, mWordComposer.isBatchMode());
                 // Restart suggestions when backspacing into a reverted word. This is required for
@@ -2405,11 +2405,16 @@ public final class InputLogic {
                     null /* rawSuggestions */, typedWordInfo, false /* typedWordValid */,
                     false /* willAutoCorrect */, false /* isObsoleteSuggestions */,
                     SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER);
-            final String original = mWordComposer.isCursorFrontOrMiddleOfComposingWord() ? null
-                    : mWordBeforeDelete.originalFor(wordStart, typedWordString);
-            final String left = original != null ? typedWordString : typedFirst != null ? typedFirst : typedWordString;
-            doShowSuggestionsAndClearAutoCorrectionIndicator(
-                    helium314.keyboard.agent.CurrentWordShown.arrange(suggestedWords, typedWordString, left, typedFirst));
+            if (Settings.getValues().mReactiveDeleteLiveWord) {
+                final String original = mWordComposer.isCursorFrontOrMiddleOfComposingWord() ? null
+                        : mWordBeforeDelete.originalFor(wordStart, typedWordString);
+                final String left = original != null ? typedWordString : typedFirst != null ? typedFirst : typedWordString;
+                doShowSuggestionsAndClearAutoCorrectionIndicator(
+                        helium314.keyboard.agent.CurrentWordShown.arrange(suggestedWords, typedWordString, left, typedFirst));
+            } else {
+                doShowSuggestionsAndClearAutoCorrectionIndicator(typedFirst == null ? suggestedWords
+                        : helium314.keyboard.agent.TypedWordFirst.arrange(suggestedWords, typedFirst));
+            }
         }
     }
 
