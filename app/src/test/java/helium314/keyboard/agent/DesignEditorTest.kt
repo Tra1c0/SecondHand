@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import helium314.keyboard.keyboard.KeyboardTheme
@@ -207,5 +208,68 @@ class DesignEditorTest {
         compose.onNodeWithTag("agent_design_preview").assertHeightIsEqualTo(previewHeight(1.3f))
         assertNotNull(screenshot())
         assertTrue(previewHeight(1.3f) > previewHeight(1f))
+    }
+
+    @Test fun cornerRadiusControlHiddenWhenMaterialHasNoKeyBorders() {
+        showPage()
+        compose.onNodeWithTag("agent_design_add").performClick()
+        compose.waitForIdle()
+        // Material starts with keyBorders=false (from Defaults): corner toggle must be hidden
+        compose.onNodeWithTag("agent_design_corner_own").assertDoesNotExist()
+        // enabling keyBorders reveals the corner radius toggle
+        compose.onNodeWithTag("agent_design_borders").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("agent_design_corner_own").assertExists()
+        // disabling keyBorders hides it again, while switching to Flat shows it without borders
+        compose.onNodeWithTag("agent_design_borders").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("agent_design_corner_own").assertDoesNotExist()
+        compose.onNodeWithTag("agent_design_style_${KeyboardTheme.STYLE_FLAT}").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("agent_design_corner_own").assertExists()
+    }
+
+    @Test fun previewLookOfCurrentReflectsActiveThemeColors() {
+        prefs.edit()
+            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, false)
+            .putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_DARK)
+            .putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED)
+            .putBoolean(Settings.PREF_THEME_KEY_BORDERS, true)
+            .putFloat(DesignLook.PREF_CORNER_RADIUS, 11f)
+            .putFloat(MyDesigns.HEIGHT_KEY, 0.8f)
+            .putFloat(MyDesigns.GAP_KEY, 1.3f)
+            .commit()
+        val expectedColors = KeyboardTheme.getColorsForCurrentTheme(app)
+        val currentLook = helium314.keyboard.settings.screens.PreviewLook.ofCurrent(app)
+        assertEquals(
+            expectedColors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND),
+            currentLook.background,
+        )
+        assertEquals(KeyboardTheme.STYLE_ROUNDED, currentLook.style)
+        assertEquals(11f, currentLook.cornerRadius)
+        assertEquals(0.8f, currentLook.height)
+        assertEquals(1.3f, currentLook.gap)
+    }
+
+    @Test fun drawCoverPreservesAspectRatioWithoutDistortion() {
+        // 200x50 wide image: outer 50px bands on left and right are RED, center 100px is GREEN.
+        // Center-cropped into the ~1.5:1 keyboard preview, only the central ~75x50 GREEN crop fits.
+        val wide = Bitmap.createBitmap(200, 50, Bitmap.Config.ARGB_8888)
+        Canvas(wide).apply {
+            drawColor(Color.RED)
+            drawRect(50f, 0f, 150f, 50f, android.graphics.Paint().apply { color = Color.GREEN })
+        }
+        val image = wide.asImageBitmap()
+        val look = helium314.keyboard.settings.screens.PreviewLook.of(app, design("d1", "Crop", Color.TRANSPARENT))
+        compose.setContent { Theme(true) { DesignPreview(look, image) } }
+        compose.waitForIdle()
+        val bounds = compose.onNodeWithTag("agent_design_preview").fetchSemanticsNode().boundsInRoot
+        val shot = screenshot()
+        // sample bottom padding corner pixels (2px from bottom, 5% from left & right): must stay GREEN, never RED
+        val y = bounds.bottom.roundToInt() - 2
+        val leftPixel = shot.getPixel((bounds.left + bounds.width * 0.05f).roundToInt(), y)
+        val rightPixel = shot.getPixel((bounds.left + bounds.width * 0.95f).roundToInt(), y)
+        assertEquals(Color.GREEN, leftPixel)
+        assertEquals(Color.GREEN, rightPixel)
     }
 }

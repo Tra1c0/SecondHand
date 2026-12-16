@@ -159,7 +159,7 @@ class SettingsLookScreenTest {
     @Test fun keyGapRowFollowsTheKeyBorders() {
         prefs.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, true).commit()
         show()
-        row(ROW_GAP).assert(hasText("Tastenabstand")).assert(hasText("1,0"))
+        row(ROW_GAP).assert(hasText("Tastenabstand")).assert(hasText("100 %"))
         prefs.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, false).commit()
         compose.waitForIdle()
         compose.onNodeWithTag(LOOK_ROW_TAG + ROW_GAP).assertDoesNotExist()
@@ -225,7 +225,7 @@ class SettingsLookScreenTest {
         Settings.getCustomFontFile(app).apply { parentFile?.mkdirs() }.writeText("font")
         Settings.getCustomBackgroundFile(app, true, true).apply { parentFile?.mkdirs() }.writeText("image")
         show()
-        mapOf(ROW_HEIGHT to "90 %", ROW_GAP to "1,5", ROW_PADDING to "Angepasst", ROW_SPLIT to "Querformat", ROW_FONT_SIZE to "120 %",
+        mapOf(ROW_HEIGHT to "90 %", ROW_GAP to "150 %", ROW_PADDING to "Angepasst", ROW_SPLIT to "Querformat", ROW_FONT_SIZE to "120 %",
             ROW_CUSTOM_FONT to "Eigene", ROW_EMOJI to "Angepasst", ROW_IMAGE to "Eigenes")
             .forEach { (tag, value) -> row(tag).assert(hasText(value)) }
         assertEquals(ToggleableState.On, toggle(LOOK_ROW_TAG + ROW_DAY_NIGHT))
@@ -453,5 +453,55 @@ class SettingsLookScreenTest {
         val file = File("build/agent-previews/$name.png").apply { parentFile!!.mkdirs() }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return bitmap
+    }
+
+    @Test fun editButtonWorksForActiveOwnDesignInDayNightMode() {
+        val dNight = MyDesigns.save(app, design("dn", "NachtDesign"))
+        prefs.edit()
+            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, true)
+            .putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT)
+            .putString(Settings.PREF_THEME_COLORS_NIGHT, dNight.themeName)
+            .commit()
+        val actRes = compose.activity.resources
+        val oldActNight = actRes.configuration.uiMode
+        val oldAppNight = app.resources.configuration.uiMode
+        try {
+            actRes.configuration.uiMode = (oldActNight and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            app.resources.configuration.uiMode = actRes.configuration.uiMode
+            show()
+            compose.onNodeWithTag(LOOK_EDIT_TAG).performScrollTo().assertIsEnabled().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("agent_design_save").assertExists()
+        } finally {
+            actRes.configuration.uiMode = oldActNight
+            app.resources.configuration.uiMode = oldAppNight
+        }
+    }
+
+    @Test fun editButtonOpensColorsScreenForUserColorSet() {
+        prefs.edit()
+            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, false)
+            .putString(Settings.PREF_THEME_COLORS, "MeinSet")
+            .putString(Settings.PREF_USER_COLORS_PREFIX + "MeinSet", "[]")
+            .commit()
+        show()
+        compose.onNodeWithTag(LOOK_EDIT_TAG).performScrollTo().assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertTrue(routes.contains(SettingsDestination.Colors + "MeinSet"), "routes=$routes")
+    }
+
+    @Test fun colorThemePickerDialogExcludesInternalDesignThemes() {
+        val saved = MyDesigns.save(app, design("d1", "Versteckt"))
+        MyDesigns.select(app, saved)
+        prefs.edit().putString(Settings.PREF_USER_COLORS_PREFIX + "Sichtbar", "[]").commit()
+        val defaultColors = KeyboardTheme.getAvailableDefaultColors(prefs, false)
+        val shown = helium314.keyboard.settings.dialogs.visibleUserColors(
+            prefs = prefs,
+            defaultColors = defaultColors,
+            selectedColor = saved.themeName,
+        )
+        assertTrue("Sichtbar" in shown, "shown=$shown")
+        assertFalse(shown.any { it.startsWith(MyDesigns.THEME_PREFIX) }, "shown=$shown")
     }
 }

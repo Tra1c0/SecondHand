@@ -1,3 +1,14 @@
+# Neu: Korrekturen im Design-Bereich, Live-Vorschauen & vollständige Design-Profile
+
+- **Startseite „Dein Look“-Karte**: Zeigt jetzt die echten Farben deiner aktiven Tastatur und oben nur dann eine dezente RGB-Linie, wenn RGB eingeschaltet ist.
+- **Bereich Aussehen & eigene Designs**: Kacheln zeigen echte Mini-Tastaturen (bei Tag/Nacht geteilt hell/dunkel). „Bearbeiten“ funktioniert auch bei aktiven Tag/Nacht-Designs sowie eigenen HeliBoard-Farbsätzen. „Tastenabstand“ steht einheitlich in Prozent; Tastaturhöhe (ab 30 %) und Tastenabstand werden ins aktive eigene Design zurückgeschrieben.
+- **Design-Editor**: System-Zurück fragt bei ungespeicherten Änderungen nach; Eckenrundung erscheint nur noch, wenn sie wirkt (`Flat` oder Tastenränder an); Hintergrundbilder werden seitenverhältnistreu zugeschnitten; Rounded-Pillen in der Vorschau stimmen mit der Tastatur überein.
+- **Tastatur & Farbwähler**: Eckenrundung isoliert gezeichnete Hintergründe sauber, rundet die Leertaste mit und lässt Popups sowie „Mehr Vorschläge“ unverändert; interne Designs (`agent_design_*`) bleiben im HeliBoard-Farbwähler verborgen.
+- **RGB- & Muster-Editor**: Live-Vorschau zeigt dein wirklich aktives Design samt Hintergrundbild; alle Schieberegler nutzen `AgentSlider` mit Ticks und Rastpunkten.
+- **Design-Profile**: Sichern und laden zusätzlich Farben (Tag/Nacht), Tag/Nacht-Schalter, Symbolstil, Eckenrundung, Schrift, Tastaturhöhe und Tastenabstand (ältere Profile bleiben kompatibel).
+
+Nur mit automatischen und UI-Tests geprüft, noch nicht auf deinem Telefon.
+
 # Neu: Nachkorrektur im Satz und Satzzeichen
 
 - **Nachkorrektur im Satz**: Zeigt der Rest eines deutschen Satzes, dass ein früheres Wort falsch war, korrigiert die Tastatur es von selbst: „Ich haben das“ → „Ich habe das“, „Mir gehen es gut“ → „Mir geht es gut“, „Er habe mir“ → „Er hat mir“, „Ihr seit schon da“ → „Ihr seid schon da“, „zu hause“ → „zu Hause“, „mit der Polen Zeit“ → „mit der Polizei“, „die Haus Tür“ → „die Haustür“. Namen, Slang, Englisch und Spanisch bleiben stehen. Noch nicht: „einen Gefallen“, „seit gestern“, „keinen Sinn“.

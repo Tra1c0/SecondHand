@@ -286,6 +286,19 @@ class SettingsStartScreenTest {
         compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaSystem).assertDoesNotExist()
     }
 
+    @Test fun lookCardShowsRgbAccentOnlyWhenRgbEnabled() {
+        initPreview(app)
+        val p = app.prefs()
+        RgbLighting.write(p, RgbSettings(enabled = false))
+        compose.setContent { Theme(dark = true) { MainSettingsScreen(onNavigate = {}, onClickBack = {}) } }
+        compose.waitForIdle()
+        compose.onNodeWithTag(helium314.keyboard.settings.screens.LOOK_RGB_ACCENT_TAG).assertDoesNotExist()
+
+        compose.onNodeWithTag(CHIP_TAG + QUICK_RGB).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(helium314.keyboard.settings.screens.LOOK_RGB_ACCENT_TAG).assertExists()
+    }
+
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun renderStartPageAndAreaPages() {
         initPreview(app)

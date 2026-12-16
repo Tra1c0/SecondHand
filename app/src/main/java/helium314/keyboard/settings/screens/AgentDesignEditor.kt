@@ -151,6 +151,7 @@ fun AgentDesignEditor(initial: Design, isNew: Boolean, onClose: () -> Unit) {
         if (design.hasImage) decodePreviewImage(imageFile) else null
     }
     val title = if (isNew) stringResource(R.string.agent_design_new) else stringResource(R.string.agent_design_edit)
+    androidx.activity.compose.BackHandler(onBack = ::requestClose)
     SearchSettingsScreen(::requestClose, title, emptyList()) {
         DesignPreview(design, image, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Column(
@@ -181,13 +182,15 @@ fun AgentDesignEditor(initial: Design, isNew: Boolean, onClose: () -> Unit) {
                 SwitchRow(R.string.agent_design_borders, design.keyBorders, "agent_design_borders") {
                     design = design.copy(keyBorders = it)
                 }
-            SwitchRow(R.string.agent_design_corner_own, design.cornerRadius != null, "agent_design_corner_own") {
-                design = design.copy(cornerRadius = if (it) defaultCornerRadius(design.style) else null)
-            }
-            design.cornerRadius?.let { radius ->
-                SliderRow(stringResource(R.string.agent_design_corner, radius.roundToInt()), radius, MyDesigns.CORNER_RANGE,
-                    steps = MyDesigns.CORNER_RANGE.endInclusive.toInt() - 1, default = defaultCornerRadius(design.style), tag = "agent_design_corner") {
-                    design = design.copy(cornerRadius = it.roundToInt().toFloat())
+            if (design.style == KeyboardTheme.STYLE_FLAT || design.keyBorders) {
+                SwitchRow(R.string.agent_design_corner_own, design.cornerRadius != null, "agent_design_corner_own") {
+                    design = design.copy(cornerRadius = if (it) defaultCornerRadius(design.style) else null)
+                }
+                design.cornerRadius?.let { radius ->
+                    SliderRow(stringResource(R.string.agent_design_corner, radius.roundToInt()), radius, MyDesigns.CORNER_RANGE,
+                        steps = MyDesigns.CORNER_RANGE.endInclusive.toInt() - 1, default = defaultCornerRadius(design.style), tag = "agent_design_corner") {
+                        design = design.copy(cornerRadius = it.roundToInt().toFloat())
+                    }
                 }
             }
             SliderRow(stringResource(R.string.agent_design_gap, (design.keyGap * 100).roundToInt()), design.keyGap,
@@ -356,7 +359,7 @@ fun defaultCornerRadius(style: String): Float = when (style) {
 }
 
 /** Decodes [file] small enough for the preview (about 1000 px wide). */
-private fun decodePreviewImage(file: File): ImageBitmap? {
+internal fun decodePreviewImage(file: File): ImageBitmap? {
     if (!file.isFile) return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -376,35 +379,63 @@ data class PreviewLook(
     val weight: FontWeight,
 ) {
     companion object {
-        fun of(context: Context, design: Design): PreviewLook {
-            val colors = MyDesigns.colors(context, design)
-            val borders = design.style == KeyboardTheme.STYLE_FLAT || design.keyBorders
-            return PreviewLook(
-                background = colors.get(ColorType.MAIN_BACKGROUND),
-                strip = colors.get(ColorType.STRIP_BACKGROUND),
-                key = colors.get(ColorType.KEY_BACKGROUND),
-                functional = colors.get(ColorType.FUNCTIONAL_KEY_BACKGROUND),
-                space = colors.get(ColorType.SPACE_BAR_BACKGROUND),
-                accent = colors.get(ColorType.ACTION_KEY_BACKGROUND),
-                label = colors.get(ColorType.KEY_TEXT),
-                functionalLabel = colors.get(ColorType.FUNCTIONAL_KEY_TEXT),
-                hint = colors.get(ColorType.KEY_HINT_TEXT),
-                spaceLabel = colors.get(ColorType.SPACE_BAR_TEXT),
-                actionIcon = colors.get(ColorType.ACTION_KEY_ICON),
-                suggestion = colors.get(ColorType.SUGGESTED_WORD),
-                keyBackgrounds = borders,
-                style = design.style,
-                cornerRadius = design.cornerRadius,
-                gap = design.keyGap,
-                height = design.keyHeight,
-                weight = when (design.font) {
-                    DesignLook.FONT_REGULAR -> FontWeight.Normal
-                    DesignLook.FONT_MEDIUM -> FontWeight.Medium
-                    DesignLook.FONT_BOLD -> FontWeight.Bold
-                    else -> if (design.style == KeyboardTheme.STYLE_FLAT) FontWeight.Medium else FontWeight.Normal
-                },
+        fun ofCurrent(context: Context): PreviewLook {
+            val prefs = context.prefs()
+            val colors = KeyboardTheme.getColorsForCurrentTheme(context)
+            return fromColors(
+                colors = colors,
+                style = colors.themeStyle,
+                keyBorders = colors.hasKeyBorders,
+                cornerRadius = prefs.getFloat(DesignLook.PREF_CORNER_RADIUS, -1f).takeIf { it >= 0f && it.isFinite() },
+                gap = prefs.getFloat(MyDesigns.GAP_KEY, 1f).coerceIn(MyDesigns.GAP_RANGE),
+                height = prefs.getFloat(MyDesigns.HEIGHT_KEY, 1f).coerceIn(MyDesigns.HEIGHT_RANGE),
+                font = prefs.getString(DesignLook.PREF_FONT, null),
             )
         }
+
+        fun of(context: Context, design: Design): PreviewLook = fromColors(
+            colors = MyDesigns.colors(context, design),
+            style = design.style,
+            keyBorders = design.keyBorders,
+            cornerRadius = design.cornerRadius,
+            gap = design.keyGap,
+            height = design.keyHeight,
+            font = design.font,
+        )
+
+        private fun fromColors(
+            colors: helium314.keyboard.latin.common.Colors,
+            style: String,
+            keyBorders: Boolean,
+            cornerRadius: Float?,
+            gap: Float,
+            height: Float,
+            font: String?,
+        ) = PreviewLook(
+            background = colors.get(ColorType.MAIN_BACKGROUND),
+            strip = colors.get(ColorType.STRIP_BACKGROUND),
+            key = colors.get(ColorType.KEY_BACKGROUND),
+            functional = colors.get(ColorType.FUNCTIONAL_KEY_BACKGROUND),
+            space = colors.get(ColorType.SPACE_BAR_BACKGROUND),
+            accent = colors.get(ColorType.ACTION_KEY_BACKGROUND),
+            label = colors.get(ColorType.KEY_TEXT),
+            functionalLabel = colors.get(ColorType.FUNCTIONAL_KEY_TEXT),
+            hint = colors.get(ColorType.KEY_HINT_TEXT),
+            spaceLabel = colors.get(ColorType.SPACE_BAR_TEXT),
+            actionIcon = colors.get(ColorType.ACTION_KEY_ICON),
+            suggestion = colors.get(ColorType.SUGGESTED_WORD),
+            keyBackgrounds = style == KeyboardTheme.STYLE_FLAT || keyBorders,
+            style = style,
+            cornerRadius = cornerRadius,
+            gap = gap,
+            height = height,
+            weight = when (font) {
+                DesignLook.FONT_REGULAR -> FontWeight.Normal
+                DesignLook.FONT_MEDIUM -> FontWeight.Medium
+                DesignLook.FONT_BOLD -> FontWeight.Bold
+                else -> if (style == KeyboardTheme.STYLE_FLAT) FontWeight.Medium else FontWeight.Normal
+            },
+        )
     }
 }
 
@@ -424,6 +455,11 @@ fun previewHeight(heightScale: Float): Dp = (STRIP_DP + PADDING_DP * 2 + ROW_DP 
 fun DesignPreview(design: Design, image: ImageBitmap?, modifier: Modifier = Modifier, light: PreviewLight? = null) {
     val context = LocalContext.current
     val look = remember(design) { PreviewLook.of(context, design) }
+    DesignPreview(look, image, modifier, light)
+}
+
+@Composable
+fun DesignPreview(look: PreviewLook, image: ImageBitmap?, modifier: Modifier = Modifier, light: PreviewLight? = null) {
     val measurer = rememberTextMeasurer()
     val description = stringResource(R.string.agent_design_preview)
     val configuration = LocalConfiguration.current
@@ -542,7 +578,8 @@ private fun DrawScope.drawKeyboard(look: PreviewLook, image: ImageBitmap?, measu
             val keyLit = fillLit || labelLit || keyboardLayer
             val keyLight = if (fillLit) keysEngine!!.light(cx, cy, keyId, now) else 0
             val labelLight = if (labelLit) labelEngine!!.light(cx, cy, keyId, now) else 0
-            val pill = look.style == KeyboardTheme.STYLE_FLAT && (key.kind == PreviewKey.Kind.PILL || key.kind == PreviewKey.Kind.ENTER)
+            val pill = (look.style == KeyboardTheme.STYLE_FLAT && (key.kind == PreviewKey.Kind.PILL || key.kind == PreviewKey.Kind.ENTER)) ||
+                (look.style == KeyboardTheme.STYLE_ROUNDED && (key.kind == PreviewKey.Kind.FUNCTIONAL || key.kind == PreviewKey.Kind.PILL || key.kind == PreviewKey.Kind.ENTER))
             val radius = if (pill) rect.height / 2 else ownRadius ?: styleRadius
             val fill = when (key.kind) {
                 PreviewKey.Kind.LETTER -> look.key
@@ -611,7 +648,28 @@ private fun DrawScope.drawLabel(measurer: TextMeasurer, text: String, rect: Rect
     clipRect(rect.left, rect.top, rect.right, rect.bottom) { drawText(layout, topLeft = Offset(left, top)) }
 }
 
-/** Draws [image] stretched over the whole preview, as the keyboard view draws its background drawable. */
+/** Draws [image] aspect-preserving center-cropped over the whole preview. */
 private fun DrawScope.drawCover(image: ImageBitmap) {
-    drawImage(image, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+    val vw = size.width
+    val vh = size.height
+    if (vw <= 0f || vh <= 0f || image.width <= 0 || image.height <= 0) return
+    val targetAspect = vw / vh
+    val imageAspect = image.width.toFloat() / image.height
+    val srcOffset: androidx.compose.ui.unit.IntOffset
+    val srcSize: IntSize
+    if (imageAspect > targetAspect) {
+        val w = (image.height * targetAspect).roundToInt().coerceIn(1, image.width)
+        srcOffset = androidx.compose.ui.unit.IntOffset((image.width - w) / 2, 0)
+        srcSize = IntSize(w, image.height)
+    } else {
+        val h = (image.width / targetAspect).roundToInt().coerceIn(1, image.height)
+        srcOffset = androidx.compose.ui.unit.IntOffset(0, (image.height - h) / 2)
+        srcSize = IntSize(image.width, h)
+    }
+    drawImage(
+        image = image,
+        srcOffset = srcOffset,
+        srcSize = srcSize,
+        dstSize = IntSize(vw.roundToInt().coerceAtLeast(1), vh.roundToInt().coerceAtLeast(1)),
+    )
 }

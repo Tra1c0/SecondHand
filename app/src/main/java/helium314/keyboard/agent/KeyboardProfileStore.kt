@@ -22,19 +22,33 @@ class KeyboardProfileStore(context: Context) : ProfileStore {
     private val storage = context.getSharedPreferences(STORAGE_NAME, Context.MODE_PRIVATE)
 
     /** [freeText]: any string up to that length is accepted (normalised elsewhere), [choices] are ignored. */
-    private class Binding(val default: PreferenceValue, val choices: Set<String> = emptySet(), val freeText: Int = 0) {
+    private class Binding(
+        val default: PreferenceValue,
+        val choices: Set<String> = emptySet(),
+        val freeText: Int = 0,
+        val scaleRange: ClosedFloatingPointRange<Float> = 0.1f..5f,
+    ) {
         fun accepts(value: PreferenceValue) = when (default) {
             is PreferenceValue.Flag -> value is PreferenceValue.Flag
             is PreferenceValue.Choice -> value is PreferenceValue.Choice &&
                 (if (freeText > 0) value.value.length <= freeText else value.value in choices)
-            is PreferenceValue.Scale -> value is PreferenceValue.Scale && value.value.isFinite() && value.value in 0.1f..5f
+            is PreferenceValue.Scale -> value is PreferenceValue.Scale && value.value.isFinite() &&
+                (value.value in scaleRange || value.value == (default as? PreferenceValue.Scale)?.value)
         }
     }
 
     private val bindings = linkedMapOf(
         ProfileGroup.DESIGN to linkedMapOf(
             Settings.PREF_THEME_STYLE to Binding(PreferenceValue.Choice(Defaults.PREF_THEME_STYLE), KeyboardTheme.STYLES.toSet()),
+            Settings.PREF_ICON_STYLE to Binding(PreferenceValue.Choice(""), KeyboardTheme.STYLES.toSet() + ""),
+            Settings.PREF_THEME_DAY_NIGHT to Binding(PreferenceValue.Flag(Defaults.PREF_THEME_DAY_NIGHT)),
+            Settings.PREF_THEME_COLORS to Binding(PreferenceValue.Choice(Defaults.PREF_THEME_COLORS), freeText = 128),
+            Settings.PREF_THEME_COLORS_NIGHT to Binding(PreferenceValue.Choice(Defaults.PREF_THEME_COLORS_NIGHT), freeText = 128),
             Settings.PREF_THEME_KEY_BORDERS to Binding(PreferenceValue.Flag(Defaults.PREF_THEME_KEY_BORDERS)),
+            DesignLook.PREF_CORNER_RADIUS to Binding(PreferenceValue.Scale(-1f), scaleRange = MyDesigns.CORNER_RANGE),
+            DesignLook.PREF_FONT to Binding(PreferenceValue.Choice(""), DesignLook.FONTS.toSet() + ""),
+            MyDesigns.HEIGHT_KEY to Binding(PreferenceValue.Scale(1f), scaleRange = MyDesigns.HEIGHT_RANGE),
+            MyDesigns.GAP_KEY to Binding(PreferenceValue.Scale(1f), scaleRange = MyDesigns.GAP_RANGE),
             Settings.PREF_FONT_SCALE to Binding(PreferenceValue.Scale(Defaults.PREF_FONT_SCALE)),
             // stage 26: the whole RGB configuration as one text; "" (older profiles) = no own value
             RgbLighting.PREF to Binding(PreferenceValue.Choice(RgbSettings.DEFAULT.encode()), freeText = RgbSettings.MAX_ENCODED_LENGTH),
@@ -115,7 +129,12 @@ class KeyboardProfileStore(context: Context) : ProfileStore {
         val saved = read(group) ?: return@runCatching false
         val current = capture(group).values
         saved.values.all { (key, value) ->
-            (key == RgbLighting.PREF && value is PreferenceValue.Choice && value.value.isEmpty()) || current[key] == value
+            when {
+                key == RgbLighting.PREF && value is PreferenceValue.Choice && value.value.isEmpty() -> true
+                value is PreferenceValue.Scale && current[key] is PreferenceValue.Scale ->
+                    kotlin.math.abs((current[key] as PreferenceValue.Scale).value - value.value) < 1e-4f
+                else -> current[key] == value
+            }
         }
     }.getOrDefault(false)
 
@@ -136,12 +155,15 @@ class KeyboardProfileStore(context: Context) : ProfileStore {
                 is PreferenceValue.Flag -> edit.putBoolean(key, value.value)
                 is PreferenceValue.Choice ->
                     if (key in SpaceGestures.keys && value.value == SpaceGestures.INHERIT) edit.remove(key)
+                    else if ((key == DesignLook.PREF_FONT || key == Settings.PREF_ICON_STYLE) && value.value.isEmpty()) edit.remove(key)
                     else if (key == RgbLighting.PREF) {
                         // invalid or out-of-range parts were clamped to their defaults when reading
                         if (value.value.isNotEmpty()) edit.putString(key, RgbSettings.parse(value.value).encode())
                     }
                     else edit.putString(key, value.value)
-                is PreferenceValue.Scale -> edit.putFloat(key, value.value)
+                is PreferenceValue.Scale ->
+                    if (key == DesignLook.PREF_CORNER_RADIUS && value.value < 0f) edit.remove(key)
+                    else edit.putFloat(key, value.value)
             }
         }
         check(edit.commit())
@@ -205,9 +227,23 @@ class KeyboardProfileStore(context: Context) : ProfileStore {
             // Saved before the per-gesture space settings: every gesture keeps following the older settings.
             values = values + SpaceGestures.keys.associateWith { PreferenceValue.Choice(SpaceGestures.INHERIT) }
         }
-        if (group == ProfileGroup.DESIGN && values.keys == bindings.getValue(group).keys - RgbLighting.PREF) {
-            // saved before the RGB lighting: the profile leaves it as it is
-            values = values + (RgbLighting.PREF to PreferenceValue.Choice(""))
+        if (group == ProfileGroup.DESIGN) {
+            val allKeys = bindings.getValue(group).keys
+            val legacy3Keys = setOf(
+                Settings.PREF_THEME_STYLE,
+                Settings.PREF_THEME_KEY_BORDERS,
+                Settings.PREF_FONT_SCALE,
+            )
+            val legacy4Keys = legacy3Keys + RgbLighting.PREF
+            if (values.keys == legacy3Keys || values.keys == legacy4Keys || values.keys == allKeys - RgbLighting.PREF) {
+                val padded = values.toMutableMap()
+                bindings.getValue(group).forEach { (key, binding) ->
+                    if (key !in padded) {
+                        padded[key] = if (key == RgbLighting.PREF) PreferenceValue.Choice("") else binding.default
+                    }
+                }
+                values = padded
+            }
         }
         values[RgbLighting.PREF]?.let { rgb ->
             // clamp an imported configuration field by field; a non-text value fails validation below

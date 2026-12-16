@@ -790,9 +790,11 @@ Flacher Stil (jeweils nur ein Aufruf in `FlatStyle`, Details im Abschnitt „Fla
   Symbolseiten stilunabhängig, siehe „Symbolseiten wie Gboard (Etappe 81)“ weiter unten in diesem Abschnitt;
   `LayoutParser.parseLayout` hat den Parameter `nameOverride` aus 23a nicht mehr (wieder wie Upstream).
 - `KeyboardView.java`: Schrift für Beschriftung und Hinweise, rechtsbündige Hinweise,
-  angehobene Kleinbuchstaben, jeweils nur im flachen Stil. Dazu (23f2) ein Aufruf
+  angehobene Kleinbuchstaben, jeweils nur im flachen Stil. Dazu (23f2, 112) ein Aufruf
   `DesignLook.load` nach dem Laden der vier Tastenhintergründe (Rundung und Schrift eines
-  eigenen Designs, für alle Stile); `FlatStyle.typeface` nimmt zuerst die Design-Schrift.
+  eigenen Designs, für alle Stile; mutiert Drawables isoliert und entpackt `DrawableWrapper`
+  für die Leertaste; `PopupKeysKeyboardView` und `MoreSuggestionsView` laden nur die Schrift);
+  `FlatStyle.typeface` nimmt zuerst die Design-Schrift.
 - `MainKeyboardView.java`: Sprachkürzel auf der Leertaste mit Punkt als Trenner und Schrift,
   nur im flachen Stil.
 - `KeyboardIconsSet.kt`: Icon-Satz für den Stil „Flat“ (Material plus `FlatStyle.iconOverrides`).
@@ -1190,6 +1192,9 @@ Schieberegler (Etappe 28, Abschnitt „Einstellungen und Profile“, P85–P87):
 - `ColorPickerDialog.kt`: Deckkraft- und Helligkeitsleiste der Bibliothek (colorpicker-compose)
   bleiben, ihre Berührungen übernimmt `AgentSliderInput` (setzt `setAlpha`/`setBrightness` wie die
   Bibliothek, mit `fromUser = true`); dazu Slider-Semantik für TalkBack (vorher keine).
+- `ColorThemePickerDialog.kt` (112): `visibleUserColors` filtert interne eigene Designs
+  (`MyDesigns.THEME_PREFIX`, `agent_design_*`) aus der Liste benutzerdefinierter Farbsets und aus
+  dem Rückfall des gewählten Namens aus.
 
 Einstellungen System & Daten (38h, Abschnitt „Einstellungen und Profile“):
 
@@ -2272,8 +2277,9 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   im Bereichsverlauf wie die @-Befehle), `AreaTile`, `FooterPill`. Schriften: Systemschrift in
   denselben Stärken statt Space Grotesk/Inter (beide OFL, aber keine Schriftdateien im APK;
   Entscheidung des Leads, 38a). `K/settings/screens/AgentStartScreen.kt`: Startseite (Titel,
-  Lupe öffnet die bisherige Suche über `settingsContainer.filter`, Look-Karte mit
-  `lookName` = eigenes Design, „Flacher Look“ oder Tastenstil und Lichtmuster der Tasten,
+  Lupe öffnet die bisherige Suche über `settingsContainer.filter`, Look-Karte mit echten Farben
+  über `KeyboardTheme.getColorsForCurrentTheme`, oberer RGB-Linie `LOOK_RGB_ACCENT_TAG` nur bei
+  `rgb.enabled`, `lookName` = eigenes Design, „Flacher Look“ oder Tastenstil und Lichtmuster der Tasten,
   „Ändern“ → `area_look`; Schnellschalter auf `always_incognito_mode`, `RgbSettings.enabled`
   über `RgbLighting.write`, `vibrate_on`, `agent_symbol_drawing`; Kacheln 01 breit, 02/03, 04/05,
   06 und 07 breit; Pillen Diagnose, „Updates · Build <VERSION_CODE>“, Über).
@@ -2431,14 +2437,17 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Bereichsseite Aussehen (38b, `Aussehen.dc.html`): `K/settings/screens/AgentAreaLookScreen.kt`,
   von `AgentAreaScreen` mit einer Zeile für `SettingsArea.LOOK` aufgerufen. Karte „Designs“: eigene
   Designs zuerst, dann die Kacheln aus `DesignTiles.sections`; zwei Reihen (sechs Kacheln, die
-  gewählte immer dabei), Antippen wählt (`MyDesigns.select` bzw. `DesignTiles.select`), langes
-  Drücken einer eigenen Kachel, „+ Neues Design“ und „Bearbeiten“ (nur bei gewähltem eigenem
-  Design) öffnen `AgentDesignEditor` an Stelle der Seite wie auf der Design-Seite; „Alle <n>
+  gewählte immer dabei; `MiniLookSwatch` zeichnet echte Mini-Tastaturen mit `swatchKeyColor`,
+  Tag/Nacht zweigeteilt), Antippen wählt (`MyDesigns.select` bzw. `DesignTiles.select`), langes
+  Drücken einer eigenen Kachel, „+ Neues Design“ und „Bearbeiten“ (112: aktiv über
+  `MyDesigns.activeId` auch bei Tag/Nacht sowie für eigene HeliBoard-Farbsätze über
+  `Colors`/`ColorsNight`) öffnen `AgentDesignEditor` bzw. den Farbeditor; „Alle <n>
   Designs“ → `agent_design`. RGB-Karte (Streifen 115° über Verlauf 110°, Zusammenfassung Muster
   der Tasten · Bilder/s als Hz · leuchtende Elemente über `targetLabel`, das dafür `internal` ist;
   `GradientSwitch` schreibt nur `enabled` über `RgbLighting.write`), Antippen → `agent_rgb`.
-  Abschnitte: Tastaturhöhe und Tastenabstand (nur mit Tastenrändern, wie die alte Seite) über
-  `KeyboardScalePreference` mit `row`, Ränder,
+  Abschnitte: Tastaturhöhe (0,3–1,5) und Tastenabstand (nur mit Tastenrändern, wie die alte Seite,
+  112: Anzeige einheitlich in Prozent) über `KeyboardScalePreference` mit `row` (beide gleichen über
+  `MyDesigns.syncSelectedMetrics` das aktive eigene Design ab), Ränder,
   Schriftgröße, Emoji und Hintergrundbild als Dialog mit den Upstream-Zeilen aus
   `createAppearanceSettings` (je Zeile ihr eigener Dialog), Geteilte Tastatur mit denselben
   Schaltern wie der Upstream-Dialog plus Teilungsabstand (die Gruppen-Dialoge bekommen die
@@ -2454,15 +2463,19 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `K/settings/screens/AgentDesignScreen.kt` (Raster, Rahmen und Häkchen, TalkBack als
   Radio-Buttons; Kachelfarben neu bei geändertem Stil oder Tastenrahmen, `DesignTiles.look`); erreichbar über Aussehen → „Design“ und die Menü-Pille „Design“
   (`agent_design`). Test `AT/DesignTilesTest.kt` (Bild unter `app/build/reports/design-tiles/`).
-- Eigene Designs (23f2): `A/MyDesigns.kt` (Modell, JSON-Liste `agent_designs`, Speichern,
-  Auswählen, Löschen; ein Design ist ein HeliBoard-Farbsatz `user_colors_agent_design_<id>` plus
-  Werte für vorhandene Einstellungen, `selectionValues()` nennt genau die Schlüssel, die die
-  Auswahl schreibt oder entfernt; eigenes Bild in `agent_designs/` neben HeliBoards
-  Hintergrundbild, siehe `docs/STORAGE.md`), `A/DesignLook.kt` (Eckenrundung und Schrift aus
-  `agent_key_corner_radius`/`agent_key_font`, gelesen je `KeyboardView`; Pillen ab 100 dp Radius
-  bleiben Pillen; vor Android 7 keine Rundung, weil der Radius dort nicht lesbar ist) und
-  `K/settings/screens/AgentDesignEditor.kt` (Editor mit fester Live-Vorschau oben, die
-  `DesignPreview` mit Compose aus demselben `Colors`-Objekt zeichnet, das die Tastatur nutzt;
+- Eigene Designs (23f2, 112): `A/MyDesigns.kt` (Modell, `HEIGHT_RANGE` 0,3..1,5, JSON-Liste
+  `agent_designs`, Speichern, Auswählen, `selectedId` inkl. gleichem Tag/Nacht-Design,
+  `activeId(context)`, `syncSelectedMetrics`, Löschen; ein Design ist ein HeliBoard-Farbsatz
+  `user_colors_agent_design_<id>` plus Werte für vorhandene Einstellungen, `selectionValues()`
+  nennt genau die Schlüssel, die die Auswahl schreibt oder entfernt; eigenes Bild in
+  `agent_designs/` neben HeliBoards Hintergrundbild, siehe `docs/STORAGE.md`), `A/DesignLook.kt`
+  (Eckenrundung und Schrift aus `agent_key_corner_radius`/`agent_key_font`, gelesen je
+  `KeyboardView`; `.mutate()` schützt gemeinsame Drawables, `DrawableWrapper` wird entpackt,
+  Pillen ab 100 dp Radius bleiben Pillen; vor Android 7 keine Rundung, weil der Radius dort
+  nicht lesbar ist) und `K/settings/screens/AgentDesignEditor.kt` (Editor mit `BackHandler`,
+  Eckenrundung auf `STYLE_FLAT || keyBorders` begrenzt, fester Live-Vorschau oben über
+  `PreviewLook` (`of`/`ofCurrent`) und `DesignPreview` inkl. `STYLE_ROUNDED`-Funktionspillen
+  und Center-Crop in `drawCover`; `decodePreviewImage` `internal`;
   Farbwahl über HeliBoards `ColorPickerDialog`; Bild über die System-Dateiauswahl, bis zum
   Speichern in `pending.img`). `AgentDesignScreen.kt` zeigt oben „Meine Designs“ mit Kachel „+“
   (Antippen wählt, langes Drücken oder Stift öffnet den Editor, Löschen im Editor mit Rückfrage);
@@ -2470,20 +2483,23 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Farbsätze aus HeliBoards Farbeditor unter „Farben“ und nimmt beim Wählen einer eingebauten
   Kachel Rundung, Schrift und Designbild zurück (`MyDesigns.leaveDesign`). Texte:
   `agent_design_strings.xml`. Tests `AT/MyDesignsTest.kt` (genau geschriebene und entfernte
-  Schlüssel, Bild, Rundung, Schrift) und `AT/DesignEditorTest.kt` (Kacheln, Editor, Löschen mit
-  Rückfrage, Vorschau-Pixel; Bilder unter `app/build/reports/design-editor/`).
+  Schlüssel, Bild, Rundung, `InsetDrawable`, Schrift, Tag/Nacht/`syncSelectedMetrics`) und
+  `AT/DesignEditorTest.kt` (Kacheln, Editor, Löschen mit Rückfrage, `PreviewLook.ofCurrent`,
+  `drawCover`-Zuschnitt, Vorschau-Pixel; Bilder unter `app/build/reports/design-editor/`).
 
-- RGB-Seite (26, neu gestaltet 29a, Abschnitt „RGB-Beleuchtung“): `K/settings/screens/AgentRgbScreen.kt`
+- RGB-Seite (26, neu gestaltet 29a, 112, Abschnitt „RGB-Beleuchtung“): `K/settings/screens/AgentRgbScreen.kt`
   und `AgentRgbCurveEditor.kt` (alle Optionen, speichert jede Änderung
-  sofort über `RgbLighting.write`, Vorschau oben mit `withFrameNanos` und `RgbFramePacer`,
+  sofort über `RgbLighting.write`, `LivePreview` nutzt `PreviewLook.ofCurrent(context)` samt
+  aktivem Hintergrundbild, Vorschau oben mit `withFrameNanos` und `RgbFramePacer`,
   Tipp auf die Vorschau probiert die Effekte; bei ausgeschalteten Android-Animationen steht sie
   still). Die Vorschau ist `DesignPreview` aus `AgentDesignEditor.kt` mit `PreviewLight` (gleiche
   Engine und Farbregeln wie die Tastatur). Bildwiederholrate als Karte mit zwei Farbflächen (37,
   `AgentRgbFrameRate.kt`). Einträge auf der Design-Seite (`agent_design_rgb`) und
   unter Aussehen. Texte: `agent_rgb_strings.xml`. Tests `AT/RgbSettingsScreenTest.kt`,
   `AT/RgbFrameRateCardTest.kt`. Eigene Lichtmuster (34): Galerie, Knöpfe und Editor
-  `K/settings/screens/AgentRgbPatternEditor.kt` an Stelle der Seite, Texte
-  `agent_rgb_pattern_strings.xml`, Test `AT/RgbPatternEditorTest.kt` (Abschnitt „RGB-Beleuchtung“).
+  `K/settings/screens/AgentRgbPatternEditor.kt` an Stelle der Seite (übernimmt `PreviewLook` und
+  Hintergrundbild), Texte `agent_rgb_pattern_strings.xml`, Test `AT/RgbPatternEditorTest.kt`
+  (Abschnitt „RGB-Beleuchtung“).
 - Schieberegler mit Ticks und Rastpunkten (28, P85–P87): `K/settings/screens/AgentSlider.kt`
   (`AgentSlider`: Material-3-`Slider` über einen eigenen `SliderState`; nur Werte vom Finger
   laufen durch `SliderDrag`, erkannt an `Finger.down` (Initial-Pass bis Final-Pass des Loslassens)
@@ -2505,9 +2521,9 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Wert verlässt oder neben der ein Zug beginnt, fängt erst wieder nach dem doppelten Abstand; ein
   Sprung über eine Rast gibt den Rast-Impuls ohne zu halten. Übernommen in `SliderDialog`
   (alle `SliderPreference`), `KeyboardScalePreference`, `ColorPickerDialog` (siehe „Geänderte
-  Upstream-Dateien“) und im Design-Editor (`SliderRow`). Noch nicht in `AgentRgbScreen.kt`
-  (wird in 29 überarbeitet; dort `Slider` gegen `AgentSlider` tauschen, `defaultValue` aus
-  `RgbSettings`). Texte `agent_slider_strings.xml`. Tests `AT/SliderFeelTest.kt` (rein, eigene
+  Upstream-Dateien“), im Design-Editor (`SliderRow`) sowie seit 112 in `AgentRgbScreen.kt`
+  (`RgbSlider` mit Standard-Rasten aus `rgbSliderDefault`) und `AgentRgbPatternEditor.kt`
+  (`DraftSlider`). Texte `agent_slider_strings.xml`. Tests `AT/SliderFeelTest.kt` (rein, eigene
   Uhr) und `AT/AgentSliderTest.kt` (Compose: Ziehen, Ende, TalkBack, `SliderDialog` mit
   Vibrator-Attrappe, Einstellungen, Stufen der Geräte).
 - Diagnose (30): `K/settings/screens/AgentDiagnoseScreen.kt` (Seite, „Kopieren“ legt
@@ -2567,9 +2583,13 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Erzwingung wirklich einschaltete) und `learning`. `Diagnose.Section` hat `appPackage` und `appForced` für den
   Knopf der Karte. Tests: `CT/ForcedCorrectionTest.kt`, `AT/LastFieldTest.kt`, `AT/DiagnoseScreenTest.kt`,
   `AT/SettingsTypingAreaTest.kt`, `InputLogicTest` (`a forced app …`).
-- `KeyboardProfileStore.kt`: das Designprofil enthält `agent_rgb_lighting` als Text
-  (`Binding.freeText`); beim Lesen feldweise über `RgbSettings.parse` begrenzt, leer (Profile von
-  vor 26) heißt „unverändert lassen“.
+- `KeyboardProfileStore.kt` (26, 112): das Designprofil enthält neben `PREF_THEME_STYLE`,
+  `PREF_THEME_KEY_BORDERS`, `PREF_FONT_SCALE` und `agent_rgb_lighting` (als Text über `Binding.freeText`;
+  beim Lesen feldweise über `RgbSettings.parse` begrenzt, leer = „unverändert lassen“) auch
+  `PREF_ICON_STYLE`, `PREF_THEME_DAY_NIGHT`, `PREF_THEME_COLORS`, `PREF_THEME_COLORS_NIGHT`,
+  `DesignLook.PREF_CORNER_RADIUS`, `DesignLook.PREF_FONT`, `MyDesigns.HEIGHT_KEY` und
+  `MyDesigns.GAP_KEY`. `Binding.scaleRange` prüft je Bindung, `apply` entfernt Sentinels
+  (`""` bzw. `< 0f`), `decode` migriert 3-, 4- und 11-Schlüssel-Profile.
 - Tipp-Leistung (64): `A/TypingPerf.kt` (64a) ist der Zähler ohne Text. `Hook` nennt die gemessenen Stellen mit festen
   Namen (`COMMAND`, `STRIP_CHIPS`, `FORMAT_CHIPS`, `FIELD_CHIPS`, `MEMORY_CHIPS`, `UPDATE_CHIP`, `FIELD_START`,
   `WORD_COMMIT`, `LEARNING`); `measure(hook) { … }` (inline) oder `begin()` / `end(hook, token)` messen einen Lauf mit zwei
@@ -6957,7 +6977,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (829 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (830 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7101,7 +7121,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `K/latin/utils/` (9): AsyncResultHolder, BarTools, CapsModeUtils, DictionaryInfoUtils,
   DictionaryUtils, InlineAutofillUtils, LayoutUtilsCustom, SubtypeUtils, ToolbarUtils
 - `K/settings/` (4): SearchScreen, SettingsActivity, SettingsContainer, SettingsNavHost
-- `K/settings/dialogs/` (2): ColorPickerDialog, SliderDialog
+- `K/settings/dialogs/` (3): ColorPickerDialog, ColorThemePickerDialog, SliderDialog
 - `K/settings/preferences/` (5): BackupRestorePreference, CustomFontPreference,
   KeyboardScalePreference, LoadGestureLibPreference, SliderPreference
 - `K/settings/screens/` (49): AboutScreen, AdvancedScreen, AgentAiScreen, AgentAreaAiScreen,

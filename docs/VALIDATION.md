@@ -1,5 +1,19 @@
 # Prüfnachweise
 
+## Etappe 112 — Design-Bereich: Bugfixes, echte Vorschauen, Haptik-Regler und vollständige Design-Profile (2026-12-16)
+
+Umgesetzt:
+- `DesignLook.kt` & `KeyboardView.java`: `.mutate()` vor Radius-Änderung (keine gemeinsame `ConstantState`-Mutation), `DrawableWrapper` (`InsetDrawable`, z. B. Leertaste) ausgepackt, `PopupKeysKeyboardView` und `MoreSuggestionsView` von der Radius-Mutation ausgenommen (nur Schrift wird geladen).
+- `MyDesigns.kt` & `ColorThemePickerDialog.kt`: `HEIGHT_RANGE` auf `0.3f..1.5f` erweitert; `selectedId(prefs)` unterstützt Tag/Nacht-Gleichheit, neu `activeId(context)` und `syncSelectedMetrics(prefs, designId)`; `visibleUserColors` blendet `agent_design_*` im HeliBoard-Farbwähler aus.
+- `AgentDesignEditor.kt`: `BackHandler` auf `requestClose`, Eckenrundung auf `STYLE_FLAT || keyBorders` begrenzt, `decodePreviewImage` `internal`, `PreviewLook.ofCurrent(context)` + `DesignPreview(look, ...)`, `STYLE_ROUNDED`-Funktionspillen angeglichen, `drawCover` als seitenverhältnistreuem Center-Crop.
+- `AgentAreaLookScreen.kt` & `AgentStartScreen.kt`: `DesignsCard` nutzt `activeId(context)`, öffnet „Bearbeiten“ auch für Tag/Nacht-Designs und eigene HeliBoard-Farbsätze (`Colors`/`ColorsNight`), `MiniLookSwatch` zeigt echte Mini-Tastaturen (auch Tag/Nacht-Split), `ROW_GAP` einheitlich in Prozent (`percent`), `ROW_HEIGHT`/`ROW_GAP` rufen `MyDesigns.syncSelectedMetrics`; `LookCard` nutzt echte Tastaturfarben und zeigt `LOOK_RGB_ACCENT_TAG` nur bei `rgb.enabled`.
+- `AgentRgbScreen.kt` & `AgentRgbPatternEditor.kt`: Live-Vorschau über `PreviewLook.ofCurrent(context)` und aktives Hintergrundbild (`Settings.getCustomBackgroundFile`), `RgbSlider` und `DraftSlider` auf `AgentSlider` mit Standard-Rastpunkten umgestellt.
+- `KeyboardProfileStore.kt`: `ProfileGroup.DESIGN` um `PREF_ICON_STYLE`, `PREF_THEME_DAY_NIGHT`, `PREF_THEME_COLORS`, `PREF_THEME_COLORS_NIGHT`, `DesignLook.PREF_CORNER_RADIUS`, `DesignLook.PREF_FONT`, `MyDesigns.HEIGHT_KEY` und `MyDesigns.GAP_KEY` erweitert (`Binding.scaleRange`, Sentinel-Bereinigung in `apply()`, Legacy-3/4/11-Key-Migration in `decode()`, float-sicheres `matchesCurrent()`).
+
+**Tests (`:app:testDebugUnitTest`, lokal mit JDK 17 / JDK 21 Robolectric-Workern):** 155/155 grün (0 Fehler, 0 übersprungen) über `MyDesignsTest` (16), `DesignEditorTest` (8), `DesignTilesTest` (4), `SettingsLookScreenTest` (24), `SettingsStartScreenTest` (12), `RgbSettingsScreenTest` (14), `RgbPatternEditorTest` (11), `RgbFrameRateCardTest` (14), `RgbLightingRenderTest` (30), `KeyboardProfileStoreTest` (10), `SettingsSystemAreaTest` (12); bestehende `ROW_GAP`-Textprüfungen in `SettingsLookScreenTest` wie im Plan auf „100 %“ / „150 %“ umgestellt.
+
+**Nicht geprüft:** noch kein Gerätetest auf Telefon/Emulator und noch keine Gesamtausführung der Upstream-Suite.
+
 ## Etappen 104 und 105 — Nachkorrektur im Satz und Satzzeichen (Owner, Runde 5, 2026-11-26)
 
 Konzept: `docs/NACHKORREKTUR-KONZEPT.md` (mit Kritik vor dem Bau, Abschnitt 10, und den offenen Beispielen, Abschnitt 12). Kern

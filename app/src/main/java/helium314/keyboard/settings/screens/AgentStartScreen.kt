@@ -131,7 +131,7 @@ private fun StartContent(onNavigate: (String) -> Unit, onSearch: () -> Unit) {
         val rgbText = prefs.getString(RgbLighting.PREF, null)
         val patternsText = prefs.getString(RgbOwnPatterns.PREF, null)
         val rgb = remember(rgbText, patternsText) { RgbLighting.read(prefs) }
-        LookCard(lookName(context, prefs), lightName(rgb)) { onNavigate(SettingsArea.LOOK.route) }
+        LookCard(lookName(context, prefs), lightName(rgb), rgb.enabled) { onNavigate(SettingsArea.LOOK.route) }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.agent_settings_quick), style = AgentSettingsType.Label, color = AgentSettingsTokens.Muted,
@@ -191,22 +191,89 @@ private fun AreaGrid(onNavigate: (String) -> Unit) {
     }
 }
 
+internal const val LOOK_RGB_ACCENT_TAG = "agent_start_look_rgb_accent"
+
 /** Card with a small keyboard in the light's colours, the current look and "Ändern". */
 @Composable
-private fun LookCard(design: String, light: String, onChange: () -> Unit) {
+private fun LookCard(
+    design: String,
+    light: String,
+    rgbEnabled: Boolean = false,
+    onChange: () -> Unit,
+) {
     val t = AgentSettingsTokens
+    val context = LocalContext.current
+    val prefs = context.prefs()
+    val themeKey = remember(design, light, prefs.getString(Settings.PREF_THEME_COLORS, null),
+        prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null),
+        prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT),
+        prefs.getString(Settings.PREF_THEME_STYLE, null),
+        prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)) {
+        listOf(
+            design,
+            light,
+            prefs.getString(Settings.PREF_THEME_COLORS, ""),
+            prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, ""),
+            prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT),
+            prefs.getString(Settings.PREF_THEME_STYLE, ""),
+            prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS),
+        )
+    }
+    val colors = remember(themeKey) { helium314.keyboard.keyboard.KeyboardTheme.getColorsForCurrentTheme(context) }
+    val bgColor = androidx.compose.ui.graphics.Color(colors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND))
+    val keyColor = androidx.compose.ui.graphics.Color(colors.get(helium314.keyboard.latin.common.ColorType.KEY_BACKGROUND))
+    val functionalColor = androidx.compose.ui.graphics.Color(colors.get(helium314.keyboard.latin.common.ColorType.FUNCTIONAL_KEY_BACKGROUND))
+    val spaceColor = androidx.compose.ui.graphics.Color(colors.get(helium314.keyboard.latin.common.ColorType.SPACE_BAR_BACKGROUND))
+    val accentColor = androidx.compose.ui.graphics.Color(colors.get(helium314.keyboard.latin.common.ColorType.ACTION_KEY_BACKGROUND))
+    val labelColor = androidx.compose.ui.graphics.Color(colors.get(helium314.keyboard.latin.common.ColorType.KEY_TEXT))
+    val hasBorders = colors.hasKeyBorders || colors.themeStyle == helium314.keyboard.keyboard.KeyboardTheme.STYLE_FLAT
+    val shownKeyColor = if (hasBorders) keyColor else labelColor.copy(alpha = 0.14f)
+    val shownFuncColor = if (hasBorders) functionalColor else labelColor.copy(alpha = 0.22f)
+    val keyRadius = if (colors.themeStyle == helium314.keyboard.keyboard.KeyboardTheme.STYLE_FLAT) 9.dp else 7.dp
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(t.CardRadius)).background(t.Card)
             .border(1.dp, t.Border, RoundedCornerShape(t.CardRadius)).padding(14.dp).testTag(LOOK_TAG),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(20.dp)).background(LOOK_GRADIENT).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+        Box(
+            Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(20.dp)).background(bgColor),
         ) {
-            repeat(4) {
+            if (rgbEnabled) {
+                Box(
+                    Modifier.fillMaxWidth().height(3.dp).background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(
+                                androidx.compose.ui.graphics.Color(0xFFFF4D6D),
+                                androidx.compose.ui.graphics.Color(0xFFFFB703),
+                                androidx.compose.ui.graphics.Color(0xFF06D6A0),
+                                androidx.compose.ui.graphics.Color(0xFF3A86FF),
+                                androidx.compose.ui.graphics.Color(0xFF9B5DE5),
+                            )
+                        )
+                    ).testTag(LOOK_RGB_ACCENT_TAG)
+                )
+            }
+            Column(
+                Modifier.fillMaxSize().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    repeat(10) { Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(7.dp)).background(KEY_SHADE)) }
+                    repeat(10) { Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(keyRadius)).background(shownKeyColor)) }
+                }
+                Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(9) { Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(keyRadius)).background(shownKeyColor)) }
+                }
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.weight(1.3f).fillMaxSize().clip(RoundedCornerShape(keyRadius)).background(shownFuncColor))
+                    repeat(7) { Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(keyRadius)).background(shownKeyColor)) }
+                    Box(Modifier.weight(1.3f).fillMaxSize().clip(RoundedCornerShape(keyRadius)).background(shownFuncColor))
+                }
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.weight(1.4f).fillMaxSize().clip(RoundedCornerShape(50)).background(shownFuncColor))
+                    Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(keyRadius)).background(shownFuncColor))
+                    Box(Modifier.weight(4.6f).fillMaxSize().clip(RoundedCornerShape(50)).background(spaceColor))
+                    Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(keyRadius)).background(shownFuncColor))
+                    Box(Modifier.weight(1.6f).fillMaxSize().clip(RoundedCornerShape(50)).background(accentColor))
                 }
             }
         }
@@ -241,13 +308,6 @@ internal fun lookName(context: Context, prefs: SharedPreferences): String {
 private fun lightName(rgb: RgbSettings): String {
     return if (rgb.enabled) lookLabel(rgb.lookFor(RgbTarget.KEYS)) else stringResource(R.string.agent_settings_light_off)
 }
-
-private val LOOK_GRADIENT = cssGradient(120f, listOf(
-    0f to androidx.compose.ui.graphics.Color(0xFF00C2A8), 0.35f to androidx.compose.ui.graphics.Color(0xFF3D7BFF),
-    0.6f to androidx.compose.ui.graphics.Color(0xFF8B5CF6), 0.8f to androidx.compose.ui.graphics.Color(0xFFFF4D8D),
-    1f to androidx.compose.ui.graphics.Color(0xFFFFB547),
-))
-private val KEY_SHADE = androidx.compose.ui.graphics.Color(0x8C0B0B0F)
 
 const val START_TAG = "agent_settings_start"
 const val SEARCH_TAG = "agent_settings_search"

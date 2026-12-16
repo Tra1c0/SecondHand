@@ -150,7 +150,10 @@ fun AgentAreaLookScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit) {
             BackHeader(onClickBack)
             AreaHero(area)
             DesignsCard(prefs, written + (changed?.value ?: 0), onEdit = { editing = it }, onPicked = ::bump,
-                onAllDesigns = { onNavigate(SettingsDestination.AgentDesign) })
+                onAllDesigns = { onNavigate(SettingsDestination.AgentDesign) },
+                onEditColors = { night, theme ->
+                    onNavigate((if (night) SettingsDestination.ColorsNight else SettingsDestination.Colors) + android.net.Uri.encode(theme))
+                })
             // the sections read the preferences themselves: the version makes them recompose after a change
             val version = written + (changed?.value ?: 0)
             RgbCard(prefs, version, onOpen = { onNavigate(SettingsDestination.AgentRgb) }, onChanged = ::bump)
@@ -165,31 +168,64 @@ fun AgentAreaLookScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit) {
 // Designs
 
 /** One tile of the design grid: an own design or a built-in tile of [DesignTiles]. */
-private class LookTile(val tag: String, val name: String, val from: Color, val to: Color, val selected: Boolean,
-                       val select: () -> Unit, val editId: String?)
+private class LookTile(
+    val tag: String,
+    val name: String,
+    val from: Color,
+    val to: Color,
+    val selected: Boolean,
+    val select: () -> Unit,
+    val editId: String?,
+    val bg: Color = from,
+    val key: Color = from,
+    val accent: Color = to,
+    val keyBorders: Boolean = true,
+    val nightBg: Color? = null,
+    val nightKey: Color? = null,
+    val nightAccent: Color? = null,
+)
 
 @Composable
-private fun DesignsCard(prefs: SharedPreferences, version: Int, onEdit: (String) -> Unit, onPicked: () -> Unit, onAllDesigns: () -> Unit) {
+private fun DesignsCard(
+    prefs: SharedPreferences,
+    version: Int,
+    onEdit: (String) -> Unit,
+    onPicked: () -> Unit,
+    onAllDesigns: () -> Unit,
+    onEditColors: (Boolean, String) -> Unit = { _, _ -> },
+) {
     val context = LocalContext.current
     val look = DesignTiles.look(context)
     val designs = remember(version) { MyDesigns.list(prefs) }
-    val ownSelected = remember(version) { MyDesigns.selectedId(prefs) }
     val tileSelected = remember(version) { DesignTiles.selectedId(prefs) }
     val sections = remember(version) { DesignTiles.sections(prefs) }
     val swatches = remember(version, look) {
         sections.flatMap { it.second }.associate { it.id to DesignTiles.swatches(context, it) }
     }
     val ownColors = remember(version, look) {
-        designs.associate { d ->
-            val c = MyDesigns.colors(context, d)
-            d.id to (c.get(ColorType.MAIN_BACKGROUND) to c.get(ColorType.ACTION_KEY_BACKGROUND))
-        }
+        designs.associate { it.id to MyDesigns.colors(context, it) }
     }
+    val ownActive = remember(version, androidx.compose.ui.platform.LocalConfiguration.current) { MyDesigns.activeId(context) }
     val tiles = buildList {
         designs.forEach { d ->
-            val (bg, accent) = ownColors.getValue(d.id)
-            add(LookTile(d.themeName, d.name, Color(bg), Color(accent), d.id == ownSelected,
-                { if (d.id != ownSelected) { MyDesigns.select(context, d); onPicked() } }, d.id))
+            val dc = ownColors.getValue(d.id)
+            val bg = Color(dc.get(ColorType.MAIN_BACKGROUND))
+            val key = Color(dc.get(ColorType.KEY_BACKGROUND))
+            val accent = Color(dc.get(ColorType.ACTION_KEY_BACKGROUND))
+            val borders = d.style == helium314.keyboard.keyboard.KeyboardTheme.STYLE_FLAT || d.keyBorders
+            add(LookTile(
+                tag = d.themeName,
+                name = d.name,
+                from = bg,
+                to = accent,
+                selected = d.id == ownActive,
+                select = { if (d.id != MyDesigns.selectedId(prefs)) { MyDesigns.select(context, d); onPicked() } },
+                editId = d.id,
+                bg = bg,
+                key = if (borders) key else Color(dc.get(ColorType.KEY_TEXT)).copy(alpha = 0.18f),
+                accent = accent,
+                keyBorders = borders,
+            ))
         }
         sections.forEach { (_, list) ->
             list.forEach { tile ->
@@ -197,8 +233,25 @@ private fun DesignsCard(prefs: SharedPreferences, version: Int, onEdit: (String)
                 // one swatch: background to accent; day/night: day background to night background
                 val (from, to) = if (s.size == 1) Color(s[0].background) to Color(s[0].accent)
                     else Color(s[0].background) to Color(s[1].background)
-                add(LookTile(tile.id, tileName(tile), from, to, ownSelected == null && tile.id == tileSelected,
-                    { if (tile.id != tileSelected || ownSelected != null) { DesignTiles.select(context, tile); onPicked() } }, null))
+                val dayBg = Color(s[0].background)
+                val nightBg = s.getOrNull(1)?.let { Color(it.background) }
+                val nightAccent = s.getOrNull(1)?.let { Color(it.accent) }
+                add(LookTile(
+                    tag = tile.id,
+                    name = tileName(tile),
+                    from = from,
+                    to = to,
+                    selected = ownActive == null && tile.id == tileSelected,
+                    select = { if (tile.id != tileSelected || ownActive != null) { DesignTiles.select(context, tile); onPicked() } },
+                    editId = null,
+                    bg = dayBg,
+                    key = swatchKeyColor(dayBg),
+                    accent = Color(s[0].accent),
+                    keyBorders = true,
+                    nightBg = nightBg,
+                    nightKey = nightBg?.let(::swatchKeyColor),
+                    nightAccent = nightAccent,
+                ))
             }
         }
     }
@@ -221,9 +274,28 @@ private fun DesignsCard(prefs: SharedPreferences, version: Int, onEdit: (String)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton(stringResource(R.string.agent_look_new_design), light = true, enabled = designs.size < MyDesigns.MAX_DESIGNS,
                 modifier = Modifier.weight(1f).testTag(LOOK_NEW_TAG)) { onEdit(NEW_DESIGN) }
-            // edits the chosen own design; built-in looks are not editable (a new design starts from them)
-            PillButton(stringResource(R.string.agent_look_edit_design), light = false, enabled = ownSelected != null,
-                modifier = Modifier.weight(1f).testTag(LOOK_EDIT_TAG)) { ownSelected?.let(onEdit) }
+            val nightMode = prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT) &&
+                helium314.keyboard.latin.utils.ResourceUtils.isNight(context.resources)
+            val activeThemeKey = if (nightMode) Settings.PREF_THEME_COLORS_NIGHT else Settings.PREF_THEME_COLORS
+            val activeThemeDefault = if (nightMode) Defaults.PREF_THEME_COLORS_NIGHT else Defaults.PREF_THEME_COLORS
+            val activeTheme = prefs.getString(activeThemeKey, activeThemeDefault) ?: activeThemeDefault
+            val userColorSet = ownActive == null &&
+                !activeTheme.startsWith(MyDesigns.THEME_PREFIX) &&
+                (prefs.contains(Settings.PREF_USER_COLORS_PREFIX + activeTheme) ||
+                    prefs.contains(Settings.PREF_USER_ALL_COLORS_PREFIX + activeTheme) ||
+                    prefs.contains(Settings.PREF_USER_MORE_COLORS_PREFIX + activeTheme))
+            // edits the chosen own design or active user-defined HeliBoard colour set; built-in looks are not editable
+            PillButton(
+                stringResource(R.string.agent_look_edit_design),
+                light = false,
+                enabled = ownActive != null || userColorSet,
+                modifier = Modifier.weight(1f).testTag(LOOK_EDIT_TAG),
+            ) {
+                when {
+                    ownActive != null -> onEdit(ownActive)
+                    userColorSet -> onEditColors(nightMode, activeTheme)
+                }
+            }
         }
     }
 }
@@ -254,9 +326,87 @@ private fun DesignTileButton(tile: LookTile, modifier: Modifier, onEdit: (String
             .padding(8.dp).testTag(LOOK_TILE_TAG + tile.tag),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(14.dp)).background(cssGradient(160f, tile.from, tile.to)))
+        MiniLookSwatch(tile)
         Text(tile.name, style = AgentSettingsType.Small.copy(fontWeight = FontWeight.SemiBold), color = t.Text,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun swatchKeyColor(bg: Color): Color {
+    val lum = 0.2126f * bg.red + 0.7152f * bg.green + 0.0722f * bg.blue
+    return if (lum > 0.5f) {
+        Color(
+            red = (bg.red * 0.88f).coerceIn(0f, 1f),
+            green = (bg.green * 0.88f).coerceIn(0f, 1f),
+            blue = (bg.blue * 0.88f).coerceIn(0f, 1f),
+            alpha = 1f,
+        )
+    } else {
+        Color(
+            red = (bg.red + (1f - bg.red) * 0.16f).coerceIn(0f, 1f),
+            green = (bg.green + (1f - bg.green) * 0.16f).coerceIn(0f, 1f),
+            blue = (bg.blue + (1f - bg.blue) * 0.16f).coerceIn(0f, 1f),
+            alpha = 1f,
+        )
+    }
+}
+
+@Composable
+private fun MiniLookSwatch(tile: LookTile) {
+    androidx.compose.foundation.Canvas(
+        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(14.dp))
+    ) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val pad = 5.dp.toPx()
+        val gap = 2.5.dp.toPx()
+        val keyR = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx())
+        val innerW = w - pad * 2
+        val innerH = h - pad * 2
+        val rowH = (innerH - gap * 2) / 3f
+        val cols = 6
+        val keyW = (innerW - gap * (cols - 1)) / cols
+        val nightBg = tile.nightBg
+        val nightKey = tile.nightKey
+        val hasNight = nightBg != null && nightKey != null
+        drawRect(tile.bg, size = androidx.compose.ui.geometry.Size(if (hasNight) w / 2f else w, h))
+        if (hasNight) {
+            drawRect(nightBg, topLeft = androidx.compose.ui.geometry.Offset(w / 2f, 0f), size = androidx.compose.ui.geometry.Size(w / 2f, h))
+        }
+        for (row in 0..1) {
+            val top = pad + row * (rowH + gap)
+            for (col in 0 until cols) {
+                val left = pad + col * (keyW + gap)
+                val fill = if (hasNight && col >= cols / 2) nightKey else tile.key
+                drawRoundRect(
+                    color = fill,
+                    topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                    size = androidx.compose.ui.geometry.Size(keyW, rowH),
+                    cornerRadius = keyR,
+                )
+            }
+        }
+        val botTop = pad + 2f * (rowH + gap)
+        val leftX = pad
+        drawRoundRect(tile.key, androidx.compose.ui.geometry.Offset(leftX, botTop), androidx.compose.ui.geometry.Size(keyW, rowH), keyR)
+        val spaceLeft = leftX + keyW + gap
+        val enterLeft = pad + (cols - 1) * (keyW + gap)
+        val spaceW = enterLeft - gap - spaceLeft
+        if (hasNight) {
+            val mid = w / 2f
+            if (mid > spaceLeft) {
+                drawRoundRect(tile.key, androidx.compose.ui.geometry.Offset(spaceLeft, botTop), androidx.compose.ui.geometry.Size(mid - spaceLeft, rowH), keyR)
+            }
+            val rightStart = mid.coerceAtLeast(spaceLeft)
+            if (spaceLeft + spaceW > rightStart) {
+                drawRoundRect(nightKey, androidx.compose.ui.geometry.Offset(rightStart, botTop), androidx.compose.ui.geometry.Size(spaceLeft + spaceW - rightStart, rowH), keyR)
+            }
+        } else {
+            drawRoundRect(tile.key, androidx.compose.ui.geometry.Offset(spaceLeft, botTop), androidx.compose.ui.geometry.Size(spaceW, rowH), keyR)
+        }
+        val accent = (if (hasNight) tile.nightAccent else null) ?: tile.accent
+        drawRoundRect(accent, androidx.compose.ui.geometry.Offset(enterLeft, botTop), androidx.compose.ui.geometry.Size(keyW, rowH), keyR)
     }
 }
 
@@ -350,15 +500,21 @@ private fun SizeSection(context: Context, prefs: SharedPreferences, settings: Ma
             0.3f..1.5f, { "${(100 * it).toInt()}%" },
             row = { open -> SettingRow(height, stringResource(R.string.agent_look_height_sub), DOTS[0], open,
                 Modifier.testTag(LOOK_ROW_TAG + ROW_HEIGHT), percent(prefs.getFloat(MyDesigns.HEIGHT_KEY, 1f))) },
-        ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+        ) {
+            MyDesigns.syncSelectedMetrics(prefs, MyDesigns.activeId(context) ?: MyDesigns.selectedId(prefs))
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        }
         // only with key borders, as on the old appearance page (without borders there is no gap to see)
         if (prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)) {
             val gap = stringResource(R.string.agent_look_gap)
             KeyboardScalePreference(gap, Settings.PREF_KEY_GAP_SCALE_PREFIX, dims, Defaults.PREF_KEY_GAP_SCALE,
                 0.5f..2.5f, { "${(100 * it).toInt()}%" },
                 row = { open -> SettingRow(gap, stringResource(R.string.agent_look_gap_sub), DOTS[1], open,
-                    Modifier.testTag(LOOK_ROW_TAG + ROW_GAP), String.format(locale(context), "%.1f", prefs.getFloat(MyDesigns.GAP_KEY, 1f))) },
-            ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+                    Modifier.testTag(LOOK_ROW_TAG + ROW_GAP), percent(prefs.getFloat(MyDesigns.GAP_KEY, 1f))) },
+            ) {
+                MyDesigns.syncSelectedMetrics(prefs, MyDesigns.activeId(context) ?: MyDesigns.selectedId(prefs))
+                KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            }
         }
         GroupRow(ROW_PADDING, stringResource(R.string.agent_look_padding), stringResource(R.string.agent_look_padding_sub), DOTS[2],
             if (customized(prefs, Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX, Settings.PREF_SIDE_PADDING_SCALE_PREFIX))

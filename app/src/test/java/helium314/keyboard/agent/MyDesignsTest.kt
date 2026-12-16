@@ -296,4 +296,63 @@ class MyDesignsTest {
         DesignLook.load(app)
         assertSame(Typeface.DEFAULT, FlatStyle.typeface(colors, Typeface.DEFAULT))
     }
+
+    @Test fun designLookSetCornerRadiusMutatesAndUnwrapsInsetDrawable() {
+        val density = app.resources.displayMetrics.density
+        val inner = GradientDrawable().apply { cornerRadius = 6f * density }
+        val inset = android.graphics.drawable.InsetDrawable(inner, 4)
+        DesignLook.setCornerRadius(inset, 14f * density, 100f * density)
+        assertEquals(14f * density, (inset.drawable as GradientDrawable).cornerRadius)
+
+        // pill shapes (>= PILL_RADIUS_DP) are preserved even inside InsetDrawable
+        val pill = GradientDrawable().apply { cornerRadius = 500f * density }
+        val pillInset = android.graphics.drawable.InsetDrawable(pill, 4)
+        DesignLook.setCornerRadius(pillInset, 14f * density, 100f * density)
+        assertEquals(500f * density, (pillInset.drawable as GradientDrawable).cornerRadius)
+
+        // mutating a shared resource drawable does not alter a fresh instance
+        val shared = ContextCompat.getDrawable(app, R.drawable.btn_keyboard_key_flat_rect)!!
+        DesignLook.setCornerRadius(shared, 18f * density, 100f * density)
+        assertEquals(18f * density, (shared as GradientDrawable).cornerRadius)
+        val fresh = ContextCompat.getDrawable(app, R.drawable.btn_keyboard_key_flat_rect) as GradientDrawable
+        assertEquals(6f * density, fresh.cornerRadius)
+    }
+
+    @Test fun heightRangeAllowsThirtyPercentAndSyncSelectedMetricsUpdatesDesign() {
+        assertTrue(0.3f in MyDesigns.HEIGHT_RANGE)
+        start()
+        val saved = MyDesigns.save(app, design("d1"))
+        MyDesigns.select(app, saved)
+        prefs.edit().putFloat(MyDesigns.HEIGHT_KEY, 0.35f).putFloat(MyDesigns.GAP_KEY, 1.4f).commit()
+        MyDesigns.syncSelectedMetrics(prefs)
+        val updated = MyDesigns.get(prefs, "d1")!!
+        assertEquals(0.35f, updated.keyHeight)
+        assertEquals(1.4f, updated.keyGap)
+    }
+
+    @Test fun selectedIdAndActiveIdWorkWithDayNight() {
+        start()
+        val d1 = MyDesigns.save(app, design("d1"))
+        val d2 = MyDesigns.save(app, design("d2"))
+        prefs.edit()
+            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, true)
+            .putString(Settings.PREF_THEME_COLORS, d1.themeName)
+            .putString(Settings.PREF_THEME_COLORS_NIGHT, d2.themeName)
+            .commit()
+        assertNull(MyDesigns.selectedId(prefs))
+
+        val dayCfg = android.content.res.Configuration(app.resources.configuration).apply {
+            uiMode = (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                android.content.res.Configuration.UI_MODE_NIGHT_NO
+        }
+        val nightCfg = android.content.res.Configuration(app.resources.configuration).apply {
+            uiMode = (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        assertEquals("d1", MyDesigns.activeId(app.createConfigurationContext(dayCfg)))
+        assertEquals("d2", MyDesigns.activeId(app.createConfigurationContext(nightCfg)))
+
+        prefs.edit().putString(Settings.PREF_THEME_COLORS_NIGHT, d1.themeName).commit()
+        assertEquals("d1", MyDesigns.selectedId(prefs))
+    }
 }
