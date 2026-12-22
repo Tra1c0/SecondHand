@@ -26,6 +26,8 @@ interface SpeechEngine {
         fun onPartial(text: String)
         fun onFinal(text: String)
         fun onError(error: DictationError)
+        /** How loud the microphone hears, in the recognizer's dB (stage 115c: the level bars of the Block look). No content. */
+        fun onLevel(rmsdB: Float) = Unit
     }
 }
 
@@ -50,6 +52,8 @@ class DictationSession(
         fun review(text: String)
         fun failed(error: DictationError)
         fun denied(reason: DenialReason)
+        /** The loudness while listening (see [SpeechEngine.Listener.onLevel]). */
+        fun level(rmsdB: Float) = Unit
     }
 
     private val policy = ExecutionPolicy()
@@ -106,6 +110,9 @@ class DictationSession(
                 if (mine != epoch || !isListening) return
                 reset()
                 ui.failed(error)
+            }
+            override fun onLevel(rmsdB: Float) {
+                if (mine == epoch && isListening && !finishing) ui.level(rmsdB)
             }
         })
         return isActive // the engine may have failed synchronously

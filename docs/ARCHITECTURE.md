@@ -2959,7 +2959,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Schrift: `assets/fonts/MonaSans-Variable.ttf` (Google-Fonts-Ausgabe, unverändert; SIL OFL 1.1 mit reserviertem Namen „Mona“,
   daher nicht verkleinert, Lizenz daneben in `MonaSans-OFL.txt`), Breiten- und Gewichtsachse über `Typeface.Builder` ab
   Android 8; davor `sans-serif-medium`.
-- Grenzen: Leiste und Flächen sehen noch aus wie im Flat-Stil (115c); RGB-Licht färbt die Steine nicht (Beschriftungen ja).
+- Grenzen: Einstellungen außer Startseite und „Tippen & Korrektur“ (115c, Teil 4) sehen aus wie im Flat-Stil; RGB-Licht färbt die Steine nicht
+  (Beschriftungen ja).
   Der Bewegungsschalter wird beim Bau der Ansicht gelesen (wie die Farben); eine geänderte Systemanimation wirkt beim
   nächsten Neuaufbau. Kontrast Stein zu Grund etwa 1,4:1 (geschätzt), so in der Vorlage; die Beschriftungen tragen die
   Tasten.
@@ -2969,6 +2970,165 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   nach dem Loslassen, Kappe, Licht vom Finger Bild für Bild auf der Schattenuhr, Kappe fällt ohne Bild ohne Buchstaben,
   Umschalt-Welle, Seitenwechsel endet wie ohne Bewegung, ohne Systemanimationen alles sofort). Bilder unter
   `app/build/reports/block-style/`, nicht versioniert.
+
+### Block-Look: Leiste (Etappe 115c, Teil 1)
+
+> Die feste Leiste (`FixedBar`, ab Etappe 86) bleibt in Aufbau und Verhalten; im Block-Look zeichnet `BlockStrip` sie wie
+> die Vorlage. Eine Einheit der Vorlage sind `BlockStrip.DP_PER_UNIT` dp (1200-px-Maße mal 0,325, 3,25 px je dp).
+
+- `K/latin/suggestions/BlockStrip.kt`: `palette()` (nur im Block-Look nicht null), `MorphIcon` (vier runde Quadrate der 24er-Box,
+  je Quadrat Verschieben, Drehen, Stauchen wie das CSS der Vorlage; Formen `GRID`, `CLOSE` (Raster offen), `BACK` (Wörter
+  oder Chips, Pfeil zum Anfang), `FORWARD` (Werkzeuge verdecken Inhalt), 300 ms Feder von der gerade gezeigten Form aus),
+  `Stone` (zustandsabhängiges Drawable: Farbe 200 ms CSS-`ease` vormultipliziert gemischt, Breite und Ecke 260 ms Feder;
+  `leftStone` (Stein, offen hell und 11 Einheiten rund), `midStone` (nur gedrückt, 46 Einheiten breit), `micStone`
+  (heller Kreis, gedrückt weiß und breit), `wordStone` (mittleres Wort auf dem Stein, 34 Einheiten hoch, gedrückt dunkler,
+  180 ms)), `styleLeftKey`, `unclip` (gedrückte Steine sind breiter als ihre Zelle: `clipChildren` aus bis zur Leiste),
+  `styleWords`, `flashTap` (Overlay-Drawable mit eigener Kopie des Worts: hell bis 40 %, dann aus, 360 ms; das nächste Wort
+  darf den Platz schon haben), `flashCorrection` (Chip der Korrektur: hell und 1,06-fach, zurück bis 55 %, dann zur
+  Ruhefarbe, 620 ms; ein noch laufendes Blitzen endet zuerst), `Switch` (Werkzeuge zu Wörtern: Bilder der Werkzeuge im
+  Overlay schrumpfen auf 0,55 und blenden in 130 ms aus, die Wörter steigen 10 Einheiten mit 30 ms Versatz auf; zurück
+  federn die Werkzeuge aus 0,55 ein; ein neuer Wechsel setzt zuerst alles in Ruhe). Ausblenden über `transitionAlpha`
+  (die Leiste setzt `alpha` selbst, `FixedBar.setAvailable`), daher nur ab Android 10 (`canSwitch`); darunter wechseln
+  Werkzeuge und Wörter ohne Bewegung. Die Animationseinstellung des Systems wird bei jedem Wechsel gelesen; ohne
+  Systemanimationen springt alles.
+- Haken: `SuggestionStripView` (`block`, `blockMorph`, `blockLeftStone`, `blockSwitch`; `updateLeftKey` mit Block-Zweig;
+  `applyBarState` nimmt vor dem Wechsel die Bilder, danach die Bewegung, nicht beim ersten Erscheinen (`isLaidOut`); der
+  letzte Platz zieht nur mit, wenn kein Kreis neben den Wörtern für ihn steht; `onKeyboardHidden` setzt alles in Ruhe;
+  `onClick` lässt das Wort aufleuchten), `SuggestionStripLayoutHelper` (`getCenterPositionInStrip`, `setBlockTypefaces`: die
+  Wörter in Mona Sans, das mittlere kräftig, und in genau dieser Schrift gemessen, damit ein langes Wort gestaucht oder
+  gekürzt statt abgeschnitten wird; eine eigene Tastaturschrift und Emojis behalten ihre), `FixedBar` (`styleSlot`:
+  `midStone`; `circle`: heller Kreis mit dunklem Icon, `micStone`), `KeyboardCommands` (Chips: Stein-Farbe, Tinte, Mona
+  Sans; `chipFill`), `CorrectionUndoChip` (`flash` einmal je Angebot, `clear` vergisst es), IDs `block_strip_*` in
+  `agent_ids.xml`.
+- Grenzen: Die Hervorhebung der Autokorrektur (Rahmen um das Wort) entfällt im Block-Look, das mittlere Wort hat immer
+  seinen Stein; das fett gesetzte Korrekturwort bleibt fett. Beim Wechsel zurück zu den Werkzeugen verschwinden die Wörter
+  sofort (die Leiste leert sie, bevor sie weiß, was kommt).
+- Tests: `BlockStripTest` (echte Leiste mit 1200 px, native Grafik, Choreographer angehalten und Bild für Bild: Steine,
+  Kreis, gedrückter Platz über die Zelle hinaus, mittleres Wort auf dem Stein, langes Wort passt, Kreuz und Raster,
+  Wechsel Bild für Bild, Verstecken mitten im Wechsel, Aufleuchten von Wort und Chip, ohne Systemanimationen alles
+  sofort; Flat unberührt), `InputLogicTest` „correction undo chip lights up once per correction“.
+
+### Block-Look: Flächen (Etappe 115c, Teil 2)
+
+> Werkzeug-Raster und Zwischenablage bleiben in Aufbau und Verhalten (Etappen 85 bis 88, 102, 106); im Block-Look sind ihre
+> Werkzeuge und Karten Steine in zwei verbundenen Spalten wie in der Vorlage, Maße in deren Einheiten (`BlockStrip.px`).
+
+- `K/keyboard/BlockPanel.kt`: `GAP` 2,2 (Fuge), `EDGE` 5 (Abstand der Spalten zum Rand), `corners` (welche Ecken der Platte ein
+  Stein der ersten und letzten Reihe nimmt, in Leserichtung), `Stone` (Drawable eines Werkzeugs oder einer Karte: Ecken der
+  Platte 22, innen 6 Einheiten; folgt dem gedrückten Zustand und dem Hotspot der Ansicht: Ecken federn auf den gedrückten
+  Radius (Werkzeug 29, Karte 22), das Licht läuft als Kreis vom Finger über den Stein (120 ms hin, 220 ms zurück), Text und
+  Icon werden dunkel (`onInk` meldet 0 bis 1 beim Zeichnen, vor dem Text desselben Bilds); ein Druck zeigt sich mindestens
+  `HOLD` = 100 ms, alles aus der Zeit berechnet, nichts geplant; `stroke` für ein Werkzeug in der Leiste, ganz innerhalb des
+  Steins; Leserichtung aus der Ansicht selbst, `DrawableCompat` kennt sie erst ab Android 6; `getOutline` mit den Ecken,
+  beschneidet aber erst ab Android 13, davor nur Rechtecke und Rundrechtecke mit einem Radius; `setConvexPath` nur für
+  konvexe Pfade). Ohne Systemanimationen springt jeder Zustand.
+- Haken: `ToolGridView` (`block`; Ränder 5, „Anpassen“ als heller Knopf 38 Einheiten hoch ohne Icon, darunter die erste
+  Reihe 72,9 Einheiten unter der Leiste; Reihen 56,95 hoch mit Fuge; ein letztes Werkzeug allein ist so breit wie die
+  Platte; Icon 24 Einheiten hell, Mitte 49,6 (erste Spalte) und 32,4 (zweite Spalte) vom Anfang des Steins, Text 14,5
+  Einheiten in Mona Sans 550/89, `fitText` misst mit der Icon-Breite des Block-Steins; in der Leiste: dunklerer Stein mit
+  Umriss, nicht verfügbar: Text und Icon gedämpft wie bisher), `FlatClipboard` (Block: Kopftasten als Steine in Tastenfarbe,
+  gedrückt dunkler, Icon 22 Einheiten; Titel 21 Einheiten 700/112; „Letzte“ gedämpft 13 Einheiten; Karten als `Stone`,
+  Text 15 Einheiten 500/94; vor Android 13 beschneidet sich ein Bild selbst, mit der Ecke einer gedrückten Karte, damit es nie
+  über den Stein ragt; `listSide`, `listTop`, `placeCard`: die Karten der ersten Reihe nehmen die oberen Plattenecken, bei
+  jeder Bindung; `cornerKeeper`: eine `ItemDecoration`, die vor jedem Zeichnen jede Karte an ihren Platz setzt, denn ein
+  neuer oder gelöschter Eintrag verschiebt Karten, ohne sie neu zu binden), `ClipboardAdapter` (`placeCard` mit
+  `layoutPosition`), `ClipboardHistoryView` (Seiten- und Oberabstand der Liste, `cornerKeeper`), `BlockKeyPainter.forView` (auch die untere
+  Reihe der Emoji-Fläche: eine Platte aus einer Reihe), `BlockStyle.face` (Mona Sans in beliebigem Gewicht und Breite, je
+  Paar einmal gebaut), IDs `block_panel_*` in `agent_ids.xml`.
+- Grenzen: Der Wechsel zwischen Tasten und Flächen ist noch ein harter Schnitt (die Vorlage schließt die Fugen zur Platte und
+  öffnet sie vom Finger aus); im Raster zeigt sich ein Druck wie bei jeder scrollbaren Liste erst nach der Tipp-Wartezeit
+  des Systems (100 ms), ein kurzer Tipp sofort beim Loslassen. Vor Android 13 sind Bilder in Karten rundum 22 Einheiten
+  rund, auch an Innenecken (dort zeigt sich etwas Stein). Rechts nach links: im Block-Look liegt die Lücke zwischen Icon
+  und Text auf der richtigen Seite, im Flat-Look (vorbestehend) nicht.
+- Tests: `AT/BlockPanelTest` (1200 px, native Grafik, Schattenuhr: Spalten, Fugen, Höhe, Lage der ersten Reihe, breites
+  letztes Werkzeug, Außen- und Innenecken an Pixeln, helle Icons in beiden Spalten, Text in Tinte und Größe, „Anpassen“
+  hell und mittig; Druck Bild für Bild: Licht am Finger zuerst, dann über dem Stein, runde Ecke, dunkler Text, zurück;
+  kurzer Tipp leuchtet trotzdem; ohne Systemanimationen sofort; Umriss ganz im Stein; Karten: Spalten, Fugen, erste Reihe
+  mit Plattenecken, gedrückte Karte; Karten, die durch Einfügen und Löschen ohne neue Bindung umziehen, nehmen die Ecken
+  ihres neuen Platzes; ab Android 13 beschneidet der Stein das Bild; Kopf: Lage der Tasten und des Titels, Größen, Farben;
+  untere Emoji-Reihe: Maler vorhanden, alle vier Außenecken und die Innenecken der Platte an den Steinen der Geometrie),
+  `BlockPanelBeforeAndroid13Test` in derselben Datei (Android 9: der Stein beschneidet nicht, das Bild sich selbst mit 22
+  Einheiten; nur über den Umriss geprüft, Software-Zeichnen kennt keinen Beschnitt).
+
+### Block-Look: Öffnen der Tastatur und Diktat-Balken (Etappe 115c, Teil 3)
+
+> Wie die Vorlage („riseKb“, „m-listen“). Das Hereinschieben der Tastatur macht das System; die App öffnet nur die Fugen.
+
+- `K/keyboard/BlockKeyPainter.kt`: `rise` (aus `LatinIME.onWindowShown`, nur mit Systemanimationen): alle Steine beginnen als
+  eine geschlossene Platte, jeder `BlockStyle.RISE_OUTSET` = 1,6 Einheiten größer (die Fugen von 2,2 sind zu), innen 1
+  Einheit rund, die Plattenecken bleiben 22, alles in der Tastenfarbe; Reihe für Reihe von unten öffnen sie sich
+  (`BlockMotion.RISE_DELAY` 210 ms plus `RISE_ROW_STEP` 34 ms je Reihe von unten, `RISE_OPEN` 220 ms, Kurve `EASE`) und
+  nehmen ihre Farben an. Beschriftungen bleiben stehen; getippt wird sofort. `rowTops` (Oberkanten der Reihen) entsteht mit
+  den Zellen; `closeUp` vergrößert Stein und Ecken; `needsNextFrame` hält die Bilder bis zum Ende.
+- `A/BlockListenBar.kt`: der helle Balken im Diktat-Panel, solange das Mikrofon an ist (nur im Block-Look; `AgentPanelView`
+  legt ihn unter die Statuszeile): Stein 36 Einheiten hoch, wächst in 340 ms vom Ende aus (`EASE`), „Ich höre zu“ (15,5
+  Einheiten, Mona Sans 650) blendet nach 140 ms in 160 ms ein, 18 Balken (4 × 26 Einheiten, kleinste Höhe 0,16) folgen der
+  Lautstärke: `level` bildet die dB des Erkenners (etwa −2 still bis 10 laut) auf 0 bis 1 ab, jeder Balken läuft je Bild
+  30 % auf sein Ziel zu (Formel der Vorlage, Lautstärke statt Demo-Kurve, ganz still noch 12 %). Ohne Systemanimationen
+  steht der Balken sofort und die Balken stehen still (Form der Vorlage mit 0,4). Für Bildschirmleser unsichtbar, die
+  Statuszeile sagt es schon.
+- Haken: `SpeechEngine.Listener.onLevel` und `DictationSession.Ui.level` (beide leer vorbelegt; nur während des Zuhörens, nicht
+  nach „Fertig“, nur von der laufenden Erkennung; die Lautstärke ist eine Zahl ohne Inhalt), `OnDeviceSpeechEngine`
+  (`onRmsChanged`), `AgentEditorController` (`showDictationLevel`), `AgentPanelView` (`listenBar`; `hideCloudControls` lässt
+  ihn beim erneuten Zuhören stehen, jeder andere Zustand nimmt ihn weg), Text `agent_dictation_listen_bar`.
+- Grenzen: Der Balken steht im Panel, nicht in der Leiste wie in der Vorlage (das Panel deckt die Leiste beim Diktat zu);
+  die mittleren Plätze der Leiste blenden daher nicht aus. Das Einfügen bleibt der eigene Klick nach der Vorschau.
+- Tests: `AT/BlockStyleRenderTest` („keyboard opens row by row“: geschlossen ohne Fugen, Zahlenreihe und Umschalten in der
+  Tastenfarbe, Beschriftung da; nach 300 ms unten offen, oben zu; am Ende pixelgleich mit der Ruhe; ohne Systemanimationen
+  sofort offen), `AT/BlockListenBarTest` (wächst vom Ende, ein neues Wort startet ihn nicht neu, Wörter und Balken,
+  laut steigen, leise fallen die Balken, „Fertig“ und jeder andere Zustand nehmen ihn weg, ohne Systemanimationen sofort und
+  still, Flat ohne Balken), `AT/DictationSessionTest` („loudness reaches the bars only while listening“),
+  `AT/BlockOpenAndListenWiringTest` (die Haken außerhalb der Ansichten: `onWindowShown` mit gezeigter Eingabeansicht startet
+  das Öffnen und es kommt zur Ruhe; `AgentEditorController.dictationUi` gibt die Lautstärke an die Balken; der Erkenner meldet
+  sie über `ShadowSpeechRecognizer` nur, solange er der laufende ist). Jede dieser vier Prüfungen schlägt fehl, wenn ihr
+  Haken fehlt (gegengeprüft). Beim geschlossenen Enter ist der Pfeil hell auf der Tastenfarbe (`BlockKeyPainter.rising`),
+  erst mit dem Öffnen wird er dunkel auf dem Licht. Der Test ohne Systemanimationen kann eine fehlende Abfrage in `rise`
+  nicht von einem fehlenden Aufruf unterscheiden; das deckt der Haken-Test mit Animationen.
+
+### Block-Look: Einstellungen (Etappe 115c, Teil 4)
+
+> Wie die Vorlage („SecondHand: Block“, Startseite und „Tippen & Korrektur“). Gilt, solange die Tastatur jetzt (Tag oder Nacht)
+> ein Block-Thema zeigt; sonst bleiben die Seiten, Wege und Tests von Etappe 38 unverändert.
+
+- `K/settings/screens/BlockSettingsKit.kt`: `BlockSettingsLook` (Farben eines Looks für die Seiten: Grund, Stein, Kopf, Tinte,
+  Licht; Kachelfarben je Bereich in OKLCH wie die Vorlage; `current` liest `KeyboardTheme.currentThemeName`),
+  `LocalBlockLook`, Einheiten (`u` = `BlockStrip.DP_PER_UNIT` dp), `BlockSizes` (Fuge 2,2, innen 6, außen 28, Pille 24),
+  `blockText` (Mona Sans mit Breite und Gewicht, wie die Tastatur), `Corners`, `BlockCurves`, `BlockStone` (Stein mit
+  eigener Form: ein Druck füllt ihn vom Finger aus mit Licht, mindestens 100 ms sichtbar, und rundet seine Ecken federnd;
+  ohne Systemanimationen sofort), `BlockSwitch` (52 × 30 Einheiten, Knopf streckt sich auf dem Weg, Haken wird aufgedeckt,
+  RTL gespiegelt), `BlockRadio`.
+- `K/settings/screens/BlockSettingsPages.kt`: Kopf mit rundem Zurück-Stein, `BlockHero`, `BlockSection` (Kopfstein, Zeilen
+  mit Fugen, außen rund), `BlockSwitchRow`/`BlockLinkRow` (Icon, Text, Schalter oder Wert und Pfeil; mindestens 48 dp),
+  `BlockLevels` (Stufen als Steine; die gewählte leuchtet, das alte Licht läuft zur neuen Wahl hin aus), Startseite
+  (`BlockStartTitle`, `BlockLookCard` mit kleiner Steintastatur, Name und hellem „Ändern“, `BlockChips` mit drei verbundenen
+  und freien Pillen, `BlockAreaPlate` mit Kacheln einer Platte, ohne Nummern, Zeichen nur zur Zierde, `BlockFooterPill`)
+  und der Farbwechsel: `Recolour`/`recolourHost`/`rememberRecolourStarter` holen beim nächsten Bild ein Bild der alten
+  Seite (in Software in eine Bitmap gezeichnet, damit die Steine darin nicht schon die neuen Farben ihrer Ebenen tragen),
+  wechseln den Look und lassen die neue Seite in `RECOLOUR_MS` = 520 ms als Kreis von „Ändern“ aus über das alte Bild
+  wachsen; solange schluckt die Seite Berührungen. Ohne Systemanimationen, oder wenn nach 250 ms kein Bild kam, wechselt
+  sie sofort.
+- Haken: `KeyboardTheme.currentThemeName` (Fork-Zeile: Name des Themas, das die Tastatur jetzt zeigt, ohne die Farben zu
+  bauen; `getColorsForCurrentTheme` nutzt es), `DesignTiles.changeBlockLook` (schreibt nur die Tag- und/oder Nachtfarbe, die
+  den gezeigten Block-Look trägt; anders als `select` nicht die ganze Vorlage), `AgentSettingsTheme(block)`, `BackHeader`,
+  `AreaHero`, `SectionCard`, `SettingRow(icon)` und `ChoiceCards` verzweigen bei `LocalBlockLook` in die Block-Fassung;
+  `AgentStartScreen` (`BlockStartContent`, `FooterPills`, `areaRows`, `blockLookName`), `AgentAreaTypingScreen` (Icons der
+  Zeilen, `BlockLevels`, `TypingSwitchRow` mit `BlockSwitchRow`).
+- Icons: 40 Phosphor-Icons 2.1.1 (MIT) als `res/drawable/block_ic_*.xml`, Pfade unverändert (nur Zahlen mit führender Null,
+  Lint), Richtungs-Icons mit `autoMirrored`; Lizenz in `assets/licenses/Phosphor-Icons-MIT.txt`. Die 17 Icons der Vorlage sind
+  genau diese; Zeilen, die die Vorlage nicht zeigt, bekommen passende aus derselben Reihe.
+- Abweichungen von der Vorlage: Chips und Zeilen mindestens 48 dp; die Fuge unter dem Kopf der Regeln 2,2 statt 1,6;
+  „Ändern“ wechselt im Block-Look den Look (die Vorlage zeigt den Kreis), in anderen Looks öffnet es weiter Aussehen.
+- Grenzen: nur Startseite und „Tippen & Korrektur“; die Übergänge zwischen den Seiten (Kachel wächst zur Kopfzeile, Steine
+  setzen sich) fehlen. Das Bild der alten Seite kostet einmal etwa Breite × Höhe × 4 Byte für 520 ms.
+- Tests: `AT/SettingsBlockLookTest` (Startseite: Grundfarbe, Kachelfarben, Fugen 2,2 quer und längs, nur Außenecken rund,
+  keine Nummern, Texte da, Kacheln öffnen ihre Bereiche; Chips verbunden, Rolle Schalter, Licht vom Finger, an bleibt hell,
+  aus wieder Stein; „Ändern“: nach einem Fünftel nahe „Ändern“ neu, fern alt, am Ende überall neu, vier Mal zurück zu
+  Wein, kein Seitenwechsel; ohne Systemanimationen sofort; nur die Farben ändern sich, Nachtfarbe, Zahlenreihe, Leiste und
+  Stil bleiben; gedrückte Kachel rundet ihre Ecken; „Tippen & Korrektur“: Kopf, Schalter mit Rolle und Zustand, Spur hell,
+  Knopf an und aus, Prefs; Stufen: Wahl schreibt die Stufe, Licht geht über, das alte läuft zur neuen hin aus; Knopf
+  streckt sich; andere Looks mit Nummern und „Ändern“ öffnet Aussehen). Gegengeprüft: ohne Bild der alten Seite, mit Licht
+  aus der Mitte, mit umgekehrter Lichtübergabe, ohne Rundung der Kachel, ohne Block-Schalterzeile und mit der ganzen
+  Vorlage statt nur der Farben schlägt jeweils eine Prüfung fehl. Bilder unter `app/build/agent-previews/settings-block-*.png`.
 
 - Etappe 70 (A5, A6): `FlatStyle.scrollWhenTooLong` lässt den Lauftext `MARQUEE_REPEATS` = 3 Mal
   laufen (vorher endlos). Der Lade-Puls von `FlatPanelStyle` hält an, sobald das Panel nicht
@@ -3403,7 +3563,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   (Android 12+). Fehlt die On-device-Erkennung, ist das Diktat nicht verfügbar. Der allgemeine
   `SpeechRecognizer`, der laut Plattform-Doku Ton an Server streamen kann, wird nie erzeugt.
   Die Erkennung selbst macht der Systemdienst, nicht die App. Pro Diktat ein neuer Erkenner, der
-  danach zerstört wird.
+  danach zerstört wird. Die Lautstärke (`onRmsChanged`) geht seit 115c an die Balken des Block-Looks.
 - `AgentPanelView.kt`: `showDictationListening` (Text direkt über „Fertig“ und „Abbrechen“,
   Bildschirm bleibt an), `showDictationProcessing`, `showDictationReview`,
   `showDictationStatus`. Textaktionen bleiben im Diktat aus; der Diktier-Knopf ist nur aktiv,
@@ -7262,7 +7422,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (889 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (895 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7273,27 +7433,27 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (115): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (116): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
-  AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, CalculatorView,
-  CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning, ConvertCommand,
-  CorrectionGuards, CorrectionMemory, CorrectionUndoChip, CurrentWordShown, CursorTrackDiag,
-  CursorTrackpad, DateCommand, DebugModeReset, DesignLook, DesignTiles, Diagnose, Dictation,
-  EmailDomainChips, EmojiCommand, EmojiMixPalette, EmojiSuggestions, EncryptedActionRunStore,
-  EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView, FlatPanelStyle, FlatPreset,
-  ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas, HapticChain, InformalWordsStore,
-  InlineAutofill, InlineEmojiSearch, JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands,
-  KeyboardProfileStore, LastField, LearningData, LearningWrites, LoadingDotsView, LockState,
-  ManualWorkflowDraft, Memory, MemoryChips, ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine,
-  OtherLanguageDictionaries, PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter,
-  RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections,
-  RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher,
-  SkillBindingStore, SkillLabels, SliderFeel, SliderHaptics, SmartPasteChips, SpaceDetents,
-  SpaceGestures, SpellingGuard, SubtypeSwitchLog, SymbolDrawing, SymbolInk, SymbolPerf,
-  ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst,
-  TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete, WorkflowApprovalSummary,
-  WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary,
-  WorkflowStore
+  AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, BlockListenBar,
+  CalculatorView, CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning,
+  ConvertCommand, CorrectionGuards, CorrectionMemory, CorrectionUndoChip, CurrentWordShown,
+  CursorTrackDiag, CursorTrackpad, DateCommand, DebugModeReset, DesignLook, DesignTiles, Diagnose,
+  Dictation, EmailDomainChips, EmojiCommand, EmojiMixPalette, EmojiSuggestions,
+  EncryptedActionRunStore, EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView,
+  FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas,
+  HapticChain, InformalWordsStore, InlineAutofill, InlineEmojiSearch, JournaledModelCall,
+  JournaledRun, KeyLatency, KeyboardCommands, KeyboardProfileStore, LastField, LearningData,
+  LearningWrites, LoadingDotsView, LockState, ManualWorkflowDraft, Memory, MemoryChips,
+  ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors,
+  PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip,
+  RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip,
+  SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel,
+  SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures, SpellingGuard, SubtypeSwitchLog,
+  SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher,
+  TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer,
+  WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary,
+  WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7306,36 +7466,38 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (140): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (145): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
-  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockStyleRenderTest, BundledEmojiDictTest,
-  CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest, ClipCachesTest, ClipCommandTest,
-  ClipVaultTest, CommandReplaceTest, CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest,
-  CorrectionMemoryTest, CurrentWordShownTest, CursorGestureTrackerTest, CursorTrackDiagTest,
-  CursorTrackpadReasonTest, DatePlaceCommandsTest, DebugPrivacyTest, DesignEditorTest,
-  DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest, DictationSessionTest,
-  DictationUiTest, EditorDialogsTest, EmojiMixPaletteTest, EmojiMixRecentsTest,
-  EncryptedActionRunStoreTest, EncryptedCredentialStoreTest, FieldCorrectionMemoryTest,
-  FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest, FlatMenuTest, FlatPanelTest,
-  FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest,
-  GridPillsTest, HapticChainTest, HardeningClipHistoryTest, ImagePasteTest, InformalWordsStoreTest,
-  InlineAutofillCardTest, InlineAutofillGenerationTest, InlineAutofillResponseTest,
-  InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest,
-  KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest,
-  LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
-  ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
-  MyDataStoreTest, MyDesignsTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
-  PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,
-  RgbSettingsScreenTest, RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest,
-  SelectedTextCommitTest, SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest,
-  SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest, SettingsSearchTest,
-  SettingsStartScreenTest, SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest,
-  SkillSettingsTest, SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest,
-  SpaceGesturesTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
-  TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest,
-  TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest,
-  UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,
+  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest,
+  BlockOpenAndListenWiringTest, BlockPanelTest, BlockStripTest, BlockStyleRenderTest,
+  BundledEmojiDictTest, CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest,
+  ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest, CommandTemplatesTest,
+  ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest, CurrentWordShownTest,
+  CursorGestureTrackerTest, CursorTrackDiagTest, CursorTrackpadReasonTest, DatePlaceCommandsTest,
+  DebugPrivacyTest, DesignEditorTest, DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest,
+  DictationSessionTest, DictationUiTest, EditorDialogsTest, EmojiMixPaletteTest,
+  EmojiMixRecentsTest, EncryptedActionRunStoreTest, EncryptedCredentialStoreTest,
+  FieldCorrectionMemoryTest, FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest,
+  FlatMenuTest, FlatPanelTest, FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest,
+  ForkUpgradeTest, FormatGuardChipsTest, GridPillsTest, HapticChainTest, HardeningClipHistoryTest,
+  ImagePasteTest, InformalWordsStoreTest, InlineAutofillCardTest, InlineAutofillGenerationTest,
+  InlineAutofillResponseTest, InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest,
+  JournaledModelCallTest, KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest,
+  LastFieldTest, LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest,
+  LongTextBudgetTest, ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest,
+  MoreProvidersTest, MyDataScreenTest, MyDataStoreTest, MyDesignsTest, OpenAiProviderTest,
+  PromptStoreTest, PromptsScreenTest, PromptsWindowTest, RgbFrameRateCardTest,
+  RgbLightingRenderTest, RgbPatternEditorTest, RgbSettingsScreenTest, RgbTilesTest,
+  ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest, SelectedTextCommitTest, SettingsAreaAiTest,
+  SettingsAreaGesturesTest, SettingsBarAreaTest, SettingsBlockLookTest, SettingsKeysScreenTest,
+  SettingsKitTest, SettingsLookScreenTest, SettingsSearchTest, SettingsStartScreenTest,
+  SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest, SkillSettingsTest,
+  SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest, SpaceGesturesTest,
+  StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest, TestRunJournal,
+  ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest, TypedWordFirstTest,
+  TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest, UpdateCheckTest,
+  UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,
   WorkflowBuilderContractTest, WorkflowBuilderSettingsTest, WorkflowCommandTest,
   WorkflowConditionSummaryTest, WorkflowDraftRunnerTest, WorkflowSettingsTest, WorkflowStoreTest
 - `AT/commands/` (10): ClockCommandsTest, CommandSystemTest, EmojiMixCommandTest,

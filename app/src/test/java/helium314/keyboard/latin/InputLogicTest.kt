@@ -720,6 +720,32 @@ class InputLogicTest {
         undo.clear()
     }
 
+    // stage 115c: the chip of a correction lights up once as it appears, not again when the strip shows it again
+    @Test fun `correction undo chip lights up once per correction`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        val undo = helium314.keyboard.agent.CorrectionUndoChip
+        undo.clear()
+        val saved = undo.flash
+        var flashes = 0
+        undo.flash = { flashes++ }
+        try {
+            fun chip() = chipsOf(undo.createChipView(latinIME, android.widget.FrameLayout(latinIME))).singleOrNull()
+            chainInput("hullo")
+            getAutocorrectedWithSpaceAfter("hello", "hullo")
+            assertNotNull(chip())
+            assertNotNull(chip()) // the strip shows the same offer again
+            assertEquals(1, flashes)
+            setText("")
+            chainInput("hullo")
+            getAutocorrectedWithSpaceAfter("hello", "hullo")
+            assertNotNull(chip())
+            assertEquals(2, flashes, "the next correction lights up again")
+        } finally {
+            undo.flash = saved
+            undo.clear()
+        }
+    }
+
     // review N2: an email domain chip completes the domain typed after "@", through the connection's checks
     @Test fun `email domain chip completes the typed domain`() {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)

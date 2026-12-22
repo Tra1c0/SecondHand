@@ -54,6 +54,10 @@ object BlockMotion {
     const val NUDGE = 150L
     const val REPEAT_AFTER = 380L
     const val SWING = 70L
+    /** Opening the keyboard: the plate opens its joints row by row from the bottom, each row after this delay, 34 ms apart. */
+    const val RISE_DELAY = 210L
+    const val RISE_ROW_STEP = 34L
+    const val RISE_OPEN = 220L
 
     /** Progress 0..1 of a movement that started [elapsed] ms ago and lasts [duration] ms. */
     fun progress(elapsed: Long, duration: Long): Float =

@@ -7943,3 +7943,107 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
   „revert …“ und die drei neuen (17). Ganze Unit-Suite: 2406 Tests, 7 rot, nur die bekannten
   (`InputLogicTest.insertLetterIntoWordHangulFails`, `StringUtilsTest.detectEmojisAtEndFails`, `XLinkTest` ×5 ohne Netz).
 - Nicht geprüft: auf einem Telefon.
+
+## Etappe 115c Teil 1: Leiste im Block-Look, 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ (Leiste: Plätze, Steine 36 und gedrückt 46 Einheiten, Morph der linken Taste,
+  Wort-Steine, Aufleuchten, Wechsel Werkzeuge/Wörter mit Zeiten und Kurven aus dem CSS).
+- Prüfer (read-only) fand: 🔴 `transitionAlpha` erst ab API 29 öffentlich, `minSdk` 21 (behoben: nur ab Android 10,
+  `canSwitch`; darunter Wechsel ohne Bewegung; Lint ohne `NewApi`), Wörter in Mona Sans, aber in der Systemschrift
+  gemessen, langes Wort abgeschnitten (behoben: `setBlockTypefaces`, gemessen in der gezeichneten Schrift; Test mit
+  Gegenprobe: ohne die Änderung 325 px auf 300 px Platz), Test des Chip-Aufleuchtens umging die Einmal-Regel (behoben:
+  `InputLogicTest` „correction undo chip lights up once per correction“ über `createChipView`), Kreis-Prüfung hinter einem
+  `if` (behoben: Sichtbarkeit fest geprüft), Bild eines gedrückten Platzes nahm den Stein mit (behoben: `atRest`),
+  laufendes Aufleuchten bei wiederverwendetem Chip (behoben: endet zuerst; Test), `flashed` behielt das Angebot nach
+  `clear` (behoben), Animationsschalter nur beim Bau gelesen (behoben: bei jedem Wechsel), Rahmen der Autokorrektur
+  entfällt (so gewollt, ANLEITUNG), schwache Bildvergleiche (behoben: ganze Fläche des Zahnrads verglichen, Gegenprobe
+  über 100 Pixel).
+- `BlockStripTest` 11/11 grün (echte Leiste 1200 px, native Grafik, Choreographer angehalten, Bild für Bild): Stein links,
+  Werkzeug ohne Stein, heller Kreis mit dunklem Mikrofon; gedrückter Platz 2,5 Einheiten über die Zelle hinaus, nicht
+  weiter; Kreis gedrückt weiß; mittleres Wort auf dem Stein (Ränder, Höhe 34 Einheiten, Schrift auf dem Stein), Nachbarn
+  ohne; offenes Raster: hell, Ecke 11 Einheiten, Kreuz; Morph vom Raster zum Kreuz nach 320 ms fertig; Wechsel: Bild der
+  Werkzeuge steht zuerst pixelgleich (±6), Wörter nach 80 ms teils oben, das dritte später, nach 480 ms in Ruhe;
+  Werkzeuge federn aus 0,55 zurück; Verstecken mitten im Wechsel lässt alles in Ruhe; langes Wort passt (Gegenprobe rot);
+  angetipptes Wort leuchtet über dem nächsten Wort, nach 400 ms weg; Chip leuchtet, zweites Aufleuchten mittendrin endet
+  in Ruhe (Farbe, Füllung, Größe); ohne Systemanimationen nichts bewegt, nichts leuchtet; Flat ohne Steine. Bilder
+  angesehen (Werkzeuge, gedrückt, Wörter, offen, Morph, Wechsel Anfang und Ende, Aufleuchten).
+- Gezielt grün nach den Befunden: `FixedBarTest` 37, `BarIconVisibilityTest` 13, `BlockStyleRenderTest` 10,
+  `FlatStyleRenderTest` 6, `KeyboardCommandsTest` 5, `UpdatePromptsTest` 8, `InputLogicTest` (Rückgängig-Chip) 2. Vor den
+  Befunden ganzes Paket `helium314.keyboard.agent.*` und `StripCalmLogTest`: 1669 Tests, 0 rot. Lint
+  (`lintDebugNoMinify`): keine Fehler, in den neuen Dateien nur `UseKtx`-Hinweise.
+- Vorbestehend, offen: Die Wortleiste ist versteckt, solange die Werkzeuge stehen; hatte sie noch nie Platz, wird die erste
+  Wortliste nach dem Öffnen nicht eingepasst (Breite 0), erst die nächste (nach dem Code auch im Flat-Look, dort nicht
+  getestet).
+- Nicht geprüft: auf einem Telefon (Flackern, Bildrate), Rechts-nach-links, Android unter 10.
+
+## Etappe 115c Teil 2: Werkzeuge, Zwischenablage und untere Emoji-Reihe im Block-Look, 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ (Raster der Werkzeuge: Ränder 5, Fuge 2,2, Reihen 56,95 Einheiten, „Anpassen“ als heller
+  Knopf, Icons 24 Einheiten hell, Text 14,5 in Mona Sans; Zwischenablage: Kopf mit Steinen, Titel 21 Einheiten, Karten als
+  Steine; Druck: Licht vom Finger, Ecken federn, Text dunkel).
+- Prüfer (read-only) fand: 🔴 Bilder in Karten vor Android 13 nicht beschnitten, weil ein Pfad-Umriss dort nicht beschneidet
+  (behoben: das Bild beschneidet sich selbst mit 22 Einheiten; Test unter Android 9), `@SuppressLint` von `simpleBreaks`
+  abgerutscht, Lint wäre rot (behoben: Reihenfolge), Plattenecken veralten, wenn Einfügen oder Löschen Karten verschiebt, ohne
+  sie neu zu binden (behoben: `cornerKeeper`; Test mit Gegenprobe, ohne ihn rot), Umriss eines Werkzeugs in der Leiste nur halb
+  sichtbar (behoben: ganz im Stein; Test mit Gegenprobe), Leserichtung des Steins unter Android 6 immer links nach rechts
+  (behoben: aus der Ansicht; nicht testbar, Robolectric hier nur mit Android 9 und 16), Ecken-Prüfung der Emoji-Reihe zu
+  schwach (behoben: Steine aus der Geometrie, alle vier Außenecken, Innenecken, Seiten), Tests prüften verschobene Karten
+  nur von Hand und „Licht geht“ auch ohne Bewegung (behoben), `setConvexPath` ohne Schutz (behoben: nur für konvexe Pfade),
+  Lücke zwischen Icon und Text bei Rechts nach links auf der falschen Seite (im Block-Look behoben; im Flat-Look vorbestehend,
+  offen).
+- `BlockPanelTest` 10/10 und `BlockPanelBeforeAndroid13Test` 1/1 grün (1200 px, native Grafik, Schattenuhr): Spalten, Fugen,
+  Höhen, Lage der ersten Reihe, breites letztes Werkzeug, Außen- und Innenecken, helle Icons in beiden Spalten, Text in Tinte
+  und Größe, „Anpassen“ hell und mittig; Druck Bild für Bild (Licht am Finger, dann über dem Stein, runde Ecke, dunkler Text,
+  zurück), kurzer Tipp leuchtet, ohne Systemanimationen sofort; Umriss ganz im Stein; Karten: Spalten, Fugen, Ecken der ersten
+  Reihe, gedrückte Karte, Umzug durch Einfügen und Löschen; Beschnitt der Bilder ab Android 13 durch den Stein, davor durch das
+  Bild; Kopf der Zwischenablage; untere Emoji-Reihe als Platte. Bilder angesehen (Raster, gedrückt, Karten, Kopf, Emoji-Reihe).
+- Gezielt grün: `GridPillsTest*`, `FlatClipboardTest`, `BarEditModeTest`, `ClipVaultTest`, `SmartPasteChipsTest`,
+  `EmojiMixPaletteTest`, `BlockStyleRenderTest`, `RgbLightingRenderTest`, `BlockStripTest`, `FixedBarTest`, `ShelfViewTest`,
+  `BlockPanel*`: 210 Tests, 0 rot. Lint (`lintDebugNoMinify`): keine Fehler, in den geänderten Dateien nur vorbestehende
+  Hinweise.
+- Nicht geprüft: auf einem Telefon (Flackern, Bildrate, Beschnitt der Bilder), Android unter 9, Rechts-nach-links im Bild.
+
+## Etappe 115c Teil 3: Öffnen der Tastatur und Diktat-Balken im Block-Look, 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ („riseKb“: geschlossene Platte, Reihen öffnen von unten, 210 ms Verzug, 34 ms je Reihe,
+  220 ms; „m-listen“: heller Balken 36 Einheiten, wächst in 340 ms vom Ende, „Ich höre zu“, 18 Balken, Formel der Vorlage).
+- Prüfer (read-only) fand: 🔴 Enter und aktives Umschalten zeigten im geschlossenen Bild keinen Pfeil, weil ihr dunkler Pfeil auf
+  der dunklen Tastenfarbe stand (behoben: `BlockKeyPainter.rising`, hell bis zum Öffnen; Test prüft hellen Pfeil, keinen dunklen),
+  Haken in `LatinIME.onWindowShown` ungetestet (behoben: `BlockOpenAndListenWiringTest` mit gezeigter Eingabeansicht), Weg der
+  Lautstärke vom Erkenner über die Steuerung zum Panel ungetestet (behoben: zwei Tests, Erkenner über `ShadowSpeechRecognizer`,
+  Steuerung über `dictationUi`), Beschriftung des Balkens je Bild neu gekürzt und gemessen (behoben: einmal je Breite), Test ohne
+  Systemanimationen erkennt eine fehlende Abfrage nicht (angenommen, im Test vermerkt; der Haken-Test deckt den Aufruf).
+- Gegenprobe: ohne Aufruf in `onWindowShown`, ohne `onLevel` im Erkenner, ohne Weitergabe in der Steuerung und ohne `rising`
+  schlagen die vier zugehörigen Tests fehl; mit dem Code grün.
+- Grün: `BlockStyleRenderTest` 12/12, `BlockOpenAndListenWiringTest` 3/3, `BlockListenBarTest` 4/4, `DictationSessionTest` 14/14,
+  `DictationUiTest` 3/3, `DesignTilesTest` 4/4; ganzes Paket `helium314.keyboard.agent.*` vor den Prüfer-Korrekturen 1670 Tests,
+  0 rot. Bilder angesehen (geschlossen, halb offen, offen; Balken leise und laut). Lint (`lintDebugNoMinify`): in den Dateien der
+  Etappe keine Fehler, nur Hinweise (KTX).
+- Nicht geprüft: auf einem Telefon (Flackern beim Hereinschieben, echte Lautstärkewerte des Erkenners), Android unter 9.
+
+## Etappe 115c Teil 4: Startseite und „Tippen & Korrektur“ im Block-Look, 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ (Startseite: Titel mit Lupe, Look-Karte mit Steintastatur und „Ändern“, Chips,
+  Kachelplatte, Fußpillen, Farbwechsel als Kreis 520 ms; „Tippen & Korrektur“: Kopf, Stufen, Regeln mit Schaltern;
+  Druck mit Licht vom Finger, Schalter mit gestrecktem Knopf, Stufen mit Lichtübergabe). Icons der Vorlage mit
+  Phosphor 2.1.1 abgeglichen (alle 17 gleich).
+- Prüfer (read-only) fand: 🔴 „Ändern“ wandte die ganze Block-Vorlage an und setzte so Leiste, Zahlenreihe, Größen,
+  Tastenlayout und die Nachtfarbe zurück (behoben: `DesignTiles.changeBlockLook` schreibt nur die Farbe der Seite, die den
+  gezeigten Block-Look trägt; Test „Ändern changes only the colours“), „Ändern“ mit fester Breite bricht bei großer Schrift
+  (behoben: Mindestbreite), Name auf der Look-Karte bei Block nur nachts falsch (behoben: Name aus dem gezeigten Look),
+  Text breiter Kacheln konnte bei großer Schrift unter das Zeichen laufen (behoben: nebeneinander), TalkBack sagte den
+  neuen Look nicht an (behoben: Live-Region), ein Bild je Zeichnen statt je Anfrage (behoben), Ausrichtungs-Icon in RTL
+  nicht gespiegelt (behoben). Nicht übernommen: Spiegelung der kleinen Tastatur in RTL (die alte Vorschau spiegelt auch).
+- Eigene Funde beim Bauen: das Bild der alten Seite aus einer aufgezeichneten Ebene trug schon die neuen Farben der
+  Stein-Ebenen (behoben: beim nächsten Bild in Software in eine Bitmap gezeichnet); „Ändern“ nahm die ganze Breite der
+  Karte ein (behoben).
+- Gegenprobe: ohne Bild der alten Seite, mit Licht aus der Mitte statt vom Finger, mit umgekehrter Lichtübergabe der
+  Stufen, ohne Rundung der gedrückten Kachel, ohne Block-Schalterzeile und mit der ganzen Vorlage statt nur der Farben
+  schlägt jeweils die zugehörige Prüfung fehl; mit dem Code grün.
+- Grün: `SettingsBlockLookTest` 10/10; `Settings*`, `Block*`, `DesignTiles*`, `Flat*`, `*KeyboardTheme*` 208 Tests, 0 rot
+  (die Seiten anderer Looks mit `SettingsStartScreenTest`, `SettingsTypingAreaTest` unverändert); ganzes Paket
+  `helium314.keyboard.agent.*` 1683 Tests, 0 rot. Bilder angesehen (Startseite, Druck, Kreis halb, Kachel gedrückt,
+  „Tippen & Korrektur“ an und aus, Stufen im Wechsel). Lint (`lintDebugNoMinify`) nach den Prüfer-Korrekturen: keine Fehler, in den Dateien der
+  Etappe nur drei ältere Hinweise in `AgentSettingsKit.kt` (Zeilen, die die Etappe nicht ändert).
+- Nicht geprüft: auf einem Telefon (Kreis und Bild der alten Seite mit echter Hardware-Zeichnung, Ruckeln beim Bild,
+  große Schrift, TalkBack, RTL), Android unter 9.

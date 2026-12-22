@@ -256,6 +256,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val undoOfferListener: () -> Unit = { updateUndoOffer() } // called on the main thread by the key handling
     private var leftKeyIconBase = 0
     private var leftKeyIconBehind = 0
+    /** Stage 115c: the palette of the Block look, whose strip [BlockStrip] draws on the fixed bar; null in every other look. */
+    private val block = if (fixedBar) BlockStrip.palette() else null
+    private val blockMorph by lazy { BlockStrip.MorphIcon(Math.round(BlockStrip.px(context, BlockStrip.ICON)), context) }
+    private val blockLeftStone by lazy { BlockStrip.leftStone(context, block!!) }
+    private val blockSwitch by lazy { BlockStrip.Switch(this) }
     /** What the strip tells the diagnose card ([helium314.keyboard.agent.LastField.onStripView]); tests read it. */
     internal var stripReporter: (newContent: Boolean, wordsOffered: Boolean, external: Boolean, toolbar: Boolean, emojis: Boolean) -> Unit =
         { newContent, words, external, toolbar, emojis -> helium314.keyboard.agent.LastField.onStripView(newContent, words, external, toolbar, emojis) }
@@ -340,6 +345,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (flatStyle) FlatStrip.arrangeLeftKey(this, toolbarExpandKey) else FixedBar.arrangeLeftKey(toolbarExpandKey)
             populateBar(BarTools.read(context.prefs()))
             helium314.keyboard.agent.UndoOffer.onChange = undoOfferListener
+            if (block != null) { BlockStrip.unclip(toolbar, this); (toolbarExpandKey.parent as? ViewGroup)?.let { BlockStrip.unclip(it, this) } }
         }
         if (flatStyle) {
             if (!fixedBar) FlatStrip.arrange(this, findViewById(R.id.suggestions_strip_wrapper), toolbarExpandKey, toolbarContainer, toolbar, pinnedKeys)
@@ -359,7 +365,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         private set // fork (stage 70, Z6): LatinIME reads it
     /** Stage 126: the view in the strip while [isExternalSuggestionVisible], a new one with every call of [setExternalSuggestionView]. */
     val externalSuggestion: View? get() = if (isExternalSuggestionVisible) suggestionsStrip.getChildAt(0) else null
-    private val layoutHelper = SuggestionStripLayoutHelper(context, attrs, defStyle, wordViews, dividerViews, debugInfoViews)
+    private val layoutHelper = SuggestionStripLayoutHelper(context, attrs, defStyle, wordViews, dividerViews, debugInfoViews).also {
+        // stage 115c: the words in the faces of the Block look, measured in them
+        if (block != null) it.setBlockTypefaces(helium314.keyboard.keyboard.BlockStyle.textTypeface(), helium314.keyboard.keyboard.BlockStyle.strongTypeface())
+    }
     private val moreSuggestionsView = moreSuggestionsContainer.findViewById<MoreSuggestionsView>(R.id.more_suggestions_view).apply {
         val slidingListener = object : SimpleOnGestureListener() {
             override fun onScroll(down: MotionEvent?, me: MotionEvent, deltaX: Float, deltaY: Float): Boolean {
@@ -474,6 +483,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this
         )
+        if (block != null) BlockStrip.styleWords(wordViews, dividerViews, layoutHelper.centerPositionInStrip, block)
         isExternalSuggestionVisible = false
         if (fixedBar) {
             // words, and punctuation the user asked for, replace the tools; an empty list gives the tools back
@@ -612,6 +622,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             // user taps one after the other (the pause ran from the last key only)
             cancelPause()
             if (barState.calmWriting) calmHandler.postDelayed(writingPause, BarState.WRITING_PAUSE_MS)
+            if (block != null && view is TextView) BlockStrip.flashTap(view, this, block)
             listener.pickSuggestionManually(wordInfo)
         }
     }
@@ -946,6 +957,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         cancelPause()
         barState.reset()
         applyBarState()
+        if (block != null) blockSwitch.cancel() // hidden: the next time starts at rest
     }
 
 
@@ -1024,15 +1036,30 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         helium314.keyboard.latin.utils.InlineAutofillUtils.showSurfaces(suggestionsStrip, suggestionsStrip.visibility == VISIBLE)
     }
 
+    /** The slots that move when the middle changes: all but the last one where the circle beside the words stands in for it (stage 99). */
+    private fun movingSlots(circle: Boolean): List<View> {
+        val slots = FixedBar.slots(toolbar)
+        return if (circle) slots.dropLast(1) else slots
+    }
+
     private fun applyBarState() {
         if (!fixedBar) return
         val emojis = emojiRow?.isVisible == true // stage 23b: neither tools nor words while emojis are shown
         // an open grid needs the tools in view: the edit mode of stage 86 works on their slots
         val tools = barState.show == BarState.Show.TOOLS || gridOpen()
+        // stage 115c: in the Block look the tools shrink away and what replaces them comes up (and back the other way)
+        // (not when the strip first appears: nothing was there to change from)
+        val switching = block != null && !emojis && toolbarContainer.isVisible != tools && isLaidOut && BlockStrip.canSwitch(context)
+        val circleBefore = endCircle?.isVisible == true
+        if (switching && !tools) blockSwitch.capture(movingSlots(endCircleShown()))
         toolbarContainer.isVisible = tools && !emojis
         suggestionsStrip.isVisible = !tools && !emojis
         syncInlineSurfaces()
         endCircle?.isVisible = endCircleShown() // stage 99: the circle stands beside the words
+        if (switching) {
+            if (tools) blockSwitch.toTools(movingSlots(circleBefore))
+            else blockSwitch.toWords((0 until suggestionsStrip.childCount).map { suggestionsStrip.getChildAt(it) }.filter { it !in dividerViews })
+        }
         pinnedKeys.visibility = GONE
         if (DEBUG_SUGGESTIONS) {
             for (view in debugInfoViews) view.visibility = suggestionsStrip.visibility
@@ -1112,6 +1139,17 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbarExpandKey.contentDescription = context.getString(text)
         }
         val circle = grid || editor != null
+        if (block != null) { // stage 115c: a stone; its four squares move into the cross and the chevrons
+            val shape = when {
+                editor != null || incognito -> null
+                grid -> BlockStrip.Shape.CLOSE
+                toContent -> BlockStrip.Shape.FORWARD
+                toGrid -> BlockStrip.Shape.GRID
+                else -> BlockStrip.Shape.BACK
+            }
+            BlockStrip.styleLeftKey(toolbarExpandKey, block, blockMorph, blockLeftStone, shape, icon, circle, direction)
+            return
+        }
         // stage 88: the icon of the left key has the guaranteed contrast against what is behind it (its disc, or the strip)
         val colors = Settings.getValues().mColors
         val behind = StripIconColors.leftKeySurface(colors, flatStyle, circle)

@@ -249,6 +249,8 @@
     <string name="agent_dictation_howto">Start dictation with the “Dictate” button in text actions, or add the “Dictate (on device)” key under Toolbar. Put the cursor where the text should go, without selecting anything. The language follows the keyboard language; its speech pack must be installed in the system’s speech settings.</string>
     <string name="agent_dictation_start">Dictate (on this device)</string>
     <string name="agent_dictation_listening">Listening on this device… Tap “Done” when you have finished speaking. Nothing is inserted yet.</string>
+    <!-- stage 115c: the lit bar of the Block look while the microphone is on -->
+    <string name="agent_dictation_listen_bar">Listening</string>
     <string name="agent_dictation_done">Done – show the text</string>
     <string name="agent_dictation_heard">Heard</string>
     <string name="agent_dictation_review">Check the text. It is inserted at the cursor only when you tap the button.</string>

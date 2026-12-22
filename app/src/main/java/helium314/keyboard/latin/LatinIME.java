@@ -1290,6 +1290,9 @@ public class LatinIME extends InputMethodService implements
                 FloatingKeyboardUtils.setFloating(mInputView);
             setNavigationBarColor();
             workaroundForHuaweiStatusBarIssue();
+            // fork (stage 115c): in the Block look the plate opens its joints row by row; input does not wait for it
+            final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
+            if (mainKeyboardView != null && mainKeyboardView.getBlockPainter() != null) mainKeyboardView.getBlockPainter().rise();
         }
     }
 

@@ -15,10 +15,14 @@ allen animationen ohne flackern“. Vorlage: Artefakt „SecondHand: Block“ de
 - **115a Steine, Farben, Schrift**: gebaut (siehe FEATURES „Block-Look“).
 - **115b Tipp-Bewegungen**: gebaut (Kappe, Licht vom Finger mit Federrundung, langes Drücken als Steinreihe, Umschalt-Welle,
   Seitenwechsel mit wachsenden Steinen und rollenden Beschriftungen, Löschen-Stups; alles springt ohne Systemanimationen).
-- **115c Leiste, Flächen, Einstellungen**: fünf Plätze der Leiste (Werkzeuge, Einstellungen, Zwischenablage, Rückgängig,
-  Mikrofon-Kreis), Wörter tauschen mit den Symbolen der Leiste, korrigiertes Wort blitzt, Werkzeug- und
-  Zwischenablage-Fläche als Steine, Diktat-Balken, Öffnen der Tastatur, Startseite und „Tippen & Korrektur“ im Block-Look
-  (Kacheln, Farbwechsel als Kreis, Schalter, Stufen).
+- **115c Leiste, Flächen, Einstellungen**: Teil 1 gebaut (Leiste: Steine der fünf Plätze, linke Taste mit Kreuz und Pfeil,
+  Mikrofon-Kreis, mittleres Wort auf dem Stein, Wörter tauschen mit den Werkzeugen, angetipptes Wort und Chip einer
+  Korrektur leuchten auf); Teil 2 gebaut (Werkzeug-Raster, Zwischenablage und untere Emoji-Reihe als Steine, Druck mit Licht
+  vom Finger); Teil 3 gebaut (Tastatur öffnet sich Reihe für Reihe, Diktat-Balken mit Lautstärke im Panel); Teil 4
+  gebaut (Startseite und „Tippen & Korrektur“ im Block-Look: Kacheln, Farbwechsel als Kreis, Schalter, Stufen). Offen:
+  Übergänge zwischen den Einstellungsseiten wie in der Vorlage (Kachel wächst zur Kopfzeile), die übrigen Bereichsseiten im
+  Block-Look, Wechsel zwischen Tasten und Flächen mit sich schließenden und öffnenden Fugen, Diktat-Balken in der Leiste
+  statt im Panel.
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 

@@ -17,6 +17,43 @@
 
 Geprüft mit automatischen Tests (auch mit der echten Vorschlags-Engine und deinen Einstellungen) und im Emulator, noch nicht auf deinem Telefon. Alles einzeln: `docs/PRUEFUNG-2026-12-22.md`.
 
+# Neu: Einstellungen im Block-Look
+
+- **Startseite**: Zeigt die Tastatur einen Block-Look, trägt die Startseite der Einstellungen seine Farben. Die sieben Bereiche liegen als Kacheln einer Platte mit schmalen Fugen, mit Zeichen wie „Aa“ oder „ä“ statt Nummern; „Dein Look“ zeigt eine kleine Steintastatur, die Schnellschalter sind Steine.
+- **Ändern**: Im Block-Look wechselt „Ändern“ gleich zum nächsten Block-Look (Wein, Tinte, Tanne, Bernstein und wieder Wein); der neue wächst als Kreis von „Ändern“ aus über die Seite. Nur die Farben ändern sich, dein Tastenlayout, Größen und die Leiste bleiben. In anderen Looks öffnet „Ändern“ wie bisher „Aussehen“.
+- **Tippen & Korrektur**: Abschnitte, Zeilen und Schalter sind Steine mit Icons; ein Schalter streckt seinen Knopf auf dem Weg, eine gewählte Autokorrektur-Stufe übernimmt das Licht der alten.
+- **Drücken**: Was du drückst, füllt sich vom Finger aus mit Licht; Kacheln runden dabei ihre Ecken. Sind die Systemanimationen aus, springt alles.
+- **Noch nicht**: Die übrigen Einstellungsseiten sehen noch aus wie vorher, und der Übergang zwischen den Seiten ist ohne die Bewegung der Vorlage.
+
+Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
+# Neu: Tastatur öffnet sich und Diktat-Balken im Block-Look
+
+- **Öffnen**: Kommt die Tastatur im Block-Look herein, ist sie zuerst eine geschlossene Platte; Reihe für Reihe von unten öffnen sich die Fugen und die Tasten bekommen ihre Farben. Du kannst sofort tippen. Sind die Systemanimationen aus, ist sie gleich offen.
+- **Diktat-Balken**: Solange beim Diktat das Mikrofon an ist, wächst im Panel ein heller Balken mit „Ich höre zu“; seine Striche folgen deiner Lautstärke. Mit „Fertig“ verschwindet er. Eingefügt wird weiter erst mit deinem Klick.
+- **Noch nicht**: Der Balken steht im Panel, nicht in der Leiste; der Wechsel zwischen Tasten und Flächen ist noch ohne Bewegung; die Einstellungen im Block-Look kommen noch.
+
+Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
+# Neu: Werkzeuge und Zwischenablage im Block-Look
+
+- **Werkzeug-Raster**: Im Block-Look stehen die Werkzeuge als Steine in zwei verbundenen Spalten, nur die Außenecken der Platte sind rund. Die Icons leuchten, „Anpassen“ ist ein heller Knopf. Drückst du ein Werkzeug, rundet es sich und füllt sich vom Finger aus mit Licht, die Schrift wird dunkel; auch ein kurzer Tipp zeigt das.
+- **Zwischenablage**: Der Kopf hat runde Tasten und einen breiten Titel, die Karten sind Steine wie die Werkzeuge; die zwei obersten nehmen die runden Ecken der Platte, auch wenn neue Einträge dazukommen oder du welche löschst.
+- **Emoji-Fläche**: Die untere Reihe (ABC, Suche, Mixer, Löschen) besteht aus Steinen.
+- **Noch nicht**: Der Wechsel zwischen Tasten und Flächen ist noch ohne Bewegung; der Diktat-Balken, das Öffnen der Tastatur und die Einstellungen im Block-Look kommen noch.
+
+Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
+# Neu: Leiste im Block-Look
+
+- **Steine in der Leiste**: Im Block-Look ist die linke Taste ein Stein. Öffnest du das Werkzeug-Raster, wird sie hell und ihre vier Quadrate drehen sich zu einem Kreuz; stehen Wörter in der Leiste, werden sie zu einem Pfeil. Das Mikrofon rechts ist ein heller Kreis. Drückst du ein Werkzeug, bekommt es einen breiten Stein.
+- **Wörter**: Das mittlere Wort steht auf einem Stein und ist kräftiger geschrieben. Tippst du ein Wort an, leuchtet es kurz auf; erscheint nach einer Korrektur der Rückgängig-Chip, leuchtet er einmal auf. Lange Wörter werden in der neuen Schrift eingepasst statt abgeschnitten.
+- **Wechsel**: Kommen Wörter, schrumpfen die Werkzeuge weg und die Wörter steigen nacheinander auf; danach federn die Werkzeuge wieder ein (ab Android 10, sonst ohne Bewegung). Sind die Systemanimationen aus, springt alles.
+- **Anders als vorher**: Der Rahmen um das Wort, das die Autokorrektur einsetzt, entfällt im Block-Look; das Wort bleibt fett.
+- **Noch nicht**: die Flächen für Werkzeuge und Zwischenablage, der Diktat-Balken, das Öffnen der Tastatur und die Einstellungen im Block-Look.
+
+Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Behoben: drei Fehler der neuen Autokorrektur
 
 - **Richtige Wörter bleiben**: Die Korrektur zu deinen eigenen Wörtern änderte auch richtige Wörter, wenn ein eigenes Wort nur einen Buchstaben anders war (aus „nein“ wurde „nen“). Sie ändert jetzt nur noch Wörter, die kein Wörterbuch kennt.

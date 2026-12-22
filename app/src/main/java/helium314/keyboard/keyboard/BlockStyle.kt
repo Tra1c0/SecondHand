@@ -57,6 +57,9 @@ object BlockStyle {
     /** The pixels of one unit on a keyboard [width] wide with rows of [rowHeight]. */
     fun unit(width: Int, rowHeight: Int): Float =
         if (rowHeight > 0) minOf(width / UNIT_WIDTH, rowHeight / UNIT_ROW) else width / UNIT_WIDTH
+    /** A closed stone while the keyboard opens: this much larger on every side, so the joints are shut, and this round inside. */
+    const val RISE_OUTSET = 1.6f
+    const val RISE_RADIUS = 1f
     /** Joint between two stones. */
     const val GAP = 2.2f
     /** A wider gap inside a row (more than half a key, of the keyboard's width) is the one of a split keyboard. */
@@ -182,6 +185,9 @@ object BlockStyle {
     /** The letter on the cap of a pressed key: weight 500 to 600 in five steps, width 108. */
     @Volatile private var cap: Array<Typeface>? = null
     private val medium: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+    /** The font's assets, kept for the weights and widths of the panels ([face]). */
+    @Volatile private var assets: android.content.res.AssetManager? = null
+    private val faces = HashMap<Int, Typeface>()
 
     /** Loads the typefaces once; safe to call again. Failing to read the font keeps the system font. */
     @JvmStatic
@@ -190,6 +196,7 @@ object BlockStyle {
         runCatching {
             val assets = context.applicationContext.assets
             fun build(variation: String) = Typeface.Builder(assets, FONT_ASSET).setFontVariationSettings(variation).build()
+            this.assets = assets
             text = build("'wght' 500, 'wdth' 100")
             strong = build("'wght' 650, 'wdth' 100")
             cap = Array(CAP_STEPS) { build("'wght' ${500 + 100 * it / (CAP_STEPS - 1)}, 'wdth' 108") }
@@ -205,6 +212,25 @@ object BlockStyle {
 
     @JvmStatic
     fun strongTypeface(): Typeface = strong ?: medium
+
+    /**
+     * Mona Sans at [weight] and [width] (per cent), as the panels set their text (stage 115c): built once per pair. Before
+     * Android 8 or without the font the system's medium sans serif stands in.
+     */
+    @JvmStatic
+    fun face(weight: Int, width: Int): Typeface {
+        val assets = assets ?: return medium
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return medium
+        val key = weight * 1000 + width
+        synchronized(faces) {
+            faces[key]?.let { return it }
+            val built = runCatching {
+                Typeface.Builder(assets, FONT_ASSET).setFontVariationSettings("'wght' $weight, 'wdth' $width").build()
+            }.getOrNull() ?: medium
+            faces[key] = built
+            return built
+        }
+    }
 
     private const val CAP_STEPS = 5
 

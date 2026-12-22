@@ -95,7 +95,9 @@ in der Tastatur über den Raster-Knopf links in der Leiste und dort „Einstellu
 ## Einstellungen finden
 
 Die Startseite der Einstellungen (dunkel, mit farbigen Kacheln) hat oben die Lupe für die Suche,
-darunter „Dein Look“ mit „Ändern“ (öffnet Aussehen), die Schnellschalter Inkognito, RGB-Licht,
+darunter „Dein Look“ mit „Ändern“ (öffnet Aussehen; im Block-Look wechselt es stattdessen gleich zum
+nächsten Block-Look, Wein, Tinte, Tanne, Bernstein und wieder Wein, und nur die Farben ändern sich),
+die Schnellschalter Inkognito, RGB-Licht,
 Vibration und Symbole malen (ein Tipp schaltet um) und sieben Bereiche. Ganz unten: Diagnose,
 Updates (mit deiner Build-Nummer) und Über. Jeder der sieben Bereiche hat seit Etappe 38 eine eigene
 Seite (die Karte „Seiten“ der Übergangszeit gibt es nicht mehr); die bisherigen Seiten sind dort
@@ -367,7 +369,18 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   (oder lange auf eine eigene Kachel drücken). „Alle … Designs“ öffnet die Design-Seite mit allen
   Kacheln und Farbsätzen. Unter „Vorlagen“ stehen neben „Flacher Look“ die vier Block-Looks
   („Block · Wein“, „Tinte“, „Tanne“, „Bernstein“): Tasten als Steine einer Platte, gedrückte Buchstaben
-  steigen als helle Kappe auf. Die Block-Farben gibt es nur als Vorlage, nicht im Farbwähler.
+  steigen als helle Kappe auf. Auch die Leiste trägt Steine: die linke Taste zeigt ein Kreuz, solange das
+  Raster offen ist, und einen Pfeil, solange Wörter stehen; das mittlere Wort steht auf einem Stein, ein
+  angetipptes Wort leuchtet kurz auf. Die Hervorhebung der Autokorrektur (Rahmen) entfällt dort, das
+  mittlere Wort hat immer seinen Stein. Werkzeug-Raster und Zwischenablage zeigen ihre Werkzeuge und
+  Karten als Steine in zwei Spalten; „Anpassen“ ist ein heller Knopf; was du drückst, füllt sich vom
+  Finger aus mit Licht. In der Zwischenablage nehmen die zwei obersten Karten die runden Ecken der
+  Platte. Öffnet sich die Tastatur, schließen sich ihre Fugen kurz zu einer Platte und öffnen sich
+  Reihe für Reihe von unten (ohne Systemanimationen nicht). Die Block-Farben gibt es nur als Vorlage,
+  nicht im Farbwähler. Zeigt die Tastatur einen Block-Look, tragen auch die Startseite der Einstellungen
+  und „Tippen & Korrektur“ seine Farben und Steine; „Ändern“ auf der Startseite wechselt dann zum
+  nächsten Block-Look, der neue wächst als Kreis von „Ändern“ aus über die Seite. Die übrigen Seiten
+  sehen noch aus wie vorher.
 - „RGB-Licht“: Schalter rechts schaltet das Licht an oder aus, die Karte antippen öffnet die
   RGB-Seite.
 - Größe & Form, Schrift & Emoji, Hintergrund & Farben: rechts steht der aktuelle Wert; antippen
@@ -518,6 +531,10 @@ Im Panel unter „Werkzeuge“:
    Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ die Taste „Diktieren (auf dem Gerät)“ ein.
 4. Sprechen, dann „Fertig – Text anzeigen“.
 5. Text prüfen und „An Schreibmarke einfügen“.
+
+Im Block-Look zeigt das Panel beim Zuhören einen hellen Balken „Ich höre zu“; seine kleinen Balken
+bewegen sich mit deiner Lautstärke. Er zeigt nur, dass das Mikrofon an ist, eingefügt wird weiter
+erst mit deinem Klick.
 
 Das Diktat nutzt nur die Spracherkennung, die Android auf dem Gerät bereitstellt (ab Android 12).
 Fehlt sie oder das Sprachpaket für die Tastatursprache, meldet die Tastatur das und nimmt nichts

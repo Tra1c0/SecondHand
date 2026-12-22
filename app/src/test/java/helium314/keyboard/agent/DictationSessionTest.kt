@@ -27,6 +27,8 @@ class DictationSessionTest {
         override fun review(text: String) { events.add("review:$text") }
         override fun failed(error: DictationError) { events.add("failed:$error") }
         override fun denied(reason: DenialReason) { events.add("denied:$reason") }
+        val levels = mutableListOf<Float>()
+        override fun level(rmsdB: Float) { levels.add(rmsdB) }
     }
 
     private val policy = ExecutionPolicy()
@@ -206,6 +208,26 @@ class DictationSessionTest {
         assertEquals(ApplyOutcome.UNKNOWN, session.insert())
         assertEquals(ApplyOutcome.REJECTED, session.insert())
         assertEquals(1, inserted.size)
+    }
+
+    @Test fun loudnessReachesTheBarsOnlyWhileListening() {
+        engine.listener?.onLevel(3f) // no recognition yet
+        assertTrue(session.start())
+        val first = engine.listener!!
+        first.onLevel(4f)
+        first.onLevel(-2f)
+        session.finish()
+        first.onLevel(5f) // "done" tapped: the bars are gone
+        first.onFinal("Hallo")
+        first.onLevel(6f)
+        session.cancel()
+        assertTrue(session.start())
+        first.onLevel(7f) // an older recognition
+        engine.listener!!.onLevel(8f)
+        session.cancel()
+        engine.listener!!.onLevel(9f)
+        assertEquals(listOf(4f, -2f, 8f), ui.levels)
+        assertTrue(ui.events.none { it.startsWith("level") }) // the level is no text and is not shown as such
     }
 
     @Test fun partialTextShownWhileListeningIsBounded() {
