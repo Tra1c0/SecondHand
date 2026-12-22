@@ -18,7 +18,7 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         style="?attr/suggestionStripViewStyle" />
-    <LinearLayout
+    <helium314.keyboard.keyboard.emoji.EmojiTabStrip
         android:id="@+id/emoji_tab_strip"
         android:orientation="horizontal"
         android:layout_width="match_parent"

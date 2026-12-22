@@ -31,6 +31,30 @@ final class EmojiPalettesAdapter extends RecyclerView.Adapter<EmojiPalettesAdapt
         mEmojiViewCallback = emojiViewCallback;
     }
 
+    // fork, stage 132: the one row of emojis that match the text; an adapter without a category shows it
+    private Keyboard mRow;
+    // no recent emojis or no matching ones: no page
+    private boolean mShown = true;
+
+    EmojiPalettesAdapter(final EmojiCategory emojiCategory, final EmojiViewCallback emojiViewCallback) {
+        this(emojiCategory, null, emojiViewCallback);
+        mShown = false;
+    }
+
+    void setRow(final Keyboard row) {
+        mRow = row;
+        if (mShown && row != null) notifyItemChanged(0);
+        setShown(row != null);
+    }
+
+    void setShown(final boolean shown) {
+        if (shown == mShown) return;
+        final int pages = shown ? 0 : getItemCount();
+        mShown = shown;
+        if (shown) notifyItemRangeInserted(0, getItemCount());
+        else notifyItemRangeRemoved(0, pages);
+    }
+
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -47,7 +71,7 @@ final class EmojiPalettesAdapter extends RecyclerView.Adapter<EmojiPalettesAdapt
             Log.d(TAG, "instantiate item: " + position);
         }
 
-        final Keyboard keyboard = mEmojiCategory.getKeyboardFromAdapterPosition(mCategory, position);
+        final Keyboard keyboard = mCategory == null ? mRow : mEmojiCategory.getKeyboardFromAdapterPosition(mCategory, position);
         holder.getKeyboardView().setKeyboard(keyboard);
     }
 
@@ -59,7 +83,8 @@ final class EmojiPalettesAdapter extends RecyclerView.Adapter<EmojiPalettesAdapt
 
     @Override
     public int getItemCount() {
-        return mEmojiCategory.getCategoryPageCount(mCategory);
+        if (!mShown) return 0;
+        return mCategory == null ? 1 : mEmojiCategory.getCategoryPageCount(mCategory);
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {

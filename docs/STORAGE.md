@@ -438,6 +438,15 @@ Prompts, Eingaben, Resultate, Zugangsdaten oder Editor-Tokens in irgendeinem Sub
   10 Minuten neu gelesen) und die Rücknahme des letzten Befehls (8 Sekunden, mit den alten Werten).
   Nichts davon wird protokolliert.
 
+## Emoji-Seite (132)
+
+- `agent_emoji_overview` (Tastatur-Einstellungen, DE, wahr/falsch, Standard falsch): die Seite zeigt mehr Reihen. Geschrieben nur
+  vom Knopf auf der Seite. Mit HeliBoards Einstellungs-Sicherung wird sie wie alle Tastatur-Einstellungen mitgesichert.
+- „Passt zum Text“: bis zu 120 Zeichen vor dem Cursor werden beim Öffnen gelesen und mit der eingebauten Stichworttabelle
+  verglichen. Text und Treffer liegen nur im Speicher, nichts wird protokolliert oder gesendet.
+- Wo die Seite zuletzt stand, merkt sich die Tastatur wie bisher (`last_shown_emoji_category_id` und `…_page_id`); ob sie dort
+  weitermacht (10 Sekunden, nach der Suche 60), nur im Speicher.
+
 ## Zeichen-Kunst (53)
 
 - Nur Einstellungen in den normalen Einstellungen der Tastatur (DE, ohne Inhalt):

@@ -89,6 +89,8 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
     private final WeakHashMap<Key, Keyboard> mPopupKeysKeyboardCache = new WeakHashMap<>();
     private final boolean mConfigShowPopupKeysKeyboardAtTouchedPoint;
     private final ViewGroup mPopupKeysPlacerView;
+    // fork, stage 132: the touched emoji of the Block look, null in other looks
+    @Nullable private final EmojiPop mPop = EmojiPop.forView(this);
     // More keys panel (used by popup keys keyboard view)
     // TODO: Consider extending to support multiple popup keys panels
     private PopupKeysPanel mPopupKeysPanel;
@@ -361,8 +363,24 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         mHandler.postDelayed(mPendingLongPress, getLongPressTimeout());
     }
 
+    @Override
+    protected void onDrawKeyBackground(@NonNull final Key key, @NonNull final android.graphics.Canvas canvas,
+            @NonNull final android.graphics.drawable.Drawable background) { // fork, stage 132
+        if (mPop == null) super.onDrawKeyBackground(key, canvas, background);
+        else mPop.drawStone(key, canvas);
+    }
+
+    @Override
+    protected void onDrawKeyTopVisuals(@NonNull final Key key, @NonNull final android.graphics.Canvas canvas,
+            @NonNull final Paint paint, @NonNull final helium314.keyboard.keyboard.internal.KeyDrawParams params) { // fork, stage 132
+        final int save = mPop == null ? -1 : mPop.beginEmoji(key, canvas);
+        super.onDrawKeyTopVisuals(key, canvas, paint, params);
+        if (save >= 0) canvas.restoreToCount(save);
+    }
+
     void callListenerOnReleaseKey(final Key releasedKey, final boolean withKeyRegistering) {
         releasedKey.onReleased();
+        if (mPop != null) mPop.release(releasedKey); // fork, stage 132
         invalidateKey(releasedKey);
         if (withKeyRegistering) {
             mEmojiViewCallback.onReleaseKey(releasedKey);
@@ -372,6 +390,7 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
     void callListenerOnPressKey(final Key pressedKey) {
         mPendingKeyDown = null;
         pressedKey.onPressed();
+        if (mPop != null) mPop.press(pressedKey); // fork, stage 132
         invalidateKey(pressedKey);
         mEmojiViewCallback.onPressKey(pressedKey);
     }

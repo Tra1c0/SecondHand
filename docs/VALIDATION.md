@@ -1,5 +1,23 @@
 # Prüfnachweise
 
+## Etappe 132: Emoji-Seite neu im Block-Stil (2026-12-22)
+
+Auftrag des Besitzers: „die Freiheit gebe, die komplette Emoji-page neu in Block zu denken, inkl. buttons und verhalten beim neu öffnen.“ Konzept
+und Abnahmefälle E1 bis E7: `docs/EMOJI-KONZEPT.md` → 7.
+
+- **Automatische Tests:** 957 Tests in 39 Testdateien, in zwei Läufen (alles, was Emoji-Seite, Mixer, Suche, Symbole oder Tastenlayouts berührt, auch mit der echten Vorschlags-Engine), 1 Fehler: der alte Hangul-Test, den auch das Ursprungsprojekt hat. Lint ohne Fehler. `BlockEmojiPageTest` (21 Fälle, ganzes Tastaturfenster mit Leiste) deckt E1 bis E6 ab: passende
+  Emojis in der ersten Reihe; Passwortfeld, Inkognito, gesperrtes Gerät und ausgeschaltete Vorschläge lesen den Text nicht einmal; Öffnen oben, Rückkehr in
+  10 Sekunden und aus der Suche; Überblick samt Merken; Blättern mit dem Finger.
+- **Bilder:** Seite, Überblick (7 statt 3 Reihen auf 1199 × 2668), Mixer, gleitender Stein, berührtes Emoji und ein zweiter Look, je angesehen. Daran behoben:
+  Der Stein der äußersten Kategorie stand außer Mitte.
+- **Prüfer (nur lesend):** 15 Befunde, keiner hoch, sechs mittel. Behoben: neue erste Reihe außer Sicht bei schneller Rückkehr; Mülleimer statt Hautfarben an
+  einem passenden Emoji, das auch zuletzt benutzt ist; wartende Emojis gingen beim Leeren des Tastatur-Speichers und beim Drehen verloren; Ausruhen auf der Uhr
+  vor dem Blättern löschte alle zuletzt benutzten; ein entferntes Emoji kam zurück; Blättern über das Ende bei Rechts-nach-links; laufendes Scrollen beim
+  Sprung; 10 Sekunden zählten erst ab dem nächsten Feld; Text wurde vor der Sperr-Prüfung gelesen; erste Reihe fehlte beim ersten Öffnen. Vier davon waren
+  älter als diese Etappe.
+- **Nicht getestet:** Rechts-nach-links und TalkBack (nur am Code geprüft).
+- **Nicht geprüft:** auf keinem Telefon; wie sich Blättern und Höhe anfühlen, zeigt nur das Gerät. Die gerenderten Bilder nutzen die Emoji-Schrift des Rechners.
+
 ## Etappe 131: Leiste und Flächen bewegen sich im Block-Stil (2026-12-22)
 
 Auftrag des Besitzers: „Die vorschlägeleiste ist noch nicht ganz ausgereift und mir fehlen ein paar Animationen. Dahingehend möchte ich, dass du

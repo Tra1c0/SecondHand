@@ -1214,14 +1214,13 @@ Emoji-Ansicht (Emoji-Mix, 25a; Abschnitt „Befehle“):
   gibt ein Emoji im Mixer-Modus an `onEmoji` statt es zu tippen (kein Verlauf „Zuletzt“, kein
   Wechsel zurück zu den Buchstaben).
 - `assets/layouts/emoji_bottom/emoji_bottom_row.json` und `emoji_bottom_row_with_action.json`:
-  statt Lupe (0,15) und Leertaste zwei Tasten mit Breite -1 (teilen sich den Rest genau gleich,
-  `KeyboardParser.setReasonableWidths`): links `agent_emoji_search` (ohne Emoji-Wörterbuch die
-  Leertaste), rechts `agent_emoji_mixer`; Zurück, Löschen und Aktion bleiben. Gilt in allen
+  seit 132 [ABC] [Suche, Breite -1 = der Rest] [Mixer, 0,14, Symbol `agent_emoji_mixer_key`] [Löschen]; die Beschriftung
+  `agent_emoji_search` wird ohne Emoji-Wörterbuch zur Leertaste. Zurück, Löschen und Aktion bleiben. Gilt in allen
   Stilen, der flache Stil hat keine eigene untere Emoji-Reihe. Ein eigenes Layout des Nutzers für
   die untere Emoji-Reihe ersetzt die Datei und damit beide Tasten.
-- `KeyLabel.kt`: die beiden Namen werden zu Textbeschriftungen aus `agent_emoji_mix_strings.xml`
-  (`Settings.getCurrentContext`, Rückfall Englisch) mit `!code/key_emoji_search` bzw.
-  `!code/-12005`. `KeyboardActionListenerImpl.kt`: `AGENT_EMOJI_MIXER` →
+- `KeyLabel.kt`: `agent_emoji_search` wird zur Textbeschriftung aus `agent_emoji_mix_strings.xml`
+  (`Settings.getCurrentContext`, Rückfall Englisch) mit `!code/key_emoji_search`, `agent_emoji_mixer` seit 132 zum
+  Symbol (`KeyboardIconsSet.NAME_AGENT_EMOJI_MIXER_KEY`) mit `!code/-12005`. `KeyboardActionListenerImpl.kt`: `AGENT_EMOJI_MIXER` →
   `EmojiMixPalette.toggleCurrent`. `KeyCode.kt`: `AGENT_EMOJI_MIXER = -12005` (in `checkAndConvertCode`
   durchgereicht).
 
@@ -1851,7 +1850,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - **Wort am Cursor (Etappe 114, weitet 96 aus, Fallstrick P513)**: jedes Wort am Cursor steht links, auch frisch getippt; `CurrentWordShown.arrange` gilt immer, nicht mehr nur nach der Löschtaste oder beim Wiederaufnehmen. `InputLogic.restartSuggestionsOnWordTouchedByCursor` ordnet auch im Zweig mit `SuggestionSpan`; ein Lesen, das nach einem Feld-Neustart nichts liefert, wird wiederholt; ein Ergebnis für ein älteres Wort überschreibt die Leiste nicht. Test `EngineStripTest`, Emulator `strip_keeps_typed_word`, `strip_word_after_tap`, `strip_after_field_change`.
 - **Gewähltes Wort neben den Vorhersagen (Etappe 128)**: Nach einer Wahl aus der Leiste oder einem Wisch gilt `SpaceState.PHANTOM`; `touchedWord` liefert dann nichts, die Leiste zeigte nur Vorhersagen, bei einer einzigen über die ganze Breite. `InputLogic.withPickedWord` (nur beim Anzeigen, in `showSuggestedWords`) fragt `touchedWord(…, afterPick = true)` und setzt das Wort mit `CurrentWordShown.besidePredictions` auf Index 1 (links), die beste Vorhersage bleibt in der Mitte. Eine Vorhersagen-Liste mit einem Eintrag `KIND_TYPED` aus `DICTIONARY_USER_TYPED` gibt es nur dort (`isWordBesidePredictions`): `LatinIME.pickSuggestionManually` fragt zuerst `InputLogic.resumeWordBesidePredictions`, das das Wort wieder aufnimmt statt es ein zweites Mal zu schreiben, und `SuggestionStripView.isOwnWordSlot` behandelt den Platz als eigenes Wort (Langdruck). Tests `CurrentWordShownTest`, `InputLogicTest`.
 - **Wort links beim Zurückgehen und Löschen (Etappe 96, ersetzt 94)**: `K/agent/CurrentWordShown.kt` ordnet die Vorschläge, solange ein Wort per Rücktaste bearbeitet oder wieder aufgenommen ist (`InputLogic.mLastKeyWasDelete`, `WordComposer.isResumed`; seit 114 immer, siehe oben): Index 2 (links) das linke Wort als `KIND_TYPED`, Index 1 (Mitte) und 3 ff. die übrigen Vorschläge, ohne Vorschlag Index 1 = das Wort; eine anstehende Autokorrektur behält ihre Ordnung. Das linke Wort wählt `InputLogic.getSuggestedWords`: kennt `K/agent/WordBeforeDelete.kt` (Feld `InputLogic.mWordBeforeDelete`; gesetzt in `handleBackspaceEvent`, verworfen in `onCodeInput` bei jeder anderen Taste, `startInput`, `onUpdateSelection`) ein Original, das Wort wie es steht, sonst die getippte Form (Etappe 48) oder das Wort. Langdruck auf das linke Wort: `SuggestionStripView.restoreTouch` (eigener Timer, `mKeyLongpressTimeout`; `onLongClick` gibt diesen Langdruck nicht an die Liste weiterer Vorschläge) → `LatinIME.restoreWordBeforeDelete` → `InputLogic.restoreWordBeforeDelete`. Tests `AT/CurrentWordShownTest.kt`, `AT/WordBeforeDeleteTest.kt`, `InputLogicTest` („long press restores it“).
-- **Zuletzt benutzte Emojis abgegrenzt (Etappe 97)**: `EmojiPalettesView.PagerAdapter` setzt im `ConcatAdapter` vor und nach den Adapter der Zuletzt-Kategorie je einen `K/keyboard/emoji/RecentsMarkAdapter.kt` (Überschrift, Trennlinie; eigene View-Typen 1/2, ein Eintrag nur mit zuletzt benutzten Emojis, `recentsChanged` schaltet um). Listenposition ↔ Kategorie und Seite rechnet `K/keyboard/emoji/EmojiListPositions.kt` (`pagePosition`, `scrollTarget`, `at`) statt `startOf`/`categoryAt` von 93b; Test `app/src/test/java/helium314/keyboard/keyboard/emoji/EmojiListPositionsTest.kt`. String `emoji_recents_heading` in `agent_emoji_mix_strings.xml` (en/de).
+- **Emoji-Seite im Block-Stil (Etappe 132, Konzept `docs/EMOJI-KONZEPT.md` → 7, löst die Trennlinie von 97 ab)**: `EmojiPalettesView.PagerAdapter` baut den `ConcatAdapter` aus Abschnitten: je eine Überschrift (`K/keyboard/emoji/EmojiHeadingAdapter.kt`, eigener View-Typ 1) und ein `EmojiPalettesAdapter`; der erste ohne Kategorie zeigt die Reihe „Passt zum Text“ (`setRow`). Listenposition ↔ Kategorie, Seite und Rand eines Abschnitts rechnet `K/keyboard/emoji/EmojiSections.kt` (`scrollTarget`, `at`, `edges`); der Adapter verwirft seine Kopie, sobald ein Abschnitt kommt oder geht. `K/keyboard/emoji/EmojiPage.kt`: `EmojiOverview` (höhere Seite, Einstellung `agent_emoji_overview`), `EmojiReturn` (weiter, wo man war; `LatinIME.launchEmojiSearch` meldet die Suche), `EmojiSlabs` (Platten hinter den Abschnitten), `EmojiPop` (das berührte Emoji, gezeichnet über die Haken von `KeyboardView` in `EmojiPageKeyboardView`). `K/keyboard/emoji/EmojiTabStrip.kt`: Kategorie-Leiste mit gleitendem Stein, Blättern mit dem Finger (`onLeaf`) und Überblick-Knopf; Kategorien bleiben `ImageView`s mit der Kategorie als Tag. `A/EmojiSuggestions.forText` findet die passenden Emojis: ganze Wörter, das neueste zuerst. `EmojiCategory.recentRows` begrenzt „Zuletzt benutzt“ auf zwei Reihen; `EmojiParser` setzt im Block-Look 9 statt 8 je Reihe. Alle Regeln gelten in jedem Look, nur das Zeichnen hängt an der Block-Palette. Tests `EmojiSectionsTest`, `BlockEmojiPageTest` (Fenster mit Leiste, Bilder in `app/build/reports/block-style`).
 - **Emoji-Suche (Etappe 93a)**: `K/keyboard/emoji/EmojiSearchIndex.kt` sucht nach Name und Stichwort in `assets/emoji_search/search_<de|en|es>.tsv` (Unicode CLDR, erzeugt von `tools/emoji/build_search_index.py`; Rang: ganzer Name, Wort des Namens, Stichwort, Wortanfang, enthalten; Gleichstand: sehr häufige Emojis (`COMMON`, nach Unicodes Häufigkeitsliste 2021, Reihenfolge ungefähr), kürzerer Name, Reihenfolge der Kategorien; eigener Ordner, weil Tests jede Datei in `assets/emoji/` als Kategorie-Liste lesen; Umlaute/Akzente egal); Test `app/src/test/java/helium314/keyboard/keyboard/emoji/EmojiSearchIndexTest.kt`. `EmojiSearchActivity` zeigt die Treffer in einem `ScrollView` (Fenster 2 Reihen, `DynamicGridKeyboard.ofKeyCount`, `MAX_RESULTS` 400) und sendet beim Tipp sofort (`sendDone`, ohne Schließ-Animation); `LatinIME.onEmojiSearchDone` hält das Ergebnis, solange noch das Suchfeld bedient wird (`mPendingEmojiSearchDone`), und setzt es beim nächsten `onStartInputViewInternal` des App-Felds ein (`deliverPendingEmojiSearchDone`, höchstens 5 s). Ohne Index bleibt die alte Wörterbuchsuche. Seit 116 beginnt jedes Öffnen leer (der Text stand vorher im `companion object`), seit 118 gilt ein Ergebnis nur für die App, aus der gesucht wurde. Tests `EmojiSearchActivityTest`, `EmojiViewTest` (Ansicht, zuletzt benutzt).
 - **Emoji-Suche im Textfeld (Etappe 117)**: `A/InlineEmojiSearch.kt` hält die Regeln für „:herz“: nur ein Wort ab zwei Buchstaben direkt hinter dem Doppelpunkt, das ein Emoji findet, beginnt eine Suche; sie endet mit dem ersten Zeichen, nach dem nichts mehr gefunden wird, oder mit `dismiss`. Derselbe Index wie im Suchfenster, alle drei Sprachen, vorgeladen beim Doppelpunkt (`preload`). `InputLogic` fragt sie vor jeder Umschaltung (`mInlineEmojiSearchAction`). Test `EngineInlineEmojiTest`.
 - Weitere Befehle (Etappe 24c–24f), jeder in einer eigenen Datei, Reihenfolge in `BUILT_IN`:
@@ -3096,7 +3095,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `AreaHero`, `SectionCard`, `SettingRow(icon)` und `ChoiceCards` verzweigen bei `LocalBlockLook` in die Block-Fassung;
   `AgentStartScreen` (`BlockStartContent`, `FooterPills`, `areaRows`, `blockLookName`), `AgentAreaTypingScreen` (Icons der
   Zeilen, `BlockLevels`, `TypingSwitchRow` mit `BlockSwitchRow`).
-- Icons: 40 Phosphor-Icons 2.1.1 (MIT) als `res/drawable/block_ic_*.xml`, Pfade unverändert (nur Zahlen mit führender Null,
+- Icons: 51 Phosphor-Icons 2.1.1 (MIT) als `res/drawable/block_ic_*.xml`, Pfade unverändert (nur Zahlen mit führender Null,
   Lint), Richtungs-Icons mit `autoMirrored`; Lizenz in `assets/licenses/Phosphor-Icons-MIT.txt`. Die 17 Icons der Vorlage sind
   genau diese; Zeilen, die die Vorlage nicht zeigt, bekommen passende aus derselben Reihe.
 - Abweichungen von der Vorlage: Chips und Zeilen mindestens 48 dp; die Fuge unter dem Kopf der Regeln 2,2 statt 1,6;
@@ -7405,7 +7404,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (891 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (892 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7634,8 +7633,8 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `app/src/test/java/helium314/keyboard/engine/` (11): EngineChipsTest, EngineEmojiTest,
   EngineExamplesTest, EngineInlineEmojiTest, EngineMeasureTest, EngineProbeTest, EngineRestoreTest,
   EngineStripTest, EngineTextActionsTest, RealEngine, StripReader
-- `app/src/test/java/helium314/keyboard/keyboard/emoji/` (4): EmojiListPositionsTest,
-  EmojiSearchActivityTest, EmojiSearchIndexTest, EmojiViewTest
+- `app/src/test/java/helium314/keyboard/keyboard/emoji/` (5): BlockEmojiPageTest,
+  EmojiSearchActivityTest, EmojiSearchIndexTest, EmojiSectionsTest, EmojiViewTest
 - `app/src/test/java/helium314/keyboard/latin/` (7): InputLogicTest, StripCalmLogTest, SuggestTest,
   SymbolLatencyTest, TypingEquivalenceTest, TypingRig, WordListDictionaries
 - `app/src/test/java/helium314/keyboard/latin/database/` (1): DatabaseCopyTest

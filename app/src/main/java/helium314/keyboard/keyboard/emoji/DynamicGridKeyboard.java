@@ -134,6 +134,7 @@ final class DynamicGridKeyboard extends Keyboard {
     }
 
     public void addPendingKey(final Key usedKey) {
+        if (usedKey.getCode() == KeyCode.UNSPECIFIED) return; // fork, stage 132: as addKeyFirst
         synchronized (mLock) {
             mPendingKeys.addLast(usedKey);
         }
@@ -150,6 +151,8 @@ final class DynamicGridKeyboard extends Keyboard {
         if (!(key instanceof GridKey)) return;
         synchronized (mLock) {
             mGridKeys.remove(key);
+            // fork, stage 132: used and then removed, it would come back with the waiting ones
+            for (final java.util.Iterator<Key> i = mPendingKeys.iterator(); i.hasNext(); ) if (key.equals(i.next())) i.remove();
             mCachedGridKeys = null;
             updateCoordinates();
         }
@@ -237,9 +240,9 @@ final class DynamicGridKeyboard extends Keyboard {
         else RecentEmojis.addCodepoint(key.getCode());
     }
 
-    private Key getKeyByCode(final Collection<DynamicGridKeyboard> keyboards,
+    private Key getKeyByCode(final Collection<? extends Keyboard> keyboards,
             final int code) {
-        for (final DynamicGridKeyboard keyboard : keyboards) {
+        for (final Keyboard keyboard : keyboards) {
             for (final Key key : keyboard.getSortedKeys()) {
                 if (key.getCode() == code) {
                     return key;
@@ -251,9 +254,9 @@ final class DynamicGridKeyboard extends Keyboard {
         return new Key(getTemplateKey(Constants.RECENTS_TEMPLATE_KEY_CODE_0), null, null, Key.BACKGROUND_TYPE_EMPTY, code, null);
     }
 
-    private Key getKeyByOutputText(final Collection<DynamicGridKeyboard> keyboards,
+    private Key getKeyByOutputText(final Collection<? extends Keyboard> keyboards,
             final String outputText) {
-        for (final DynamicGridKeyboard keyboard : keyboards) {
+        for (final Keyboard keyboard : keyboards) {
             for (final Key key : keyboard.getSortedKeys()) {
                 if (outputText.equals(key.getOutputText())) {
                     return key;
@@ -266,7 +269,11 @@ final class DynamicGridKeyboard extends Keyboard {
     }
 
     public void loadRecentKeys(Collection<DynamicGridKeyboard> keyboards) {
-        List<String> emojis = RecentEmojis.get();
+        loadKeys(RecentEmojis.get(), keyboards);
+    }
+
+    /** Fork, stage 132: shows [emojis], with the keys (and popup keys) of [keyboards] where they are there. */
+    void loadKeys(List<String> emojis, Collection<? extends Keyboard> keyboards) {
         // fork, stage 118: the list is read anew. Added to a full grid, the newest emoji (from the search or the strip) was number 33
         // and fell out at once
         synchronized (mLock) {

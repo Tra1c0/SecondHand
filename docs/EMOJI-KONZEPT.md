@@ -88,3 +88,47 @@ Seitenanzeige (Balken unter der Leiste) zeigt den Fortschritt über die ganze Li
 - 117: Suche im Textfeld („:herz“) mit demselben Index, eigene Regeln in `InlineEmojiSearch.kt` (vorher: alles bis zum Zeilenende).
 - 118: volle Liste „Zuletzt benutzt“, Überschrift, Sprungmarken, Inkognito, Ziel-App.
 - Offen: In drei von rund 3 900 geprüften Vertippern verdrängt ein Emoji das richtige Wort aus den drei Plätzen („clar“, „Stund“, „falöe“).
+
+## 7. Etappe 132: die Emoji-Seite neu im Block-Stil
+
+Auftrag des Owners (2026-12-22): „Bei emojis ist die untere leiste meine frühere Idee, die ich verwerfe und dir die Freiheit gebe, die komplette
+Emoji-page neu in Block zu denken, inkl. buttons und verhalten beim neu öffnen. Denk da wie ein Mensch der möglichst wenig tun möchte um bei
+emojis den richtigen zu finden und trotzdem das Menü behalten will. Bedenke, dass die aktuelle Tastatur sehr flach ist und das Menschen
+gegebenenfalls oversight wollen.“
+
+**Was ein Mensch hier will, in dieser Reihenfolge:** (1) das Emoji zu dem, was gerade im Text steht, (2) eins von denen, die ich immer nehme,
+(3) eins, von dem ich den Namen weiß, (4) eins, von dem ich nur weiß, wie es aussieht. Jeder Fall soll einen Tipp kosten, (3) und (4) so wenige wie
+möglich. Danach bleibt die Seite offen.
+
+**Was heute dagegen spricht** (gerendert, 5 Reihen Tasten): 32 Emojis sichtbar, 8 je Reihe mit viel Luft; die Seite öffnet dort, wo man gestern
+aufgehört hat, statt bei den letzten Emojis; bis zu 32 zuletzt benutzte füllen die flache Fläche ganz; die Kategorien darunter haben keine
+Überschrift; unten sind „Suchen“ und „Mixer“ gleich groß, obwohl die Suche viel öfter gebraucht wird; die Mixer-Leiste ist grau statt in Block-Farben.
+
+| Teil | Neu |
+| --- | --- |
+| Liste | „Passt zum Text“ (eine Reihe, nur wenn etwas passt), „Zuletzt benutzt“ (zwei Reihen, im Überblick alle), dann jede Kategorie mit Überschrift. Jeder Abschnitt ist eine Platte aus Stein. 9 statt 8 je Reihe, Reihen enger |
+| Oben | Kategorien auf einer Platte. Ein heller Stein gleitet zur Kategorie, in der man ist. Tippen springt hin; mit dem Finger über die Leiste fahren blättert durch alle Kategorien |
+| Überblick | Der Knopf rechts oben zieht die Fläche auf etwa das 1,75-Fache, höchstens 62 % des Bildschirms. Die Wahl bleibt gemerkt. Im Querformat, wo kein Platz ist, fehlt der Knopf |
+| Unten | [ABC] [Emojis suchen, breit] [Mixer als Symbol] [Löschen] [Enter, wo das Feld es will] |
+| Neu öffnen | Immer oben, bei den passenden und den letzten Emojis. Ausnahme: Wer in 10 Sekunden zurückkommt oder aus der Suche kommt, steht, wo er war |
+| Tippen | Das Emoji springt auf einem hellen Stein kurz auf |
+
+**„Passt zum Text“:** die letzten sechs Wörter vor dem Cursor, das neueste zuerst, gegen die vorhandene Stichworttabelle (`EmojiSuggestions`,
+`EmojiKeywords`). Nur auf dem Gerät. Nicht in Passwortfeldern, nicht im Inkognito, nicht bei gesperrtem Gerät, nicht bei ausgeschalteten
+Emoji-Vorschlägen. Während die Seite offen ist, bleibt die Reihe stehen: Nichts verschiebt sich unter dem Finger.
+
+**Uhr lange drücken** leert „Zuletzt benutzt“ wie bisher, aber erst beim Loslassen: Wer den Finger auf der Uhr ausruht und dann blättert, verliert nichts.
+
+**Verworfen:** Kategorien unten bei den Daumen (dort liegen Löschen und Enter, die man blind trifft); seitliches Blättern (das hat der Owner in 93b
+abgeschafft); ein eigener Reiter „Vorschläge“ (kostet einen Tipp mehr als eine Reihe ganz oben); die Höhe beim Scrollen von selbst ändern (die App
+darunter springt dann mit).
+
+| # | Ausgangslage | Aktion | Erwartung | Gegenfall | Nachweis |
+| --- | --- | --- | --- | --- | --- |
+| E1 | „alles gute zum geburtstag“ im Feld | Emojis öffnen | 🎂 steht in der ersten Reihe | Reihe fehlt oder passt nicht | Test |
+| E2 | Passwortfeld, Inkognito | Emojis öffnen | keine Reihe „Passt zum Text“ | Text wird gelesen | Test |
+| E3 | gestern bei „Flaggen“ aufgehört | Emojis öffnen | oben, bei den letzten Emojis | steht bei „Flaggen“ | Test |
+| E4 | bei „Tiere“ | ABC und in 10 s zurück, oder Suche und zurück | steht bei „Tiere“ | springt nach oben | Test |
+| E5 | ab der flachen Höhe | Überblick antippen | mehr Reihen, das Textfeld bleibt sichtbar; nach dem nächsten Öffnen noch so | Fläche verdeckt das Feld | Test, O |
+| E6 | Finger auf der Kategorie-Leiste | zur Seite fahren | Kategorien blättern mit, der helle Stein folgt | nur Tippen geht | Test, O |
+| E7 | Mixer, Hautfarben, langer Druck, Löschen | wie bisher | unverändert | — | vorhandene Tests |

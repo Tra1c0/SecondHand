@@ -113,6 +113,8 @@ object AgentPreferences {
     const val CHAR_ART_WIDTH_PREFIX = "agent_char_art_width_"
     /** Stage 27: drawn symbols instead of gesture typing (default off). */
     const val SYMBOL_DRAWING = "agent_symbol_drawing"
+    /** Stage 132: the emoji page is higher than the keyboard and shows more rows (default off, switched on the page itself). */
+    const val EMOJI_OVERVIEW = "agent_emoji_overview"
     /** Stage 36: a picked alternative keeps the drawing as a personal template (learning, default off). */
     const val SYMBOL_LEARNING = "agent_symbol_learning"
     /** privateImeOptions of the calibration field in the settings: the keyboard records touches there. */

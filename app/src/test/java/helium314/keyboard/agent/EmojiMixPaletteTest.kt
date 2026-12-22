@@ -47,7 +47,7 @@ import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.test.*
 
-/** The mixer mode of the emoji palette and the two halves of its bottom row (stage 25a). */
+/** The mixer mode of the emoji palette (stage 25a) and the bottom row of the palette (stage 132). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(shadows = [ShadowInputMethodManager2::class, ShadowProximityInfo::class])
@@ -294,14 +294,14 @@ class EmojiMixPaletteTest {
         assertEquals(emptyList(), requests)
     }
 
-    @Test fun thePaletteHasEqualHalvesForSearchAndMixer() = checkHalves()
+    @Test fun thePaletteHasAWideSearchAndASmallMixerKey() = checkBottomRow()
 
-    @Test fun theFlatStyleHasTheSameHalves() {
+    @Test fun theFlatStyleHasTheSameBottomRow() {
         FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         helium314.keyboard.keyboard.internal.KeyboardIconsSet.needsReload = true
         load(images)
         assertTrue(helium314.keyboard.keyboard.FlatStyle.isActive(Settings.getValues().mColors))
-        checkHalves()
+        checkBottomRow()
     }
 
     private fun startPalette(listener: helium314.keyboard.keyboard.KeyboardActionListener): EmojiPalettesView {
@@ -313,18 +313,19 @@ class EmojiMixPaletteTest {
         return view
     }
 
-    private fun checkHalves() {
+    private fun checkBottomRow() {
         val view = startPalette(latinIME.mKeyboardActionListener)
         val keyboard = view.findViewById<MainKeyboardView>(R.id.bottom_row_keyboard).keyboard!!
         val keys = keyboard.sortedKeys
         val mixerKey = keys.single { it.code == KeyCode.AGENT_EMOJI_MIXER }
-        // left half: the emoji search (the bundled emoji dictionaries make it available for German), or a
+        // stage 132: the wide key is the emoji search (the bundled emoji dictionaries make it available for German), or a
         // space bar where no emoji dictionary is there to search (layout fallback, not reachable here)
         val left = keys.single { it.code == KeyCode.EMOJI_SEARCH || it.code == Constants.CODE_SPACE }
         assertEquals(KeyCode.EMOJI_SEARCH, left.code)
-        assertEquals(left.width, mixerKey.width)
+        assertTrue(left.width > 2 * mixerKey.width) // the owner gave up his two halves: the search is used far more often
         assertTrue(left.x < mixerKey.x)
-        assertEquals(latinIME.getString(R.string.agent_emoji_mixer_key), mixerKey.label)
+        assertEquals(helium314.keyboard.keyboard.internal.KeyboardIconsSet.NAME_AGENT_EMOJI_MIXER_KEY, mixerKey.iconName)
+        assertNotNull(helium314.keyboard.keyboard.internal.KeyboardIconsSet.instance.getIconDrawable(mixerKey.iconName))
         if (left.code == KeyCode.EMOJI_SEARCH) assertEquals(latinIME.getString(R.string.agent_emoji_search_key), left.label)
         // the other keys of the row stay
         assertTrue(keys.any { it.code == KeyCode.ALPHA })

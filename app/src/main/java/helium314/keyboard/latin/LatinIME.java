@@ -2247,6 +2247,7 @@ public class LatinIME extends InputMethodService implements
 
     public void launchEmojiSearch() {
         Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
+        helium314.keyboard.keyboard.emoji.EmojiReturn.searching(); // fork, stage 132: the emoji page goes on where it was
         final EditorInfo field = getCurrentInputEditorInfo();
         mEmojiSearchApp = field == null ? null : field.packageName;
         startActivity(new Intent().setClass(this, EmojiSearchActivity.class)

@@ -43,4 +43,18 @@
     <string name="agent_emoji_mixer_recent">Recently mixed</string>
     <!-- stage 97: heading above the recent emojis in the emoji palette -->
     <string name="emoji_recents_heading">Recently used</string>
+    <!-- stage 132: headings over the sections of the emoji page, and its button for more rows -->
+    <string name="emoji_heading_matches">Fits your text</string>
+    <string name="emoji_heading_smileys">Smileys</string>
+    <string name="emoji_heading_people">People</string>
+    <string name="emoji_heading_nature">Animals &amp; nature</string>
+    <string name="emoji_heading_food">Food &amp; drink</string>
+    <string name="emoji_heading_travel">Travel &amp; places</string>
+    <string name="emoji_heading_activities">Activities</string>
+    <string name="emoji_heading_objects">Objects</string>
+    <string name="emoji_heading_symbols">Symbols</string>
+    <string name="emoji_heading_flags">Flags</string>
+    <string name="emoji_heading_emoticons">Emoticons</string>
+    <string name="emoji_overview_more">Show more emojis at once</string>
+    <string name="emoji_overview_less">Back to the flat page</string>
 </resources>

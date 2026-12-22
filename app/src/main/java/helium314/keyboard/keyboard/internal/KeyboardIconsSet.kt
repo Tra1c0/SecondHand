@@ -101,7 +101,10 @@ class KeyboardIconsSet private constructor() {
 
         /** Fork, stage 74b: one drawable for all icon styles, tinted like the other icons. */
         const val NAME_AGENT_PROMPTS_KEY = "agent_prompts_key"
-        private val agentIconIds by lazy { mapOf(NAME_AGENT_PROMPTS_KEY to R.drawable.ic_agent_prompts) }
+        /** Fork, stage 132: the emoji mixer in the bottom row of the emoji page. */
+        const val NAME_AGENT_EMOJI_MIXER_KEY = "agent_emoji_mixer_key"
+        private val agentIconIds by lazy { mapOf(NAME_AGENT_PROMPTS_KEY to R.drawable.ic_agent_prompts,
+            NAME_AGENT_EMOJI_MIXER_KEY to R.drawable.block_ic_intersect) }
 
         // todo: incognito and force incognito should not be the same? or not the same as toolbar key?
         private val keyboardIconsHolo by lazy { hashMapOf(

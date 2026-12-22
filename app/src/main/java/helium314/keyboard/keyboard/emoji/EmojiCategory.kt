@@ -124,6 +124,41 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
         return getKeyboard(category, 0)
     }
 
+    /** Fork, stage 132: so many rows of the recent emojis are shown, 0 shows all: many of them would fill a flat page. */
+    var recentRows = RECENT_ROWS
+        set(value) {
+            if (field == value) return
+            field = value
+            synchronized(categoryKeyboardMap) { categoryKeyboardMap.remove(getCategoryKeyboardMapKey(Category.RECENTS, 0)) }
+        }
+
+    val columns get() = computeMaxKeyCountPerPage() / MAX_LINE_COUNT_PER_PAGE
+
+    /** Fork, stage 132: one row with [emojis] (those that match the text). */
+    fun rowOf(emojis: List<String>): DynamicGridKeyboard {
+        val row = DynamicGridKeyboard.ofKeyCount(prefs, layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS), columns, false,
+            ResourceUtils.getKeyboardWidth(context, Settings.getValues()))
+        // the keys of the whole categories (they are there already, for the page counts): a page may not be built yet, and the keys of the
+        // recent emojis have a bin instead of the skin tones
+        row.loadKeys(emojis, shownCategories.filter { it.category != Category.RECENTS }.map { layoutSet.getKeyboard(it.category.element) })
+        return row
+    }
+
+    /** Fork, stage 132: the heading over the category in the list. */
+    fun getHeading(category: Category): String = context.getString(when (category) {
+        Category.RECENTS -> R.string.emoji_recents_heading
+        Category.SMILEYS -> R.string.emoji_heading_smileys
+        Category.PEOPLE -> R.string.emoji_heading_people
+        Category.NATURE -> R.string.emoji_heading_nature
+        Category.FOOD -> R.string.emoji_heading_food
+        Category.TRAVEL_PLACES -> R.string.emoji_heading_travel
+        Category.ACTIVITIES -> R.string.emoji_heading_activities
+        Category.OBJECTS -> R.string.emoji_heading_objects
+        Category.SYMBOLS -> R.string.emoji_heading_symbols
+        Category.FLAGS -> R.string.emoji_heading_flags
+        Category.EMOTICONS -> R.string.emoji_heading_emoticons
+    })
+
     fun reloadRecents() = categoryKeyboardMap[getCategoryKeyboardMapKey(Category.RECENTS, 0)]?.loadRecentKeys(categoryKeyboardMap.values)
 
     fun getKeyboard(category: Category, id: Int): DynamicGridKeyboard {
@@ -136,7 +171,9 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
                 val kbd = DynamicGridKeyboard.ofKeyCount(
                     prefs,
                     layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),
-                    maxRecentsKeyCount, category == Category.RECENTS, currentWidth
+                    if (recentRows > 0) recentRows * columns
+                    // whole rows if possible
+                    else minOf(RecentEmojis.MAX_COUNT, maxOf(maxRecentsKeyCount, ALL_RECENT_ROWS * columns)), true, currentWidth
                 )
                 categoryKeyboardMap[categoryKeyboardMapKey] = kbd
                 kbd.loadRecentKeys(categoryKeyboardMap.values)
@@ -189,6 +226,8 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
         private val defaultCategory = Category.SMILEYS
 
         private const val MAX_LINE_COUNT_PER_PAGE = 3
+        const val RECENT_ROWS = 2
+        private const val ALL_RECENT_ROWS = 4
 
         private fun getCategoryKeyboardMapKey(category: Category, id: Int) =
             ((category.ordinal.toLong()) shl Integer.SIZE) or id.toLong()

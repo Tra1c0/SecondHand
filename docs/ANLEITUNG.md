@@ -940,14 +940,13 @@ von Google (www.gstatic.com); gesendet werden dabei nur die beiden Emojis, kein 
   selbst an die Schreibmarke, bleiben sie ebenfalls stehen („Bild eingefügt …“), dann von Hand
   löschen. Dasselbe gilt für `@qr`. Abschalten: Einstellungen →
   Leiste & Befehle → „Emoji-Mix in der Leiste“ (der Schalter gilt nur, solange Befehle an sind).
-- In der Emoji-Ansicht hat die untere Reihe statt Leertaste und Lupe zwei gleich breite Tasten:
-  „Emojis suchen“ (wie bisher die Lupe; ohne Emoji-Wörterbuch steht dort die Leertaste) und
-  „Emoji-Mixer“. Der Mixer blendet über den Emojis eine schmale Leiste ein („2 Emojis wählen“).
+- In der Emoji-Ansicht steht der Emoji-Mixer unten rechts neben „Emojis suchen“ (zwei Kreise,
+  die sich überschneiden). Er blendet über den Emojis eine schmale Leiste ein („2 Emojis wählen“).
   Tippe zwei Emojis an; sie werden dann nicht geschrieben. Mit dem zweiten lädt die Tastatur
   die Mischung („lädt von Google“), der Sticker gleitet groß herein. Sticker antippen fügt ihn
   ein (oder teilt ihn). Ein gewähltes Emoji antippen entfernt es; ein drittes ersetzt das
   zweite. Gibt es keine Mischung, steht dort „Keine Mischung“ mit Partnern, die eine haben.
-  Nochmals „Emoji-Mixer“ oder das Verlassen der Emoji-Ansicht beendet den Mixer.
+  Nochmals auf die zwei Kreise tippen oder das Verlassen der Emoji-Ansicht beendet den Mixer.
 - „Zuletzt gemischt“: Solange im Mixer noch kein Paar gewählt ist, zeigt eine Reihe die letzten
   bis zu 12 Sticker, deren Bild noch auf dem Gerät liegt (ohne Internet). Antippen fügt den
   Sticker ein (oder teilt ihn), wie einen frisch gemischten. Neu in der Reihe ist ein Sticker,
@@ -1620,6 +1619,25 @@ einfügbar“. Die Pille selbst und ein Tipp auf eine Karte fügen weiter den Cl
   einen bereinigten Link wie die Pille. Die Erkennung läuft lokal, die Tastatur selbst sendet
   nichts; nur „Sendung verfolgen“ öffnet eine Seite im Netz. Keine neue Berechtigung.
 - Ausschalten: Einstellungen → Leiste & Befehle → Zwischenablage & Bilder → „Smart Paste“.
+
+## Die Emoji-Seite
+
+Die Emoji-Taste öffnet sie immer oben, dort, wo du am wenigsten suchen musst:
+
+- **Passt zum Text**: eine Reihe zu den letzten Wörtern vor der Schreibmarke („alles gute zum Geburtstag“ → 🎂 🥳 🎈). Passt
+  nichts, fehlt die Reihe. Das passiert nur auf dem Gerät; in Passwortfeldern, im Inkognito, bei gesperrtem Gerät und mit
+  ausgeschalteten Emoji-Vorschlägen gibt es sie nicht.
+- **Zuletzt benutzt**: zwei Reihen. Ein Emoji lange drücken nimmt es heraus; die Uhr oben lange drücken leert alles.
+- Darunter alle Kategorien, jede mit Überschrift. Einfach weiterscrollen.
+
+Bedienung:
+
+- **Kategorien oben**: antippen springt hin. Oder den Finger auflegen und zur Seite fahren: Die Liste blättert mit.
+- **Mehr sehen**: Der Knopf mit den zwei Pfeilen rechts oben zieht die Seite hoch, etwa doppelt so viele Reihen. Nochmals
+  tippen macht sie wieder flach. Die Tastatur merkt sich das. Im Querformat und bei der schwebenden Tastatur fehlt der Knopf.
+- **Emojis suchen**: die breite Taste unten. Nach der Suche stehst du wieder dort, wo du warst, ebenso, wenn du innerhalb von
+  10 Sekunden zurückkommst.
+- Die Seite bleibt nach einem Emoji offen. „ABC“ bringt die Buchstaben zurück.
 
 ## Emoji-Vorschläge
 

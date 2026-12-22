@@ -197,6 +197,7 @@ public final class KeyboardSwitcher {
         if (mKeyboardView != null) {
             mKeyboardView.onHideWindow();
         }
+        if (mEmojiPalettesView != null) mEmojiPalettesView.stopEmojiPalettes(); // fork, stage 132: closed with the window, not at the next field
     }
 
     @Nullable public Keyboard getKeyboard() {
@@ -547,6 +548,7 @@ public final class KeyboardSwitcher {
         if (mKeyboardView != null) {
             mKeyboardView.closing();
         }
+        if (mEmojiPalettesView != null) mEmojiPalettesView.stopEmojiPalettes(); // fork, stage 132: the new view goes on where this one was
         PointerTracker.clearOldViewData();
         SharedPreferences prefs = KtxKt.prefs(displayContext);
         if (mSuggestionStripView != null)
@@ -691,6 +693,7 @@ public final class KeyboardSwitcher {
             mStripContainer.setVisibility(mClipboardHistoryView.hidesStrip() ? View.GONE : getSecondaryStripVisibility());
             mClipboardStripScrollView.post(() -> mClipboardStripScrollView.fullScroll(HorizontalScrollView.FOCUS_RIGHT));
             mClipboardStripScrollView.setVisibility(View.VISIBLE);
+            mEmojiPalettesView.stopEmojiPalettes(); // fork, stage 132
             mEmojiPalettesView.setVisibility(View.GONE);
             mClipboardHistoryView.startClipboardHistory(mLatinIME.getClipboardHistoryManager(), mKeyboardView.getKeyVisualAttribute(),
                 mLatinIME.getCurrentInputEditorInfo(), mLatinIME.mKeyboardActionListener);

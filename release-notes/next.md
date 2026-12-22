@@ -1,3 +1,14 @@
+# Neu: Emoji-Seite komplett neu
+
+- **Oben steht, was du wohl suchst**: „Passt zum Text“ (eine Reihe zu deinen letzten Wörtern, nur auf dem Gerät), „Zuletzt benutzt“ (zwei Reihen), dann alles andere mit Überschriften.
+- **Mehr sehen**: Der Knopf mit den zwei Pfeilen zieht die Seite hoch, etwa doppelt so viele Reihen. Die Tastatur merkt sich das.
+- **Durchblättern**: Finger auf die Kategorien legen und zur Seite fahren. Ein heller Stein gleitet mit.
+- **Neue untere Reihe**: ABC, breit „Emojis suchen“, der Mixer als zwei Kreise, Löschen.
+- **Beim Öffnen**: immer oben. Kommst du innerhalb von 10 Sekunden oder aus der Suche zurück, stehst du, wo du warst.
+- **Uhr lange drücken** leert „Zuletzt benutzt“ erst, wenn du loslässt; fährst du weiter, passiert nichts.
+
+Mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Neu: Leiste und Flächen bewegen sich
 
 - **Wörter gleiten**: Wählst du „schreiben“ in der Mitte, gleitet es samt Licht nach links, daneben steigen die nächsten Wörter auf. Beim Tippen steht dein Wort still, nur neue Vorschläge steigen kurz auf.

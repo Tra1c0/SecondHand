@@ -14,6 +14,7 @@ import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.common.splitOnWhitespace
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.suggestions.BlockStrip
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.prefs
 import java.util.Collections
@@ -90,7 +91,8 @@ fun getEmojiKeyDimensions(params: KeyboardParams, context: Context): Pair<Float,
         keyWidth *= Settings.getValues().mFontSizeMultiplierEmoji
         keyHeight *= Settings.getValues().mFontSizeMultiplierEmoji
     }
-    return keyWidth to keyHeight
+    // fork, stage 132: the Block page is flat, more emojis in sight count more than air between them (9 instead of 8 in a row)
+    return if (BlockStrip.palette() == null) keyWidth to keyHeight else keyWidth * 8 / 9 to keyHeight * 0.86f
 }
 
 fun String.getCode(): Int =

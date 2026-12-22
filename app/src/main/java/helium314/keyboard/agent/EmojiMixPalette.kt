@@ -18,10 +18,12 @@ import dev.agentkeyboard.core.EmojiMix
 import dev.agentkeyboard.core.EmojiMixTable
 import helium314.keyboard.agent.commands.EmojiMixRecents
 import helium314.keyboard.agent.commands.EmojiMixer
+import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.FlatStyle
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.suggestions.BlockStrip
 import java.io.File
 import java.lang.ref.WeakReference
 
@@ -57,16 +59,17 @@ class EmojiMixPalette(private val palette: LinearLayout, private val pager: View
 
     private val colors = Settings.getValues().mColors
     private val flat = FlatStyle.isActive(colors)
-    private val textColor = if (flat) FlatStyle.LABEL else colors.get(ColorType.KEY_TEXT)
-    private val chipColor = if (flat) 0xFF191919.toInt() else colors.get(ColorType.KEY_BACKGROUND)
-    private val accent = if (flat) FlatStyle.ACCENT else colors.get(ColorType.ACTION_KEY_BACKGROUND)
+    private val block = BlockStrip.palette(colors) // stage 132
+    private val textColor = block?.ink ?: if (flat) FlatStyle.LABEL else colors.get(ColorType.KEY_TEXT)
+    private val chipColor = block?.key ?: if (flat) 0xFF191919.toInt() else colors.get(ColorType.KEY_BACKGROUND)
+    private val accent = block?.lit ?: if (flat) FlatStyle.ACCENT else colors.get(ColorType.ACTION_KEY_BACKGROUND)
 
     private fun chipBackground() = GradientDrawable().apply { cornerRadius = dp(17f).toFloat(); setColor(chipColor) }
 
     private fun text(size: Float = 15f) = TextView(context).apply {
         setTextColor(textColor)
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, size)
-        if (flat) typeface = FlatStyle.labelTypeface
+        if (block != null) typeface = BlockStyle.face(600, 100) else if (flat) typeface = FlatStyle.labelTypeface
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         setSingleLine()
     }
@@ -193,6 +196,9 @@ class EmojiMixPalette(private val palette: LinearLayout, private val pager: View
         requestedKey = null
         update()
     }
+
+    /** Stage 132: the palette has given the pages a new height; while the mode is on, the bar takes its part of it. */
+    fun pagesHeightChanged() { if (isActive) baseHeight = pager.layoutParams?.height ?: -1 }
 
     /** Before the palette measures itself: the pages give up the bar's height. */
     fun beforeMeasure(widthMeasureSpec: Int) {

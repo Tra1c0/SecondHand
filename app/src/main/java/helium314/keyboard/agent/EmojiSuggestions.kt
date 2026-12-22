@@ -91,6 +91,34 @@ object EmojiSuggestions {
     fun isOn(settings: SettingsValues): Boolean =
         settings.mSuggestEmojis && !settings.mIncognitoModeEnabled && !settings.mInputAttributes.mIsPasswordField
 
+    private const val TEXT_WORDS = 6
+    private const val PER_WORD = 4
+    /** So much text before the cursor holds the words [forText] looks at. */
+    const val TEXT_LENGTH = 120
+
+    /**
+     * Stage 132: up to [limit] emojis for the last words of [text], for the first row of the emoji page. The newest word comes first, every
+     * word gets [PER_WORD] places before one gets more. Whole words only: nobody is typing here, so no word starts and no typos. On the
+     * device only, with the limits of the suggestions in the strip ([isOn], locked device); where they apply, [text] is not even read.
+     * Null: the text could not be read.
+     */
+    fun forText(mainLocale: Locale?, settings: SettingsValues, context: Context, limit: Int, text: () -> CharSequence?): List<String>? {
+        if (!isOn(settings) || limit <= 0) return emptyList()
+        val keywords = table
+        if (keywords == null) ensureLoading(context) // ready for the next time the page opens
+        if (keywords == null || isLocked(context)) return emptyList()
+        val before = text() ?: return null
+        val words = WORD.findAll(before).map { it.value }.toList().takeLast(TEXT_WORDS + 1)
+        val order = languages(mainLocale)
+        val hits = words.indices.reversed().take(TEXT_WORDS).map { i ->
+            (dev.agentkeyboard.core.EmojiPhraseRanker.phraseEmojis(words.getOrNull(i - 1), words[i]) +
+                keywords.suggest(words[i], order, limit = limit, isWord = true)).filter { !SupportedEmojis.isUnsupported(it) }
+        }
+        return (hits.flatMap { it.take(PER_WORD) } + hits.flatMap { it.drop(PER_WORD) }).distinct().take(limit)
+    }
+
+    private val WORD = Regex("[\\p{L}'’]+")
+
     /** Main language first, then German and English (mixed typing), Spanish only as main language. */
     fun languages(mainLocale: Locale?): List<String> =
         (listOfNotNull(mainLocale?.language?.takeIf { it.isNotEmpty() }) + listOf("de", "en")).distinct()

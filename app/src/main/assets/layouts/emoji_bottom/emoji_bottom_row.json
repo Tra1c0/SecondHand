@@ -5,7 +5,7 @@
       "emojiSearchAvailable": { "label": "agent_emoji_search", "width": -1, "labelFlags": 16384 },
       "default": { "label": "space", "width": -1 }
     },
-    { "label": "agent_emoji_mixer", "width": -1, "labelFlags": 16384 },
+    { "label": "agent_emoji_mixer", "width": 0.14 },
     { "label": "delete", "width": 0.15 }
   ]
 ]

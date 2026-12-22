@@ -123,7 +123,8 @@ object KeyLabel {
             TIMESTAMP -> "⌚"
             EMOJI_SEARCH -> "!icon/search_key|!code/key_emoji_search"
             AGENT_EMOJI_SEARCH -> "${agentLabel(helium314.keyboard.latin.R.string.agent_emoji_search_key, "Search emojis")}|!code/key_emoji_search"
-            AGENT_EMOJI_MIXER -> "${agentLabel(helium314.keyboard.latin.R.string.agent_emoji_mixer_key, "Emoji mixer")}|!code/${KeyCode.AGENT_EMOJI_MIXER}"
+            // stage 132: an icon, so that the search gets the room
+            AGENT_EMOJI_MIXER -> "!icon/${KeyboardIconsSet.NAME_AGENT_EMOJI_MIXER_KEY}|!code/${KeyCode.AGENT_EMOJI_MIXER}"
             else -> if (label in toolbarKeyStrings.values)
                 "!icon/$label|!code/${getCodeForToolbarKey(ToolbarKey.valueOf(label.uppercase(Locale.US)))}"
             else label
