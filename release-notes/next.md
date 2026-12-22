@@ -10,6 +10,7 @@
 - **Gelernte Tippfehler** ersetzen kein richtig geschriebenes Wort mehr.
 - **Nichts Getipptes geht verloren**: Drehst du das Handy in den Einstellungen oder tippst neben ein Fenster, bleiben Textbaustein, Workflow und Auftrag stehen.
 - **Termine und Timer**: „nächste Woche Mittwoch“ landet in der nächsten Woche, „@timer 1 1/2 Stunden“ sind 90 Minuten.
+- **Zurück-Pfeil unter der Tastatur**: Der Pfeil, den Android bei Gestensteuerung unter die Tastatur zeichnet, tat nichts. Er blendet sie jetzt aus.
 - **Block-Look**: Im Querformat steigt die Kappe nur noch über eine Zeile, die Lücke der geteilten Tastatur bleibt frei, und nach einem Wechsel des Looks bleibt keine Kappe stehen.
 
 Geprüft mit automatischen Tests (auch mit der echten Vorschlags-Engine und deinen Einstellungen) und im Emulator, noch nicht auf deinem Telefon. Alles einzeln: `docs/PRUEFUNG-2026-12-22.md`.
