@@ -79,6 +79,22 @@ class DiagnoseCorrectionTest {
         assertTrue((r["Aktive Layouts (Anzahl)"] ?: "").isNotBlank(), "the number of active layouts: $r")
     }
 
+    // stage 124: these switches change what a word becomes, but a screenshot of the card did not show them
+    @Test fun showsTheSwitchesOfBuild60AndTheLexicon() {
+        val standard = mapOf("Erweiterte Korrektur & Vorhersage" to "aus", "Slang & Denglisch lernen" to "an", "Schlaue Vorhersagen & Worttrennung" to "an",
+            "Rückgängig-Chip nach Korrektur" to "an", "Sofort-Wortstand beim Löschen" to "aus", "Aktive Korrektur hervorheben" to "an",
+            "Schlaues Emoji-Ranking" to "aus", "E-Mail-Domains vorschlagen" to "an")
+        assertEquals(standard, rows().filterKeys { it in standard })
+        app.prefs().edit {
+            for (key in listOf(AgentPreferences.AUTOCORRECT_ENHANCED_RANKING, AgentPreferences.REACTIVE_DELETE_LIVE_WORD, AgentPreferences.REACTIVE_EMOJI_RANKING)) putBoolean(key, true)
+            for (key in listOf(AgentPreferences.AUTOCORRECT_SLANG_LEARNING, AgentPreferences.SMART_BIGRAM_PREDICTIONS, AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP,
+                AgentPreferences.REACTIVE_STRIP_HIGHLIGHT, AgentPreferences.SMART_FIELD_DETECTION)) putBoolean(key, false)
+        }
+        assertEquals(standard.mapValues { if (it.value == "an") "aus" else "an" }, rows().filterKeys { it in standard })
+        SpellingGuard.of(app, "de")
+        assertTrue("de" in rows()["Rechtschreib-Lexikon (geladene Sprachen)"]!!.split(", "))
+    }
+
     @Test fun showsOnlyCountsAndNoWordOfTheLearnedData() {
         val typo = "GEHEIMTIPPFEHLER"; val meant = "GEHEIMZIELWORT"; val history = "GEHEIMVERLAUFSWORT"
         app.prefs().edit { putBoolean(AgentPreferences.AUTOCORRECT_LEARN_TYPOS, true) }

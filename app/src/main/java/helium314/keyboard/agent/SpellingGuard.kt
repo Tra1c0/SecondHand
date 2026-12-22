@@ -33,6 +33,9 @@ object SpellingGuard {
         loader.shutdown()
     }
 
+    /** For the diagnosis card: the languages whose lexicon is in memory, and those whose file could not be read. */
+    fun loaded(): Pair<List<String>, List<String>> = spellings.keys.sorted() to broken.sorted()
+
     /** The spelling of [language], read once (suggestion thread or [preload]), or null. */
     fun of(context: Context, language: String): Spelling? {
         if (language !in languages || language in broken) return null
