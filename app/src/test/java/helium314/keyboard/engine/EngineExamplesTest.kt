@@ -2,15 +2,23 @@
 package helium314.keyboard.engine
 
 import helium314.keyboard.latin.utils.prefs
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.provider.UserDictionary
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.agent.AgentStorageContexts
 import helium314.keyboard.agent.ForeignWords
 import helium314.keyboard.agent.FieldCorrectionMemory
+import helium314.keyboard.agent.RejectedCorrections
 import helium314.keyboard.agent.TypoMemory
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import org.junit.After
 import org.junit.Before
@@ -138,6 +146,33 @@ class EngineExamplesTest {
         } finally {
             ForeignWords.clear(latinIME)
         }
+    }
+
+    // stage 126 (second review): the check of the finished sentence never asked the personal dictionary
+    @Test fun `a word of the personal dictionary is no mistyped article`() {
+        assertEquals("Wo ist das Handy ", typed("Wo ist ", "dad Handy "))
+        engine.preference(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY, false)
+        RejectedCorrections.clear(latinIME)
+        Robolectric.buildContentProvider(PersonalDictionary::class.java).create(UserDictionary.AUTHORITY)
+        latinIME.contentResolver.notifyChange(UserDictionary.Words.CONTENT_URI, null)
+        val until = System.currentTimeMillis() + 20_000
+        while (engine.answer("dad").none { it.mWord == "dad" && it.mSourceDict.mDictType == Dictionary.TYPE_USER } && System.currentTimeMillis() < until) engine.rig.settle()
+        assertTrue(engine.answer("dad").any { it.mWord == "dad" && it.mSourceDict.mDictType == Dictionary.TYPE_USER }, "the personal dictionary is read")
+        assertEquals("Wo ist dad Handy ", typed("Wo ist ", "dad Handy "))
+        // a personal dictionary that fills itself keeps slips as well: no proof
+        engine.preference(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY, true)
+        assertEquals("Wo ist das Handy ", typed("Wo ist ", "dad Handy "))
+    }
+
+    /** Android's personal dictionary with one word. */
+    class PersonalDictionary : ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, projection: Array<String>?, selection: String?, arguments: Array<String>?, order: String?): Cursor =
+            MatrixCursor(projection).apply { addRow(projection!!.map { when (it) { UserDictionary.Words.WORD -> "dad"; UserDictionary.Words.FREQUENCY -> 250; else -> null } }) }
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, arguments: Array<String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, arguments: Array<String>?) = 0
     }
 
     // stage 124: what "Meine Tippfehler lernen" learned went past the spelling lexicon, and a changed ending of a word only the lexicon

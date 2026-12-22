@@ -34,6 +34,10 @@ import java.util.concurrent.atomic.AtomicLong
  * A remembered word the owner replaces by another word (picked in the strip, changed later in the
  * field) is forgotten in that language ([onReplaced]).
  *
+ * Stage 126 (second review): the first way is marked ([isKept]). A word that was only left standing twice may as well be a slip
+ * nobody saw ("ser Bildschirm"), so the check of the finished sentence still takes it for a mistyped article; a kept word is
+ * taught and stays. Words stored before that carry no mark until they are kept once more.
+ *
  * Learning follows "Personalisierte Vorschläge" (HeliBoard's learning switch; switching it off clears
  * this store) and never happens while learning is paused, in incognito (which covers password and
  * no-learning fields), in fields the memory excludes or blocks, or while the device is locked. Like
@@ -62,7 +66,7 @@ object ForeignWords {
     /** A word for the page: remembered for [language], a word of [from]. */
     data class Entry(val language: String, val word: String, val from: String, val remembered: Boolean, val seen: Long)
 
-    private class Stored(val word: String, val from: String, val session: Long, val position: Int, val seen: Long)
+    private class Stored(val word: String, val from: String, val session: Long, val position: Int, val seen: Long, val kept: Boolean = false)
     private class Typed(val word: String, val language: String, val known: Boolean)
     private class Pending(val word: String, val at: Int, val language: String)
 
@@ -70,6 +74,8 @@ object ForeignWords {
     @Volatile private var remembered: LinkedHashMap<String, Stored> = LinkedHashMap()
     /** language -> (lower case -> form) of the remembered words, for lock-free reads from the suggestion thread. */
     @Volatile private var lookup: Map<String, Map<String, String>> = emptyMap()
+    /** The same for the words kept against a correction. */
+    @Volatile private var keptLookup: Map<String, Set<String>> = emptyMap()
     private val lock = Any()
     /** Raised by [clear]: checks scheduled before are dropped. */
     @Volatile private var generation = 0
@@ -226,7 +232,7 @@ object ForeignWords {
     /** [word] of [language] at [place] goes to the check, unless it is remembered already (then only refreshed). */
     private fun schedule(context: Context, settings: SettingsValues, language: String, word: String, explicit: Boolean, place: Int) {
         if (!isCandidate(word)) return
-        if (refreshed(context, language, word)) return
+        if (refreshed(context, language, word, explicit)) return
         val current = settings.mLocale ?: return
         val locales = enabledLocales()
         // review N2: the second languages of the subtype in use are HeliBoard's multilingual typing
@@ -243,13 +249,14 @@ object ForeignWords {
     }
 
     /** Review N2: a remembered word used again only gets a new time in memory (written with the next field change). */
-    private fun refreshed(context: Context, language: String, word: String): Boolean = synchronized(lock) {
+    private fun refreshed(context: Context, language: String, word: String, explicit: Boolean): Boolean = synchronized(lock) {
         loaded(context)
         val k = key(language, word)
         val known = remembered[k] ?: return false
         remembered.remove(k)
-        remembered[k] = Stored(known.word, known.from, known.session, known.position, clock())
+        remembered[k] = Stored(known.word, known.from, known.session, known.position, clock(), known.kept || explicit)
         dirty = true
+        if (explicit && !known.kept) { rebuildLookup(); save(context) }
         true
     }
 
@@ -283,14 +290,15 @@ object ForeignWords {
             val known = remembered[k]
             if (known != null) { // remembered meanwhile (another check): only a new time
                 remembered.remove(k)
-                remembered[k] = Stored(known.word, known.from, field, position, now)
+                remembered[k] = Stored(known.word, known.from, field, position, now, known.kept || explicit)
                 dirty = true
+                if (explicit && !known.kept) { rebuildLookup(); save(context) }
                 return
             }
             val first = c[k]
             if (explicit || (first != null && (first.session != field || first.position != position))) {
                 c.remove(k)
-                remember(k, Stored(form, from, field, position, now))
+                remember(k, Stored(form, from, field, position, now, explicit))
                 save(context)
                 return
             }
@@ -313,7 +321,13 @@ object ForeignWords {
 
     private fun rebuildLookup() {
         val byLanguage = HashMap<String, HashMap<String, String>>()
-        remembered.forEach { (k, v) -> byLanguage.getOrPut(k.substringBefore(SEPARATOR)) { HashMap() }[k.substringAfter(SEPARATOR)] = v.word }
+        val kept = HashMap<String, HashSet<String>>()
+        remembered.forEach { (k, v) ->
+            val (language, word) = k.substringBefore(SEPARATOR) to k.substringAfter(SEPARATOR)
+            byLanguage.getOrPut(language) { HashMap() }[word] = v.word
+            if (v.kept) kept.getOrPut(language) { HashSet() } += word
+        }
+        keptLookup = kept
         lookup = byLanguage
     }
 
@@ -325,6 +339,10 @@ object ForeignWords {
         loaded(context)
         return lookup[language]?.containsKey(word.lowercase(Locale.ROOT)) == true
     }
+
+    /** Whether [word] is remembered for [language] because the owner kept it against a correction (not only left it standing twice). */
+    @JvmStatic fun isKept(context: Context?, settings: SettingsValues?, language: String, word: String): Boolean =
+        isRemembered(context, settings, language, word) && keptLookup[language]?.contains(word.lowercase(Locale.ROOT)) == true
 
     /** A remembered word of [language] that [typed] starts and that is longer, for the strip; null when none, blocked or locked. */
     @JvmStatic fun completion(context: Context?, settings: SettingsValues?, language: String, typed: String): String? {
@@ -351,7 +369,7 @@ object ForeignWords {
                     for (i in 0 until a.length()) a.getJSONObject(i).let {
                         val word = it.getString("word")
                         if (!isCandidate(word)) return@let
-                        into[key(it.getString("lang"), word)] = Stored(word, it.getString("from"), it.optLong("session"), it.optInt("position", -1), it.getLong("seen"))
+                        into[key(it.getString("lang"), word)] = Stored(word, it.getString("from"), it.optLong("session"), it.optInt("position", -1), it.getLong("seen"), it.optBoolean("kept"))
                     }
                 }
                 read("candidates", c)
@@ -371,6 +389,7 @@ object ForeignWords {
             map.forEach { (k, v) ->
                 val o = JSONObject().put("lang", k.substringBefore(SEPARATOR)).put("word", v.word).put("from", v.from).put("seen", v.seen)
                 if (withPlace) o.put("session", v.session).put("position", v.position)
+                if (v.kept) o.put("kept", true)
                 a.put(o)
             }
         }
@@ -401,6 +420,7 @@ object ForeignWords {
             candidates = LinkedHashMap()
             remembered = LinkedHashMap()
             lookup = emptyMap()
+            keptLookup = emptyMap()
             dirty = false
             prefs(context).edit().clear().commit()
         }
@@ -426,7 +446,7 @@ object ForeignWords {
     }
 
     internal fun resetForTest() = synchronized(lock) {
-        candidates = null; remembered = LinkedHashMap(); lookup = emptyMap(); pending = null; lastTyped = null; dirty = false
+        candidates = null; remembered = LinkedHashMap(); lookup = emptyMap(); keptLookup = emptyMap(); pending = null; lastTyped = null; dirty = false
         forgotten.clear()
     }
 

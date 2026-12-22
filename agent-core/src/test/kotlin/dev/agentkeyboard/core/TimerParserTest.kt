@@ -96,6 +96,14 @@ class TimerParserTest {
         assertTimer("eine 3/4 Stunde Kuchen", 2700, "Kuchen")
         assertTimer("eine Stunde und eine Viertelstunde", 4500)
         assertTimer("zwei Stunden und eine halbe Stunde Braten", 9000, "Braten")
+        // second review: a count of the title is no seconds
+        assertTimer("zwei Stunden und eine halbe Stunde 2 Braten", 9000, "2 Braten")
+        assertTimer("eine Stunde und eine Viertelstunde 3 Kuchen", 4500, "3 Kuchen")
+        assertTimer("eine Viertelstunde 2 Eier", 900, "2 Eier")
+        assertTimer("eine halbe Stunde 2 Braten", 1800, "2 Braten")
+        assertTimer("1 1/2 Stunden 2 Braten", 5400, "2 Braten")
+        assertTimer("1,5 h 2 Braten", 5400, "2 Braten")
+        assertTimer("eine Stunde und halb 2 Braten", 5400, "2 Braten")
         assertTimer("eine Stunde und 1/4 Stunde", 4500)
         assertTimer("1 Stunde 10 Minuten", 4200)
     }

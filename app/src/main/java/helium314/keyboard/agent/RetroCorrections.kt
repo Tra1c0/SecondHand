@@ -36,7 +36,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * e-mail addresses; offline. No text is logged; the counters are numbers only.
  */
 class RetroCorrections(private val logic: InputLogic) {
-    private class Undo(val cursorAfter: Int, val original: String, val replacement: String, val pairs: List<Pair<String, String>>)
+    /** [places]: where the old word of each pair stands in the field once the edit is taken back. */
+    private class Undo(val cursorAfter: Int, val original: String, val replacement: String, val pairs: List<Pair<String, String>>, val places: List<Int>)
 
     private var undo: Undo? = null
     /** Pairs rejected in this field (lower case "old\u0000new"); main thread writes, the check reads a copy. */
@@ -62,7 +63,20 @@ class RetroCorrections(private val logic: InputLogic) {
     }
 
     /** The user moved the cursor (InputLogic.onUpdateSelection, not the keyboard's own change): no take-back any more. */
-    fun cursorMoved() { undo = null }
+    fun cursorMoved() {
+        undo = null
+        forgetPlacesOfAnEmptiedField()
+    }
+
+    /**
+     * Stage 126: the owner deleted everything, or the app emptied the field without starting it again (a sent message). What is typed
+     * at the same place now is a new text and no word changed back by hand. The editor is asked at the very start of a text only.
+     */
+    private fun forgetPlacesOfAnEmptiedField() {
+        if (appliedHere.isEmpty() || logic.mConnection.expectedSelectionStart > 1) return
+        val after = try { logic.mConnection.getTextAfterCursor(1, 0) } catch (_: RuntimeException) { null }
+        if (after != null && after.isEmpty()) appliedHere.clear()
+    }
 
     /** Whether an edit could be taken back now (for tests and the diagnosis). */
     fun canRevert(): Boolean = undo != null
@@ -83,12 +97,19 @@ class RetroCorrections(private val logic: InputLogic) {
         if (logic.mConnection.expectedSelectionStart != u.cursorAfter || logic.mConnection.hasSelection()) return false
         val outcome = logic.applyRetroEdit(u.replacement, u.original, u.cursorAfter)
         if (outcome != ApplyOutcome.SUBMITTED) return false
-        for ((old, new) in u.pairs) {
-            rejectedHere.add(key(old, new))
-            RejectedCorrections.remember(ime, old, new, settings)
-        }
+        u.pairs.forEachIndexed { i, (old, new) -> reject(ime, settings, old, new, u.places[i]) }
         undone.incrementAndGet()
         return true
+    }
+
+    /**
+     * The owner took [old] -> [new] back; [old] stands at [place] again. A word of another language is taught by that (stage 126), but
+     * not when only a mark was set behind it ("dad" -> "dad.").
+     */
+    private fun reject(ime: LatinIME, settings: SettingsValues, old: String, new: String, place: Int) {
+        rejectedHere.add(key(old, new))
+        RejectedCorrections.remember(ime, old, new, settings)
+        if (old.filter { it.isLetter() } != new.filter { it.isLetter() }) ForeignWords.onCorrectionUndone(ime, old, new, settings, place)
     }
 
     /**
@@ -102,6 +123,7 @@ class RetroCorrections(private val logic: InputLogic) {
         // a key other than the ones that take an edit back ends the chance to take it back; one that only changes the keyboard
         // changes nothing in the text (stage 126: the chip stays on the bar then, see InputLogic.onCodeInput)
         if (keyCode != KEY_DELETE && keyCode != KEY_UNDO && !changesOnlyTheKeyboard(keyCode)) undo = null
+        forgetPlacesOfAnEmptiedField()
         if (!endsWord(codePoint)) return
         val repair = settings.mRetroRepair
         val punctuate = settings.mAutoPunctuation
@@ -142,10 +164,7 @@ class RetroCorrections(private val logic: InputLogic) {
         // a pair set here before and now back to the old form: the owner changed it back by hand
         val reverted = edit.pairs.withIndex().filter { (i, pair) -> appliedHere[fieldStart + edit.pairStarts[i]] == key(pair.first, pair.second) }
         if (reverted.isNotEmpty()) {
-            for ((_, pair) in reverted) {
-                rejectedHere.add(key(pair.first, pair.second))
-                RejectedCorrections.remember(ime, pair.first, pair.second, settings)
-            }
+            for ((i, pair) in reverted) reject(ime, settings, pair.first, pair.second, fieldStart + edit.pairStarts[i])
             undone.incrementAndGet(); KeyLatency.retro(nanos, "reverted")
             return
         }
@@ -153,7 +172,7 @@ class RetroCorrections(private val logic: InputLogic) {
         val outcome = logic.applyRetroEdit(edit.old, edit.replacement, cursor)
         if (outcome != ApplyOutcome.SUBMITTED) { stale.incrementAndGet(); KeyLatency.retro(nanos, "refused"); return }
         val cursorAfter = from + edit.replacement.length
-        undo = Undo(cursorAfter, edit.old, edit.replacement, edit.pairs)
+        undo = Undo(cursorAfter, edit.old, edit.replacement, edit.pairs, edit.pairStarts.map { fieldStart + it })
         if (settings.mReactiveCorrectionUndoChip && settings.mBackspaceRevertsAutocorrect) {
             val labelOld = edit.pairs.firstOrNull()?.first ?: edit.old
             val labelNew = edit.pairs.firstOrNull()?.second ?: edit.replacement
@@ -199,7 +218,9 @@ class RetroCorrections(private val logic: InputLogic) {
         }
         override fun isProtected(word: String): Boolean = isOwnWord(word) || ForeignWords.isRemembered(context, settings, language, word)
         override fun isOwnWord(word: String): Boolean =
-            Memory.isOwnWord(context, word) || InformalWordsStore.protects(context, word, language)
+            Memory.isOwnWord(context, word) || InformalWordsStore.protects(context, word, language) || ForeignWords.isKept(context, settings, language, word) ||
+                // a personal dictionary that fills itself keeps slips as well (as in [helium314.keyboard.latin.Suggest])
+                (facilitator as? DictionaryFacilitatorImpl)?.isInOwnersLists(word, language, personal = !settings.mAddToPersonalDictionary) == true
         override fun isRejected(old: String, new: String): Boolean =
             key(old, new) in rejected || RejectedCorrections.contains(context, old, new)
     }

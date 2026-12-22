@@ -114,6 +114,17 @@ class EventParserTest {
         assertEvent("Freitag 10 Uhr nächste Woche Planung", date(11, 20), at(10), "Planung")
         assertNull(parse("diese Woche Montag 9 Uhr Zahnarzt"))
         assertEvent("diese Woche Donnerstag 20 Uhr Kino", date(11, 12), at(20), "Kino")
+        assertNull(parse("diese Woche Donnerstag 9 Uhr Kino")) // it is 17:00: that time is over
+    }
+
+    /** Stage 126 (second review): a week named before the weekday belongs to it, also with words of the title between them. */
+    @Test fun aWeekBeforeTheWeekdayBelongsToIt() {
+        assertEvent("nächste Woche Zahnarzt am Freitag 10 Uhr", date(11, 20), at(10), "Zahnarzt")
+        assertEvent("Nächste Woche haben wir am Freitag um 10 Uhr ein Meeting", date(11, 20), at(10), "haben wir ein Meeting")
+        assertEvent("next week dentist on Friday 10am", date(11, 20), at(10), "dentist", "en")
+        assertEvent("la próxima semana dentista el viernes a las 10", date(11, 20), at(10), "dentista", "es")
+        assertEvent("Freitag in nächster Woche 10 Uhr Zahnarzt", date(11, 20), at(10), "Zahnarzt")
+        assertEvent("Check in next week Friday 10am", date(11, 20), at(10), "Check in", "en") // no German "in nächster Woche"
     }
 
     /** Stage 125: "next Thursday" on a Thursday is not today. */

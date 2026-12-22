@@ -1693,7 +1693,9 @@ in einer deutschen Nachricht, und die Autokorrektur macht daraus etwas anderes, 
 Löschtaste (oder tippe das getippte Wort in der Leiste an). Ab dann bleibt „hola“ auf Deutsch so
 stehen und wird beim Tippen von „ho…“ vorgeschlagen, hinter der Korrektur, nie als Korrektur. Kam
 gar keine Korrektur, merkt sich die Tastatur das Wort beim zweiten Mal an anderer Stelle (anderes
-Feld oder andere Stelle im Text). Das gilt nur für die Sprache, in der du es behalten hast; Wörter,
+Feld oder andere Stelle im Text). Ein nur so gemerktes Wort kann direkt vor einem deutschen Hauptwort
+trotzdem zum Artikel werden („ser Bildschirm“ → „der Bildschirm“); nimm das einmal mit der Löschtaste
+zurück und schreib weiter, dann bleibt es. Das gilt nur für die Sprache, in der du es behalten hast; Wörter,
 die es in dieser Sprache in anderer Groß-/Kleinschreibung gibt („hand“/„Hand“), zählen nie. Gemerkt
 wird das Wort so, wie das Wörterbuch der anderen Sprache es schreibt („haus“ in spanischem Text
 wird zu „Haus“). Die zweite Sprache der gerade benutzten Sprache („Mehrsprachiges Tippen“) zählt

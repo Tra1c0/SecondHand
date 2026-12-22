@@ -113,6 +113,18 @@ class SentenceRepairTest {
         assertEquals("Wo ist ser Bildschirm ", after("Wo ist ser Bildschirm ", RealLexicon.Context(foreign = setOf("ser"), rejected = setOf("ser" to "der"))))
     }
 
+    // stage 126 (second review): "mit das Auto" is no German either, and a word the owner kept against a correction is taught
+    @Test fun `a mistyped article fits the preposition and spares a word that was taught`() {
+        assertEquals("Wir fahren mit dad Auto ", after("Wir fahren mit dad Auto ", RealLexicon.Context(foreign = setOf("dad"))))
+        assertEquals("Wir fahren mit dad Auto ", after("Wir fahren mit dad Auto "))
+        assertEquals("Er sitzt auf der Bank ", after("Er sitzt auf ser Bank "))
+        assertEquals("Er sitzt vor der Bank ", after("Er sitzt vor ser Bank "))
+        for (kept in listOf("Ich trinke Kaffee sin Zucker ", "Wo ist dad Handy ", "Heute kommt jefe Party ")) {
+            val word = kept.split(" ").first { it in setOf("sin", "dad", "jefe") }
+            assertEquals(kept, after(kept, RealLexicon.Context(protected = setOf(word))))
+        }
+    }
+
     @Test fun `das becomes dass before a clause`() {
         assertEquals("Ich glaube dass er kommt.", after("Ich glaube das er kommt."))
         assertEquals("Ich weiß, dass du recht hast.", after("Ich weiß, das du recht hast."))

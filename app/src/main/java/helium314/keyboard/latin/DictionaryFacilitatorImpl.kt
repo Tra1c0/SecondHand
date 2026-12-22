@@ -624,6 +624,16 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         else it.getSubDict(Dictionary.TYPE_USER_HISTORY)?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
     } ?: Dictionary.NOT_A_PROBABILITY
 
+    /**
+     * Fork, stage 126: whether the contacts, the apps or (with [personal]) the personal dictionary of [language] have [word] exactly
+     * as written. Read-only and without waiting for a dictionary that is being written, for the check inside a key.
+     */
+    fun isInOwnersLists(word: String, language: String, personal: Boolean): Boolean {
+        if (word.isEmpty()) return false
+        val types = listOfNotNull(Dictionary.TYPE_CONTACTS, Dictionary.TYPE_APPS, Dictionary.TYPE_USER.takeIf { personal })
+        return dictionaryGroups.any { group -> group.locale.language == language && types.any { (group.getSubDict(it)?.getFrequency(word) ?: -1) >= 0 } }
+    }
+
     /** Fork, stage 107: whether a typing history is in use for [language] ("Personalisierte Vorschläge" on). */
     fun hasHistory(language: String): Boolean =
         dictionaryGroups.any { it.locale.language == language && it.hasDict(Dictionary.TYPE_USER_HISTORY) }

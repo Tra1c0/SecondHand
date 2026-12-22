@@ -136,8 +136,9 @@ object EventParser {
         "next", "coming", "próximo", "próxima", "proximo", "proxima")
     private val THIS_WORDS = setOf("diese", "dieser", "this", "esta")
     private val WEEK_WORDS = setOf("woche", "week", "semana")
+    private val IN = listOf("in")
     /** Words that lead to a named week: "in der nächsten Woche", "de la próxima semana". */
-    private val WEEK_LEADS = listOf(listOf("in", "der"), listOf("de", "la"), listOf("der"), listOf("la"), listOf("of"), emptyList())
+    private val WEEK_LEADS = listOf(listOf("in", "der"), listOf("de", "la"), IN, listOf("der"), listOf("la"), listOf("of"), emptyList())
     private val TIME_CONNECTORS = setOf("um", "at", "gegen", "ab", "a", "las", "la", "around", "ca.", "circa", "sobre", "hacia", "@")
 
     private val AM_WORDS = setOf("am", "a.m.", "a.m")
@@ -234,6 +235,7 @@ object EventParser {
             for (lead in WEEK_LEADS) {
                 if (lead.indices.any { key(i + it) != lead[it] }) continue
                 val j = i + lead.size
+                if (lead == IN && key(j)?.endsWith("er") != true) continue // "in nächster Woche", but "Check in next week"
                 val (shift, end) = when {
                     key(j) in NEXT_WORDS && key(j + 1) in WEEK_WORDS -> 1 to j + 2
                     key(j) in THIS_WORDS && key(j + 1) in WEEK_WORDS -> 0 to j + 2
@@ -497,11 +499,13 @@ object EventParser {
             return ClockTime(hour, pending.minute)
         }
 
-        /** "Freitag 10 Uhr nächste Woche", but not "Freitag 10 Uhr Planung nächste Woche": a word of the title between them parts them. */
+        /**
+         * "Freitag 10 Uhr nächste Woche", but not "Freitag 10 Uhr Planung nächste Woche": a word of the title between them parts them.
+         * A week named first always counts ("nächste Woche Zahnarzt am Freitag").
+         */
         private fun weekBelongsToWeekday(): Boolean {
             val range = weekTokens ?: return false
-            val between = if (weekdayToken < range.first) weekdayToken + 1 until range.first else range.last + 1 until weekdayToken
-            return between.all { used[it] }
+            return range.last < weekdayToken || (weekdayToken + 1 until range.first).all { used[it] }
         }
 
         private fun resolve(): Result? {
@@ -518,7 +522,8 @@ object EventParser {
             val namedWeek = week
             if (day == null && wanted != null && namedWeek != null && weekBelongsToWeekday()) {
                 day = today.plusDays((wanted - today.dayOfWeek + 7 * namedWeek).toLong())
-                if (day < today) return null // "diese Woche Montag" on a Thursday: that day is over
+                // "diese Woche Montag" on a Thursday, or this Thursday at nine in the afternoon: that is over
+                if (day < today || day == today && clock != null && clock <= now.time) return null
             } else {
                 weekTokens?.forEach { used[it] = false } // no weekday to place in that week: the words are title
                 if (day == null && wanted != null) {

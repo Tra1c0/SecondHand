@@ -9628,6 +9628,95 @@ class InputLogicTest {
                 "I have no idea what das ist ", "Ich habe das nicht gewusst ")) assertEquals(sentence, retroTyped(sentence))
     }
 
+    /**
+     * Stage 126 (second review): a word of another language left standing twice may still be a mistyped article, but one the owner
+     * kept against a correction is taught and stays, also after the rejection of that one pair has faded.
+     */
+    @Test @org.robolectric.annotation.Config(shadows = [ShadowWordListDictionaries::class])
+    fun `stage 126 a foreign word kept against a correction is no mistyped article`() {
+        assertNotNull(helium314.keyboard.agent.RetroCorrections.lexicon(latinIME), "the bundled lexicon can be read")
+        RejectedCorrections.clear(latinIME)
+        val foreign = helium314.keyboard.agent.ForeignWords
+        val lists = mapOf("de" to WordLists.of("wo:180", "ist:195", "das:195", "der:200", "Handy:140", "neu:150", "und:200", "da:170"),
+            "en" to WordLists.of("dad:150", "house"))
+        try {
+            withLanguages(lists, germanSubtype, englishSubtype) {
+                // left standing twice: remembered, but no proof
+                for (i in 1..2) { newField(); typeWord("dad"); typeWord("ist") }
+                assertEquals(listOf(Triple("de", "dad", "en")), foreignWords())
+                assertFalse(foreign.isKept(latinIME, settingsValues, "de", "dad"))
+                newField()
+                retroType("wo ist dad Handy ")
+                assertEquals("wo ist das Handy ", text)
+                // the owner takes it back: taught from now on, and the stored form keeps it
+                functionalKeyPress(KeyCode.DELETE)
+                assertEquals("wo ist dad Handy ", text)
+                typeWord("da")
+                assertTrue(foreign.isKept(latinIME, settingsValues, "de", "dad"))
+                foreign.resetForTest()
+                assertTrue(foreign.isKept(latinIME, settingsValues, "de", "dad"))
+                RejectedCorrections.clear(latinIME) // as after two months
+                newField()
+                retroType("wo ist dad Handy ")
+                assertEquals("wo ist dad Handy ", text)
+            }
+        } finally {
+            RejectedCorrections.clear(latinIME)
+        }
+    }
+
+    /** Stage 126 (third review): only a word taken back is taught, not a mark behind it nor the same slip typed into the emptied field. */
+    @Test @org.robolectric.annotation.Config(shadows = [ShadowWordListDictionaries::class])
+    fun `stage 126 what does not teach a foreign word`() {
+        assertNotNull(helium314.keyboard.agent.RetroCorrections.lexicon(latinIME), "the bundled lexicon can be read")
+        RejectedCorrections.clear(latinIME)
+        val foreign = helium314.keyboard.agent.ForeignWords
+        val lists = mapOf("de" to WordLists.of("wo:180", "ist:195", "das:195", "der:200", "Handy:140", "ich:190", "glaube:150", "dir:180", "auch:190", "da:170"),
+            "en" to WordLists.of("dad:150", "house"))
+        try {
+            withLanguages(lists, germanSubtype, englishSubtype) {
+                currentInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                startField(null, imeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION)
+                retroType("Ich glaube dir auch dad\n")
+                assertEquals("Ich glaube dir auch dad.\n", text)
+                retroType("⌫")
+                assertEquals("Ich glaube dir auch dad\n", text)
+                retroType("da ist ")
+                assertFalse(foreign.isKept(latinIME, settingsValues, "de", "dad"), "only the mark was taken back")
+
+                startField(null, imeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION)
+                retroType("Wo ist dad Handy ")
+                assertEquals("Wo ist das Handy ", text)
+                retroType("da")
+                retroType("⌫".repeat(text.length))
+                assertEquals("", text)
+                retroType("Wo ist dad Handy ")
+                assertEquals("Wo ist das Handy ", text)
+                retroType("da ist ")
+                assertFalse(foreign.isKept(latinIME, settingsValues, "de", "dad"), "the same slip in a new text")
+
+                // the app empties the field itself (a sent message) without starting it again
+                ShadowInputMethodService.text = ""
+                val old = cursor
+                ShadowInputMethodService.selectionStart = 0; ShadowInputMethodService.selectionEnd = 0
+                ShadowInputMethodService.composingStart = -1; ShadowInputMethodService.composingEnd = -1
+                latinIME.onUpdateSelection(old, old, 0, 0, -1, -1); handleMessages()
+                retroType("Wo ist dad Handy ")
+                assertEquals("Wo ist das Handy ", text)
+
+                // but changed back by hand inside the text it is taught
+                retroType("da") // the first Backspace right after the correction would take it back
+                retroType("⌫".repeat("s Handy da".length))
+                retroType("d Handy ")
+                assertEquals("Wo ist dad Handy ", text)
+                retroType("da ist ")
+                assertTrue(foreign.isKept(latinIME, settingsValues, "de", "dad"))
+            }
+        } finally {
+            RejectedCorrections.clear(latinIME)
+        }
+    }
+
     @Test @org.robolectric.annotation.Config(shadows = [ShadowWordListDictionaries::class])
     fun `stage 104 Backspace right after takes the correction back and it does not come again`() = withRetro {
         assertEquals("Ich habe das ", retroTyped("Ich haben das "))

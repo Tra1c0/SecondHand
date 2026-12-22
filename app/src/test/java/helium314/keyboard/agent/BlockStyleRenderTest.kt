@@ -327,7 +327,7 @@ class BlockStyleRenderTest {
         assertFalse(view.blockPainter!!.needsNextFrame())
     }
 
-    /** Stage 126 (review): the overlay of a replaced input view stays in its window and held the whole old view; its caps would have stayed too. */
+    /** Stage 126 (review): the overlay of a replaced input view stays in its window; its caps would have stayed too. (That it no longer holds the old view is not tested here.) */
     @Test fun aReplacedKeyboardLeavesNoCapBehind() {
         val (keyboard, view) = build(KeyboardElement.ALPHABET)
         val window = android.widget.FrameLayout(latinIME)

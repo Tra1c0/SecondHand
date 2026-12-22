@@ -171,7 +171,11 @@ object TimerParser {
             return end
         }
 
-        private var lastUnitOf = 0
+        /**
+         * The unit of the last part: a bare number after it counts in the next smaller one ("1 h 20"). After a part of a unit there is
+         * none: in "eine Viertelstunde 2 Eier" the number counts the eggs.
+         */
+        private var lastUnitOf = NOTHING_SMALLER
 
         /** True if piece [i] is the last piece of its word. */
         private fun endsWord(i: Int) = i + 1 >= pieces.size || pieces[i + 1].raw != pieces[i].raw
@@ -195,15 +199,17 @@ object TimerParser {
             if (unit in units) return false
             units += unit
             total += value * unit
-            lastUnitOf = unit
+            lastUnitOf = if (value == Math.floor(value)) unit else NOTHING_SMALLER
             return true
         }
 
-        /** A half or a quarter of [unit]; after full hours it counts in the minutes ("eine Stunde und eine Viertelstunde"). */
+        /**
+         * A half or a quarter of [unit]; after full hours it counts in the minutes ("eine Stunde und eine Viertelstunde").
+         */
         private fun addFraction(value: Double, unit: Int): Boolean {
             if (unit !in units) return add(value, unit)
             val smaller = when (unit) { HOUR -> MINUTE; MINUTE -> SECOND; else -> return false }
-            return add(value * unit / smaller, smaller)
+            return add(value * unit / smaller, smaller).also { if (it) lastUnitOf = NOTHING_SMALLER }
         }
 
         /** One part at [i]; [lastUnit] lets a bare number count in the next smaller unit. */
@@ -260,6 +266,7 @@ object TimerParser {
                 if (key(j) in ARTICLES && key(j + 1) in HALF) j++
                 if (key(j) in HALF && unit(key(j + 1)) == null) {
                     total += 0.5 * unit
+                    lastUnitOf = NOTHING_SMALLER
                     end = j + 1
                 }
             }
@@ -267,5 +274,6 @@ object TimerParser {
         }
     }
 
+    private const val NOTHING_SMALLER = 0
     private const val TITLE_TRIM = ",;:-–—"
 }

@@ -7242,6 +7242,8 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   (`SpelledWord.protectsFromLearned`): Fast jeder Vertipper mit großem Anfangsbuchstaben ist in irgendeiner Sprache ein Nachname.
   Der Schreibvorgang muss dabei auf demselben Faden vor der Nachfrage laufen (126): `Memory` gab ihn an den Hintergrund ab, die
   Nachfrage kam zu früh und meldete Erfolg; Löschen geht dort über `Memory.deleted`.
+  Bei gemerkten Wörtern anderer Sprachen zählen zwei Stärken (126): `ForeignWords.isRemembered` (auch nur zweimal stehen geblieben)
+  und `isKept` (gegen eine Korrektur behalten). Eine Regel, die ein gemerktes Wort trotzdem ändert, fragt `isKept`.
 - **P520** Die erste Tastatur, die ein eigenes Fenster (Emoji-Suche) sieht, gehört noch zum Feld der App (126): Beim Feldwechsel
   verschwindet sie und kommt für das neue Feld wieder (Emulator: 64 ms, unter Last über 200 ms). Wer aus „Tastatur weg“ „Nutzer hat sie
   geschlossen“ schließt, muss vorher fragen, ob sie schon für dieses Fenster arbeitet; sonst schließt sich das Fenster selbst.

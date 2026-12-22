@@ -106,7 +106,9 @@ steht (ein Wort Vorlauf).
   leitet keinen Nebensatz ein → „das“. Seit 123 nicht vor einem Adjektiv oder Adverb („dass fast alle“, „dass bestimmte Leute“).
 - **R4c Vertippter Artikel (Etappe 113, Beispiel des Owners „ser Bildschirm“).** Ein Nicht-Wort direkt vor einem Nomen, das von genau
   einem Artikel eine Nachbartaste entfernt ist und dessen Artikel zu Genus und Fall des Nomens passt → dieser Artikel. Seit 123 nicht,
-  wenn das Nomen schon einen Artikel hat.
+  wenn das Nomen schon einen Artikel hat. Seit 126 gilt ein Wort einer anderen Sprache, das nur zweimal stehen blieb, nicht mehr als
+  Beleg („ser“ blieb sonst für immer); ein behaltenes (Korrektur zurückgenommen), Kontakte, Apps und das persönliche Wörterbuch
+  (nur solange es sich nicht selbst füllt) schützen. Der Artikel muss zum Fall der Präposition davor passen („mit dad Auto“ bleibt).
 - **R4 Kasus und Genus nach Präposition.** Präposition mit festem Kasus (mit, nach, bei, seit, von, zu, aus → Dativ; durch,
   für, gegen, ohne, um → Akkusativ; Wechselpräpositionen Dativ oder Akkusativ), danach Artikel und **direkt** das Nomen (kein
   Adjektiv dazwischen): passt der Artikel zu keiner Lesart des Nomens im verlangten Kasus und gibt es genau eine passende

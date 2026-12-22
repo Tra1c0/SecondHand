@@ -16,13 +16,13 @@ plus `claude/admiring-carson-zs66kv`. Test-Build: siehe Build-Log. Nicht auf `ma
 nach seinem Ja reicht ein Fast-Forward (`main` steht auf 049408b9, als Rückweg notiert).
 
 - **Parallele Sitzung:** `claude/admiring-carson-zs66kv` hat während der Prüfung Build 61 veröffentlicht (Block-Look 115a/b, Befunde N1–N3,
-  `2edd94e1`). Hier eingemischt, dort nichts verändert. Wer dort weiterbaut (115c), holt zuerst diesen Zweig; sonst nimmt der nächste Build die
-  Vollprüfung wieder weg. Die Etappen 113 bis 115 gibt es doppelt (Design dort, Korrektur und Emojis hier).
+  `2edd94e1`). Hier eingemischt, dort nichts verändert. Seitdem baut sie an 115c (`72816415`, bei Abschluss dieser Runde ohne Build) und ist hier
+  nicht enthalten. Vor ihrem nächsten Build muss sie diesen Zweig einmischen, sonst nimmt der Build die Vollprüfung wieder weg. Die Etappen 113 bis 115 gibt es doppelt (Design dort, Korrektur und Emojis hier).
 - Der Owner tippte mit Build 60, als er die Beispiele meldete; seine Screenshots gehören dazu.
 - Fragen an den Owner (nichts davon still geändert): Rückgängig-Chip verdeckt Folgewort-Vorschläge; „200+19%“; Zeiträume in `@termin`;
   Bestätigung nach einer Sicherung; Tipp-Verlauf nach Verbesserungen aufräumen (löscht Gelerntes); Gedächtnis an für gelernte Umgangssprache.
 - „ser“ kann beim Owner als gemerktes spanisches Wort gelten (Seite „Was ich mir gemerkt habe“). Vor einem passenden deutschen Hauptwort wird es
-  seit 126 trotzdem zu „der“, sonst bleibt es.
+  seit 126 trotzdem zu „der“, sonst bleibt es. Nimmt er eine solche Korrektur zurück, gilt das Wort als gelehrt (`ForeignWords.isKept`) und bleibt.
 - Emulator: Artefakte (Bilder, logcat) sind aus einer Cloud-Sitzung nicht ladbar (Host gesperrt); was gebraucht wird, muss das Szenario als `INFO`
   ins Log schreiben. `owner_settings()` in `devicetest.py` stellt die Schalter des Owners ein.
 
