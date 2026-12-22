@@ -110,7 +110,8 @@ object FieldTargets {
         "(?<![\\p{L}])(adresse|address|dirección|direccion|straße|strasse|anschrift|lieferadresse|rechnungsadresse|street|calle|" +
             "domicilio)(?![\\p{L}])"
     )
-    private val NOT_ADDRESS = Regex("e-mail|email|mail|ip|web|url|correo")
+    /** Whole words (stage 126): "Shipping address" and "Mailing address" are addresses, "IP address" and "Gmail address" are none. */
+    private val NOT_ADDRESS = Regex("(?<![\\p{L}])(\\p{L}*mail|ip|mac|web\\p{L}*|url|correo)(?![\\p{L}])")
     private val NAME_HINTS = setOf("name", "ihr name", "dein name", "vollständiger name", "vor- und nachname", "full name", "your name",
         "nombre", "nombre completo", "tu nombre", "fullname", "personname")
 

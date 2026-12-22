@@ -109,7 +109,8 @@ object ClipGuard {
      * Words that announce a one-time code (de, en, es), only as whole words: "code" alone or in a
      * compound ("Bestätigungscode", "SMS-Code", "WhatsApp-Code"; not "Barcode", "QR-Code",
      * "Promo-Code"), "einmal" only in Einmalcode/Einmalpasswort/Einmal-PIN, never "Bestätigung" or
-     * "Verifizierung" alone (an order confirmation number is no code). Password words announce a
+     * "Verifizierung" alone (an order confirmation number is no code). Written apart the word before or after decides
+     * as well (stage 126: "ZIP code 90210", "código postal 28013"). Password words announce a
      * secret instead ([PASSWORD_VALUE]). Explicit boundaries: `\b` is ASCII-only on newer JDKs.
      */
     private val OTP_WORDS = Regex(
@@ -117,7 +118,9 @@ object ClipGuard {
             "(?:[\\p{L}\\d]+-)?(?:bestätigungs|sicherheits|zugangs|anmelde|login|verifizierungs|verifikations|aktivierungs|" +
             "freigabe|authentifizierungs|autorisierungs|einmal|pass|sms|auth|otp|pin|tan|2fa)-?code|" +
             "(?!(?:qr|bar|promo|rabatt|gutschein|post|zip|area|farb|color|colour|html|source|quell|programm|country|länder)-)" +
-            "[\\p{L}\\d]+-code|code|c[oó]digo|otp|passcode|clave|" +
+            "[\\p{L}\\d]+-code|(?<!(?:qr|bar|promo|discount|gift|voucher|coupon|zip|post|postal|area|country|error|fehler|exit|status|colou?r|source|" +
+            "product|dress|morse)\\s)code|c[oó]digo(?!\\s+(?:postal|qr|promocional|de\\s+(?:barras|área|area|país|pais|error|descuento|producto|" +
+            "color)))|otp|passcode|clave|" +
             "einmal-?(?:passwort|kennwort|pin|tan)|one-time|one time|m?tan|sms-?tan|pin" +
             ")(?![\\p{L}\\d_])"
     )

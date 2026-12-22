@@ -163,6 +163,16 @@ class ClipGuardTest {
             "Barcode 40071234",
             "Der QR-Code 12345678 hängt an der Tür",
             "Promo-Code 2024 gilt bis Freitag",
+            // stage 126: the same words written apart, and in Spanish
+            "ZIP code 90210",
+            "Postal code: 10115",
+            "Area code 0301",
+            "Error code 5012 while saving",
+            "Der QR Code 12345678 hängt an der Tür",
+            "Promo Code 2024123 gilt bis Freitag",
+            "código postal 28013",
+            "Código de error 5012",
+            "código de barras 12345678",
             "Verifizierung der Kundennummer 5551234 läuft",
             "Spinnenclave 4821", "Encode 123456 as base64",
         )) assertEquals(ClipKind.TEXT, kind(text), text)

@@ -166,6 +166,18 @@ class ContextSuggestTest {
         assertEquals(FieldTarget(SuggestKind.NAME), t(FieldClass.TEXT, "Name"))
     }
 
+    /** Stage 126: "ip" and "mail" were looked for inside words, so "Shipping address" and "Mailing address" asked for nothing. */
+    @Test fun addressFieldsWhoseNameContainsAnotherKindOfAddress() {
+        fun t(hint: String = "", name: String = "") = FieldTargets.target(FieldSignals(FieldClass.TEXT, hint, name))
+        for (hint in listOf("Shipping address", "Mailing address", "Recipient address", "Dirección principal"))
+            assertEquals(FieldTarget(SuggestKind.ADDRESS), t(hint), hint)
+        assertEquals(FieldTarget(SuggestKind.ADDRESS), t(name = "shippingAddress"))
+        for (hint in listOf("IP address", "IP-Adresse", "Web-Adresse", "Website address", "URL / Adresse", "Password for mail address"))
+            assertNull(t(hint), hint)
+        assertEquals(FieldTarget(SuggestKind.EMAIL), t("Your e-mail address"))
+        assertNull(t("Gmail address"))
+    }
+
     @Test fun codeLikeFieldsThatAreNoCodeFields() {
         fun t(hint: String, c: FieldClass = FieldClass.TEXT) = FieldTargets.target(FieldSignals(c, hint))
         assertNull(t("Postleitzahl / ZIP code"))

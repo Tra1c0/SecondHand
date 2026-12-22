@@ -8,6 +8,7 @@
 - **Leiste und Einfügen**: Der E-Mail-Chip ergänzt die Adresse, statt den Namen zu löschen. Der Rückgängig-Chip löscht nichts mehr nach einer Cursorbewegung. Nimmt ein Feld einen Text nicht oder nur gekürzt an, steht das da. Die Zwischenablage-Pille kommt sofort.
 - **Textaktionen, KI, Workflows**: Nach „Zurück“ und Wiederöffnen fügen Diktat, Ablage und Rechner wieder ein. Tote Chips „Fragt …“ verschwinden. Ein falscher Gemini-Schlüssel wird als solcher gemeldet. Ein angefangener Workflow übersteht den Wechsel in eine andere App.
 - **Einstellungen und Sicherung**: Gescheiterte Exporte, Sicherungen und Löschungen werden gemeldet. Schalter, die einen anderen brauchen, sagen es. Die Diagnosekarte „Korrektur & Sprache“ zeigt jetzt alle Schalter.
+- **Adressfelder und Codes**: Felder wie „Shipping address“ bieten deine Adresse an. „ZIP code 90210“ oder „Error code 5012“ gilt nicht mehr als Einmalcode.
 - **Gelernte Tippfehler** ersetzen kein richtig geschriebenes Wort mehr.
 - **Nichts Getipptes geht verloren**: Drehst du das Handy in den Einstellungen oder tippst neben ein Fenster, bleiben Textbaustein, Workflow und Auftrag stehen.
 - **Termine und Timer**: „nächste Woche Mittwoch“ landet in der nächsten Woche, „@timer 1 1/2 Stunden“ sind 90 Minuten.

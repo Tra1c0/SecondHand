@@ -253,7 +253,8 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   Komposita aus einer Liste (Bestätigungs-, Sicherheits-, Zugangs-, SMS-, Einmal-, PIN-…code) oder
   „X-Code“ außer QR, Bar, Promo, Rabatt, Gutschein, Post …; código, clave, OTP, passcode, (m)TAN,
   PIN, one-time, Einmalpasswort/-kennwort/-PIN/-TAN; nie „Barcode“, „noch einmal“, „Bestätigung“
-  oder „Verifizierung“ allein): der Kandidat direkt nach dem Schlüsselwort, sonst der einzige; Daten,
+  oder „Verifizierung“ allein, seit 126 auch getrennt geschrieben nicht: „ZIP code“, „Error code“,
+  „código postal“, „código de barras“): der Kandidat direkt nach dem Schlüsselwort, sonst der einzige; Daten,
   Uhrzeiten, Beträge, an Buchstaben klebende Ziffern und gruppierte Nummern (Telefon) zählen
   nicht. Adresse (≤ 200 Zeichen, ≤ 4 Zeilen): PLZ (4–5 Ziffern) plus Ort und Straße mit
   Hausnummer (de/at: -straße, -str., -weg, -gasse, -platz, Ring …; es: Calle, Avenida, Plaza …),
@@ -431,7 +432,7 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   `FieldTargets.target` (Reihenfolge: Autofill-Kennung, Code-Hinweis in Text-, Zahl- und
   Telefonfeldern ohne `NOT_OTP` wie Postleitzahl, Gutschein, Promo; dann Typ E-Mail, Telefon,
   Personenname, Postadresse; dann Hinweis IBAN, E-Mail (nicht bei Passwort-Wörtern), Telefon,
-  Adresse, genau „Name“; ein Zahlenfeld ohne Hinweis = OTP `weak`, `WEAK_OTP_MILLIS` 3 min,
+  Adresse (`NOT_ADDRESS` nur als ganzes Wort, 126: „Shipping address“ enthält „ip“), genau „Name“; ein Zahlenfeld ohne Hinweis = OTP `weak`, `WEAK_OTP_MILLIS` 3 min,
   sonst `OTP_MILLIS` 10 min) und `fits` (leeres Feld oder Anfang des Werts, bei Code/Telefon/IBAN
   nur Ziffern, Buchstaben und `+`). `ContextCues`: Tabelle `CUES` mit fester `id` (look, here,
   media, phone, email, iban, address, code, name), Gewicht je Art, Abstand (Link-Hinweise bis
