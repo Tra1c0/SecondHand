@@ -1,5 +1,5 @@
 # Runs the project's checks on GitHub in parallel to the lead's local work: the agent suite with the
-# core tests, the full upstream suite, lint and the build of the shipped APK, each in its own job. The upstream suite always has
+# core tests, the tests with the real suggestion engine, the full upstream suite, lint and the build of the shipped APK, each in its own job. The upstream suite always has
 # known failures (docs/HANDOFF.md -> Offene Punkte 4); the summary step fails the job only on
 # failures outside that baseline. No secrets are used.
 name: SecondHand Tests
@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [ agent, upstream, lint, build ]
+        check: [ agent, engine, upstream, lint, build ]
     steps:
       - uses: actions/checkout@v4
 
@@ -73,6 +73,7 @@ jobs:
           chmod +x gradlew
           case "${{ matrix.check }}" in
             agent) python3 tools/dev.py core-tests && python3 tools/dev.py agent-tests ;;
+            engine) python3 tools/dev.py engine-tests ;;  # with the real suggestion engine and dictionaries
             upstream) python3 tools/dev.py upstream-tests || true ;;  # judged by the summary below
             lint) python3 tools/dev.py lint ;;
             build) python3 tools/dev.py build ;;  # the shipped variant, so packaging errors show before a release
@@ -96,11 +97,11 @@ jobs:
           # A crashed test class leaves no XML file, so a job that ran far too few tests fails. Raise these
           # when tests were added: take the "Tests:" number of a green run and set about 90 % of it.
           # (Run 82 on 51c4506, green: agent 1788, upstream 1477.)
-          minimum = {"agent": 1600, "upstream": 1330}["${{ matrix.check }}"]
+          minimum = {"agent": 1600, "engine": 30, "upstream": 1330}["${{ matrix.check }}"]
           total, failed = 0, []
           for path in glob.glob("*/build/test-results/**/*.xml", recursive=True):
               root = ET.parse(path).getroot()
-              total += int(root.get("tests", 0))
+              total += int(root.get("tests", 0)) - int(root.get("skipped", 0))
               cls = root.get("name", "").split(".")[-1]
               for case in root.iter("testcase"):
                   bad = case.find("failure") if case.find("failure") is not None else case.find("error")

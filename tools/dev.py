@@ -13,6 +13,7 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ENGINE = ROOT / "app/build/host-engine"
 
 
 def environment() -> dict[str, str]:
@@ -37,7 +38,7 @@ def environment() -> dict[str, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("check", choices=["build", "upstream-tests", "core-tests", "agent-tests", "lint", "doctor"])
+    parser.add_argument("check", choices=["build", "upstream-tests", "core-tests", "agent-tests", "engine-tests", "lint", "doctor"])
     parser.add_argument("--abi", default="arm64-v8a",
                         choices=["arm64-v8a", "armeabi-v7a", "x86", "x86_64"],
                         help="Native ABI for this development APK")
@@ -62,8 +63,13 @@ def main() -> int:
                         "--tests", "helium314.keyboard.latin.SuggestTest.emoji*",
                         "--tests", "helium314.keyboard.latin.SuggestTest.contextualAutocorrect*",
                         "--tests", "helium314.keyboard.latin.inputlogic.BatchDeliveryTest"],
+        # the real suggestion engine, built for this computer: without the library these tests are skipped
+        "engine-tests": [":app:testDebugUnitTest", "--tests", "helium314.keyboard.engine.*",
+                         "-PhostDictionaryLibrary=" + str(ENGINE / "libjni_latinime.so")],
         "lint": [":app:lintDebugNoMinify"],
     }[args.check]
+    if args.check == "engine-tests":
+        subprocess.run(["bash", str(ROOT / "scripts/host-dictionary-library.sh"), str(ENGINE)], cwd=ROOT, env=env, check=True)
     command = [str(ROOT / "gradlew"), *tasks,
                "-Pandroid.injected.build.abi=" + args.abi,
                # An injected ABI otherwise marks the APK test-only, which a phone refuses to

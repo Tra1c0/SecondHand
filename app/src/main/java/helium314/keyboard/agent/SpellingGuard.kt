@@ -21,7 +21,7 @@ object SpellingGuard {
     /** Tests: empty switches the guard off (what an earlier rule does alone, or a measurement of the state before stage 113). */
     @VisibleForTesting var languages: Set<String> = LANGUAGES
     private val spellings = ConcurrentHashMap<String, Spelling>()
-    private val broken: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val broken: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
 
     /** Reads the lexicons before the first word needs them, not on the calling thread. */
     @JvmStatic fun preload(context: Context, languages: Collection<String>) {
