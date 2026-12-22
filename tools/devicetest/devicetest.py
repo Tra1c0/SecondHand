@@ -2511,7 +2511,14 @@ def _at(strip, moment):
 
 
 def _has(texts, word):
-    return any(t.lower() == word.lower() for t in texts or [])
+    """Is the word among the texts of the strip? A word too long for its third of the strip is shortened in the middle ("arbeitg…rrechte")."""
+    for text in texts or []:
+        left, dots, right = text.lower().partition("\u2026")
+        if not dots and left == word.lower():
+            return True
+        if dots and len(left) + len(right) < len(word) and word.lower().startswith(left) and word.lower().endswith(right):
+            return True
+    return False
 
 
 OWNER_SETTINGS = {  # docs/HANDOFF.md, where they differ from the defaults; the same as EngineRig.ownerSettings in the unit tests
@@ -2729,10 +2736,15 @@ def _open_emoji_search(d):
     try:
         return d.wait(lambda s: _emoji_search_field(s) is not None and len(s.keys()) >= 10, "the emoji search with the keyboard")
     except DeviceError:
-        # the search logs its states only (keyboard visible, opened, closed), never what is searched
-        for line in adb("logcat", "-d", "-t", "4000", "emoji-search:D", "*:S", timeout=30, check=False).splitlines()[-60:]:
-            log("INFO " + line.strip()[:220])
+        _log_emoji_search()
         raise
+
+
+def _log_emoji_search():
+    """The search logs its states only (keyboard visible, opened, closed), never what is searched: into the job log, because the
+    artifacts of a run cannot be read everywhere."""
+    for line in adb("logcat", "-d", "emoji-search:D", "*:S", timeout=30, check=False).splitlines()[-70:]:
+        log("INFO " + line.strip()[:230])
 
 
 def emoji_search_starts_empty(d):
@@ -2752,11 +2764,16 @@ def emoji_search_starts_empty(d):
     shot(d, "emoji_search")
     back = [n for n in screen.nodes if n.package == KEYBOARD_PACKAGE and n.visible and n.desc in ("Zurück", "Previous")
             and not n.cls.endswith(".Key")]
+    log("INFO back buttons: %s" % ["%s %r at %s" % (n.cls, n.desc, n.center) for n in back])
     if back:
         tap(*back[0].center)
     else:
         shell("input keyevent KEYCODE_BACK", check=False)
-    d.wait(lambda s: _emoji_search_field(s) is None and s.by_id("field_text") is not None, "the test app after the search")
+    try:
+        d.wait(lambda s: _emoji_search_field(s) is None and s.by_id("field_text") is not None, "the test app after the search")
+    except DeviceError:
+        _log_emoji_search()
+        raise
     time.sleep(1.5)
     d.focus("text")
     screen = _open_emoji_search(d)
@@ -2784,7 +2801,7 @@ def reported_words(d):
     ])
 
 
-def _other_field(d, name, field):
+def _other_field(d, name, field, slip, right):
     """A field that is no EditText: typing with a correction, the strip while typing, deleting, an emoji for the word."""
     owner_settings()
     d.start(name)
@@ -2794,12 +2811,12 @@ def _other_field(d, name, field):
     d.type("und ")
     d.wait_for_suggestions()
     _watch_last_key(d, field, "testing")
-    d.type(" nciht ")
-    d.expect_field(field, "Und testing nicht ")
+    d.type(" %s " % slip)  # a slip of its own per field: once taken back it is kept (the owner's "Rueckgaengig gemachte Korrekturen merken")
+    d.expect_field(field, "Und testing %s " % right)
     d.press("delete")
     time.sleep(1.0)
     d.expect_equal("Backspace takes the correction back or deletes one character (%r)" % d.field(field),
-                   d.field(field) in ("Und testing nciht", "Und testing nicht"), True)
+                   d.field(field) in ("Und testing " + slip, "Und testing " + right), True)
     d.start(name)
     time.sleep(1.5)
     d.focus(field)
@@ -2811,12 +2828,12 @@ def _other_field(d, name, field):
 
 def web_field(d):
     """A text area in a web page (WebView): the strip keeps the word, the correction and the emoji go in, nothing is doubled."""
-    _other_field(d, "web_field", "web")
+    _other_field(d, "web_field", "web", "nciht", "nicht")
 
 
 def compose_field(d):
     """A Jetpack Compose text field: the same."""
-    _other_field(d, "compose_field", "compose")
+    _other_field(d, "compose_field", "compose", "wrid", "wird")
 
 
 def rotation_keeps_typing(d):
