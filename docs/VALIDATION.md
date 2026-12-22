@@ -7918,3 +7918,28 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
   während des Laufs geändert wurde; danach allein 8/8 grün.
 - Nicht geprüft: auf einem Telefon oder im Emulator (Flackern, Bildrate, Mehrfinger, Popup des langen Drückens nur am Code
   und im Bild-Test nicht gezeichnet).
+
+## Befunde N1 bis N3 zum Autokorrektur-Stand (Build 60), mit agy zusammengeführt, 2026-12-22
+
+- Zusammenführung: `agy/autocorrect-ui-overhaul` (fc6e222f, Build 60 und vier CI-Korrekturen) in diesen Branch; Konflikte
+  nur in `docs/ARCHITECTURE.md` (Reihenfolge der Leiste: beide Seiten behalten, Inventar neu erzeugt) und
+  `release-notes/next.md` (beide Abschnitte behalten).
+- N1: `Suggest.applyLearnedSlangTypo` machte aus „nein“ das eigene Wort „nen“. Nachgestellt, vor dem Fix rot (`SuggestTest`
+  „learned slang typo rule leaves known words alone“: „word in the results expected null, but was: nen“), danach grün.
+- N2: Der `@gmail.com`-Chip ließ nach „max@“ nur „gmail.com“ stehen. Nachgestellt, vor dem Fix rot (`InputLogicTest` „email
+  domain chip completes the typed domain“: „expected max@gmail.com but was gmail.com“), danach grün, auch für „max@gm“ und
+  für einen Chip von vor dem letzten Tastendruck (Text bleibt).
+- N3: Der Rückgängig-Chip blieb nach einer Cursorbewegung und hätte dort eine Rücktaste gesendet. Vor dem Fix rot
+  (`InputLogicTest` „correction undo chip ends with a cursor move …“: Chip nach der Bewegung noch da), danach grün; dazu
+  „sentence edit undo chip takes it back only right after“ (Satzprüfung: Tipp direkt danach nimmt zurück, nach Cursor oder
+  Leertasten-Wischen kein Chip und keine Rücktaste).
+- Prüfer (read-only) fand: Gate übernahm die Nachsicht von `revertTargetIsBeforeCursor` bei unlesbarem oder zu kurzem Text
+  (behoben: genauer Vergleich in `canTakeBackCorrection`), Cursorbewegung bei verborgener Tastatur erreichte `InputLogic`
+  nicht (behoben: Chip endet in `LatinIME.onUpdateSelection`), Tests ohne Satzprüfung und Leertasten-Wischen (ergänzt).
+  Offen gelassen, vorher schon so: `replaceCommandText` beendet ein getipptes Wort, bevor die Ersetzung abgelehnt werden
+  kann (Text bleibt gleich); `mainLocalesKnowing` liest ohne Sperre wie bisher auf dem Vorschlags-Thread. Bewusst nicht
+  geschützt: Wörter nur aus dem Tipp-Verlauf (wie `applySmartTypoRecovery`, der Verlauf enthält auch Tippfehler).
+- Gezielt grün: `SuggestTest` und `AutocorrectReportTest` (94 mit den neuen InputLogic-Tests), `InputLogicTest` „stage 104 …“,
+  „revert …“ und die drei neuen (17). Ganze Unit-Suite: 2406 Tests, 7 rot, nur die bekannten
+  (`InputLogicTest.insertLetterIntoWordHangulFails`, `StringUtilsTest.detectEmojisAtEndFails`, `XLinkTest` ×5 ohne Netz).
+- Nicht geprüft: auf einem Telefon.

@@ -66,6 +66,12 @@ class RetroCorrections(private val logic: InputLogic) {
     /** Whether an edit could be taken back now (for tests and the diagnosis). */
     fun canRevert(): Boolean = undo != null
 
+    /** Review N3: whether [revert] would take an edit back at the cursor as it is now (for the undo chip). */
+    fun canRevertHere(): Boolean {
+        val u = undo ?: return false
+        return logic.mConnection.expectedSelectionStart == u.cursorAfter && !logic.mConnection.hasSelection()
+    }
+
     /**
      * Backspace or Undo right after an edit (inside the key's handling in [InputLogic]): restores the old text and returns
      * true, or returns false when there is nothing to take back here (the key then works as usual).

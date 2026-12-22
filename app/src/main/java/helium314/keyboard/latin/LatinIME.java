@@ -235,6 +235,11 @@ public class LatinIME extends InputMethodService implements
         return true;
     }
 
+    /** Fork, review N3: whether a Backspace now takes back that correction ({@link InputLogic#canTakeBackCorrection}). */
+    public boolean canTakeBackCorrection(final boolean sentenceEdit, final String committed) {
+        return mInputLogic.canTakeBackCorrection(sentenceEdit, committed);
+    }
+
     /** Reversible one-tap undo chip shown right after an automatic or retroactive correction. */
     private boolean tryShowCorrectionUndoChip() {
         if (!hasSuggestionStripView() || !onEvaluateInputViewShown() || mInputLogic.hasActiveComposition()) return false;
@@ -1310,6 +1315,8 @@ public class LatinIME extends InputMethodService implements
         final boolean selectionHandled = isInputViewShown()
                 && mInputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd, settingsValues);
+        // review N3: with the keyboard hidden InputLogic sees no move; any change of the field then ends the undo chip
+        if (!isInputViewShown()) helium314.keyboard.agent.CorrectionUndoChip.clear();
         // stage 82: chips of a selection that is gone (InputLogic can return before it rebuilds the strip)
         if (isInputViewShown()) helium314.keyboard.agent.SelectionChips.afterSelectionUpdate(this);
         if (selectionHandled) {

@@ -30,16 +30,19 @@ object EmailDomainChips {
         } else if (!Character.isLetterOrDigit(cp) && cp != '.'.code) {
             return null
         }
-        val cached = conn.getTextBeforeCursor(48, 0) ?: return null
+        val cached = conn.getTextBeforeCursor(48, 0)?.toString() ?: return null
         if (!cached.contains('@')) return null
         val completions = SmartFieldDetector.emailDomainCompletions(cached, limit = 4)
         if (completions.isEmpty()) return null
+        val position = conn.expectedSelectionStart
         val chips = completions.map { (label, suffix) ->
+            // review N2: "@" and the typed part of the domain, as written, become the whole domain in one commit
+            // (the old commit of the suffix alone replaced a word still composed: "max@" became "gmail.com")
+            val typed = cached.takeLast(label.length - suffix.length)
             KeyboardCommands.Chip(label, label) {
                 if (ime.agentEditorGeneration != generation) return@Chip
                 if (ime.agentEditorController.isBlockingInput || LockState.isLocked(ime)) return@Chip
-                ime.currentInputConnection?.commitText(suffix, 1)
-                ime.setNeutralSuggestionStrip()
+                ime.agentEditorController.completeTypedText(typed, label, position)
             }
         }
         return KeyboardCommands.rowFor(parent, chips)

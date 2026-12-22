@@ -1,3 +1,11 @@
+# Behoben: drei Fehler der neuen Autokorrektur
+
+- **Richtige Wörter bleiben**: Die Korrektur zu deinen eigenen Wörtern änderte auch richtige Wörter, wenn ein eigenes Wort nur einen Buchstaben anders war (aus „nein“ wurde „nen“). Sie ändert jetzt nur noch Wörter, die kein Wörterbuch kennt.
+- **E-Mail-Chips**: Ein Tipp auf „@gmail.com“ direkt nach „max@“ ließ nur „gmail.com“ stehen. Jetzt steht „max@gmail.com“ da, auch nach „max@gm“.
+- **Rückgängig-Chip**: Hast du nach einer Korrektur den Cursor woanders hingesetzt, löschte der Chip dort ein Zeichen. Jetzt verschwindet er, sobald du den Cursor bewegst.
+
+Nur mit automatischen Tests geprüft, noch nicht auf deinem Telefon.
+
 # Neu: Block-Look mit Bewegungen
 
 - **Block-Look**: Einstellungen → Aussehen → Design → Vorlagen hat vier neue Looks: „Block · Wein“, „Tinte“, „Tanne“ und „Bernstein“. Alles liegt an denselben Stellen wie im flachen Look, aber die Tasten sind Steine einer Platte mit schmalen Fugen, nur die Außenecken sind rund. Enter leuchtet hell, ebenso Umschalten, wenn du es antippst. Schrift: Mona Sans. „Vorherigen Look wiederherstellen“ bringt deinen alten Look zurück.

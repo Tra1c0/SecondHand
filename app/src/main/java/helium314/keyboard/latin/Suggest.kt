@@ -174,7 +174,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { nextWords }
             || applySmartTypoRecovery(typedWordString, capsMode, ngramContext, suggestionResults,
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection)
-            || applyLearnedSlangTypo(typedWordString, suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection)
+            || applyLearnedSlangTypo(typedWordString, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection)
             || guardedAutoCorrection
         // Reversible: boost tap-typing suggestions that match next-word predictions when not overriding autocorrection
         if (!resultsArePredictions && !hasAutoCorrection && Settings.getValues().mEnhancedAutocorrectRanking
@@ -973,7 +973,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
     /** Block 2: recovers 1-edit typos toward user-learned slang/own words ("cring" -> "cringe", "diggaa" -> "digga"). */
     private fun applyLearnedSlangTypo(
-        typed: String, suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean,
+        typed: String, results: SuggestionResults, suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean,
         wordComposer: WordComposer, engineCorrection: String?,
     ): Boolean {
         val settings = Settings.getValues()
@@ -985,9 +985,26 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val learned = helium314.keyboard.agent.Memory.ownWordSnapshot(context, settings)
         if (learned.isEmpty()) return false
         val target = dev.agentkeyboard.core.SlangMatcher.nearestLearnedSlang(typed, learned) ?: return false
+        // review N1: a typo rule, never for a word a dictionary knows ("nein" next to the own word "nen");
+        // asked only once an own word is one edit away, no lookup for every other word
+        if (typedIsKnownWord(typed, results)) return false
         if (RejectedCorrections.contains(context, typed, target)) return false
         putRuleCorrectionFirst(typed, target, suggestions, SLANG_DICTIONARY)
         return true
+    }
+
+    /**
+     * Review N1: [typed] is a word of a dictionary: listed by the main, personal, contacts or apps dictionary in [results],
+     * or known to an active main dictionary as written or in lower case (also when the engine did not list it).
+     */
+    private fun typedIsKnownWord(typed: String, results: SuggestionResults): Boolean {
+        if (results.any {
+                it.mWord.equals(typed, ignoreCase = true) && (it.mSourceDict.mDictType == Dictionary.TYPE_MAIN
+                    || it.mSourceDict.mDictType == Dictionary.TYPE_USER
+                    || it.mSourceDict.mDictType == Dictionary.TYPE_CONTACTS
+                    || it.mSourceDict.mDictType == Dictionary.TYPE_APPS)
+            }) return true
+        return (mDictionaryFacilitator as? DictionaryFacilitatorImpl)?.mainLocalesKnowing(typed)?.isNotEmpty() == true
     }
 
     /** Block 5: appends compact built-in DE/EN bigram next-word predictions when predicting after a space. */

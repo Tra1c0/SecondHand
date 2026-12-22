@@ -369,6 +369,19 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   (`AUTOCORRECT_SLANG_LEARNING`), Gboard-Emoji-Phrasen & Nutzungs-Ranking (`REACTIVE_EMOJI_RANKING`),
   eingebaute DE/EN-Bigramme & Worttrennung (`SMART_BIGRAM_PREDICTIONS`), sowie heuristische Passwort-/E-Mail-Erkennung
   samt `@`-Domain-Chips (`SMART_FIELD_DETECTION`).
+  Befunde N1 bis N3 (2026-12-22): `Suggest.applyLearnedSlangTypo` ändert nur ein Wort, das kein Wörterbuch kennt
+  (`typedIsKnownWord`: Haupt-, persönliches, Kontakte- oder Apps-Wörterbuch in den Ergebnissen, oder ein aktives
+  Hauptwörterbuch), gefragt erst, wenn ein eigenes Wort eine Änderung entfernt ist. Der Tipp auf einen `@`-Domain-Chip
+  ersetzt `@` und den getippten Teil der Domain über `AgentEditorController.completeTypedText` und
+  `InputLogic.replaceCommandText` (ein Commit, ein noch getipptes Wort bleibt erst stehen, ein Chip von vor dem letzten
+  Tastendruck tut nichts); vorher ging `commitText` des Rests an `RichInputConnection` vorbei und ersetzte das getippte
+  Wort. `A/CorrectionUndoChip.kt` endet bei jeder Cursorbewegung (`InputLogic.onUpdateSelection` und
+  `checkpointFieldCorrectionsBeforeOwnCursorMove`; bei verborgener Tastatur jede Änderung des Felds in
+  `LatinIME.onUpdateSelection`) und zeigt sich und sendet seine Rücktaste nur, solange
+  `InputLogic.canTakeBackCorrection` gilt (über `LatinIME.canTakeBackCorrection`: genau das korrigierte Wort mit Trenner
+  vor dem Cursor, ein unlesbarer oder zu kurzer Text zählt nicht; Satzprüfung: `RetroCorrections.canRevertHere`). Tests: `SuggestTest` „learned slang typo rule leaves known words alone“,
+  `InputLogicTest` „correction undo chip ends with a cursor move …“, „sentence edit undo chip takes it back only right
+  after“ und „email domain chip completes the typed domain“.
   `InputLogicTest.kt` („revert swapped letters autocorrect on delete“).
 - `C/InformalWords.kt`, `A/InformalWordsStore.kt` und `app/src/main/assets/agent/informal_words.txt` (Etappe 71, P291–P293; 1.695 Wörter): die eingebaute Liste informeller Wörter, die `Suggest.guardAllows` nicht korrigieren lässt. `InformalWords` (rein): `normalize` (NFC, klein, gerader Apostroph), `parse`, `appliesTo` (nur `de`/`en`), `isExpressive` (gedehnt und Lacher), `protects`. `InformalWordsStore` lädt die Datei einmal aus den Assets (`@Volatile`, Fehler = leere Liste) und fragt mit Tastatursprache und Sprache der Korrektur. Die Liste macht `tools/build_informal_words.py`. Tests `CT/InformalWordsTest.kt` (liest die echte Datei und `agent-core/src/test/resources/informal_cases.tsv`), `AT/InformalWordsStoreTest.kt`, `SuggestTest` „stage 71“.
 - Autokorrektur nach den Fehlfällen des Owners (Etappe 101, Konzept `docs/AUTOKORREKTUR-101-KONZEPT.md`): rein in `C/`: `GermanVerbForms.kt` (regelmäßige Form eines Verbs der Liste), `OtherLanguageWord.kt` (Schutz eines gewöhnlichen Worts einer anderen aktivierten Sprache), `EnglishI.kt` („i“ → „I“), `NeighborKeys.kt` (eine Nachbartaste, QWERTZ/QWERTY), `SentenceLanguage.evidenceOfFrequencies` (Satzbeleg mit Vorsprung 60). `A/OtherLanguageDictionaries.kt`: Hauptwörterbücher der anderen aktivierten Sprachen nur lesend, geöffnet auf `ForeignWords.worker`, geschlossen mit `ForeignWords.closeDictionaries` (nicht mit dessen Leerlauf), `source` in Tests ersetzbar. `A/CorrectionGuards.blocksTarget` (Ziel nur aus Großbuchstaben, fremder Akzent) als Veto in `Suggest.shouldBeAutoCorrected`. In `Suggest.kt`: `isUnknownGermanVerbForm` (in `guardAllows` und `applySwappedLetters`), `isCommonWordOfOtherLanguage` (in `guardAllows` nach `passiveOnlyTarget`), `applyEnglishI` und `applyNeighborKey` (vor bzw. nach `applySwappedLetters`, an `mContextualAutocorrection`), Hilfen `activeLanguages`, `frequencyIn`, `sentenceLean`. Tests: `AutocorrectReportTest` „stage 101 …“, `CT/GermanVerbFormsTest`, `CT/NeighborKeysTest`, `CT/OtherLanguageWordTest`, `CT/EnglishITest`, `CT/SentenceLanguageTest`, `AT/CorrectionGuardsTest`.
