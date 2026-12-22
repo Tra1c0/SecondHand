@@ -272,7 +272,10 @@ class AutocorrectReportTest {
         results(main("Tod", 1500000, Locale.GERMAN))
         // control: without the English dictionary (not loaded yet) the old behaviour
         OtherLanguageDictionaries.source = otherLanguages(emptyMap())
+        helium314.keyboard.agent.SpellingGuard.languages = emptySet() // … and without the spelling lexicons (stage 113)
         assertEquals("Tod", type("God").correction())
+        helium314.keyboard.agent.SpellingGuard.languages = helium314.keyboard.agent.SpellingGuard.LANGUAGES
+        assertEquals(null, type("God").correction(), "stage 113: the spelling lexicon knows the word at once")
         OtherLanguageDictionaries.source = otherLanguages(ownerOtherLanguages)
         assertEquals(null, type("God").correction())
         results(main("Ducks", 1500000, Locale.GERMAN))

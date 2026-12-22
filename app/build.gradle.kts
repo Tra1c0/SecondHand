@@ -183,6 +183,12 @@ tasks.withType<Test>().configureEach {
         "javax.net.ssl.trustStore").forEach { name ->
         System.getProperty(name)?.let { systemProperty(name, it) }
     }
+    // Test classes side by side, for a machine with enough memory (each fork is a JVM of its own).
+    (findProperty("testForks") as String?)?.toIntOrNull()?.let { maxParallelForks = it }
+    // The real suggestion engine for tests in helium314.keyboard.engine (scripts/host-dictionary-library.sh); without it they are skipped.
+    listOf("hostDictionaryLibrary", "engineProbe", "engineMeasure", "engineGuard").forEach { name ->
+        (findProperty(name) as String?)?.let { systemProperty("secondhand.$name", it) }
+    }
 }
 
 dependencies {

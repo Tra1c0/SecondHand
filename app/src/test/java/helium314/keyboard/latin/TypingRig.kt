@@ -62,9 +62,10 @@ class TypingRig(val ime: LatinIME) {
 
     // --- the field and the engine ---
 
-    fun setUp(withClipboardPill: Boolean = false) {
+    /** [realEngine]: the keyboard's own dictionaries answer (see `RealEngine`), not the word list of the stub. [settings] runs on the emptied settings. */
+    fun setUp(withClipboardPill: Boolean = false, realEngine: Boolean = false, settings: () -> Unit = {}) {
         // the emoji table loads on its own thread: a strip that sometimes has emojis is no state to compare
-        helium314.keyboard.agent.EmojiSuggestions.setTableForTest(null)
+        if (!realEngine) helium314.keyboard.agent.EmojiSuggestions.setTableForTest(null)
         ShadowInputMethodService.reset()
         shadowOf(ime.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).setIsDeviceLocked(false)
         LockState.resetForTest()
@@ -72,11 +73,12 @@ class TypingRig(val ime: LatinIME) {
         helium314.keyboard.agent.LearningWrites.runInlineForTest()
         helium314.keyboard.agent.MyDataCache.runInlineForTest()
         ime.prefs().edit().clear().putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, withClipboardPill).commit()
+        settings()
         ClipVault.clear()
         root = switcher.onCreateInputView(ime, true)
         ime.setInputView(root)
         startField("")
-        installDictionary()
+        if (!realEngine) installDictionary()
     }
 
     fun clip(text: String?) {
@@ -127,6 +129,9 @@ class TypingRig(val ime: LatinIME) {
         ime.mInputLogic.mSuggest = Suggest(stub)
         ime.mInputLogic.mSuggest.setAutoCorrectionThreshold(Settings.getValues().mAutoCorrectionThreshold)
     }
+
+    /** The suggestion code in use (for tests in other packages). */
+    val suggest: Suggest get() = ime.mInputLogic.mSuggest
 
     /** Lets the delayed messages of the main thread run ([millis] of the fake clock). */
     fun idle(millis: Long = 300) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))

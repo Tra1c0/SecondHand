@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.agentkeyboard.core.sentence
 
+import dev.agentkeyboard.core.NeighborKeys
+import dev.agentkeyboard.core.SwappedLetters
 import dev.agentkeyboard.core.CorrectionRules
 import dev.agentkeyboard.core.sentence.GermanNouns.Companion.ACC
 import dev.agentkeyboard.core.sentence.GermanNouns.Companion.DAT
@@ -42,10 +44,12 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
     /** All changes for the last sentence of [text] (the text before the cursor), in text order, not overlapping. */
     fun repair(text: String): List<Change> {
         val sentence = SentenceText.lastSentence(text) ?: return emptyList()
-        if (!isGerman(sentence)) return emptyList()
         val out = ArrayList<Change>()
+        mistypedArticle(sentence, out)
+        if (!isGerman(sentence)) return accepted(out)
         agreement(sentence)?.let { out.add(it) }
         dass(sentence)?.let { out.add(it) }
+        das(sentence)?.let { out.add(it) }
         prepositionCase(sentence, out)
         roleCase(sentence, out)
         nounAfterPreposition(sentence, out)
@@ -281,9 +285,7 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
     private fun homophone(word: Tok, slot: Int, subjunctive1: Boolean): Change? {
         val w = word.lower
         if (word.capitalized || w in GermanWords.appositives || w in GermanWords.prefieldAdverbs) return null
-        val closedClass = GermanWords.prepositionCases(w) != 0 || w in GermanWords.prepositionOrConjunction ||
-            w in GermanWords.subordinators || w in GermanWords.coordinators
-        if (!closedClass) return null
+        if (!isClosedClass(w)) return null
         val candidates = soundAlikes(w).filter { v -> finiteReadings(v, subjunctive1).any { it.slot == slot } }.toSet()
         if (candidates.size != 1) return null
         val target = candidates.first()
@@ -313,6 +315,8 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
 
     // ------------------------------------------------------------------ R3: das -> dass
 
+    private val conjunctionsWithDass = setOf("ohne", "so", "als", "anstatt", "statt")
+    private val inseparablePrefixes = listOf("be", "emp", "ent", "er", "ge", "miss", "ver", "zer", "über", "unter", "wider", "hinter", "voll", "durch", "um")
     private val subjectPronouns = setOf("ich", "du", "er", "sie", "es", "wir", "ihr", "man")
 
     private fun dass(s: Sentence): Change? {
@@ -340,6 +344,40 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
         }
         return null
     }
+
+    // ------------------------------------------------------------------ R3b: dass -> das
+
+    /**
+     * Stage 113 (owner: "Danke, dass reicht"): "dass" opens a clause with its verb at the end, so its subject comes first; right before
+     * the finite verb only "das" can stand. The finite form of some verbs is their participle too ("dass verkauft wird") or, typed in
+     * lower case, a noun ("dass macht korrumpiert"): those only once the clause is over and has no other finite verb.
+     */
+    private fun das(s: Sentence): Change? {
+        val t = s.tokens
+        for (j in 0 until t.size - 1) {
+            val tok = t[j]
+            val verb = t[j + 1]
+            if (tok.lower != "dass" || !verb.isWord || verb.capitalized || context.isProtected(tok.text)) continue
+            if (j > 0 && t[j - 1].isWord && t[j - 1].lower in conjunctionsWithDass) continue
+            val readings = finiteReadings(verb.text, false).filter { it.slot == 3 && verbs.knows(it.lemma) }
+            if (readings.isEmpty() || isClosedClass(verb.lower)) continue
+            val maybeNoun = readings.none { it.lemma in GermanWords.copulas } && nouns.frequency(matchCase("X", verb.lower)) >= MIN_ARTICLE_NOUN_FREQUENCY
+            if (maybeNoun || readings.any { isParticiple(verb.lower, it.lemma) }) {
+                val end = clauseEnd(t, j + 2)
+                val over = if (end == t.size) s.closed else t[end].kind == Tok.Kind.PUNCT
+                if (!over || t.subList(minOf(j + 2, end), end).any { finiteReadings(it.text, true).isNotEmpty() }) continue
+            }
+            return Change(tok.start, tok.end, tok.text, matchCase(tok.text, "das"), "R3b")
+        }
+        return null
+    }
+
+    private fun isClosedClass(w: String) = GermanWords.prepositionCases(w) != 0 || w in GermanWords.prepositionOrConjunction ||
+        w in GermanWords.subordinators || w in GermanWords.coordinators
+
+    /** "gehört", "verkauft", "passiert": a weak verb without "ge-" in its participle has the finite form as its participle too. */
+    private fun isParticiple(word: String, lemma: String) = verbs.form(lemma, Mood.PAST, 3) == word + "e" &&
+        (lemma.endsWith("ieren") || inseparablePrefixes.any { lemma.startsWith(it) && lemma.length > it.length + 3 })
 
     // ------------------------------------------------------------------ R4: article after a preposition, R4b: by role
 
@@ -399,6 +437,27 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
             if (GermanWords.prepositionCases(t[d - 1].text) != 0 || GermanWords.contraction(t[d - 1].text) != 0) continue
             if (GermanWords.determiner(t[d].text) == null || !t[d + 1].capitalized) continue
             articleFor(t, d, 1 shl ACC, "R4b")?.let { out.add(it) }
+        }
+    }
+
+    // ------------------------------------------------------------------ R4c: a mistyped article ("ser Bildschirm")
+
+    /**
+     * Stage 113 (owner: "ser Bildschirm"): a short word German does not know right before a common noun, one neighbouring key or one
+     * swap away from exactly one article that agrees with the noun, is that article. While it was typed "ser" could still be the
+     * Spanish word of the owner's other layout. Every other word of the sentence must be German.
+     */
+    private fun mistypedArticle(s: Sentence, out: MutableList<Change>) {
+        val t = s.tokens
+        for (i in 0 until t.size - 1) {
+            val tok = t[i]
+            val noun = t[i + 1]
+            if (!tok.isWord || tok.text.length !in 3..5 || known(tok.text) || tok.capitalized && i > 0 && t[i - 1].isWord) continue
+            if (!noun.capitalized || nouns.readings(noun.text) == 0 || nouns.frequency(noun.text) < MIN_ARTICLE_NOUN_FREQUENCY) continue
+            if (context.isProtected(tok.text) || s.words.any { it !== tok && !known(it.text) }) continue
+            val articles = (NeighborKeys.replacements(tok.lower, "de") + SwappedLetters.swaps(tok.lower)).distinct().filter { word ->
+                (GermanWords.determiner(word) ?: return@filter false).readings and nouns.readings(noun.text) != 0 }
+            if (articles.size == 1) out.add(Change(tok.start, tok.end, tok.text, matchCase(tok.text, articles[0]), "R4c"))
         }
     }
 

@@ -77,6 +77,27 @@ class SentenceRepairTest {
 
     @Test fun `a compound typed as two words`() = assertEquals("Die Haustür ist offen ", after("Die Haus Tür ist offen "))
 
+    @Test fun `dass becomes das right before its verb`() {
+        assertEquals("Danke, das reicht.", after("Danke, dass reicht."))
+        assertEquals("Danke, das reicht mir ", after("Danke, dass reicht mir "))
+        assertEquals("Ich glaube, das ist gut ", after("Ich glaube, dass ist gut "))
+        assertEquals("Das stimmt so ", after("Dass stimmt so "))
+        assertEquals("Ja, das geht schon ", after("Ja, dass geht schon "))
+        assertEquals("Danke, das reicht ", after("Danke, dass reicht "))
+        assertEquals("Schau, das gehört mir.", after("Schau, dass gehört mir."))
+        assertEquals("Ja, das macht nichts.", after("Ja, dass macht nichts."))
+        stays("Ja, dass gehört ", "Ich glaube, dass macht korrumpiert.", "Es ging so schnell, dass kaum Zeit blieb.", "Ich weiß, dass verkauft wird.", "Ich weiß, dass geraucht wurde.", "Ich hoffe, dass bald Schluss ist.",
+            "Schön, dass acht Leute kommen.", "Ich weiß, dass weit mehr geht.", "Er sagt, dass gestern Nacht etwas war.", "Ich denke, dass laut Plan alles passt.",
+            "Gut, dass mehr geht.", "Ich glaube, dass statt dir Tom kommt.", "Ich weiß, dass hier Platz ist.", "Es ist gut, dass erst morgen Schule ist.")
+    }
+
+    @Test fun `a mistyped article is found by its noun`() {
+        assertEquals("Der Bildschirm ", after("Ser Bildschirm "))
+        assertEquals("Wo ist der Bildschirm ", after("Wo ist ser Bildschirm "))
+        assertEquals("Ich sehe das Haus ", after("Ich sehe dsa Haus "))
+        stays("Was heißt ser ", "Was heißt ser auf Deutsch", "the Computer ", "her Name ", "my Handy ", "Ser Pedro ", "Ich mag Mia Wasser ")
+    }
+
     @Test fun `das becomes dass before a clause`() {
         assertEquals("Ich glaube dass er kommt.", after("Ich glaube das er kommt."))
         assertEquals("Ich weiß, dass du recht hast.", after("Ich weiß, das du recht hast."))
