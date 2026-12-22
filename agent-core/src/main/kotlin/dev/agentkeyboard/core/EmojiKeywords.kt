@@ -33,15 +33,27 @@ class EmojiKeywords private constructor(private val languages: Map<String, Langu
     /**
      * Up to [limit] emojis for [word], best first; empty if nothing fits. [isWord] says the typed
      * word is a correct dictionary word: then word starts and typos are not tried ("kann" is not a
-     * typed start of "Kanne", "habe" is not a typo of "Hase"), and only the first language of
-     * [languageOrder] is asked, which the caller sets to the language of the dictionary that knows
-     * the word (German "Tag" is no English price tag, English "love" still is ❤️; synonyms always count).
+     * typed start of "Kanne", "habe" is not a typo of "Hase"), and the first language of
+     * [languageOrder] decides, which the caller sets to the language of the dictionary that knows
+     * the word.
+     *
+     * Stage 115 (owner: "Deutsche und englische Wörter liefern ihr Emoji auf jedem meiner Layouts"): the
+     * German main dictionary also knows "chain", "cat" and hundreds of other English words. So when that first
+     * language has no emoji for the word, English is asked too, unless the word means something else in the
+     * first language ([falseFriends]: German "Tag" is no English price tag), and then the languages of
+     * [alsoIn], which the caller knows the word belongs to ("Geist" on the English layout). [mayGoOn]: the
+     * known word is only a name or the like, so the owner may still be typing a longer one ("Blum").
      */
-    fun suggest(word: String, languageOrder: List<String>, limit: Int = 2, isWord: Boolean = false): List<String> {
+    fun suggest(word: String, languageOrder: List<String>, limit: Int = 2, isWord: Boolean = false,
+                alsoIn: Collection<String> = emptyList(), mayGoOn: Boolean = false): List<String> {
         if (limit <= 0) return emptyList()
         val query = fold(word)
         if (query.length < MIN_EXACT || query.all { it.isDigit() } || word.trim().lowercase() in STOPWORDS) return emptyList()
         val fuzzy = !isWord && query.length >= MIN_FUZZY
+        val first = languageOrder.firstOrNull()
+        val second = if (!isWord) emptyList() else languageOrder.drop(1).distinct()
+            .filter { it != first && (it in alsoIn || (it == ENGLISH && query !in falseFriends(first))) }
+            .mapNotNull { languages[it] }.filter { query !in it.generic }
         val langs = if (isWord) listOfNotNull(languageOrder.firstOrNull()?.let { languages[it] })
             else languageOrder.distinct().mapNotNull { languages[it] }
         // "Gesicht" or "Tier" fit hundreds of emojis: no guess, and no fallback to weaker tiers
@@ -49,7 +61,11 @@ class EmojiKeywords private constructor(private val languages: Map<String, Langu
         val tiers = listOf<() -> List<String>>(
             { if (langs.isEmpty()) emptyList() else collect(limit) { out -> langs.forEach { out(it.exact[query]) } } },
             { EmojiSynonyms.lookup(query).take(limit) },
+            // before the word forms of the first language: "Queen" is no form of "queer"
+            { collect(limit) { out -> second.forEach { out(it.exact[query]) } } },
             { stemTier(query, langs, limit) },
+            { if (second.isEmpty()) emptyList() else stemTier(query, second, limit) },
+            { if (mayGoOn && query.length >= MIN_FUZZY) collect(limit) { out -> langs.forEach { it.prefix(query, out) } } else emptyList() },
             { if (fuzzy) collect(limit) { out -> langs.forEach { it.prefix(query, out) } } else emptyList() },
             { if (fuzzy) collect(limit) { out -> langs.forEach { it.typo(query, out) } } else emptyList() },
         )
@@ -58,6 +74,13 @@ class EmojiKeywords private constructor(private val languages: Map<String, Langu
             if (hits.isNotEmpty()) return hits
         }
         return emptyList()
+    }
+
+    /** Whether [word] is the start of a word [emoji] is found by: "Feue" on the way to "Feuer" 🔥. */
+    fun isOnTheWayTo(word: String, emoji: String, languageOrder: List<String>): Boolean {
+        val query = fold(word)
+        if (query.length < MIN_FUZZY) return false
+        return languageOrder.any { tag -> languages[tag]?.startsAWordOf(query, emoji) == true }
     }
 
     private fun stemTier(query: String, langs: List<Language>, limit: Int): List<String> {
@@ -91,6 +114,12 @@ class EmojiKeywords private constructor(private val languages: Map<String, Langu
                 index++
             }
             matches.sortedWith(compareBy({ it.length }, { it })).forEach { out(exact[it]) }
+        }
+
+        fun startsAWordOf(query: String, emoji: String): Boolean {
+            var found = false
+            prefix(query) { if (it != null && emoji in it) found = true }
+            return found
         }
 
         fun typo(query: String, out: (List<String>?) -> Unit) {
@@ -174,6 +203,27 @@ class EmojiKeywords private constructor(private val languages: Map<String, Langu
             "por", "para", "se", "lo", "le", "les", "su", "sus", "mi", "tu", "yo", "al", "es", "son", "ser",
             "muy", "más", "pero", "como",
         )
+        private const val ENGLISH = "en"
+
+        /**
+         * Words that mean something else in German (Spanish) than the English keyword of the same letters: sorted out by hand from
+         * all English keywords that the spelling dictionary of the language accepts too and that its own table lacks. Folded.
+         */
+        private val FALSE_FRIENDS = mapOf(
+            "de" to ("die um hat bin mai bald tag lob lust war chef bestie man rat fallen regal locker spanner fast fall de malt pest art popper " +
+                "streamer herd gang flipper pi bat beet container mao grade roger transparent flop barren mode index total wild extra ram fan david " +
+                "mark tick diagonal clubs position chip argument marine positive herb medium pop name blank negative jack bang angel mary private male " +
+                "briefs rage plant formal mild hang mute personal leg red hole universal bars fix log kitten media tool gift spin plane single roll " +
+                "service front ass bill rolling listen real nut trunk bare spots miss handle fangs major liquid relief spring fortune lock holding " +
+                "plaque player national stare manual mess rocks press set simple last access human bit chinese utility angle type order part hold turn " +
+                "letter charge first manage back not at who well oh dung wink arrest collage button net all").split(' ').toHashSet(),
+            "es" to ("de leer deja dice mayo son sea van me divide diagonal total natural media simple formal manual horizontal man mane tache cha " +
+                "imp marine barren emerge revive fume lime rocks file active do ten trace notes fallen reverse rule pause cancel complete force grape " +
+                "extra ram tire once pie red real chip fan pop tag art").split(' ').toHashSet(),
+        )
+
+        private fun falseFriends(language: String?): Set<String> = FALSE_FRIENDS[language].orEmpty()
+
         private const val HEADER = "EKW1"
 
         /** Reads the asset format of `tools/emoji_keywords.py`. [isSupported] drops emojis the device cannot show. */
@@ -304,6 +354,8 @@ class EmojiKeywords private constructor(private val languages: Map<String, Langu
             for (suffix in SUFFIXES) {
                 // "-chen" only on longer words: "catchen" is no diminutive of "cat"
                 val keep = if (suffix == "chen") 4 else MIN_STEM
+                // the double t is the stem's: "Ratte" is "ratt", not "Rat" with the ending of a past tense
+                if (suffix[0] == 't' && folded.endsWith("t$suffix")) continue
                 if (folded.endsWith(suffix) && folded.length - suffix.length >= keep) {
                     val base = folded.substring(0, folded.length - suffix.length)
                     return if (suffix == "ies") base + "y" else base

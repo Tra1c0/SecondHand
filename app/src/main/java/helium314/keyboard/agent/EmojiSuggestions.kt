@@ -3,6 +3,7 @@ package helium314.keyboard.agent
 
 import android.content.Context
 import dev.agentkeyboard.core.EmojiKeywords
+import dev.agentkeyboard.core.spelling.SpelledWord
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.dictionary.Dictionary
@@ -18,14 +19,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * thread the first time a word is typed; until it is there, nothing is added, so typing never
  * waits for it. Each lookup is a few hash lookups and at most a short scan of sorted keys.
  *
- * Added emojis go where HeliBoard puts its own emoji suggestions: after the first two words, so
- * they never become the autocorrection; together with HeliBoard's emojis there are at most
- * [MAX_EMOJIS]. Off with the emoji suggestion setting, in password fields, in incognito and while
+ * Added emojis go where HeliBoard puts its own emoji suggestions: after the first two words (after a
+ * pending correction), so they never become the autocorrection; at most [MAX_EMOJIS]. Off with the emoji suggestion setting, in password fields, in incognito and while
  * the device is locked.
  */
 object EmojiSuggestions {
     const val MAX_EMOJIS = 2
     const val MAX_EMOJIS_ENHANCED = 5
+    /** So many suggestions beside the typed word have a place in the bar. */
+    private const val IN_SIGHT = 3
     private const val ASSET = "emoji_keywords.bin"
 
     /** Marks the emojis this adds; the type is the emoji dictionary's, so they are treated like its emojis. */
@@ -95,24 +97,25 @@ object EmojiSuggestions {
 
     /**
      * Adds up to [MAX_EMOJIS] (or [MAX_EMOJIS_ENHANCED] when [SettingsValues.mReactiveEmojiRanking] is on)
-     * minus the emojis already in [suggestions] for [typedWord].
+     * for [typedWord]. [wordLanguage]: the language of the dictionary that knows it, or null; [spelled]: what its spelling says.
+     *
+     * Stage 115: an emoji HeliBoard's dictionary has offered too far down to be seen ("ghos": 👻 in place six) is moved here instead of
+     * being counted as shown; one it has offered in sight keeps the first place when the table agrees ("dog" is not only a 🌭). With a
+     * pending correction the emoji stands right after it while the typed letters are its word or the start of it, so it does not go away for
+     * one letter ("Feu" 🔥, "Feue" → Feuer, "Feuer" 🔥); otherwise the place is for another word, in case the correction is wrong.
      */
     @JvmOverloads
     fun addTo(
         suggestions: MutableList<SuggestedWordInfo>, typedWord: String, mainLocale: Locale?, wordLanguage: String?,
-        hasAutoCorrection: Boolean, settings: SettingsValues, context: Context?, prevWord: String? = null,
+        hasAutoCorrection: Boolean, settings: SettingsValues, context: Context?, prevWord: String? = null, spelled: SpelledWord? = null,
     ) {
         if (!isOn(settings) || typedWord.none { it.isLetter() }) return
         if (KeyboardCommands.isCommandWord(typedWord)) return
         val enhanced = settings.mReactiveEmojiRanking
         val maxEmojis = if (enhanced) MAX_EMOJIS_ENHANCED else MAX_EMOJIS
-        val present = suggestions.count { it.isEmoji }
-        val wanted = maxEmojis - present
-        if (wanted <= 0) return
-
         val phraseHits = if (enhanced) {
             dev.agentkeyboard.core.EmojiPhraseRanker.phraseEmojis(prevWord, typedWord)
-                .filter { emoji -> !SupportedEmojis.isUnsupported(emoji) && suggestions.none { it.mWord == emoji } }
+                .filter { emoji -> !SupportedEmojis.isUnsupported(emoji) }
         } else emptyList()
 
         val keywords = table
@@ -121,24 +124,29 @@ object EmojiSuggestions {
             if (phraseHits.isEmpty()) return
         }
 
-        val order = if (wordLanguage.isNullOrEmpty()) languages(mainLocale) else (listOf(wordLanguage) + languages(mainLocale)).distinct()
+        val known = spelled?.sentenceLanguage ?: wordLanguage?.ifEmpty { null }
+        val order = (listOfNotNull(known) + languages(mainLocale) + spelled?.otherLanguages.orEmpty()).distinct()
         val keywordHits = if (keywords != null) {
-            keywords.suggest(typedWord, order, limit = maxEmojis + 4, isWord = wordLanguage != null)
-                .filter { emoji -> !SupportedEmojis.isUnsupported(emoji) && suggestions.none { it.mWord == emoji } }
+            keywords.suggest(typedWord, order, limit = maxEmojis + 4, isWord = wordLanguage != null || known != null,
+                    alsoIn = spelled?.otherLanguages.orEmpty(), mayGoOn = spelled != null && !spelled.isListed)
+                .filter { emoji -> !SupportedEmojis.isUnsupported(emoji) }
         } else emptyList()
 
         val found = if (enhanced) {
-            dev.agentkeyboard.core.EmojiPhraseRanker.rank(phraseHits, keywordHits, usageCounts, wanted)
+            dev.agentkeyboard.core.EmojiPhraseRanker.rank(phraseHits, keywordHits, usageCounts, maxEmojis)
         } else {
-            keywordHits.take(wanted)
+            val (inSight, others) = suggestions.take(IN_SIGHT).filter { it.isEmoji }.map { it.mWord }.partition { it in keywordHits }
+            (inSight + keywordHits).distinct().take(maxOf(1, maxEmojis - others.size))
         }
         if (found.isEmpty()) return
         // locked device: nothing extra (asked only after a hit, at most every LOCK_CHECK_MS)
         if (context != null && isLocked(context)) return
-        var index = minOf(2, suggestions.size)
-        // keep HeliBoard's own emojis first
-        while (index < suggestions.size && suggestions[index].isEmoji) index++
-        if (index == 0 && hasAutoCorrection) return
+        if (hasAutoCorrection && suggestions.isEmpty()) return
+        val correction = if (hasAutoCorrection) suggestions.first() else null
+        suggestions.removeAll { it.isEmoji && it !== correction && it.mWord in found }
+        val besideCorrection = correction != null && (correction.mWord.equals(typedWord, ignoreCase = true)
+            || keywords?.isOnTheWayTo(typedWord, found.first(), languages(mainLocale)) == true)
+        var index = minOf(if (besideCorrection) 1 else 2, suggestions.size)
         for (emoji in found) {
             suggestions.add(index++, SuggestedWordInfo(emoji, "", 0, SuggestedWordInfo.KIND_CORRECTION, DICTIONARY,
                 SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))

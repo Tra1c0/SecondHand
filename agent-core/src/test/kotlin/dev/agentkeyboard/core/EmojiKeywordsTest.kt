@@ -143,6 +143,32 @@ class EmojiKeywordsTest {
         assertTrue(real.suggest("Katze", listOf("fr", "de", "en"), isWord = true).isEmpty(), "no table for the main language")
     }
 
+    @Test fun aKnownWordWithoutAnEmojiOfItsLanguageIsReadAsEnglish() {
+        // the German main dictionary knows these too, with and without the table of the owner's report
+        for ((word, emoji) in mapOf("chain" to "⛓️", "cat" to "🐈", "ghost" to "👻", "Queen" to "👸", "chains" to "⛓️"))
+            assertContains(real.suggest(word, de, limit = 6, isWord = true), emoji, word)
+        assertContains(real.suggest("ghost", es, isWord = true), "👻")
+        assertTrue(real.suggest("Rat", de, isWord = true).isEmpty(), "neither the English rat nor the stem of Ratte")
+        assertEquals("🐀", first("Ratten", isWord = true))
+        // German on another layout only when the caller knows the word is German
+        assertContains(real.suggest("Geist", listOf("en", "de"), isWord = true, alsoIn = listOf("de")), "👻")
+        assertTrue(real.suggest("Geist", listOf("en", "de"), isWord = true).isEmpty())
+    }
+
+    @Test fun knowsWhetherAWordIsOnTheWayToAnEmoji() {
+        assertTrue(real.isOnTheWayTo("Feue", "🔥", de))
+        assertTrue(real.isOnTheWayTo("ghos", "👻", de))
+        assertFalse(real.isOnTheWayTo("Feuer", "🐱", de))
+        assertFalse(real.isOnTheWayTo("exchangee", "💱", de), "behind the end of its word")
+        assertFalse(real.isOnTheWayTo("Fe", "🔥", de), "too short to know")
+    }
+
+    @Test fun aNameMayStillBeTheStartOfAWord() {
+        assertTrue(real.suggest("Schmett", de, isWord = true).isEmpty())
+        assertEquals("🦋", real.suggest("Schmett", de, isWord = true, mayGoOn = true).first())
+        assertTrue(real.suggest("Kaze", de, isWord = true, mayGoOn = true).isEmpty(), "a known word is no typo")
+    }
+
     @Test fun theNamedEmojiOrAPopularNamesakeComesFirst() {
         assertEquals("❤️", first("Herz", isWord = true))   // "rotes Herz" before the card suit "Herz"
         assertEquals("🐈", first("Katze", isWord = true))  // named "Katze"
