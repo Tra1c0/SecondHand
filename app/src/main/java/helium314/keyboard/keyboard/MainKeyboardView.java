@@ -489,6 +489,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        if (getBlockPainter() != null) getBlockPainter().onDetached(); // fork, stage 126
         mDrawingPreviewPlacerView.removeAllViews();
         helium314.keyboard.agent.RgbLighting.onDetached(this); // fork
     }

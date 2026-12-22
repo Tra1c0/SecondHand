@@ -21,6 +21,8 @@ interface SentenceContext {
     fun frequency(word: String): Int
     /** [word] is the owner's on purpose: an own word, slang, a kept word of another language, a personal dictionary entry. */
     fun isProtected(word: String): Boolean
+    /** Of the [isProtected] words those that are the owner's own; the others were kept as words of another language, which a word left standing twice is enough for. */
+    fun isOwnWord(word: String): Boolean = isProtected(word)
     /** The owner took the change of [old] to [new] back (weights of stage 107, or in this field). */
     fun isRejected(old: String, new: String): Boolean
 }
@@ -462,7 +464,8 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
             val noun = t[i + 1]
             if (!tok.isWord || tok.text.length !in 3..5 || known(tok.text) || tok.capitalized && i > 0 && t[i - 1].isWord) continue
             if (!noun.capitalized || nouns.readings(noun.text) == 0 || nouns.frequency(noun.text) < MIN_ARTICLE_NOUN_FREQUENCY) continue
-            if (context.isProtected(tok.text) || s.words.any { it !== tok && !known(it.text) }) continue
+            // stage 126: only the owner's own words; "ser" left standing twice counts as a kept foreign word ([isRejected] still holds)
+            if (context.isOwnWord(tok.text) || s.words.any { it !== tok && !known(it.text) }) continue
             // "unsere wine Liste": the noun has its article already
             if (i > 0 && t[i - 1].isWord && (GermanWords.determiner(t[i - 1].text) != null || isAdjective(t[i - 1].lower))) continue
             val articles = (NeighborKeys.replacements(tok.lower, "de") + SwappedLetters.swaps(tok.lower)).distinct().filter { word ->

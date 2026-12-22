@@ -106,6 +106,13 @@ class SentenceRepairTest {
         stays("Was heißt ser ", "Was heißt ser auf Deutsch", "the Computer ", "her Name ", "my Handy ", "Ser Pedro ", "Ich mag Mia Wasser ")
     }
 
+    // stage 126: left standing twice, "ser" was kept as a word of another language, and from then on never became "der" again
+    @Test fun `a mistyped article is found although it was kept as a foreign word`() {
+        assertEquals("Wo ist der Bildschirm ", after("Wo ist ser Bildschirm ", RealLexicon.Context(foreign = setOf("ser"))))
+        assertEquals("Wo ist ser Bildschirm ", after("Wo ist ser Bildschirm ", RealLexicon.Context(protected = setOf("ser"))))
+        assertEquals("Wo ist ser Bildschirm ", after("Wo ist ser Bildschirm ", RealLexicon.Context(foreign = setOf("ser"), rejected = setOf("ser" to "der"))))
+    }
+
     @Test fun `das becomes dass before a clause`() {
         assertEquals("Ich glaube dass er kommt.", after("Ich glaube das er kommt."))
         assertEquals("Ich weiß, dass du recht hast.", after("Ich weiß, das du recht hast."))

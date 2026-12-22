@@ -154,6 +154,17 @@ class BlockKeyPainter(
         requestFrame()
     }
 
+    /** The view left its window (a new input view, or the move to a floating keyboard): no press and no cap outlives it. */
+    fun onDetached() {
+        presses.clear()
+        moved.clear()
+        morphAt = -1L
+        waveAt = -1L
+        view.removeCallbacks(nextFrame)
+        frameRequested = false
+        capView?.invalidate()
+    }
+
     /** The popup takes over a long press: caps go at once, their letters are back on the keys. */
     fun dropCaps() {
         val t = now()
@@ -202,7 +213,7 @@ class BlockKeyPainter(
         } else if (old.mOccupiedWidth == new.mOccupiedWidth && old.mOccupiedHeight == new.mOccupiedHeight) {
             // the stones move from where the old page had them
             oldStones.clear()
-            val oldUnit = old.mOccupiedWidth / BlockStyle.UNIT_WIDTH
+            val oldUnit = unitOf(old)
             val oldCells = cellsFor(old)
             old.sortedKeys.forEach { key -> oldCells[key]?.let { oldStones.add(BlockGeometry.stone(it, oldUnit)) } }
             morphFrom.clear()
@@ -283,6 +294,8 @@ class BlockKeyPainter(
         }
     }
 
+    /** Waves cross the keyboard in the same time on every width, so they count in shares of the width. */
+    private fun delayUnit() = maxOf(1, view.keyboard?.mOccupiedWidth ?: 0) / BlockStyle.UNIT_WIDTH
     /** Longest delay of a wave or roll, for a keyboard 1.2 times as high as wide at most. */
     private fun maxDelay(perUnit: Float) = (BlockStyle.UNIT_WIDTH * 1.6f * perUnit).toLong()
 
@@ -316,7 +329,7 @@ class BlockKeyPainter(
     fun drawStone(key: Key, canvas: Canvas, keyboard: Keyboard?): Boolean {
         if (popup) return keyboard != null && drawPopupStone(key, canvas, keyboard)
         val cell = cellOf(key, keyboard) ?: return false
-        unit = keyboard!!.mOccupiedWidth / BlockStyle.UNIT_WIDTH
+        unit = unitOf(keyboard!!)
         val dx = key.drawX.toFloat()
         val dy = key.y.toFloat()
         val kind = kindOf(key, keyboard)
@@ -456,7 +469,7 @@ class BlockKeyPainter(
         val cx = key.x + key.width / 2f
         val cy = key.y + key.height / 2f
         if (waveAt >= 0 && kindOf(key, keyboard) == Kind.CHAR) {
-            val delay = (hypot(cx - waveX, cy - waveY) / unit * BlockMotion.WAVE_DELAY_PER_UNIT).toLong()
+            val delay = (hypot(cx - waveX, cy - waveY) / delayUnit() * BlockMotion.WAVE_DELAY_PER_UNIT).toLong()
             val p = BlockMotion.progress(t - waveAt - delay, BlockMotion.WAVE)
             if (p >= 1f) return -1
             val count = canvas.save()
@@ -465,7 +478,7 @@ class BlockKeyPainter(
             return count
         }
         if (morphAt >= 0) {
-            val delay = BlockMotion.ROLL_IN_DELAY + (hypot(cx - morphX, cy - morphY) / unit * BlockMotion.ROLL_DELAY_PER_UNIT).toLong()
+            val delay = BlockMotion.ROLL_IN_DELAY + (hypot(cx - morphX, cy - morphY) / delayUnit() * BlockMotion.ROLL_DELAY_PER_UNIT).toLong()
             val p = BlockMotion.EASE.getInterpolation(BlockMotion.progress(t - morphAt - delay, BlockMotion.ROLL_IN))
             if (p >= 1f) return -1
             val count = canvas.save()
@@ -604,6 +617,8 @@ class BlockKeyPainter(
         }
     }
 
+    private fun unitOf(keyboard: Keyboard) = BlockStyle.unit(keyboard.mOccupiedWidth, keyboard.mMostCommonKeyHeight)
+
     private fun cellOf(key: Key, keyboard: Keyboard?): BlockGeometry.Cell? {
         if (keyboard == null) return null
         if (keyboard !== cellsOf || keyboard.mOccupiedWidth != cellsWidth || keyboard.mOccupiedHeight != cellsHeight) {
@@ -612,7 +627,7 @@ class BlockKeyPainter(
             cellsOf = keyboard
             cellsWidth = keyboard.mOccupiedWidth
             cellsHeight = keyboard.mOccupiedHeight
-            unit = keyboard.mOccupiedWidth / BlockStyle.UNIT_WIDTH
+            unit = unitOf(keyboard)
         }
         return cells[key]
     }
@@ -624,7 +639,7 @@ class BlockKeyPainter(
                 spacer = it.isSpacer, digit = it.code in '0'.code..'9'.code, functional = it.hasFunctionalBackground())
         }
         val result = BlockGeometry.cells(boxes, keyboard.mOccupiedWidth.toFloat(), keyboard.mOccupiedHeight.toFloat(),
-            keyboard.mOccupiedWidth / BlockStyle.UNIT_WIDTH)
+            unitOf(keyboard))
         val map = IdentityHashMap<Key, BlockGeometry.Cell>()
         keys.forEachIndexed { i, k -> result[i]?.let { map[k] = it } }
         return map

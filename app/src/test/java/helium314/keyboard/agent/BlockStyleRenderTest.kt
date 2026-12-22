@@ -202,6 +202,20 @@ class BlockStyleRenderTest {
         assertEquals(0, colourCount(plain, e.x, (e.y - 46 * unit).toInt(), e.width, (40 * unit).toInt(), palette.lit))
     }
 
+    /** Stage 126 (review): the sizes followed the width alone, so on a phone lying on its side a cap rose over more than two rows. */
+    @Test fun aCapOfAWideFlatKeyboardStaysInTheRowAbove() {
+        val (keyboard, view) = build(KeyboardElement.ALPHABET, width = 2400, height = 560)
+        view.setKeyPreviewPopupEnabled(true)
+        val c = keyboard.sortedKeys.single { it.label == "c" }
+        view.onKeyPressed(c, true)
+        val picture = draw(view, "keyboard-cap-landscape.png", caps = true)
+        val x = c.x + c.width / 2
+        val top = (0 until c.y).firstOrNull { picture.getPixel(x, it) == palette.lit } ?: c.y
+        val row = keyboard.mMostCommonKeyHeight
+        assertTrue(top < c.y - row / 2, "the cap rises: $top, key at ${c.y}")
+        assertTrue(top > c.y - row * 3 / 2, "the cap ends in the row above: $top, key at ${c.y}, row $row")
+    }
+
     @Test fun lightRunsOutFromTheFingerAndBack() {
         animations(true)
         val (keyboard, view) = build(KeyboardElement.ALPHABET)
@@ -313,6 +327,20 @@ class BlockStyleRenderTest {
         assertFalse(view.blockPainter!!.needsNextFrame())
     }
 
+    /** Stage 126 (review): the overlay of a replaced input view stays in its window and held the whole old view; its caps would have stayed too. */
+    @Test fun aReplacedKeyboardLeavesNoCapBehind() {
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        val window = android.widget.FrameLayout(latinIME)
+        val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        activity.setContentView(window)
+        window.addView(view)
+        view.setKeyPreviewPopupEnabled(true)
+        view.onKeyPressed(keyboard.sortedKeys.single { it.label == "e" }, true)
+        window.removeView(view)
+        val picture = draw(view, caps = true)
+        assertEquals(0, colourCount(picture, 0, 0, WIDTH, keyboard.sortedKeys.single { it.label == "e" }.y, palette.lit))
+    }
+
     @Test fun animationsOffShowsEveryStateAtOnce() {
         val (keyboard, view) = build(KeyboardElement.ALPHABET)
         val delete = keyboard.sortedKeys.single { it.code == KeyCode.DELETE }
@@ -338,35 +366,37 @@ class BlockStyleRenderTest {
         return keyboard to draw(view, fileName)
     }
 
-    private fun load(element: KeyboardElement, editorInfo: EditorInfo = EditorInfo(), mode: KeyboardMode = KeyboardMode.TEXT): Keyboard {
+    private fun load(element: KeyboardElement, editorInfo: EditorInfo = EditorInfo(), mode: KeyboardMode = KeyboardMode.TEXT,
+                     width: Int = WIDTH, height: Int = HEIGHT): Keyboard {
         val context = ContextThemeWrapper(latinIME, R.style.KeyboardTheme_Flat)
         KeyboardIconsSet.instance.loadIcons(context)
         val layoutParams = KeyboardLayoutSet.Params()
         layoutParams.mode = mode
         layoutParams.editorInfo = editorInfo
         layoutParams.subtype = RichInputMethodSubtype.get(SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.GERMANY, "qwertz", true))
-        layoutParams.keyboardWidth = WIDTH
-        layoutParams.keyboardHeight = HEIGHT
+        layoutParams.keyboardWidth = width
+        layoutParams.keyboardHeight = height
         layoutParams.settingsValues = Settings.getValues()
         val builder = KeyboardBuilder(context, KeyboardParams(UniqueKeysCache.NO_CACHE))
         builder.load(KeyboardId(element, layoutParams))
         return builder.build()
     }
 
-    private fun build(element: KeyboardElement, editorInfo: EditorInfo = EditorInfo(), mode: KeyboardMode = KeyboardMode.TEXT):
+    private fun build(element: KeyboardElement, editorInfo: EditorInfo = EditorInfo(), mode: KeyboardMode = KeyboardMode.TEXT,
+                      width: Int = WIDTH, height: Int = HEIGHT):
             Pair<Keyboard, MainKeyboardView> {
-        val keyboard = load(element, editorInfo, mode)
+        val keyboard = load(element, editorInfo, mode, width, height)
         val view = MainKeyboardView(ContextThemeWrapper(latinIME, R.style.KeyboardTheme_Flat), null)
         view.setKeyboard(keyboard)
         view.startDisplayLanguageOnSpacebar(false, LanguageOnSpacebarUtils.FORMAT_TYPE_LANGUAGE_ONLY, false)
-        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY))
-        view.layout(0, 0, WIDTH, HEIGHT)
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, width, height)
         return keyboard to view
     }
 
     /** One frame of [view]; with [caps] also the overlay with the caps, which lies at the view's origin here. */
     private fun draw(view: MainKeyboardView, fileName: String? = null, caps: Boolean = false): Bitmap {
-        val picture = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)
         canvas.drawColor(Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND))
         view.invalidateAllKeys()

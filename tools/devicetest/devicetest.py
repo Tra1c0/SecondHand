@@ -33,6 +33,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import zlib
@@ -2513,9 +2514,59 @@ def _has(texts, word):
     return any(t.lower() == word.lower() for t in texts or [])
 
 
+OWNER_SETTINGS = {  # docs/HANDOFF.md, where they differ from the defaults; the same as EngineRig.ownerSettings in the unit tests
+    "auto_correction": True, "auto_correct_confidence": 0.24, "agent_autocorrect_keep_valid_words": True,
+    "agent_autocorrect_keep_umlaut_variants": True, "agent_autocorrect_swapped_letters": True,
+    "agent_autocorrect_sentence_context": True, "agent_autocorrect_learn_typos": True, "agent_autocorrect_remember_rejected": True,
+    "use_personalized_dicts": True, "add_to_personal_dictionary": True, "next_word_prediction": True, "suggest_emojis": True,
+    "agent_adapt_touch": True}
+_owner_settings_done = False
+
+
+def owner_settings():
+    """Stage 126: the scenarios of the owner's examples run with the owner's settings, not with the defaults ("Richtige Woerter nie
+    aendern" is off by default, and then a right word may be corrected). Written into the preferences of the stopped keyboard, once per
+    run; the file keeps its owner because it is overwritten in place. Needs root, as set_locales does."""
+    global _owner_settings_done
+    if _owner_settings_done:
+        return
+    if shell("id -u", check=False) != "0":
+        adb("root", timeout=30)
+        time.sleep(3)
+        adb("wait-for-device", timeout=60)
+    path = "/data/user_de/0/%s/shared_prefs/%s_preferences.xml" % (KEYBOARD_PACKAGE, KEYBOARD_PACKAGE)
+    shell("am force-stop %s" % KEYBOARD_PACKAGE, check=False)
+    time.sleep(1.0)
+    text = shell("cat " + path)
+    if "</map>" not in text:
+        raise DeviceError("the preferences of the keyboard are not readable (%d characters)" % len(text))
+    lines = []
+    for key, value in OWNER_SETTINGS.items():
+        text = re.sub(r'\s*<(?:boolean|float) name="%s" value="[^"]*" />' % re.escape(key), "", text)
+        kind, shown = ("boolean", str(value).lower()) if isinstance(value, bool) else ("float", str(value))
+        lines.append('    <%s name="%s" value="%s" />' % (kind, key, shown))
+    text = text.replace("</map>", "\n".join(lines) + "\n</map>")
+    with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False, encoding="utf-8") as local:
+        local.write(text)
+    adb("push", local.name, "/data/local/tmp/owner_settings.xml")
+    os.unlink(local.name)
+    shell("cat /data/local/tmp/owner_settings.xml > %s; rm /data/local/tmp/owner_settings.xml" % path)
+    restart_keyboard()
+    stored = shell("cat " + path)
+    missing = [key for key in OWNER_SETTINGS if 'name="%s"' % key not in stored]
+    if missing:
+        raise DeviceError("the owner's settings did not reach the keyboard: %s" % missing)
+    _owner_settings_done = True
+    log("INFO the keyboard has the owner's settings (%d)" % len(OWNER_SETTINGS))
+
+
+# Four seconds after the last key the tools take the place of the words again (stage 99, wanted by the owner).
+TOOLS_COME_BACK_MS = 3900
+
+
 def _word_stays(d, what, strip, start, word, before, never=()):
     """From the change of the field on, the strip always shows the typed word (or, until the new words are there, the one before
-    the last key), and it shows the word itself 0.3, 1 and 3 seconds later."""
+    the last key), and it shows the word itself 0.3, 1 and 3 seconds later. The watch may last until the tools come back."""
     log("STRIP %s: field changed at %d ms; %s" % (what, start, " ".join("%d:%s" % (at - start, "|".join(t) if t is not None else "none")
                                                                         for at, t in strip)[:1500]))
     first = next((at - start for at, texts in strip if at >= start and _has(texts, word)), None)
@@ -2523,7 +2574,7 @@ def _word_stays(d, what, strip, start, word, before, never=()):
         first = 0
     d.expect_equal("%s: the word came into the strip" % what, first is not None, True)
     d.notes.append("%s: the word was there after %d ms" % (what, first))
-    readings = [(at, texts) for at, texts in strip if at >= start] + [(start, _at(strip, start))]
+    readings = [(at, texts) for at, texts in strip if start <= at < start + TOOLS_COME_BACK_MS] + [(start, _at(strip, start))]
     d.expect_equal("%s: moments without the word" % what,
                    [(at - start, texts) for at, texts in sorted(readings, key=lambda r: r[0])
                     if not _has(texts, word) and not (before and at - start < 300 and _has(texts, before))], [])
@@ -2551,6 +2602,7 @@ def _watch_last_key(d, field, word, never=()):
 def strip_keeps_typed_word(d):
     """The owner's example 3 and 4: the word being typed stands in the strip and stays there, read directly, after 0.3, 1 and 3 seconds;
     a compound word is not offered in two pieces."""
+    owner_settings()
     for word, never in (("testing", ()), ("agent", ()), ("arbeitgeberrechte", ("arbeitgeber rechte",)), ("angehangen", ())):
         d.start("strip_keeps_typed_word")
         d.focus("text")
@@ -2562,6 +2614,7 @@ def strip_keeps_typed_word(d):
 
 def strip_word_after_tap(d):
     """The owner's screenshots of "Testing": the cursor is put into the word again with a tap, the word stands in the strip and stays."""
+    owner_settings()
     d.start("strip_word_after_tap")
     d.focus("text")
     d.type("testing")
@@ -2587,6 +2640,7 @@ def strip_word_after_tap(d):
 
 def strip_after_field_change(d):
     """No word of a field is left in the strip of the next one, least of all of a password field; back in the field its word shows again."""
+    owner_settings()
     d.start("strip_after_field_change")
     d.focus("text")
     d.type("testing")
@@ -2614,6 +2668,7 @@ EMOJI_WHILE_TYPING = (("ghost", 3, ("\U0001F47B",)), ("chain", 5, ("\u26D3",)), 
 def emoji_while_typing(d):
     """The owner's example 2 on the German layout: "ghost", "chain", "cat" and "Katze" show their emoji, it stays while the word is typed
     on, and a tap replaces exactly the word."""
+    owner_settings()
     for word, since, emojis in EMOJI_WHILE_TYPING:
         d.start("emoji_while_typing")
         d.focus("text")
@@ -2631,6 +2686,7 @@ def emoji_while_typing(d):
 
 def emoji_search_inline(d):
     """The emoji search in the text field: ":katze" offers the cat, a tap replaces the search; ":)" stays and the next word is corrected."""
+    owner_settings()
     d.start("emoji_search_inline")
     d.focus("text")
     d.type("und ")
@@ -2665,11 +2721,18 @@ def _open_emoji_search(d):
             raise CheckFailed("the emoji view has no search key; it shows %s" % _kb_labels(screen)[:24])
         time.sleep(0.8)
     tap(*keys[0].center)
-    return d.wait(lambda s: _emoji_search_field(s) is not None and len(s.keys()) >= 10, "the emoji search with the keyboard")
+    try:
+        return d.wait(lambda s: _emoji_search_field(s) is not None and len(s.keys()) >= 10, "the emoji search with the keyboard")
+    except DeviceError:
+        # the search logs its states only (keyboard visible, opened, closed), never what is searched
+        for line in adb("logcat", "-d", "-t", "4000", "emoji-search:D", "*:S", timeout=30, check=False).splitlines()[-60:]:
+            log("INFO " + line.strip()[:220])
+        raise
 
 
 def emoji_search_starts_empty(d):
     """The owner's example 1: the word searched last is not in the field when the emoji search is opened again."""
+    owner_settings()
     d.start("emoji_search_starts_empty")
     d.focus("text")
     d.type("und ")
@@ -2705,6 +2768,7 @@ def emoji_search_starts_empty(d):
 
 def reported_words(d):
     """The owner's example 4 and 5 with real touches: correct words stay, a noun gets its capital, the slips are corrected."""
+    owner_settings()
     _retro_cases(d, "reported_words", [
         ("ist mir angehangen ", "ist mir angehangen "),
         ("die arbeitgeberrechte ", "die Arbeitgeberrechte "),
@@ -2717,6 +2781,7 @@ def reported_words(d):
 
 def _other_field(d, name, field):
     """A field that is no EditText: typing with a correction, the strip while typing, deleting, an emoji for the word."""
+    owner_settings()
     d.start(name)
     d.wait(lambda s: s.by_id("field_" + field) is not None and s.by_id("mirror_" + field) is not None, "the field " + field)
     time.sleep(1.5)  # a web page needs a moment before it takes a tap
@@ -2751,6 +2816,7 @@ def compose_field(d):
 
 def rotation_keeps_typing(d):
     """The screen is turned in the middle of a word and back: the text stays, the word shows again, the next letters go on with it."""
+    owner_settings()
     d.start("rotation_keeps_typing")
     d.focus("text")
     d.type("und testin")

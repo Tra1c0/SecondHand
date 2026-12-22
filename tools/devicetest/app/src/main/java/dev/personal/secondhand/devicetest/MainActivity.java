@@ -64,7 +64,13 @@ public class MainActivity extends ComponentActivity { // stage 124: a Compose fi
             StripWatch.onFieldChanged(field, text);
         });
         final View view = web ? WebField.create(this, changed) : ComposeFieldKt.composeField(this, changed);
-        view.setId(web ? R.id.field_web : R.id.field_compose);
+        // a WebView describes itself to the accessibility service and leaves its id out: the frame around it, just as large, has it
+        if (web) {
+            slot.setId(R.id.field_web);
+            slot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        } else {
+            view.setId(R.id.field_compose);
+        }
         slot.addView(view);
         slot.setVisibility(View.VISIBLE);
         mirror.setVisibility(View.VISIBLE);

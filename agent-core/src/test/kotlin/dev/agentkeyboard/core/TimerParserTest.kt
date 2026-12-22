@@ -91,6 +91,15 @@ class TimerParserTest {
         assertTimer("10 1/2 Hähnchen", 600, "1/2 Hähnchen") // no unit after it: ten minutes, as before
     }
 
+    /** Stage 126 (review): the article stayed in the title, and a part of an hour after full hours was lost. */
+    @Test fun aPartOfAnHourAfterAnArticleOrAfterFullHours() {
+        assertTimer("eine 3/4 Stunde Kuchen", 2700, "Kuchen")
+        assertTimer("eine Stunde und eine Viertelstunde", 4500)
+        assertTimer("zwei Stunden und eine halbe Stunde Braten", 9000, "Braten")
+        assertTimer("eine Stunde und 1/4 Stunde", 4500)
+        assertTimer("1 Stunde 10 Minuten", 4200)
+    }
+
     @Test fun format() {
         assertEquals("10:00", TimerParser.format(600))
         assertEquals("1:30", TimerParser.format(90))

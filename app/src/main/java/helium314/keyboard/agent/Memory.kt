@@ -164,6 +164,16 @@ object Memory {
         if (now || clock() - lastSave >= SAVE_EVERY_MILLIS) save(context)
     }
 
+    /**
+     * Stage 126 (review): something was deleted on the page or by the owner's word; written on this thread, so that [requireSaved]
+     * asks about this write and not before it.
+     */
+    private fun deleted(context: Context, words: Boolean = false) {
+        dirty = true
+        if (words) ownLookup = null
+        saveNow(context)
+    }
+
     /** Under [lock]: the phrases are copied here and written out on [saver]. */
     private fun save(context: Context) {
         if (!dirty) return
@@ -409,7 +419,7 @@ object Memory {
     fun offers(context: Context): List<ShortcutBook.Offer> = locked(context) { shortcuts!!.offers() }
 
     fun removeOffer(context: Context, offer: ShortcutBook.Offer) =
-        locked(context) { shortcuts!!.remove(offer.short, offer.expansion); changed(context, now = true, words = true) }
+        locked(context) { shortcuts!!.remove(offer.short, offer.expansion); deleted(context, words = true) }
 
     /**
      * The tap on an offer: the abbreviation is remembered here, never written to the personal
@@ -432,7 +442,7 @@ object Memory {
 
     fun phrases(context: Context, minWords: Int = 3): List<Phrase> = locked(context) { phrases!!.phrases(today(), minWords) }
 
-    fun deletePhrase(context: Context, key: String) = locked(context) { phrases!!.delete(key).also { changed(context, now = true) } }
+    fun deletePhrase(context: Context, key: String) = locked(context) { phrases!!.delete(key).also { deleted(context) } }
 
     fun pinPhrase(context: Context, key: String, pinned: Boolean) =
         locked(context) { phrases!!.pin(key, pinned, today()).also { changed(context, now = true) } }
@@ -443,7 +453,7 @@ object Memory {
     fun ownWords(context: Context): List<String> = locked(context) { ownWords!!.words.reversed() }
 
     fun removeOwnWord(context: Context, word: String) =
-        locked(context) { ownWords!!.remove(word).also { changed(context, now = true, words = true) } }
+        locked(context) { ownWords!!.remove(word).also { deleted(context, words = true) } }
 
     /**
      * Forgets everything the memory learned (phrases, own words, abbreviations, what this field

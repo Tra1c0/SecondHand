@@ -51,8 +51,16 @@ object BlockStyle {
 
     /** Width of the keyboard in the preview; all lengths below are in its units. */
     const val UNIT_WIDTH = 390f
+    /** Rows lower than this make the unit smaller (stage 126), so that a cap rises about one row on a phone lying on its side too. */
+    const val UNIT_ROW = 40f
+
+    /** The pixels of one unit on a keyboard [width] wide with rows of [rowHeight]. */
+    fun unit(width: Int, rowHeight: Int): Float =
+        if (rowHeight > 0) minOf(width / UNIT_WIDTH, rowHeight / UNIT_ROW) else width / UNIT_WIDTH
     /** Joint between two stones. */
     const val GAP = 2.2f
+    /** A wider gap inside a row (more than half a key, of the keyboard's width) is the one of a split keyboard. */
+    const val SPLIT_GAP = 26f
     /** Corner of a stone inside the plate. */
     const val INNER_RADIUS = 6f
     /** The four outer corners of the plate. */

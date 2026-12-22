@@ -10,6 +10,7 @@ import dev.agentkeyboard.core.sentence.GermanVerbs
 import dev.agentkeyboard.core.sentence.RetroCheck
 import dev.agentkeyboard.core.sentence.SentenceContext
 import dev.agentkeyboard.core.sentence.SentenceLexicon
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.DictionaryFacilitatorImpl
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.common.Constants
@@ -98,8 +99,9 @@ class RetroCorrections(private val logic: InputLogic) {
      * suggestion thread the first time, until then nothing is checked.
      */
     fun afterKey(ime: LatinIME, codePoint: Int, keyCode: Int, settings: SettingsValues) {
-        // a key other than the ones that take an edit back ends the chance to take it back
-        if (keyCode != KEY_DELETE && keyCode != KEY_UNDO) undo = null
+        // a key other than the ones that take an edit back ends the chance to take it back; one that only changes the keyboard
+        // changes nothing in the text (stage 126: the chip stays on the bar then, see InputLogic.onCodeInput)
+        if (keyCode != KEY_DELETE && keyCode != KEY_UNDO && !changesOnlyTheKeyboard(keyCode)) undo = null
         if (!endsWord(codePoint)) return
         val repair = settings.mRetroRepair
         val punctuate = settings.mAutoPunctuation
@@ -195,9 +197,9 @@ class RetroCorrections(private val logic: InputLogic) {
             if (value >= 0) cache[key] = value
             return value
         }
-        override fun isProtected(word: String): Boolean =
-            Memory.isOwnWord(context, word) || InformalWordsStore.protects(context, word, language) ||
-                ForeignWords.isRemembered(context, settings, language, word)
+        override fun isProtected(word: String): Boolean = isOwnWord(word) || ForeignWords.isRemembered(context, settings, language, word)
+        override fun isOwnWord(word: String): Boolean =
+            Memory.isOwnWord(context, word) || InformalWordsStore.protects(context, word, language)
         override fun isRejected(old: String, new: String): Boolean =
             key(old, new) in rejected || RejectedCorrections.contains(context, old, new)
     }
@@ -207,8 +209,14 @@ class RetroCorrections(private val logic: InputLogic) {
         const val MAX_TEXT = 300
         /** Frequencies kept between the word ends of a sentence (a few sentences' words). */
         const val MAX_CACHED_WORDS = 512
-        private const val KEY_DELETE = helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.DELETE
-        private const val KEY_UNDO = helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.UNDO
+        private const val KEY_DELETE = KeyCode.DELETE
+        private const val KEY_UNDO = KeyCode.UNDO
+
+        /** Shift and the keys between the letters and the symbols. */
+        @JvmStatic fun changesOnlyTheKeyboard(keyCode: Int): Boolean = when (keyCode) {
+            KeyCode.SHIFT, KeyCode.CAPS_LOCK, KeyCode.SYMBOL, KeyCode.ALPHA, KeyCode.SYMBOL_ALPHA -> true
+            else -> false
+        }
 
         /** Counters since the keyboard started, for the diagnosis card (numbers only). */
         @JvmField val applied = AtomicInteger()

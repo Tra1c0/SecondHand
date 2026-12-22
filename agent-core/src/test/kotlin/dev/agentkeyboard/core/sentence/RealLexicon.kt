@@ -71,9 +71,11 @@ object RealLexicon {
     }
 
     /** A context with the real dictionary; [protected] and [rejected] as a test needs them. */
-    class Context(private val protected: Set<String> = emptySet(), private val rejected: Set<Pair<String, String>> = emptySet()) : SentenceContext {
+    class Context(private val protected: Set<String> = emptySet(), private val rejected: Set<Pair<String, String>> = emptySet(),
+                  private val foreign: Set<String> = emptySet()) : SentenceContext {
         override fun frequency(word: String): Int = german[word] ?: -1
-        override fun isProtected(word: String): Boolean = word.lowercase() in protected
+        override fun isProtected(word: String): Boolean = isOwnWord(word) || word.lowercase() in foreign
+        override fun isOwnWord(word: String): Boolean = word.lowercase() in protected
         override fun isRejected(old: String, new: String): Boolean = (old.lowercase() to new.lowercase()) in rejected
     }
 }

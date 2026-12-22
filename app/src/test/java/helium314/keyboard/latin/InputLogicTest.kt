@@ -9683,6 +9683,17 @@ class InputLogicTest {
         beforeSwipe.performClick()
         handleMessages()
         assertEquals("Ich habe das ", text)
+
+        // stage 126 (review): Shift and the symbol key leave the chip on the bar, so it and Backspace must still work
+        for (key in listOf(KeyCode.SHIFT, KeyCode.SYMBOL_ALPHA)) {
+            RejectedCorrections.clear(latinIME)
+            assertEquals("Ich habe das ", retroTyped("Ich haben das "))
+            functionalKeyPress(key)
+            chip()!!.performClick()
+            handleMessages()
+            assertEquals("Ich haben das ", text, "after key $key")
+            functionalKeyPress(key)
+        }
         undo.clear()
     }
 

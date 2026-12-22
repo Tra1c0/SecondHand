@@ -107,6 +107,15 @@ class EventParserTest {
         assertEvent("morgen nächste Woche planen", date(11, 13), null, "nächste Woche planen")
     }
 
+    /** Stage 126 (review): the week was taken for the weekday from anywhere in the text, and "this week" could name a day that is over. */
+    @Test fun aWeekInTheTitleMovesNothing() {
+        assertEvent("Freitag 10 Uhr Planung nächste Woche", date(11, 13), at(10), "Planung nächste Woche")
+        assertEvent("Montag 9 Uhr Rückblick diese Woche", date(11, 16), at(9), "Rückblick diese Woche")
+        assertEvent("Freitag 10 Uhr nächste Woche Planung", date(11, 20), at(10), "Planung")
+        assertNull(parse("diese Woche Montag 9 Uhr Zahnarzt"))
+        assertEvent("diese Woche Donnerstag 20 Uhr Kino", date(11, 12), at(20), "Kino")
+    }
+
     /** Stage 125: "next Thursday" on a Thursday is not today. */
     @Test fun theNextSameWeekdayIsNotToday() {
         assertEvent("nächsten Donnerstag Müll", date(11, 19), null, "Müll")

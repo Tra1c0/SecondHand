@@ -203,6 +203,7 @@ object EventParser {
         /** 0 for this week, 1 for the next one, null when no week was named; [weekTokens] go back to the title without a weekday. */
         var week: Int? = null
         var weekTokens: IntRange? = null
+        var weekdayToken = -1
         var time: PendingTime? = null
         var period: Period? = null
         /** Tokens of a period word; given back to the title if there is no time. */
@@ -298,6 +299,7 @@ object EventParser {
             WEEKDAYS[k]?.let {
                 if (weekday != null) return -1
                 weekday = it
+                weekdayToken = j
                 notToday = key(j - 1) in NEXT_WORDS
                 return j + 1
             }
@@ -495,6 +497,13 @@ object EventParser {
             return ClockTime(hour, pending.minute)
         }
 
+        /** "Freitag 10 Uhr nächste Woche", but not "Freitag 10 Uhr Planung nächste Woche": a word of the title between them parts them. */
+        private fun weekBelongsToWeekday(): Boolean {
+            val range = weekTokens ?: return false
+            val between = if (weekdayToken < range.first) weekdayToken + 1 until range.first else range.last + 1 until weekdayToken
+            return between.all { used[it] }
+        }
+
         private fun resolve(): Result? {
             val clock = resolveTime()
             val today = now.date
@@ -507,8 +516,9 @@ object EventParser {
             }
             val wanted = weekday
             val namedWeek = week
-            if (day == null && wanted != null && namedWeek != null) {
+            if (day == null && wanted != null && namedWeek != null && weekBelongsToWeekday()) {
                 day = today.plusDays((wanted - today.dayOfWeek + 7 * namedWeek).toLong())
+                if (day < today) return null // "diese Woche Montag" on a Thursday: that day is over
             } else {
                 weekTokens?.forEach { used[it] = false } // no weekday to place in that week: the words are title
                 if (day == null && wanted != null) {

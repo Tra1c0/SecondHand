@@ -121,6 +121,16 @@ class MemoryScreenTest {
         assertFalse(Memory.isExcluded(app, "com.example.chat"))
     }
 
+    // stage 126 (review): the delete was handed to the background thread and asked about before it was written, so a failure stayed unseen
+    @Test fun aDeletedEntryIsWrittenBeforeThePageAsksWhetherItWas() {
+        val phrase = Memory.phrases(app).first()
+        Memory.dropBackgroundWritesForTest()
+        Memory.removeOwnWord(app, "krass")
+        assertFalse(storage.getString(Memory.OWN_WORDS, "")!!.contains("krass"))
+        Memory.deletePhrase(app, phrase.key)
+        assertFalse(storage.getString(Memory.PHRASES, "")!!.contains(phrase.text))
+    }
+
     // stage 51: the words of other languages, with the language they come from and the one they are kept in
     @Test fun wordsOfOtherLanguagesAreShownAndDeleted() {
         AgentStorageContexts.keyboard(app).getSharedPreferences(ForeignWords.FILE, Context.MODE_PRIVATE).edit()

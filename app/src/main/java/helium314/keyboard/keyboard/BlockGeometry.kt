@@ -7,8 +7,7 @@ import kotlin.math.min
 
 /**
  * Where the stones lie: plain numbers so that the rules can be tested without a canvas. All
- * coordinates are keyboard coordinates in pixels; [unit] is the keyboard width divided by
- * [BlockStyle.UNIT_WIDTH].
+ * coordinates are keyboard coordinates in pixels; `unit` is [BlockStyle.unit].
  */
 object BlockGeometry {
     class Box(val x: Float, val y: Float, val width: Float, val height: Float,
@@ -18,7 +17,8 @@ object BlockGeometry {
      * The cell of a key: from the middle of the joint to its left neighbour to the middle of the
      * joint to its right one, and the same between rows. The outer cells of a row reach the side
      * margin of the plate, those of the first and last row reach [BlockStyle.ROW_OVERHANG] beyond
-     * their keys. Spacers have no cell; their room goes to the keys beside them.
+     * their keys. Spacers have no cell; their room goes to the keys beside them, except the gap of a
+     * split keyboard (stage 126), which stays open.
      */
     class Cell(val left: Float, val top: Float, val right: Float, val bottom: Float,
         val first: Boolean, val last: Boolean, val topRow: Boolean, val bottomRow: Boolean,
@@ -40,10 +40,13 @@ object BlockGeometry {
                 else (bottomOfRow + rows[r + 1].first().value.y) / 2
             // the digits above the letters, not the top row of a number pad
             val numberRow = r == 0 && rows.size > 2 && row.size >= 7 && row.all { it.value.digit }
+            val gaps = row.zipWithNext { (_, a), (_, b) -> b.x - (a.x + a.width) }
+            val joint = maxOf(0f, gaps.minOrNull() ?: 0f)
+            fun half(gap: Float) = (if (gap > BlockStyle.SPLIT_GAP / BlockStyle.UNIT_WIDTH * width) joint else gap) / 2
             row.forEachIndexed { i, (index, box) ->
-                val left = if (i == 0) minOf(margin, box.x) else (row[i - 1].value.let { it.x + it.width } + box.x) / 2
+                val left = if (i == 0) minOf(margin, box.x) else box.x - half(gaps[i - 1])
                 val right = if (i == row.lastIndex) maxOf(width - margin, box.x + box.width)
-                    else (box.x + box.width + row[i + 1].value.x) / 2
+                    else box.x + box.width + half(gaps[i])
                 // a key shorter than the others of its row keeps its own bottom
                 val ownBottom = if (box.y + box.height < bottomOfRow - 0.5f) box.y + box.height + (bottom - bottomOfRow) else bottom
                 result[index] = Cell(left, top, right, ownBottom, first = i == 0, last = i == row.lastIndex,

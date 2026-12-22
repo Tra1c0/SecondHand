@@ -103,6 +103,20 @@ class BlockStyleTest {
         assertEquals(650f + BlockStyle.ROW_OVERHANG * unit, last.bottom, 0.01f)
     }
 
+    /** Stage 126 (review): the stones beside the gap of a split keyboard filled it up to its middle. */
+    @Test fun theGapOfASplitKeyboardStaysOpen() {
+        val left = row(180f, 150f, 5, pitch = 90f)
+        val gap = BlockGeometry.Box(465f, 180f, 270f, 150f, spacer = true)
+        val right = row(180f, 150f, 5, left = 748f, pitch = 90f)
+        val split = BlockGeometry.cells(left + gap + right, 1200f, 500f, unit).filterNotNull()
+        assertEquals(left[4].x + left[4].width + 13f / 2, split[4].right, 0.01f)
+        assertEquals(748f - 13f / 2, split[5].left, 0.01f)
+        assertEquals(split[3].right, split[4].left)
+        // half a key of room inside a row still goes to the keys beside it
+        val narrow = BlockGeometry.cells(row(180f, 150f, 5) + row(180f, 150f, 4, left = 640f), 1200f, 500f, unit).map { it!! }
+        assertEquals(narrow[4].right, narrow[5].left)
+    }
+
     @Test fun stonesAreOneJointApart() {
         val a = BlockGeometry.stone(cells[0]!!, unit)
         val b = BlockGeometry.stone(cells[1]!!, unit)

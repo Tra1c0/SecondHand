@@ -199,6 +199,13 @@ object TimerParser {
             return true
         }
 
+        /** A half or a quarter of [unit]; after full hours it counts in the minutes ("eine Stunde und eine Viertelstunde"). */
+        private fun addFraction(value: Double, unit: Int): Boolean {
+            if (unit !in units) return add(value, unit)
+            val smaller = when (unit) { HOUR -> MINUTE; MINUTE -> SECOND; else -> return false }
+            return add(value * unit / smaller, smaller)
+        }
+
         /** One part at [i]; [lastUnit] lets a bare number count in the next smaller unit. */
         private fun part(i: Int, lastUnit: Int?): Int {
             val k = key(i) ?: return -1
@@ -224,12 +231,14 @@ object TimerParser {
                     var u = j + 1
                     if (key(u) in ARTICLES) u++
                     val unit = unit(key(u)) ?: return@run
-                    return if (add(0.5, unit)) u + 1 else -1
+                    return if (addFraction(0.5, unit)) u + 1 else -1
                 }
             }
             // "Viertelstunde", "eine Dreiviertelstunde"
             val quarters = if (k in ARTICLES) i + 1 else i
-            QUARTER_HOURS[key(quarters)]?.let { return if (add(it, HOUR)) quarters + 1 else -1 }
+            QUARTER_HOURS[key(quarters)]?.let { return if (addFraction(it, HOUR)) quarters + 1 else -1 }
+            // "3/4 Stunde", "eine 3/4 Stunde"
+            FRACTIONS[key(quarters)]?.let { value -> unit(key(quarters + 1))?.let { return if (addFraction(value, it)) quarters + 2 else -1 } }
             var value = number(k) ?: return -1
             // "1 1/2 Stunden": the fraction belongs to the number, but only with a unit after it
             val fraction = if (NUMBER.matches(k)) FRACTIONS[key(i + 1)]?.takeIf { unit(key(i + 2)) != null } else null
