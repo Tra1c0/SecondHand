@@ -164,10 +164,11 @@ object BlockStyle {
     }
 
     @JvmStatic
-    fun isActive(colors: Colors): Boolean = colors is BlockColors
+    fun isActive(colors: Colors): Boolean = paletteOf(colors) != null
 
+    /** Null also for the colours of a Block look in another key style: its keys are not stones then, so nothing else may be. */
     @JvmStatic
-    fun paletteOf(colors: Colors): Palette? = (colors as? BlockColors)?.palette
+    fun paletteOf(colors: Colors): Palette? = (colors as? BlockColors)?.takeIf(FlatStyle::isActive)?.palette
 
     /*
      * Typefaces: Mona Sans (SIL OFL 1.1, file unchanged in assets/fonts with its licence) is a

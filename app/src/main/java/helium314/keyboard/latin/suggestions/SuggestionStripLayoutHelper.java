@@ -497,7 +497,8 @@ final class SuggestionStripLayoutHelper {
             final TextView wordView = mWordViews.get(positionInStrip);
             wordView.setText(null);
             wordView.setTag(null);
-            wordView.setBackground(null);
+            // the Block look keeps its stones ([BlockStrip.styleWords] changes them where needed)
+            if (mBlockText == null) wordView.setBackground(null);
             // Make this inactive for touches in {@link #layoutWord(int,int)}.
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
                 mDebugInfoViews.get(positionInStrip).setText(null);
@@ -522,7 +523,7 @@ final class SuggestionStripLayoutHelper {
             wordView.setTag(indexInSuggestedWords);
             wordView.setText(getStyledSuggestedWord(suggestedWords, indexInSuggestedWords));
             wordView.setTextColor(getSuggestionTextColor(suggestedWords, indexInSuggestedWords));
-            if (settingsValues.mReactiveStripHighlight
+            if (mBlockText == null && settingsValues.mReactiveStripHighlight
                     && suggestedWords.mWillAutoCorrect
                     && indexInSuggestedWords == SuggestedWords.INDEX_OF_AUTO_CORRECTION) {
                 final float density = wordView.getResources().getDisplayMetrics().density;

@@ -325,6 +325,45 @@ class BlockStripTest {
         assertTrue(tools.all { it.scaleX == 1f && it.transitionAlpha == 1f })
     }
 
+    /** Review of build 62: the strip is updated after nearly every key; the stones and the left key's icon stay the same objects. */
+    @Test fun anotherUpdateOfTheStripKeepsStonesAndIcon() {
+        val h = build()
+        h.strip.setSuggestions(words("Haus", "Hause", "Hauses"), false)
+        layout(h)
+        val stones = wordViews(h).map { it.background }
+        assertEquals(3, stones.size)
+        assertTrue(stones.all { it is BlockStrip.Stone })
+        val key = leftKey(h)
+        val icon = key.drawable
+        assertTrue(icon is BlockStrip.MorphIcon)
+        var others = 0
+        val watched = object : android.graphics.drawable.Drawable.Callback {
+            override fun invalidateDrawable(who: android.graphics.drawable.Drawable) = Unit
+            override fun scheduleDrawable(who: android.graphics.drawable.Drawable, what: Runnable, time: Long) = Unit
+            override fun unscheduleDrawable(who: android.graphics.drawable.Drawable, what: Runnable) { others++ }
+        }
+        icon.callback = watched // ImageView lets go of its drawable through this callback when another one takes its place
+        h.strip.setSuggestions(words("Hausb", "Hausbau", "Hausboot"), false)
+        layout(h)
+        wordViews(h).forEachIndexed { i, word -> assertTrue(stones[i] === word.background, "stone $i") }
+        assertTrue(key.drawable === icon)
+        assertTrue(icon.callback === watched, "the icon was taken off and put back")
+        assertEquals(0, others)
+    }
+
+    /** Review of build 62: with another key style the keys are not stones, so the strip is not in the Block look either. */
+    @Test fun blockColoursInAnotherKeyStyleAreNotTheBlockLook() {
+        prefs.edit { putString(Settings.PREF_THEME_STYLE, helium314.keyboard.keyboard.KeyboardTheme.STYLE_ROUNDED) }
+        reload()
+        assertEquals(null, BlockStrip.palette())
+        assertFalse(BlockStyle.isActive(Settings.getValues().mColors))
+        assertEquals(null, helium314.keyboard.settings.screens.BlockSettingsLook.current(latinIME))
+        prefs.edit { putString(Settings.PREF_THEME_STYLE, helium314.keyboard.keyboard.KeyboardTheme.STYLE_FLAT) }
+        reload()
+        assertEquals(palette, BlockStrip.palette())
+        assertTrue(helium314.keyboard.settings.screens.BlockSettingsLook.current(latinIME) != null)
+    }
+
     @Test fun hidingTheKeyboardHalfWayLeavesEverythingAtRest() {
         animations(true)
         val h = build()

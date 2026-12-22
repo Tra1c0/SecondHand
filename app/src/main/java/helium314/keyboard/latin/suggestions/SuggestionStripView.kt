@@ -1130,7 +1130,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             else -> { icon = if (incognito) incognitoIcon else backIcon
                 text = if (incognito) R.string.agent_bar_show_tools_incognito else R.string.agent_bar_show_tools }
         }
-        if (toolbarExpandKey.drawable !== icon) toolbarExpandKey.setImageDrawable(icon)
+        // in the Block look [BlockStrip.styleLeftKey] below sets it: setting both would lay the key out twice after every key
+        if (block == null && toolbarExpandKey.drawable !== icon) toolbarExpandKey.setImageDrawable(icon)
         // the back arrow points to the start of the strip, the other icons are symmetric
         // (the arrow of "show the chips" points the other way)
         toolbarExpandKey.scaleX = if (!grid && !toGrid && !toContent && !incognito && editor == null) -direction.toFloat() else direction.toFloat()

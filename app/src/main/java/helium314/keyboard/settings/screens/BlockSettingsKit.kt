@@ -64,7 +64,10 @@ import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.FlatStyle
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.BlockStrip
+import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.EnumMap
@@ -123,8 +126,9 @@ class BlockSettingsLook private constructor(val look: BlockStyle.Look) {
 
         fun of(look: BlockStyle.Look): BlockSettingsLook = synchronized(looks) { looks.getOrPut(look) { BlockSettingsLook(look) } }
 
-        /** The Block look the keyboard shows now (by day or night), or null for any other look. */
-        fun current(context: Context): BlockSettingsLook? = BlockStyle.look(KeyboardTheme.currentThemeName(context))?.let(::of)
+        /** The Block look the keyboard shows now (by day or night), or null for any other look or key style ([BlockStyle.paletteOf]). */
+        fun current(context: Context): BlockSettingsLook? = BlockStyle.look(KeyboardTheme.currentThemeName(context))
+            ?.takeIf { context.prefs().getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == KeyboardTheme.STYLE_FLAT }?.let(::of)
     }
 }
 

@@ -47,8 +47,8 @@ import kotlin.math.min
  * - When words take the place of the tools, the tools shrink away and the words come up from below ([Switch]); back, the tools
  *   spring in. The words vanish at once then: the strip clears them before it knows what comes next.
  *
- * Nothing here delays input: taps reach the strip as before, the movements run beside them. With system animations off every
- * state shows at once.
+ * Nothing here delays input: the movements run beside the taps. A tap follows the place where a word or tool is drawn, so for
+ * about the first 100 ms of a change the edge of a slot does not answer yet. With system animations off every state shows at once.
  */
 internal object BlockStrip {
     /** Dp per unit of the preview. */

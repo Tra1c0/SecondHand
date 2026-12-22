@@ -60,22 +60,22 @@ object CorrectionUndoChip {
         val offer = current ?: return null
         val settings = Settings.getValues()
         if (!settings.mReactiveCorrectionUndoChip || !settings.mBackspaceRevertsAutocorrect) {
-            current = null
+            clear()
             return null
         }
         if (offer.generation != ime.agentEditorGeneration) {
-            current = null
+            clear()
             return null
         }
         if (FormatGuardChips.isBlocked(settings, ime.currentInputEditorInfo)
             || ime.agentEditorController.isBlockingInput
             || LockState.isLocked(ime)) {
-            current = null
+            clear()
             return null
         }
         // review N3: only while its Backspace takes the correction back; a cursor move ends that
         if (!ime.canTakeBackCorrection(offer.kind == Kind.RETRO, offer.replacement)) {
-            current = null
+            clear()
             return null
         }
         val labelText = offer.original.trim().let {
@@ -89,10 +89,10 @@ object CorrectionUndoChip {
             val active = current ?: return@Chip
             if (active.generation != ime.agentEditorGeneration
                 || !ime.canTakeBackCorrection(active.kind == Kind.RETRO, active.replacement)) {
-                current = null
+                clear()
                 return@Chip
             }
-            current = null
+            clear()
             ime.onEvent(
                 Event.createSoftwareKeypressEvent(
                     KeyCode.DELETE, 0, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false
