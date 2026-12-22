@@ -1,5 +1,25 @@
 # Prüfnachweise
 
+## Etappe 127: Nur noch Block (2026-12-22)
+
+Auftrag des Besitzers: „Du kannst mein design vollständig ersetzen. Entferne alle designs bis auf block.“ Zuerst auf Build 62 gebaut, dann auf
+Build 63 (`3e3952c6`) übertragen; auf dem alten Stand wurde nichts ausgeliefert.
+
+- **Automatische Tests:** alle Testklassen, die die Änderung berührt, dazu Suche, Dokumente, Dialoge, Profile und Update-Fenster (349 Fälle) auf
+  Build 63. Ein Fall schlug fehl (`RgbLightingRenderTest`: ein Look-Profil ließ sich nicht sichern, solange noch kein Block-Look gespeichert
+  war) → `KeyboardProfileStore.capture` nimmt den gültigen Look; danach die betroffenen fünf Klassen noch einmal. Die ganze Suite läuft in CI.
+- **Eigener Fehler, im Test gefunden:** Der Start der App wartete auf das Speichern des Looks (`commit`); hinter noch offenen Schreibvorgängen des
+  Updates hing ein Testlauf 36 Minuten. Der Start wartet jetzt nicht mehr (`apply`), „Ändern“ in den Einstellungen wartet weiter.
+- **Geänderte Erwartungen, offengelegt:** Tests, die das alte Standard-Design voraussetzten, setzen es jetzt selbst (`FixedBarTest`, `FlatPanelTest`,
+  `FlatClipboardTest`, ein Fall in `InputLogicTest`); das Raster der Leiste wird im alten und im Block-Look geprüft. Entfallen sind `DesignEditorTest`, `DesignTilesTest`,
+  `MyDesignsTest` und zwei Fälle zu eigenen Designs aus Etappe 121, weil es die Funktion nicht mehr gibt.
+- **Abgleich mit Build 63:** Jede Zeile, die Build 63 gegenüber Build 62 in gemeinsam geänderten Dateien neu hat, wurde im Ergebnis gesucht. Es
+  fehlen nur Zeilen zu eigenen Designs und die Null-Prüfung des Block-Looks in den Einstellungen.
+- **Prüfer (zwei, nur lesend, je einer auf dem alten und dem neuen Stand):** kein kritischer oder hoher Befund. Behoben: Ein Block-Look, der nur noch in
+  der nicht gezeigten Nachtfarbe stand, galt als gewählt (`BlockLooksTest`); drei Stellen in der Doku nannten den Design-Editor. Angenommen:
+  Auf einem Faltgerät berechnet `ensure` die Höhe aus dem gerade aktiven Bildschirm.
+- **Nicht geprüft:** auf keinem Telefon. Das Update von einem Design des Besitzers ist nur mit nachgebauten Einstellungen getestet.
+
 ## Vollprüfung der ganzen Tastatur, Etappen 113–126 (2026-12-22)
 
 Auftrag des Besitzers: alles prüfen, jeden belegten Fehler beheben. Ergebnis je Funktion, Beispiele des Besitzers, Offenes und nicht Angesehenes:

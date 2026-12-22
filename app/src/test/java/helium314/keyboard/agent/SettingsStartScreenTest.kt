@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import dev.agentkeyboard.core.RgbPattern
 import dev.agentkeyboard.core.RgbSettings
+import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
@@ -38,12 +39,11 @@ import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.screens.AREA_ROW_TAG
 import helium314.keyboard.settings.screens.AREA_TAG
 import helium314.keyboard.settings.screens.AgentAreaScreen
-import helium314.keyboard.settings.screens.AgentSettingsTokens
 import helium314.keyboard.settings.screens.BACK_TAG
+import helium314.keyboard.settings.screens.BlockSettingsLook
 import helium314.keyboard.settings.screens.CHIP_TAG
 import helium314.keyboard.settings.screens.FOOTER_TAG
 import helium314.keyboard.settings.screens.HERO_TAG
-import helium314.keyboard.settings.screens.LOOK_CHANGE_TAG
 import helium314.keyboard.settings.screens.LOOK_NAME_TAG
 import helium314.keyboard.settings.screens.MainSettingsScreen
 import helium314.keyboard.settings.screens.QUICK_INCOGNITO
@@ -88,7 +88,8 @@ class SettingsStartScreenTest {
     // Fallstrick P32: the settings singleton outlives the test, so reload the defaults
     @After fun reset() {
         app.prefs().edit().remove(Settings.PREF_ALWAYS_INCOGNITO_MODE).remove(Settings.PREF_VIBRATE_ON)
-            .remove(AgentPreferences.SYMBOL_DRAWING).remove(RgbLighting.PREF).remove(Settings.PREF_THEME_STYLE).commit()
+            .remove(AgentPreferences.SYMBOL_DRAWING).remove(RgbLighting.PREF)
+            .remove(Settings.PREF_THEME_COLORS).remove(Settings.PREF_THEME_COLORS_NIGHT).commit()
         Settings.getInstance().loadSettings(app)
     }
 
@@ -110,7 +111,7 @@ class SettingsStartScreenTest {
         val tops = listOf(SettingsArea.LOOK, SettingsArea.TYPING, SettingsArea.GESTURES, SettingsArea.AI, SettingsArea.SYSTEM).map { bounds.getValue(it).top }
         assertEquals(tops.sorted(), tops)
         // the exact texts of the mockup
-        listOf("Aussehen", "Designs, RGB-Licht, Größe, Schrift", "Tippen & Korrektur", "Autokorrektur, Vorschläge, Lernen",
+        listOf("Aussehen", "Farbe, RGB-Licht, Größe, Schrift", "Tippen & Korrektur", "Autokorrektur, Vorschläge, Lernen",
             "Tasten & Sprachen", "Sprachen, Zahlenzeile, Popups", "Gesten & Gefühl", "Leertaste, Malen, Vibration, Ton",
             "Leiste & Befehle", "Leiste, @-Befehle, Zwischenablage", "KI & Automationen",
             "Anbieter, Skill-Tasten, Workflows, Diktat", "System & Daten", "Profile, Sicherung, Updates, Diagnose",
@@ -119,9 +120,6 @@ class SettingsStartScreenTest {
 
         SettingsArea.entries.forEach { compose.onNodeWithTag(TILE_TAG + it.route).performScrollTo().performClick() }
         assertEquals(SettingsArea.entries.map { it.route }, routes)
-        // "Ändern" on the look card opens Aussehen
-        compose.onNodeWithTag(LOOK_CHANGE_TAG).performScrollTo().performClick()
-        assertEquals(SettingsDestination.AreaLook, routes.last())
     }
 
     @Test fun quickTogglesSwitchTheRealPreferences() {
@@ -150,11 +148,11 @@ class SettingsStartScreenTest {
         assertEquals(ToggleableState.Off, state(QUICK_RGB))
     }
 
-    @Test fun lookCardNamesStyleAndLightPattern() {
-        app.prefs().edit().putString(Settings.PREF_THEME_STYLE, "Rounded").commit()
+    @Test fun lookCardNamesLookAndLightPattern() {
+        BlockLooks.select(app, BlockStyle.Look.TANNE)
         RgbLighting.write(app.prefs(), RgbSettings(enabled = true, pattern = RgbPattern.TOPO))
         start()
-        compose.onNodeWithTag(LOOK_NAME_TAG).assert(hasText("Abgerundet · Licht: Höhenlinien"))
+        compose.onNodeWithTag(LOOK_NAME_TAG).assert(hasText("Block · Tanne · Licht: Höhenlinien"))
     }
 
     @Test fun footerShowsTheRealBuildNumberAndOpensItsPages() {
@@ -246,13 +244,16 @@ class SettingsStartScreenTest {
             area = a
             compose.waitForIdle()
             compose.onNodeWithTag(AREA_TAG + a.route).assertExists()
-            compose.onNodeWithTag(HERO_TAG).assert(hasText(a.number)).assert(hasText(app.getString(a.title)))
-                .assert(hasText(app.getString(a.subtitle)))
+            compose.onNodeWithTag(HERO_TAG).assert(hasText(app.getString(a.title))).assert(hasText(app.getString(a.subtitle)))
+            // stage 127: the hero of the Block look has no number
+            if (a != SettingsArea.TYPING) compose.onNodeWithTag(HERO_TAG).assert(hasText(a.number))
             routes.clear()
             val visible = SettingsAreas.entries(a).filter { it.visible() }
             // 38e: the gesture page is built from the mockup and opens fewer pages (SettingsAreaGesturesTest checks its rows)
             if (a == SettingsArea.GESTURES) assertEquals(listOfNotNull(SettingsDestination.AgentSymbols,
                 SettingsDestination.GestureTyping.takeIf { helium314.keyboard.latin.utils.JniUtils.sHaveGestureLib }), visible.map { it.route })
+            // stage 127: the page of the designs is gone
+            else if (a == SettingsArea.LOOK) assertEquals(listOf(SettingsDestination.AgentRgb, SettingsDestination.Appearance), visible.map { it.route })
             else assertTrue(visible.size >= 3, "${a.route}: ${visible.size} rows")
             visible.forEach { compose.onNodeWithTag(AREA_ROW_TAG + it.route).performScrollTo().performClick() }
             assertEquals(visible.map { it.route }, routes, a.route)
@@ -299,19 +300,6 @@ class SettingsStartScreenTest {
         compose.onNodeWithTag(START_TAG).assertDoesNotExist()
     }
 
-    @Test fun lookCardShowsRgbAccentOnlyWhenRgbEnabled() {
-        initPreview(app)
-        val p = app.prefs()
-        RgbLighting.write(p, RgbSettings(enabled = false))
-        compose.setContent { Theme(dark = true) { MainSettingsScreen(onNavigate = {}, onClickBack = {}) } }
-        compose.waitForIdle()
-        compose.onNodeWithTag(helium314.keyboard.settings.screens.LOOK_RGB_ACCENT_TAG).assertDoesNotExist()
-
-        compose.onNodeWithTag(CHIP_TAG + QUICK_RGB).performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag(helium314.keyboard.settings.screens.LOOK_RGB_ACCENT_TAG).assertExists()
-    }
-
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun renderStartPageAndAreaPages() {
         initPreview(app)
@@ -324,18 +312,18 @@ class SettingsStartScreenTest {
         }
         compose.waitForIdle()
         val image = capture("settings-start")
-        // page background and the first tile's gradient start as in the mockup
-        assertEquals(AgentSettingsTokens.Background.toArgb(), image.getPixel(2, image.height - 2))
-        val tile = compose.onNodeWithTag(TILE_TAG + SettingsDestination.AreaLook).fetchSemanticsNode().boundsInRoot
-        assertClose(0xFFFF4D8D.toInt(), image.getPixel(tile.left.toInt() + 20, tile.top.toInt() + 20), 40)
-        assertClose(0xFFFFB547.toInt(), image.getPixel(tile.right.toInt() - 20, tile.bottom.toInt() - 20), 40)
+        // the ground of the look a fresh install starts with (SettingsBlockLookTest checks the stones)
+        val look = BlockSettingsLook.of(BlockLooks.DEFAULT)
+        assertEquals(look.ground.toArgb(), image.getPixel(2, image.height - 2))
         for (a in SettingsArea.entries) {
             area = a
             compose.waitForIdle()
             // 38c/38f: SettingsTypingAreaTest and SettingsBarAreaTest write their whole pages as settings-<route>.png
             val page = capture(if (a == SettingsArea.TYPING || a == SettingsArea.BAR) "settings-${a.route}-top" else "settings-${a.route}")
             val hero = compose.onNodeWithTag(HERO_TAG).fetchSemanticsNode().boundsInRoot
-            assertClose(a.from.toArgb(), page.getPixel(hero.left.toInt() + 24, hero.top.toInt() + 24), 40)
+            // "Tippen & Korrektur" has a Block hero, the other pages still the gradient of stage 38
+            val expected = if (a == SettingsArea.TYPING) look.tile(a).first else a.from
+            assertClose(expected.toArgb(), page.getPixel(hero.left.toInt() + 24, hero.top.toInt() + 24), 40)
         }
     }
 

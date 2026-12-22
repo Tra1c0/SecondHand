@@ -23,6 +23,40 @@ allen animationen ohne flackern“. Vorlage: Artefakt „SecondHand: Block“ de
   Übergänge zwischen den Einstellungsseiten wie in der Vorlage (Kachel wächst zur Kopfzeile), die übrigen Bereichsseiten im
   Block-Look, Wechsel zwischen Tasten und Flächen mit sich schließenden und öffnenden Fugen, Diktat-Balken in der Leiste
   statt im Panel.
+- **127 nur noch Block**: gebaut. Owner (2026-12-22): „Du kannst mein design vollständig ersetzen. Entferne alle designs bis auf
+  block.“ Offen: die nicht mehr erreichbaren Zeichen-Zweige des flachen Looks ohne Block (Upstream-Themen bleiben wegen der
+  Vergleichbarkeit mit HeliBoard).
+
+### Etappen 128 bis 132 (Auftrag des Owners, 2026-12-22)
+
+Owner, gekürzt: „Die vorschlägeleiste ist noch nicht ganz ausgereift und mir fehlen ein paar Animationen. Dahingehend möchte ich,
+dass du auf dem aktuellen design aufbaust und wie in den Einstellungen die übergänge lebendig und verspielt gestaltest.“ Am selben
+Tag: „Können wir bitte nochmal neu beginnen? Ich verliere die Übersicht und kann deine Arbeit nicht sauber verifizieren.“ Daher:
+Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build nur eine Etappe, erst nach seiner Prüfung die nächste.
+- **128 Gewähltes Wort links** (gebaut): „Bei ‚schreiben‘ steht statt ‚schreiben‘ links einfach der nächste Vorschlag über die ganze leiste.“
+- **129 Mittleres Wort dezent** (gebaut): „Das mittlere Vorschlagswort ist immer in dieser Blase, dadurch denke ich die ganze Zeit, dass
+  jetzt korrigiert wird. Ändere das bitte dezent und lasse die aktuelle Markierung für wirkliche Korrekturen im nächsten schritt.“
+- **130 Zusammensetzungen und Großschreibung** (offen): Build 62 bot „Vorschläge leiste“ für „Vorschlägeleiste“ an, und „leiste“ blieb
+  klein; „Ich verstehe aber den Konflikt bei ‚ich leiste viel‘ und schlage vor, dass die Abhängigkeit von Artikeln und Satzbau mit in
+  die Korrektur einfließt.“ Zuerst mit der echten Engine messen, was 113 und 123 davon schon können, nur den Rest bauen.
+- **131 Leiste lebendig** (offen): Übergänge der Leiste im Stil der Einstellungen, bei Bedarf ganze Flächen neu.
+- **132 Emoji-Seite neu in Block** (offen): „Bei emojis ist die untere leiste meine frühere Idee, die ich verwerfe und dir die Freiheit gebe,
+  die komplette Emoji-page neu in Block zu denken, inkl. buttons und verhalten beim neu öffnen. Denk da wie ein Mensch der möglichst wenig
+  tun möchte um bei emojis den richtigen zu finden und trotzdem das Menü behalten will. Bedenke, dass die aktuelle Tastatur sehr flach ist
+  und das Menschen gegebenenfalls oversight wollen.“
+
+### Etappen 133 und 134 (Auftrag des Owners, 2026-12-22; erst nach 130 bis 132)
+
+- **133 Wischgesten neu**: „Leertaste hat gerade vier Himmelsrichtungen, das war aber eigentlich provisorisch. […] Ich hätte gerne, dass
+  sich Leertaste und Löschtaste sowie alle anderen Tasten beim wischen ‚ausfahren‘ und man mehr Fläche und kontrollspielraum hat. Sowohl
+  Höhe, als auch breite. Aber dazu habe ich keine konkreten Verbindlichkeiten. Du darfst selbst analysieren was wie praktikabel wäre und
+  als Designer eigene Vorschläge treffen. Vielleicht mehrere Ideen und Artefakte wären meine Idee.“ Klarstellung am selben Tag:
+  „Nicht ALLE anderen Tasten, sondern alle tasten wo man wischen kann wie bei leer- und Löschtaste.“ Erst Analyse und Entwürfe zum
+  Anfassen, dann seine Wahl, dann der Bau.
+- **134 Einstellungen neu geordnet**: „komplettes Settings restructering bis auf die fertige Main page im block style. Settings sind mir
+  irgendwie zu unübersichtlich und überladen was das frühere design angeht. Vielleicht kannst du das selbst nochmal nachvollziehen statt
+  dort zu raten. Zudem gibt es gerade 3 unterschiedliche Designs. Das alte, das neue block und das erste unter ‚weitere Einstellungen‘.“
+  Zuerst jede Seite öffnen und auszählen, dann die neue Ordnung vorschlagen.
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 
@@ -803,20 +837,8 @@ Folgende ist die Entscheidung des Leads.
     Betrifft vor allem `MainSettingsScreen.kt` und die gemeinsamen Compose-Bausteine
     (`Preference`, `SearchSettingsScreen`). Upstream-Dateien nur eng ändern, besser eigene
     Bausteine mit Weiche auf den flachen Stil.
-  - 23f1 und 23f2 sind gebaut (siehe FEATURES.md). Offen nur noch der Gerätetest (Rundung,
-    Schrift und Hintergrundbild auf einem echten Telefon ansehen). Ursprünglich: Vorlage: ein Raster aus Kacheln, jede eine kleine
-    gerenderte Tastatur im jeweiligen Design (Farben, Tastenform), Antippen wählt das Design.
-    Der Owner will darüber hinaus mehr Optionen als Gboard (Farben, Rundung, Abstände,
-    Schrift, Hintergrund), jeweils mit Live-Vorschau beim Ändern. Beobachtet auf dem Screenshot
-    (2026-11-12): Zurück-Pfeil, Titel „Design“, Abschnittstitel in Akzentfarbe; Abschnitte „Meine
-    Designs“ (Kachel „+“ und eigene), „Standard“ (Dynamische Farbe, Systemeinstellung als halb
-    helle, halb dunkle Kachel, Standard, Dunkel, mit Beschriftung darunter), dann aufklappbare
-    Gruppen (Farben, Landschaften, heller und dunkler Farbverlauf). Die Kacheln sind keine
-    gerenderte Tastatur, sondern Hintergrundfarbe, ein Balken als Leertaste und ein Punkt in
-    Akzentfarbe als Enter; Auswahl durch Rahmen in Akzentfarbe und rundes Häkchen. Das macht 23f1
-    eher zu (M). Bilder zum Herunterladen (Landschaften) passen nicht zu „keine automatischen
-    Downloads“: höchstens ein selbst gewähltes Bild als Hintergrund. Vorschlag: zuerst 23f1 Kacheln
-    für die vorhandenen Themes und die Vorlage „Flacher Look“, dann 23f2 Editor mit Vorschau.
+  - 23f1 (Design-Seite) und 23f2 (eigene Designs mit Editor) waren gebaut und sind mit 127 auf Wunsch des Owners wieder
+    entfernt; es gibt nur noch die vier Block-Looks.
 - **22 Persönliche Trefferzonen (Wunsch des Owners vom 2026-11-12).** Die Tastatur lernt, wo du
   jede Taste tatsächlich triffst, und verschiebt unsichtbar die Erkennungszonen; die Tasten
   selbst bleiben an ihrem Platz, damit das Muskelgedächtnis nicht gestört wird.

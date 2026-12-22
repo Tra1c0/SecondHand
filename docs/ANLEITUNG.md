@@ -95,8 +95,8 @@ in der Tastatur über den Raster-Knopf links in der Leiste und dort „Einstellu
 ## Einstellungen finden
 
 Die Startseite der Einstellungen (dunkel, mit farbigen Kacheln) hat oben die Lupe für die Suche,
-darunter „Dein Look“ mit „Ändern“ (öffnet Aussehen; im Block-Look wechselt es stattdessen gleich zum
-nächsten Block-Look, Wein, Tinte, Tanne, Bernstein und wieder Wein, und nur die Farben ändern sich),
+darunter „Dein Look“ mit „Ändern“ (wechselt gleich zum nächsten Look, Wein, Tinte, Tanne, Bernstein
+und wieder Wein; nur die Farben ändern sich),
 die Schnellschalter Inkognito, RGB-Licht,
 Vibration und Symbole malen (ein Tipp schaltet um) und sieben Bereiche. Ganz unten: Diagnose,
 Updates (mit deiner Build-Nummer) und Über. Jeder der sieben Bereiche hat seit Etappe 38 eine eigene
@@ -108,7 +108,7 @@ Stichwörtern (zum Beispiel „openai“, „Beleuchtung“, „Diagnose“, „
 
 | Bereich | Seiten |
 | --- | --- |
-| 01 Aussehen | eigene Seite (siehe unten): Designs, RGB-Licht, Größe & Form, Schrift & Emoji, Hintergrund & Farben; „Alle Aussehen-Einstellungen“ = bisherige Seite Aussehen |
+| 01 Aussehen | eigene Seite (siehe unten): Farbe, RGB-Licht, Größe & Form, Schrift & Emoji, Weiteres; „Alle Aussehen-Einstellungen“ = bisherige Seite Aussehen |
 | 02 Tippen & Korrektur | eigene Seite (siehe unten); die bisherige Seite Textkorrektur = „Alle Korrektur-Einstellungen“; im Abschnitt „Wörter & Lernen“: Wörterbücher, Persönliches Wörterbuch, Gelernte Wörter, Was ich mir gemerkt habe |
 | 03 Tasten & Sprachen | eigene Seite (siehe unten): Sprachen & Layouts, Sekundäre Layouts, Optionen (über „Weitere Optionen“) |
 | 04 Gesten & Gefühl | eigene Seite (siehe unten): Leertaste, Wischen über die Buchstaben (mit Bibliothek: Zeile „Gestenschreiben“), Symbole malen, Vibration & Ton, Treffen & Wischen |
@@ -279,7 +279,7 @@ Befehle; ein Tipp auf einen Befehl schaltet ihn einzeln an oder aus, der Schalte
 schaltet das Erkennen getippter Befehle ganz aus. `@contact` fragt beim Einschalten nach dem
 Zugriff auf Kontakte. Darunter: „Knöpfe wählen und sortieren“ (die bisherige Leisten-Seite mit
 Modus, Tasten, angehefteten Tasten, Schalter „Werkzeugzeile in der Zwischenablage“ (Standard aus: über dem Verlauf steht keine
-Tastenzeile, verlassen wie immer mit „ABC“ unten bzw. im flachen Look mit dem Zurück-Knopf; „Zwischenablage leeren“ liegt dann im
+Tastenzeile, verlassen wie immer mit „ABC“ unten bzw. mit dem Zurück-Knopf unten; „Zwischenablage leeren“ liegt dann im
 Raster der Leiste) und, nur wenn er an ist, Zwischenablage-Tasten; bei TASTEN + VORSCHLÄGE steht dort statt
 Tasten und angehefteten Tasten „Werkzeuge in der Leiste“, die Liste der festen Leiste), „Automatisch zeigen“ (nur bei TASTEN +
 VORSCHLÄGE), „Wischen blendet aus“, „Skill-Tasten anheften“ (zeigt, wie viele der drei angeheftet
@@ -324,20 +324,19 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   „Täglich nach Updates suchen“); ist ein neuer Build da, führt „Build 17 installieren“ dorthin
   zum Laden. Bei gesperrtem Gerät steht dort nur der Hinweis zum Entsperren.
 - Karte **PROFILE**: je gesicherter Bereich (Design, Tastenanordnung, Gesten) eine Karte, dazu
-  „Flacher Look“ und „+ Neues Profil“. Ein Tipp auf eine Profilkarte fragt nach und wendet sie mit
+  „Block“ (Vorlage für Reihen, Leiste und Größen) und „+ Neues Profil“. Ein Tipp auf eine Profilkarte fragt nach und wendet sie mit
   „Anwenden“ an. Hell mit weißem Rahmen ist eine Karte, solange deine Einstellungen ihr
   entsprechen. „+ Neues Profil“ öffnet Tastaturprofile (sichern, exportieren, importieren,
-  zurücksetzen, Flacher Look zurücknehmen).
+  zurücksetzen, Block-Vorlage zurücknehmen).
 - **Sichern**: „Sichern und Wiederherstellen“ (Tastatureinstellungen und Wörter als Datei, derselbe
   Dialog wie bisher), „Profile exportieren“ (öffnet Tastaturprofile). Der Dialog sagt genau, was die
-  ZIP-Datei enthält: Tastatureinstellungen (auch Designs und RGB-Licht, aber ohne die Bilder eigener
-  Designs), eigene Layouts, von dir hinzugefügte Wörterbuchdateien, Listen gesperrter Wörter, gelernte Wörter (nur solange „Persönliches
+  ZIP-Datei enthält: Tastatureinstellungen (auch Look und RGB-Licht), eigene Layouts, von dir hinzugefügte Wörterbuchdateien, Listen gesperrter Wörter, gelernte Wörter (nur solange „Persönliches
   Wörterbuch des Gerätes verwenden“ aus ist, sonst liegen sie beim System), gesammelte Gestendaten (falls eingeschaltet), Hintergrundbild,
   Schriften, den Zwischenablage-Verlauf und deine Einträge (nur bei entsperrtem Telefon). Nicht enthalten sind Profile, Gedächtnis, Bausteine, Orte,
   gemerkte Korrekturen, Trefferzonen, gemalte Symbole, KI-Einstellungen und -Modelle, Zugangsschlüssel, das
-  Persönliche Wörterbuch (es bleibt beim System), mitgelieferte Wörterbücher (werden bei Bedarf neu angelegt)
-  und die Bilder eigener Designs. Beim Wiederherstellen wird alles im Datenordner entfernt, was nicht in der
-  Datei steht, zum Beispiel Bilder eigener Designs und die geladene Gesten-Bibliothek (Gesten-Tippen danach
+  Persönliche Wörterbuch (es bleibt beim System), mitgelieferte Wörterbücher (werden bei Bedarf neu angelegt).
+  Beim Wiederherstellen wird alles im Datenordner entfernt, was nicht in der
+  Datei steht, zum Beispiel die geladene Gesten-Bibliothek (Gesten-Tippen danach
   neu laden). Die nicht gesicherten Daten bleiben unverändert auf diesem Telefon (Profile und Workflows lassen sich einzeln als Datei
   exportieren). Die Datei ist nicht verschlüsselt: Gelernte
   Wörter, gesammelte Gestendaten, Zwischenablage-Einträge und Ablage-Einträge sind darin lesbar, bewahre sie sicher auf.
@@ -364,32 +363,27 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
 
 **01 Aussehen** hat seinen eigenen Aufbau, alle Werte sind deine echten Einstellungen:
 
-- „Designs“: Kachel antippen verwendet sie (deine eigenen Designs stehen vorne). „+ Neues Design“
-  öffnet den Design-Editor mit deinem jetzigen Look, „Bearbeiten“ das gewählte eigene Design
-  (oder lange auf eine eigene Kachel drücken). „Alle … Designs“ öffnet die Design-Seite mit allen
-  Kacheln und Farbsätzen. Unter „Vorlagen“ stehen neben „Flacher Look“ die vier Block-Looks
-  („Block · Wein“, „Tinte“, „Tanne“, „Bernstein“): Tasten als Steine einer Platte, gedrückte Buchstaben
-  steigen als helle Kappe auf. Auch die Leiste trägt Steine: die linke Taste zeigt ein Kreuz, solange das
-  Raster offen ist, und einen Pfeil, solange Wörter stehen; das mittlere Wort steht auf einem Stein, ein
-  angetipptes Wort leuchtet kurz auf. Die Hervorhebung der Autokorrektur (Rahmen) entfällt dort, das
-  mittlere Wort hat immer seinen Stein. Werkzeug-Raster und Zwischenablage zeigen ihre Werkzeuge und
+- „Farbe“: die vier Block-Looks „Block · Wein“, „Tinte“, „Tanne“ und „Bernstein“, die einzigen Designs der
+  Tastatur. Antippen wechselt nur die Farben, deine Reihen, Größen und die Leiste bleiben. Dasselbe macht
+  „Ändern“ auf der Startseite der Einstellungen (immer der nächste Look, der neue wächst als Kreis über die Seite).
+  Hattest du vor dem Update ein anderes Design, zeigt die Tastatur „Block · Wein“ in den Größen des Looks;
+  deine Leiste und die Zahlenreihe bleiben, wie du sie hattest. Deine eigenen Designs werden nicht mehr gelesen.
+  Tasten sind Steine einer Platte, gedrückte Buchstaben steigen als helle Kappe auf. Auch die Leiste trägt
+  Steine: die linke Taste zeigt ein Kreuz, solange das Raster offen ist, und einen Pfeil, solange Wörter stehen;
+  ein angetipptes Wort leuchtet kurz auf. Werkzeug-Raster und Zwischenablage zeigen ihre Werkzeuge und
   Karten als Steine in zwei Spalten; „Anpassen“ ist ein heller Knopf; was du drückst, füllt sich vom
   Finger aus mit Licht. In der Zwischenablage nehmen die zwei obersten Karten die runden Ecken der
   Platte. Öffnet sich die Tastatur, schließen sich ihre Fugen kurz zu einer Platte und öffnen sich
-  Reihe für Reihe von unten (ohne Systemanimationen nicht). Die Block-Farben gibt es nur als Vorlage,
-  nicht im Farbwähler. Zeigt die Tastatur einen Block-Look, tragen auch die Startseite der Einstellungen
-  und „Tippen & Korrektur“ seine Farben und Steine; „Ändern“ auf der Startseite wechselt dann zum
-  nächsten Block-Look, der neue wächst als Kreis von „Ändern“ aus über die Seite. Die übrigen Seiten
-  sehen noch aus wie vorher.
+  Reihe für Reihe von unten (ohne Systemanimationen nicht). Auch die Startseite der Einstellungen
+  und „Tippen & Korrektur“ tragen Farben und Steine des Looks. Die übrigen Seiten sehen noch aus wie vorher.
 - „RGB-Licht“: Schalter rechts schaltet das Licht an oder aus, die Karte antippen öffnet die
   RGB-Seite.
-- Größe & Form, Schrift & Emoji, Hintergrund & Farben: rechts steht der aktuelle Wert; antippen
-  öffnet den bekannten Dialog. Ränder, Schriftgröße, Emoji und Hintergrundbild öffnen eine kleine
-  Liste mit den einzelnen Einstellungen, Geteilte Tastatur die Schalter je Lage. Tag/Nacht und
-  Navigationsleiste schaltest du direkt. „Tastenabstand“ erscheint nur mit Tastenrändern (unter
-  „Alle Aussehen-Einstellungen“), wie bisher.
-- „Alle Aussehen-Einstellungen“ ganz unten öffnet die bisherige Seite (Stil, Symbolstil,
-  Tastenränder, Farben, Symbole anpassen, Leertastentext, Höhe der unteren Reihe).
+- Größe & Form, Schrift & Emoji, Weiteres: rechts steht der aktuelle Wert; antippen
+  öffnet den bekannten Dialog. Ränder, Schriftgröße und Emoji öffnen eine kleine
+  Liste mit den einzelnen Einstellungen, Geteilte Tastatur die Schalter je Lage. Die
+  Navigationsleiste schaltest du direkt.
+- „Alle Aussehen-Einstellungen“ ganz unten öffnet die bisherige Seite (Symbole anpassen,
+  Leertastentext, Höhe der unteren Reihe).
 
 Wo diese Anleitung „Einstellungen → Aussehen → X“ schreibt und X keine eigene Zeile hat, liegt X
 unter „Alle Aussehen-Einstellungen“.
@@ -559,7 +553,7 @@ Sprach-Tastatur des Systems, falls eine installiert ist.
    Passwortmanagers (Autofill) und eigene Vorschläge der App bleiben stehen; die Pille kommt erst,
    wenn sie weg sind.
 4. Pille antippen: Das Bild wird eingefügt. Die Pille erscheint nur in Feldern, die Bilder
-   annehmen. Langes Drücken (im flachen Look) oder das Kreuz blendet die Pille aus; danach
+   annehmen. Langes Drücken oder das Kreuz blendet die Pille aus; danach
    kommen sofort wieder die normalen Vorschläge.
 
 Die Tastatur gibt der App eine Kopie, die nach 10 Minuten gelöscht wird. Wechselst du das Feld,
@@ -1267,8 +1261,7 @@ alles; mehr als 12 Striche oder sehr langes Malen: „Bitte neu malen“, „Wei
 ## Schieberegler
 
 Alle Schieberegler der Einstellungen (z. B. Aussehen → Größe & Form → Tastaturhöhe, Schriftgröße; Vibrationsdauer,
-Lautstärke; Deckkraft und Helligkeit im Farbwähler; Eckenrundung, Abstand und Höhe im
-Design-Editor) ticken beim Ziehen leicht. Am Standardwert, an den Enden und an runden Werten
+Lautstärke; Deckkraft und Helligkeit im Farbwähler des Muster-Editors) ticken beim Ziehen leicht. Am Standardwert, an den Enden und an runden Werten
 (z. B. 50 %, 100 %, 150 %, Zehner bei Prozent und Millisekunden) rastet der Regler mit einem etwas
 stärkeren Impuls ein; ziehst du weiter, löst er sich wieder. Einen Wert direkt neben einer Rast
 (z. B. 49 %) erreichst du so: etwas über die Rast hinausziehen und langsam zurück, dann rastet sie
@@ -1278,28 +1271,12 @@ Vibrieren dort erlaubt ist. Die RGB-Seite rastet noch nicht.
 
 ## Design auswählen
 
-Einstellungen → Aussehen → Karte „Designs“ (Kachel antippen) oder dort „Alle … Designs“ bzw. im
-Tastaturmenü die Pille „Design“ für die ganze Design-Seite: Kachel antippen.
-„Flacher Look“ setzt auch Reihen, Größen und Leiste; zurück geht es unter System & Daten → „+ Neues Profil“ (öffnet Tastaturprofile).
-Mit dem flachen Tastenstil sehen auch die Einstellungen moderner aus.
-
-Eigenes Design: oben unter „Meine Designs“ die Kachel „+“ antippen. Oben siehst du die Vorschau,
-darunter stellst du ein: Tastenform, Tastenhintergrund, „Eigene Eckenrundung“, Abstand,
-Tastenhöhe, die Farben (Kreis antippen, Farbe wählen, OK), die Schrift und unter
-„Hintergrundbild“ → „Bild wählen“ ein Bild aus deinen Dateien. Jede Änderung zeigt die Vorschau
-sofort; gespeichert wird erst mit „Speichern und verwenden“. „Abbrechen“ oder Zurück verwirft
-nach Rückfrage. Später: Kachel antippen wählt das Design, langes Drücken oder der Stift oben
-links auf der Kachel öffnet den Editor, dort unten „Design löschen“ (mit Rückfrage). Ein
-Design mit Bild ersetzt dein bisheriges Hintergrundbild der Tastatur, solange es gewählt ist;
-wählst du ein anderes Design oder eine eingebaute Kachel, kommt dein altes Bild zurück. Setzt du
-währenddessen unter „Aussehen“ ein neues eigenes Bild, bleibt dieses neue Bild. Größe und
-Abstand gelten für das Hochformat. Ein Design schaltet „Automatischer Tag-/Nachtmodus“ aus und
-stellt Abstand und Tastenhöhe um; wählst du danach eine eingebaute Kachel, bleiben diese drei
-Einstellungen so, bis du sie selbst änderst.
+Es gibt vier Looks, alle im Block-Design: Einstellungen → Aussehen → Karte „Farbe“ (Kachel antippen), oder
+„Ändern“ auf der Startseite der Einstellungen. Das Werkzeug „Design“ im Raster öffnet „Aussehen“.
 
 ## RGB-Beleuchtung
 
-Einstellungen → Aussehen → Karte „RGB-Licht“ antippen (oder unten auf der Design-Seite). Oben läuft eine
+Einstellungen → Aussehen → Karte „RGB-Licht“ antippen. Oben läuft eine
 große Vorschau; tippe darauf, um die Effekte beim Tippen auszuprobieren. Darunter liegen die
 Einstellungen in Karten:
 
@@ -1372,8 +1349,7 @@ die Farben im Hintergrund gerechnet: Beim Öffnen der Tastatur erscheint das Lic
 Beim Ziehen eines Kurvenpunkts folgt nur die große Vorschau, gespeichert wird beim Loslassen. Die Bilder der
 Mustergalerie zeigen Muster und Farben, nicht deine Kurve oder dein Tempo.
 Leistenknöpfe: Nur eingeschaltete Werkzeuge leuchten, ausgeschaltete behalten ihre graue Farbe;
-der runde Knopf im flachen Look leuchtet nicht. Mit eigenem Hintergrundbild prüft die Tastatur
-die Lesbarkeit gegen die Hintergrundfarbe, nicht gegen das Bild. Die Einstellung steht im
+der runde Knopf leuchtet nicht. Die Einstellung steht im
 Designprofil (System & Daten → „+ Neues Profil“ → Tastaturprofile → Design).
 
 ## Eigene Lichtmuster
@@ -1482,7 +1458,7 @@ Symbolen, mehr als 8 passen nicht, die übrigen stehen im Raster). Jedes Symbol 
   die Taste in die Leiste (auf den ersten freien Platz; ist die Leiste voll, passiert nichts).
 - **Zurück zur alten Leiste:** Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ → Schalter „Feste Leiste wie Gboard“ aus
   (nur bei „Tasten + Vorschläge“ sichtbar). Dann gilt wieder die ausklappbare Leiste mit Pfeil, scrollbaren Werkzeugen, angehefteten Knöpfen und,
-  im flachen Look, dem kleinen Menü hinter dem Raster-Symbol; die Liste „Werkzeuge in der Leiste“ ist dann nicht in Gebrauch. Der Schalter ist
+  dem kleinen Menü hinter dem Raster-Symbol; die Liste „Werkzeuge in der Leiste“ ist dann nicht in Gebrauch. Der Schalter ist
   der Rückweg, falls die feste Leiste auf deinem Telefon nicht gefällt (sie wurde noch nicht auf einem Gerät gesehen).
 - Die anderen Modi sehen aus wie bisher: „Nur Vorschläge“ (nur Wortvorschläge und angeheftete Knöpfe), „Versteckt“, „Nur Leisten-Tasten“.
 
@@ -1506,22 +1482,21 @@ Symbolen, mehr als 8 passen nicht, die übrigen stehen im Raster). Jedes Symbol 
 7. **Zurück zu deiner alten Reihenfolge:** Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ → „Werkzeuge in der
    Leiste“ → „Standard“.
 
-## Aussehen: flacher Look
+## Aussehen: Block-Vorlage
 
 Einstellungen → System & Daten → Karte „Profile“ → „+ Neues Profil“ (öffnet Tastaturprofile) →
-„Flacher Look (Vorlage)“ → „Vorlage anwenden“ (oder auf der Karte „Flacher Look“ antippen und „Anwenden“). Das stellt
-Stil, Farben, Icons, Zahlenreihe, Symbolhinweise und die Größen für das Hochformat in einem
-Schritt ein. „Vorherigen Look wiederherstellen“ setzt genau diese Einstellungen auf den Stand
-vor dem ersten Anwenden zurück; was du zwischen zwei Anwendungen von Hand geändert hast, wird
-dabei nicht gesichert.
+„Block (Vorlage)“ → „Vorlage anwenden“ (oder auf der Karte „Block“ antippen und „Anwenden“). Das stellt
+Icons, Zahlenreihe, Symbolhinweise, Leiste, untere Reihe und die Größen für das Hochformat in einem
+Schritt so ein, wie der Look gezeichnet ist. „Vorherige Reihen, Leiste und Größen wiederherstellen“ setzt sie auf den Stand
+vor dem ersten Anwenden zurück, nicht das Design von damals; was du zwischen zwei Anwendungen von Hand
+geändert hast, wird dabei nicht gesichert.
 
 - Die Tastenhöhe wird aus der Bildschirmbreite berechnet (Tastatur ohne Leiste = 66 % der Breite).
   Feinjustieren: Einstellungen → Aussehen → Größe & Form → Tastaturhöhe.
 - „DE • EN • ES“ auf der Leertaste erscheint, wenn du unter Tasten & Sprachen → „Sprache hinzufügen“ (Sprachen & Layouts) bei Deutsch
   „Mehrsprachiges Tippen“ mit Englisch und Spanisch einschaltest.
-- Die Schrift ist die Systemschrift deines Telefons. Eine eigene Schriftdatei lässt sich unter
+- Die Schrift ist Mona Sans (ab Android 8, sonst die Systemschrift). Eine eigene Schriftdatei lässt sich unter
   Aussehen → „Benutzerdefinierte Schriftart aus Datei festlegen“ laden.
-- Stil „Flach“ und Farben „Flach schwarz“ lassen sich unter Aussehen auch einzeln wählen.
 - Leiste über den Tasten, von links: Raster-Knopf, Zwischenablage, Emoji, Aktionen (Stift,
   öffnet das Aktionspanel) und im Kreis das Diktat. Beim Tippen stehen an ihrer Stelle die
   Wortvorschläge. Welche Werkzeuge dort liegen und wie du sie anpasst, steht oben unter „Die Leiste wie Gboard“
@@ -1550,7 +1525,7 @@ dabei nicht gesichert.
   „Zwischenablagen-Inhalt vorschlagen“ (Einstellungen → Tippen & Korrektur → Alle Korrektur-Einstellungen) an ist. Antippen fügt ein, lange
   drücken blendet sie aus. Hinter der Pille und auf den Karten stehen bei erkanntem Inhalt die Chips
   von Smart Paste (nächster Abschnitt).
-- Das Aktionsrad erreichst du im flachen Look über eine Leertasten-Geste, z. B. Halten
+- Das Aktionsrad erreichst du über eine Leertasten-Geste, z. B. Halten
   (Einstellungen → Gesten & Gefühl → Leertaste), die Stift-Taste öffnet das Panel.
 
 ## Vorschläge fürs Feld und Meine Daten

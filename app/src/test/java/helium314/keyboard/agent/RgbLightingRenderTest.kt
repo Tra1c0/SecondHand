@@ -37,6 +37,7 @@ import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardId
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardMode
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.KeyboardBuilder
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
@@ -94,7 +95,7 @@ class RgbLightingRenderTest {
         prefs.edit().clear().commit()
         latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE).edit().clear().commit()
         latinIME.getSharedPreferences(KeyboardProfileStore.STORAGE_NAME, Context.MODE_PRIVATE).edit().clear().commit()
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         reload()
     }
 

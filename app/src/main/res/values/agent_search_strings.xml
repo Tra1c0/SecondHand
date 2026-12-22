@@ -3,16 +3,15 @@
 <!-- Stage 69: extra search words of the pages of the settings (German and English in one list, so
      a search finds a page in either language). Not translated on purpose. Words are separated by spaces. -->
 <resources>
-    <string name="agent_search_kw_area_look" translatable="false">look aussehen farben colors theme design style stil hintergrund background dunkel dark hell</string>
+    <string name="agent_search_kw_area_look" translatable="false">look aussehen farbe farben color colors theme design designs style stil block wein tinte tanne bernstein dunkel dark</string>
     <string name="agent_search_kw_area_typing" translatable="false">typing tippen correction korrektur autokorrektur autocorrect buchstabendreher vertauschte buchstaben swapped letters transposed suggestions vorschläge wörter words wörterbuch</string>
     <string name="agent_search_kw_area_keys" translatable="false">keys tasten languages sprachen layout zahlenreihe number row emoji popups hinweise</string>
     <string name="agent_search_kw_area_gestures" translatable="false">gestures gesten gefühl feel vibration haptik sound ton leertaste space swipe wischen</string>
     <string name="agent_search_kw_area_bar" translatable="false">bar leiste toolbar werkzeugleiste commands befehle schnellzugriff</string>
     <string name="agent_search_kw_area_ai" translatable="false">ai ki openai chatgpt gpt anthropic gemini claude automations automationen skills</string>
     <string name="agent_search_kw_area_system" translatable="false">system daten data backup sichern wiederherstellen restore updates diagnose profile about über</string>
-    <string name="agent_search_kw_agent_design" translatable="false">designs themes farben colors vorlagen templates flat flach look</string>
     <string name="agent_search_kw_agent_rgb" translatable="false">rgb licht light lighting beleuchtung led leuchten animation regenbogen rainbow muster pattern bildrate framerate</string>
-    <string name="agent_search_kw_appearance" translatable="false">aussehen appearance theme style stil hintergrund background schrift font dunkel dark hell tastenform rundung</string>
+    <string name="agent_search_kw_appearance" translatable="false">aussehen appearance theme schrift font symbole icons leertaste größe size</string>
     <string name="agent_search_kw_text_correction" translatable="false">textkorrektur korrektur correction autokorrektur autocorrect rechtschreibung spelling vorschläge suggestions</string>
     <string name="agent_search_kw_agent_learning" translatable="false">gelernte wörter learned words lernen learning gelernt vergessen löschen delete personal</string>
     <string name="agent_search_kw_agent_memory" translatable="false">gedächtnis memory gemerkt remembered merken phrases wendungen</string>

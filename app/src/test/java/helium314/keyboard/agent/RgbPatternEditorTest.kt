@@ -300,9 +300,9 @@ class RgbPatternEditorTest {
         compose.setContent {
             Theme(true) {
                 val context = androidx.compose.ui.platform.LocalContext.current
-                val design = androidx.compose.runtime.remember { MyDesigns.newDesign(context, "") }
+                val look = androidx.compose.runtime.remember { helium314.keyboard.settings.screens.PreviewLook.ofCurrent(context) }
                 helium314.keyboard.settings.screens.RgbPatternEditor(fast, { helium314.keyboard.settings.screens.previewWith(settings, RgbTarget.KEYS, it) },
-                    design, animate = true, onChange = {}, onRename = { it }, onDuplicate = {}, onExport = {}, onDelete = {}, onBack = {})
+                    look, animate = true, onChange = {}, onRename = { it }, onDuplicate = {}, onExport = {}, onDelete = {}, onBack = {})
             }
         }
         compose.mainClock.advanceTimeBy(200)

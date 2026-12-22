@@ -8,6 +8,19 @@ gehören nach `docs/ARCHITECTURE.md`, nicht hierher.
 
 ## Aktueller Stand
 
+### Stand 2026-12-22, Neuanfang des Owners auf Build 63: Zweig `claude/admiring-carson-zs66kv`
+
+Der Zweig ist Build 63 (`3e3952c6`, Spitze von `claude/pensive-goldberg-ak19pl`) plus je ein Commit für 127 (nur noch Block), 128
+(gewähltes Wort links) und 129 (Stein nur bei einer Korrektur) = Build 64. **Nächster Schritt:** je Build eine
+Etappe mit kurzer Prüfliste: 130, 131, 132, dann 133 und 134 (`docs/ROADMAP.md`). Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
+
+- Vor jedem Build `git fetch` und prüfen, welcher Commit den höchsten Build trägt (`gh api repos/Tra1c0/SecondHand/releases`): 127 war zuerst auf
+  Build 62 gebaut, während Build 63 schon beim Owner lag.
+- Offen aus der Vollprüfung (Meldung der anderen Sitzung): Der Kontrolllauf der Gerätetests 51081589109 (`control=true`, Code `045590b3`)
+  hat **kein Ergebnis**: Offen war Googles Tastatur, nicht SecondHand. `restart_keyboard()` in `tools/devicetest/devicetest.py` ruft „ime
+  set“ mit `check=False` und prüft `default_input_method` nicht. Erst prüfen und wiederholen lassen, dann den Lauf neu starten; er zählt nur, wenn
+  alle elf Szenarien am Vergleich scheitern.
+
 ### Stand 2026-12-22: Vollprüfung der ganzen Tastatur (Etappen 113–126), Zweig `claude/pensive-goldberg-ak19pl`
 
 Auftrag des Owners: alles prüfen, jeden belegten Fehler beheben. Protokoll je Funktion, Offenes und nicht Angesehenes:
@@ -17,7 +30,7 @@ nach seinem Ja reicht ein Fast-Forward (`main` steht auf 049408b9, als Rückweg 
 
 - **Parallele Sitzung:** `claude/admiring-carson-zs66kv` hat während der Prüfung Build 61 veröffentlicht (Block-Look 115a/b, Befunde N1–N3,
   `2edd94e1`) und Build 62 (115c, Block-Look in Leiste, Werkzeugen, Zwischenablage und Einstellungen, `b0000a8d`). Beide sind hier eingemischt, dort
-  wurde nichts verändert. Vor ihrem nächsten Build muss sie diesen Zweig einmischen, sonst nimmt der Build die Vollprüfung wieder weg. Die Etappen 113 bis 115 gibt es doppelt (Design dort, Korrektur und Emojis hier).
+  wurde nichts verändert. Seit Build 64 baut sie auf diesem Zweig auf. Die Etappen 113 bis 115 gibt es doppelt (Design dort, Korrektur und Emojis hier).
 - Der Owner tippte mit Build 60, als er die Beispiele meldete; seine Screenshots gehören dazu.
 - Fragen an den Owner (nichts davon still geändert): Rückgängig-Chip verdeckt Folgewort-Vorschläge; „200+19%“; Zeiträume in `@termin`;
   Bestätigung nach einer Sicherung; Tipp-Verlauf nach Verbesserungen aufräumen (löscht Gelerntes); Gedächtnis an für gelernte Umgangssprache.
@@ -50,8 +63,7 @@ auf eigenen Zweigen und ist NICHT eingemischt.
   Folgewort-Vorschläge an. Großer Tipp-Verlauf auf Deutsch.
 - Leertaste: ← und → Cursor bewegen, ↑ Rückgängig, ↓ Wiederholen, Halten = Alles auswählen; Trackpad-Schalter an,
   Löschen durch Wischen an. Android 16, Xiaomi 15, Leiste 1200 px breit.
-- Design: Grund #090001 deckend, Symbole weiß, Akzent #DA3658, linke Scheibe #500C0D, Tastenfarbe etwa Weiß 50 %
-  (aus einem Screenshot gemessen, nicht aus den Einstellungen gelesen). In der Leiste: Einstellungen,
+- Design: Block (seit Build 62 gewählt, 2026-12-22; vorher „Mein Design 2“); seit 127 gibt es nur noch die Block-Looks. In der Leiste: Einstellungen,
   Zwischenablage, Rückgängig, Mikrofon-Kreis; rund 25 Werkzeuge im Raster.
 
 **Was die Diagnose für die offenen Befunde heißt:**

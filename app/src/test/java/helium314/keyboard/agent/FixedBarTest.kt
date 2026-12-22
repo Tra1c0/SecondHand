@@ -11,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import androidx.core.content.edit
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.utils.getPinnedToolbarKeys
 import helium314.keyboard.latin.utils.isKeyPinned
 import helium314.keyboard.latin.utils.pinKey
@@ -122,7 +123,13 @@ class FixedBarTest {
     private fun setBar(keys: List<ToolbarKey>) { prefs.edit { putString(AgentPreferences.BAR_TOOLS, BarTools.format(keys)) } }
 
     private fun flatPreset() {
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
+        reload()
+    }
+
+    /** Stage 127: without a preference the look is Block. HeliBoard's own look is not offered any more, its code still runs. */
+    private fun oldLook() {
+        prefs.edit { putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED); putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT) }
         reload()
     }
 
@@ -243,7 +250,12 @@ class FixedBarTest {
         if (view is ViewGroup) (0 until view.childCount).forEach { assertNoScrolling(view.getChildAt(it)) }
     }
 
-    @Test fun slotsAreEvenlySpreadAndStayWhereTheyAreInTheDefaultLook() = checkGeometry(flat = false)
+    @Test fun slotsAreEvenlySpreadAndStayWhereTheyAreInTheOldLook() {
+        oldLook()
+        checkGeometry(flat = false)
+    }
+
+    @Test fun slotsAreEvenlySpreadAndStayWhereTheyAreInTheDefaultLook() = checkGeometry(flat = true)
 
     @Test fun slotsAreEvenlySpreadAndStayWhereTheyAreInTheFlatLook() {
         flatPreset()
@@ -314,7 +326,15 @@ class FixedBarTest {
 
     // ---- the grid ----
 
-    @Test fun theLeftKeyOpensAGridWithEveryToolAndATapRunsTheToolAfterClosing() {
+    @Test fun theLeftKeyOpensAGridWithEveryToolAndATapRunsTheToolAfterClosingInTheOldLook() {
+        oldLook()
+        checkGrid(swapsIcon = true)
+    }
+
+    /** The Block look turns one icon into the other, so the drawable may stay the same. */
+    @Test fun theLeftKeyOpensAGridWithEveryToolAndATapRunsTheToolAfterClosing() = checkGrid(swapsIcon = false)
+
+    private fun checkGrid(swapsIcon: Boolean) {
         val h = build()
         val left = leftKey(h)
         val openIcon = left.drawable
@@ -322,7 +342,7 @@ class FixedBarTest {
         assertTrue(h.grid.isOpen)
         assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, h.keys.importantForAccessibility)
         assertEquals(latinIME.getString(R.string.agent_bar_close_tools), left.contentDescription)
-        assertTrue(left.drawable !== openIcon)
+        if (swapsIcon) assertTrue(left.drawable !== openIcon)
         assertTrue(toolsVisible(h)) // the tools stay in view while the grid is open
         layout(h)
 
@@ -668,6 +688,7 @@ class FixedBarTest {
     }
 
     @Test fun theSwitchBringsBackTheExpandableBarOfBefore() {
+        oldLook() // in the flat and Block looks the left key opens the keyboard's menu instead
         prefs.edit { putBoolean(AgentPreferences.FIXED_BAR, false) }
         reload()
         assertEquals(ToolbarMode.EXPANDABLE, Settings.getValues().mToolbarMode)
@@ -777,7 +798,7 @@ class FixedBarTest {
 
     @Test fun theFlatPresetSetsTheBarToItsFourToolsAndItsBackupRestoresThePreviousBar() {
         setBar(listOf(UNDO, REDO))
-        val preset = FlatPreset(latinIME)
+        val preset = FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK)
         assertFalse(preset.isApplied())
         preset.apply()
         assertEquals(listOf(CLIPBOARD, EMOJI, AGENT, DICTATE), BarTools.read(prefs)) // a stored bar did not survive the preset's toolbar

@@ -14,10 +14,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.agentkeyboard.core.ProfileGroup
+import helium314.keyboard.agent.BlockLooks
 import helium314.keyboard.agent.FlatPreset
 import helium314.keyboard.agent.KeyboardProfileStore
 import helium314.keyboard.agent.AgentDocumentIO
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsDestination
 import kotlinx.coroutines.Dispatchers
@@ -77,17 +79,17 @@ fun AgentProfilesScreen(onClickBack: () -> Unit) {
                 Text(stringResource(R.string.agent_profiles_intro), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 key(revision) {
-                    val flatPreset = remember { FlatPreset(context) }
+                    val blockPreset = remember { FlatPreset(context, BlockLooks.current(context.prefs()).theme) }
                     Card(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Column(Modifier.padding(16.dp)) {
-                            Text(stringResource(R.string.agent_flat_preset_title), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.agent_flat_preset_description), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.agent_block_preset_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.agent_block_preset_description), style = MaterialTheme.typography.bodyMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(enabled = !busy, onClick = { runChange { flatPreset.apply() } }) {
-                                    Text(stringResource(R.string.agent_flat_preset_apply))
+                                TextButton(enabled = !busy, onClick = { runChange { blockPreset.apply() } }) {
+                                    Text(stringResource(R.string.agent_block_preset_apply))
                                 }
-                                TextButton(enabled = !busy && flatPreset.canRestore, onClick = { runChange { flatPreset.restore() } }) {
-                                    Text(stringResource(R.string.agent_flat_preset_restore))
+                                TextButton(enabled = !busy && blockPreset.canRestore, onClick = { runChange { blockPreset.restore() } }) {
+                                    Text(stringResource(R.string.agent_block_preset_restore))
                                 }
                             }
                         }

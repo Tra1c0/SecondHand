@@ -39,7 +39,7 @@
     <string name="agent_profile_design">Design</string>
     <string name="agent_profile_layout">Key arrangement</string>
     <string name="agent_profile_gestures">Gestures</string>
-    <string name="agent_profile_design_description">The whole look: day and night, colours, key style, icons, borders, radius, font, height, gaps and RGB. An own design comes back with its image.</string>
+    <string name="agent_profile_design_description">Colour, key height, font size and RGB light.</string>
     <string name="agent_profile_layout_description">Number row, emoji key and language key. Manage languages and custom layout files under Languages and layouts.</string>
     <string name="agent_profile_gestures_description">Swipes, hold and double tap on the space bar, and swipe-to-delete.</string>
     <string name="agent_profile_save">Save current</string>
@@ -272,10 +272,10 @@
     <string name="theme_name_block_tinte" tools:keep="@string/theme_name_block_tinte">Block · Ink</string>
     <string name="theme_name_block_tanne" tools:keep="@string/theme_name_block_tanne">Block · Fir</string>
     <string name="theme_name_block_bernstein" tools:keep="@string/theme_name_block_bernstein">Block · Amber</string>
-    <string name="agent_flat_preset_title">Flat look (preset)</string>
-    <string name="agent_flat_preset_description">Black background, flat grey keys, pill-shaped Enter and ?123 keys, number row and symbol hints. Sets style, colors, icons, rows and sizes for portrait in one step. The values from before you first applied it are kept until you restore them.</string>
-    <string name="agent_flat_preset_apply">Apply preset</string>
-    <string name="agent_flat_preset_restore">Restore previous look</string>
+    <string name="agent_block_preset_title">Block (preset)</string>
+    <string name="agent_block_preset_description">Everything that belongs to the Block look in one step: number row and symbol hints, bar, bottom row and the sizes for portrait. Your colour stays. The values from before you first applied it are kept until you restore them.</string>
+    <string name="agent_block_preset_apply">Apply preset</string>
+    <string name="agent_block_preset_restore">Restore previous rows, bar and sizes</string>
     <string name="agent_menu_design">Design</string>
     <string name="agent_menu_undo">Undo</string>
     <string name="agent_menu_one_handed">One hand</string>
@@ -369,15 +369,6 @@
     <string name="agent_commands_permission_refused">Android did not grant the access. If no dialog appeared, allow it in the system settings of this app (Permissions → Contacts).</string>
     <string name="agent_calculator_functions">Functions</string>
     <string name="agent_calculator_undefined">Not defined</string>
-    <string name="agent_design_title">Design</string>
-    <string name="agent_design_entry_description">Choose a theme from preview tiles</string>
-    <string name="agent_design_section_standard">Standard</string>
-    <string name="agent_design_section_templates">Templates</string>
-    <string name="agent_design_section_colors">Colors</string>
-    <string name="agent_design_system">System setting</string>
-    <string name="agent_design_flat">Flat look</string>
-    <string name="agent_design_flat_note">The Flat look also sets rows, sizes and the toolbar. Keyboard profiles can restore the look from before.</string>
-    <string name="agent_design_more">More appearance settings</string>
     <string name="agent_command_search">Web search: %ssuch term opens a web search for the term in the default search app or browser (otherwise DuckDuckGo). Only after a tap on the chip; the term then leaves the keyboard.</string>
     <string name="agent_command_search_chip">Search the web: %s</string>
     <string name="agent_command_search_none">No app can open a web search.</string>

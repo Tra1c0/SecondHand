@@ -88,7 +88,6 @@ import dev.agentkeyboard.core.RgbSettings
 import dev.agentkeyboard.core.RgbTapReaction
 import dev.agentkeyboard.core.RgbTarget
 import dev.agentkeyboard.core.RgbWaveform
-import helium314.keyboard.agent.MyDesigns
 import helium314.keyboard.agent.RgbLighting
 import helium314.keyboard.agent.RgbOwnPatterns
 import helium314.keyboard.agent.RgbTexture
@@ -167,15 +166,6 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
     }
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val previewLook = remember(config) { PreviewLook.ofCurrent(context) }
-    val isNight = remember(config) {
-        prefs.getBoolean(
-            helium314.keyboard.latin.settings.Settings.PREF_THEME_DAY_NIGHT,
-            helium314.keyboard.latin.settings.Defaults.PREF_THEME_DAY_NIGHT,
-        ) && helium314.keyboard.latin.utils.ResourceUtils.isNight(context.resources)
-    }
-    val previewImage = remember(isNight) {
-        decodePreviewImage(helium314.keyboard.latin.settings.Settings.getCustomBackgroundFile(context, isNight, false))
-    }
     val animationsOn = remember { FlatStyle.animationsEnabled(context) }
     val animate = settings.enabled && animationsOn
     var colorToPick by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -269,7 +259,6 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
         RgbPatternEditor(
             pattern = edited,
             preview = { previewWith(settings, target, it) },
-            design = null,
             animate = animationsOn,
             onChange = { changeLibrary(library.replace(it)) },
             onRename = { name -> library.rename(edited.id, name)?.takeIf { changeLibrary(it) }?.get(edited.id)?.name },
@@ -281,7 +270,6 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
             },
             onBack = { editing = null },
             look = previewLook,
-            previewImage = previewImage,
         )
         return
     }
@@ -290,7 +278,7 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
         SearchSettingsScreen(onClickBack, stringResource(R.string.agent_rgb_title), emptyList()) {
         // the large live preview, fixed above the options
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            LivePreview(previewLook, { draft.value ?: settings }, animate, previewImage)
+            LivePreview(previewLook, { draft.value ?: settings }, animate)
             Text(
                 stringResource(if (settings.enabled && !animate) R.string.agent_rgb_static_note else R.string.agent_rgb_preview_label),
                 style = MaterialTheme.typography.labelMedium,
@@ -505,19 +493,7 @@ internal var previewEngines = 0
  * come from the background, [RgbTexture]), so a change shows without a blank frame.
  */
 @Composable
-internal fun LivePreview(design: MyDesigns.Design, shown: () -> RgbSettings, animate: Boolean) {
-    val context = LocalContext.current
-    val look = remember(design) { PreviewLook.of(context, design) }
-    LivePreview(look, shown, animate, null)
-}
-
-@Composable
-internal fun LivePreview(
-    look: PreviewLook,
-    shown: () -> RgbSettings,
-    animate: Boolean,
-    image: androidx.compose.ui.graphics.ImageBitmap? = null,
-) {
+internal fun LivePreview(look: PreviewLook, shown: () -> RgbSettings, animate: Boolean) {
     val settings = shown()
     val previous = remember { arrayOfNulls<RgbEngines>(1) }
     // a changed option goes on where the light was instead of starting over
@@ -556,7 +532,7 @@ internal fun LivePreview(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
     ) {
-        DesignPreview(look, image,
+        KeyboardPreview(look,
             Modifier.testTag("agent_rgb_preview").pointerInput(engines, animate) {
                 detectTapGestures { offset ->
                     if (!animate) return@detectTapGestures

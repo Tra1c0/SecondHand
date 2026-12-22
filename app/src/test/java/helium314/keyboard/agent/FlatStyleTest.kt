@@ -58,7 +58,7 @@ import kotlin.test.assertTrue
 class FlatStyleTest {
     private val latinIME = Robolectric.setupService(LatinIME::class.java)
     private val prefs get() = latinIME.prefs()
-    private val preset get() = FlatPreset(latinIME)
+    private val preset get() = FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK)
 
     @Before fun clear() {
         prefs.edit().clear().commit()
@@ -104,21 +104,22 @@ class FlatStyleTest {
         assertTrue(preset.canRestore)
 
         preset.restore()
-        assertEquals(KeyboardTheme.STYLE_ROUNDED, prefs.getString(Settings.PREF_THEME_STYLE, null))
         assertFalse(prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, true))
         assertEquals(1.25f, prefs.getFloat(Settings.PREF_FONT_SCALE, 0f))
         // values that were not set before are removed again, not written as defaults
-        preset.values().keys.filterNot { it in setOf(Settings.PREF_THEME_STYLE, Settings.PREF_SHOW_NUMBER_ROW, Settings.PREF_FONT_SCALE) }
+        (preset.values().keys - preset.lookValues().keys - setOf(Settings.PREF_SHOW_NUMBER_ROW, Settings.PREF_FONT_SCALE))
             .forEach { assertFalse(prefs.contains(it), it) }
+        // stage 127: the look itself stays, the one from before may no longer exist
+        preset.lookValues().forEach { (key, value) -> assertEquals(value, prefs.all[key], key) }
         assertFalse(preset.canRestore)
     }
 
     @Test fun applyingTwiceKeepsTheFirstBackup() {
-        prefs.edit().putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_HOLO).commit()
+        prefs.edit().putFloat(Settings.PREF_FONT_SCALE, 1.25f).commit()
         preset.apply()
         preset.apply()
         preset.restore()
-        assertEquals(KeyboardTheme.STYLE_HOLO, prefs.getString(Settings.PREF_THEME_STYLE, null))
+        assertEquals(1.25f, prefs.getFloat(Settings.PREF_FONT_SCALE, 0f))
     }
 
     @Test fun presetDoesNotTouchLearningHistoryOrOtherPreferences() {
@@ -129,7 +130,7 @@ class FlatStyleTest {
         preset.apply()
         assertEquals(before, prefs.all.filterKeys { it !in preset.values().keys })
         preset.restore()
-        assertEquals(before, prefs.all)
+        assertEquals(before + preset.lookValues(), prefs.all)
     }
 
     @Test fun heightScaleMakesTheKeyboardSixtySixPercentOfTheWidth() {
@@ -193,17 +194,17 @@ class FlatStyleTest {
     }
 
     @Test fun backupKeepsTheLookBeforeTheFirstApplyAndGrowsWithNewKeys() {
-        prefs.edit().putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_HOLO).commit()
+        prefs.edit().putFloat(Settings.PREF_FONT_SCALE, 1.25f).commit()
         preset.apply()
         // a backup written by an older preset that did not know the toolbar keys yet
         val backup = latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE)
         val older = backup.getStringSet("keys", emptySet())!! - Settings.PREF_TOOLBAR_KEYS
         backup.edit().putStringSet("keys", older).remove("value:" + Settings.PREF_TOOLBAR_KEYS).commit()
-        prefs.edit().putString(Settings.PREF_TOOLBAR_KEYS, "UNDO:true").putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED).commit()
+        prefs.edit().putString(Settings.PREF_TOOLBAR_KEYS, "UNDO:true").putFloat(Settings.PREF_FONT_SCALE, 0.8f).commit()
         preset.apply()
         preset.restore()
         assertEquals("UNDO:true", prefs.getString(Settings.PREF_TOOLBAR_KEYS, null)) // saved by the second apply
-        assertEquals(KeyboardTheme.STYLE_HOLO, prefs.getString(Settings.PREF_THEME_STYLE, null)) // from before the first
+        assertEquals(1.25f, prefs.getFloat(Settings.PREF_FONT_SCALE, 0f)) // from before the first
     }
 
     @Test fun keyGeometryMatchesTheReferenceScreenshot() {
@@ -257,8 +258,10 @@ class FlatStyleTest {
     }
 
     @Test fun otherStylesKeepEqualRowsAndTheirIcons() {
-        prefs.edit().putBoolean(Settings.PREF_SHOW_NUMBER_ROW, true).commit()
+        // stage 127: the flat icons are the default, so another style has to be set
+        prefs.edit().putBoolean(Settings.PREF_SHOW_NUMBER_ROW, true).putString(Settings.PREF_ICON_STYLE, KeyboardTheme.STYLE_ROUNDED).commit()
         reloadSettings()
+        KeyboardIconsSet.instance.loadIcons(latinIME)
         val keyboard = buildKeyboard(1200, 793, R.style.KeyboardTheme_LXX_Base_Border)
         val heights = listOf("1", "q", "a").map { label -> keyboard.sortedKeys.single { it.label == label }.height }
         assertEquals(1, heights.toSet().size, heights.toString())
@@ -281,38 +284,5 @@ class FlatStyleTest {
         val builder = KeyboardBuilder(ContextThemeWrapper(latinIME, theme), KeyboardParams(UniqueKeysCache.NO_CACHE))
         builder.load(KeyboardId(KeyboardElement.ALPHABET, layoutParams))
         return builder.build()
-    }
-
-    // stage 121 (h F1, d F8): the flat look kept radius, font and image of an own design, and gave back only its colours
-    @Test fun theFlatLookReplacesAnOwnDesignCompletelyAndBringsItBack() {
-        val background = Settings.getCustomBackgroundFile(latinIME, false, false)
-        background.parentFile!!.mkdirs()
-        background.delete()
-        try {
-            val picked = java.io.File(latinIME.cacheDir, "picked.img").apply { writeText("design image") }
-            val design = MyDesigns.save(latinIME, MyDesigns.newDesign(latinIME, "Eigen").copy(cornerRadius = 20f, font = DesignLook.FONT_BOLD), picked)
-            for (apply in listOf({ preset.apply() }, { DesignTiles.select(latinIME, DesignTiles.Tile.Flat) })) {
-                MyDesigns.select(latinIME, design)
-                assertTrue(background.isFile)
-                val before = prefs.all.toMap()
-                apply()
-                assertFalse(prefs.contains(DesignLook.PREF_CORNER_RADIUS))
-                assertFalse(prefs.contains(DesignLook.PREF_FONT))
-                assertFalse(background.isFile)
-                assertTrue(preset.isApplied())
-                preset.restore()
-                assertEquals(design.id, MyDesigns.selectedId(prefs))
-                assertEquals(before, prefs.all.toMap())
-                assertEquals("design image", background.readText())
-            }
-            // the radius or font of a design on top of the flat values is not the flat look
-            preset.apply()
-            prefs.edit().putFloat(DesignLook.PREF_CORNER_RADIUS, 20f).commit()
-            assertFalse(preset.isApplied())
-        } finally {
-            MyDesigns.imageDir(latinIME).deleteRecursively()
-            background.delete()
-            Settings.clearCachedBackgroundImages()
-        }
     }
 }

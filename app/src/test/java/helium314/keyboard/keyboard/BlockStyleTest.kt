@@ -53,7 +53,7 @@ class BlockStyleTest {
     }
 
     @Test fun colorsFillTheKeyboardFromThePalette() {
-        val colors = BlockStyle.colors(BlockStyle.Look.TINTE, KeyboardTheme.STYLE_FLAT, true, null)
+        val colors = BlockStyle.colors(BlockStyle.Look.TINTE, KeyboardTheme.STYLE_FLAT, true)
         val p = BlockStyle.palette(BlockStyle.Look.TINTE)
         assertTrue(BlockStyle.isActive(colors))
         assertTrue(FlatStyle.isActive(colors))

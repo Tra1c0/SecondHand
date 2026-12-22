@@ -57,7 +57,6 @@ fun AppearanceScreen(
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
     val dayNightMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
     val items = listOf(
-        AGENT_DESIGN_SETTING, // fork: design page with preview tiles
         AGENT_RGB_SETTING, // fork: RGB lighting
         R.string.settings_screen_theme,
         Settings.PREF_THEME_STYLE,
@@ -96,7 +95,7 @@ fun AppearanceScreen(
             Settings.PREF_EMOJI_KEY_FIT else null,
         if (prefs.getInt(Settings.PREF_EMOJI_MAX_SDK, 0) >= 24)
             Settings.PREF_EMOJI_SKIN_TONE else null,
-    )
+    ).filterNot { it in REPLACED_BY_BLOCK } // fork
     SearchSettingsScreen(
         onClickBack = onClickBack,
         title = stringResource(R.string.settings_screen_appearance),
@@ -104,8 +103,17 @@ fun AppearanceScreen(
     )
 }
 
+/**
+ * fork, stage 127: settings of the other designs, and those without an effect in a Block look (its joints and icon colours are
+ * fixed, a background image is not drawn). They are on no page and not in the search; the upstream code below stays as it is.
+ */
+private val REPLACED_BY_BLOCK = setOf<Any?>(
+    Settings.PREF_THEME_STYLE, Settings.PREF_ICON_STYLE, Settings.PREF_ACCENT_SHIFTED_ICON, Settings.PREF_THEME_KEY_BORDERS,
+    Settings.PREF_THEME_DAY_NIGHT, Settings.PREF_THEME_COLORS, Settings.PREF_THEME_COLORS_NIGHT, Settings.PREF_KEY_GAP_SCALE_PREFIX,
+    SettingsWithoutKey.BACKGROUND_IMAGE, SettingsWithoutKey.BACKGROUND_IMAGE_LANDSCAPE,
+)
+
 fun createAppearanceSettings(context: Context) = listOf(
-    createAgentDesignSetting(context), // fork
     createAgentRgbSetting(context), // fork
     Setting(context, Settings.PREF_THEME_STYLE, R.string.theme_style) { setting ->
         val ctx = LocalContext.current
@@ -357,7 +365,7 @@ fun createAppearanceSettings(context: Context) = listOf(
         )
         ListPreference(setting, items, Defaults.PREF_EMOJI_SKIN_TONE) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
-)
+).filterNot { it.key in REPLACED_BY_BLOCK } // fork
 
 @Preview
 @Composable

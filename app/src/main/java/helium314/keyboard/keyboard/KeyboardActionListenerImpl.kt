@@ -200,7 +200,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             KeyCode.AGENT_PROMPTS -> { latinIME.agentEditorController.openPrompts(); return } // stage 74b
             KeyCode.AGENT_DESIGN -> { // stage 85: the design tool of the bar; like KeyCode.SETTINGS, not with a locked device (asked live)
                 if (Settings.getValues().mIsLocked || helium314.keyboard.agent.LockState.isLocked(latinIME)) return
-                helium314.keyboard.agent.SettingsLauncher.open(latinIME, helium314.keyboard.settings.SettingsDestination.AgentDesign)
+                helium314.keyboard.agent.SettingsLauncher.open(latinIME, helium314.keyboard.settings.SettingsDestination.AreaLook)
                 return
             }
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()

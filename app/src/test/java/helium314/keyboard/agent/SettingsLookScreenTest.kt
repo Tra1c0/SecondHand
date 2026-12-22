@@ -14,22 +14,18 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import dev.agentkeyboard.core.RgbLayer
 import dev.agentkeyboard.core.RgbPattern
 import dev.agentkeyboard.core.RgbSettings
-import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
@@ -43,19 +39,14 @@ import helium314.keyboard.settings.screens.AgentAreaScreen
 import helium314.keyboard.settings.screens.BACK_TAG
 import helium314.keyboard.settings.screens.HERO_TAG
 import helium314.keyboard.settings.screens.LOOK_DIALOG_TAG
-import helium314.keyboard.settings.screens.LOOK_EDIT_TAG
-import helium314.keyboard.settings.screens.LOOK_NEW_TAG
 import helium314.keyboard.settings.screens.LOOK_RGB_SUMMARY_TAG
 import helium314.keyboard.settings.screens.LOOK_RGB_SWITCH_TAG
 import helium314.keyboard.settings.screens.LOOK_ROW_TAG
 import helium314.keyboard.settings.screens.LOOK_TILE_TAG
 import helium314.keyboard.settings.screens.ROW_CUSTOM_FONT
-import helium314.keyboard.settings.screens.ROW_DAY_NIGHT
 import helium314.keyboard.settings.screens.ROW_EMOJI
 import helium314.keyboard.settings.screens.ROW_FONT_SIZE
-import helium314.keyboard.settings.screens.ROW_GAP
 import helium314.keyboard.settings.screens.ROW_HEIGHT
-import helium314.keyboard.settings.screens.ROW_IMAGE
 import helium314.keyboard.settings.screens.ROW_NAVBAR
 import helium314.keyboard.settings.screens.ROW_PADDING
 import helium314.keyboard.settings.screens.ROW_SPLIT
@@ -88,13 +79,11 @@ class SettingsLookScreenTest {
     private val prefs get() = app.prefs()
     private val routes = mutableListOf<String>()
 
-    private fun files() = listOf(Settings.getCustomFontFile(app), Settings.getCustomEmojiFontFile(app)) +
-        listOf(false, true).flatMap { night -> listOf(false, true).map { Settings.getCustomBackgroundFile(app, night, it) } }
+    private fun files() = listOf(Settings.getCustomFontFile(app), Settings.getCustomEmojiFontFile(app))
 
     // Fallstrick P32: the settings singleton outlives the test, so reload the defaults
     @Before @After fun clear() {
         prefs.edit().clear().commit()
-        MyDesigns.imageDir(app).deleteRecursively()
         files().forEach { it.delete() }
         Settings.getInstance().loadSettings(app)
     }
@@ -112,32 +101,27 @@ class SettingsLookScreenTest {
     private fun toggle(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
     private fun selected(id: String) = tile(id).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected)
 
-    private fun design(id: String, name: String) = MyDesigns.Design(
-        id = id, name = name, style = KeyboardTheme.STYLE_ROUNDED,
-        colors = mapOf(KeyboardTheme.COLOR_BACKGROUND to 0xFF0D1B3D.toInt(), KeyboardTheme.COLOR_ACCENT to 0xFF4C6FFF.toInt()),
-    )
-
     @Test fun pageHasTheMockupTextsInTheMockupOrder() {
-        // "Tastenabstand" only with key borders, as on the old appearance page
-        prefs.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, true).commit()
         show()
         compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaLook).assertExists()
         compose.onNodeWithTag(HERO_TAG).assert(hasText("01")).assert(hasText("Aussehen")).assert(hasText("Wie deine Tastatur aussieht und leuchtet."))
-        listOf("Einstellungen", "Designs", "tippen = verwenden", "+ Neues Design", "Bearbeiten", "RGB-Licht",
-            "Größe & Form", "Tastaturhöhe", "Hoch, quer, eingeklappt", "Tastenabstand", "Lücke zwischen den Tasten",
+        listOf("Einstellungen", "Farbe", "tippen = verwenden", "Block · Wein", "Block · Tinte", "Block · Tanne", "Block · Bernstein", "RGB-Licht",
+            "Größe & Form", "Tastaturhöhe", "Hoch, quer, eingeklappt",
             "Ränder", "Unten und seitlich", "Geteilte Tastatur", "Im Querformat teilen",
             "Schrift & Emoji", "Schriftgröße", "Tasten und Hinweise", "Eigene Schrift", "Aus Datei laden", "Emoji",
-            "Größe, Hautton, Emoji-Schrift", "Hintergrund & Farben", "Hintergrundbild", "Hoch- und Querformat",
-            "Tag/Nacht automatisch", "Folgt Android", "Navigationsleiste einfärben", "Unter der Tastatur",
+            "Größe, Hautton, Emoji-Schrift", "Weiteres", "Navigationsleiste einfärben", "Unter der Tastatur",
             "Alle Aussehen-Einstellungen")
             .forEach { assertTrue(exists(it), "missing text: $it") }
-        // order from top to bottom: hero, designs, RGB, the three sections, their rows in mockup order
+        // stage 127: what belonged to the other designs is gone
+        listOf("Designs", "+ Neues Design", "Bearbeiten", "Tastenabstand", "Hintergrundbild", "Tag/Nacht automatisch")
+            .forEach { assertFalse(exists(it), "still there: $it") }
+        // order from top to bottom: hero, looks, RGB, the three sections, their rows in mockup order
         fun top(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
         fun topOfText(t: String) = compose.onNodeWithText(t).fetchSemanticsNode().boundsInRoot.top
-        val tops = listOf(top(HERO_TAG), top(LOOK_NEW_TAG), top(AREA_ROW_TAG + SettingsDestination.AgentRgb), topOfText("Größe & Form"),
-            top(LOOK_ROW_TAG + ROW_HEIGHT), top(LOOK_ROW_TAG + ROW_GAP), top(LOOK_ROW_TAG + ROW_PADDING), top(LOOK_ROW_TAG + ROW_SPLIT),
+        val tops = listOf(top(HERO_TAG), top(LOOK_TILE_TAG + BlockStyle.Look.WEIN.theme), top(AREA_ROW_TAG + SettingsDestination.AgentRgb), topOfText("Größe & Form"),
+            top(LOOK_ROW_TAG + ROW_HEIGHT), top(LOOK_ROW_TAG + ROW_PADDING), top(LOOK_ROW_TAG + ROW_SPLIT),
             topOfText("Schrift & Emoji"), top(LOOK_ROW_TAG + ROW_FONT_SIZE), top(LOOK_ROW_TAG + ROW_CUSTOM_FONT), top(LOOK_ROW_TAG + ROW_EMOJI),
-            topOfText("Hintergrund & Farben"), top(LOOK_ROW_TAG + ROW_IMAGE), top(LOOK_ROW_TAG + ROW_DAY_NIGHT), top(LOOK_ROW_TAG + ROW_NAVBAR),
+            topOfText("Weiteres"), top(LOOK_ROW_TAG + ROW_NAVBAR),
             top(AREA_ROW_TAG + SettingsDestination.Appearance))
         assertEquals(tops.sorted(), tops)
         // the old card "Seiten" is gone
@@ -147,49 +131,27 @@ class SettingsLookScreenTest {
     @Test fun rowsShowTheRealDefaultValues() {
         show()
         mapOf(ROW_HEIGHT to "100 %", ROW_PADDING to "Standard", ROW_SPLIT to "Aus", ROW_FONT_SIZE to "100 %",
-            ROW_CUSTOM_FONT to "Keine", ROW_EMOJI to "Standard", ROW_IMAGE to "Keins")
+            ROW_CUSTOM_FONT to "Keine", ROW_EMOJI to "Standard")
             .forEach { (tag, value) -> row(tag).assert(hasText(value)) }
-        // switches show the real defaults (Android 9: day/night and navigation bar colour are off by default)
-        assertEquals(ToggleableState.Off, toggle(LOOK_ROW_TAG + ROW_DAY_NIGHT))
+        // the switch shows the real default (Android 9: navigation bar colour is off by default)
         assertEquals(ToggleableState.Off, toggle(LOOK_ROW_TAG + ROW_NAVBAR))
-        // without key borders (the default) there is no key gap row, as on the old appearance page
-        compose.onNodeWithTag(LOOK_ROW_TAG + ROW_GAP).assertDoesNotExist()
     }
 
-    @Test fun keyGapRowFollowsTheKeyBorders() {
-        prefs.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, true).commit()
-        show()
-        row(ROW_GAP).assert(hasText("Tastenabstand")).assert(hasText("100 %"))
-        prefs.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, false).commit()
-        compose.waitForIdle()
-        compose.onNodeWithTag(LOOK_ROW_TAG + ROW_GAP).assertDoesNotExist()
-    }
-
-    @Test fun fileOnlyChangesShowAfterResumeDeleteAndClosingTheDialog() {
+    @Test fun fileOnlyChangesShowAfterResumeAndDelete() {
         show()
         row(ROW_CUSTOM_FONT).assert(hasText("Keine"))
-        row(ROW_IMAGE).assert(hasText("Keins"))
         // the file picker pauses the activity; its result writes only a file
         Settings.getCustomFontFile(app).apply { parentFile?.mkdirs() }.writeText("font")
-        Settings.getCustomBackgroundFile(app, false, false).apply { parentFile?.mkdirs() }.writeText("image")
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
         row(ROW_CUSTOM_FONT).assert(hasText("Eigene"))
-        row(ROW_IMAGE).assert(hasText("Eigenes"))
         // "Löschen" of the own font changes no preference either
         row(ROW_CUSTOM_FONT).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.delete)).performClick()
         compose.waitForIdle()
         row(ROW_CUSTOM_FONT).assert(hasText("Keine"))
-        // a file removed from the image dialog shows once the dialog is closed
-        row(ROW_IMAGE).performClick()
-        compose.waitForIdle()
-        Settings.getCustomBackgroundFile(app, false, false).delete()
-        compose.onNodeWithText(text(R.string.dialog_close)).performClick()
-        compose.waitForIdle()
-        row(ROW_IMAGE).assert(hasText("Keins"))
     }
 
     @Test fun emojiDialogReadsItsConditionsAgainWhileOpen() {
@@ -212,42 +174,35 @@ class SettingsLookScreenTest {
 
     @Test fun rowsFollowChangedPreferencesAndFiles() {
         prefs.edit()
-            .putBoolean(Settings.PREF_THEME_KEY_BORDERS, true)
-            .putFloat(MyDesigns.HEIGHT_KEY, 0.9f)
-            .putFloat(MyDesigns.GAP_KEY, 1.5f)
+            .putFloat(BlockLooks.HEIGHT_KEY, 0.9f)
             .putFloat(createPrefKeyForBooleanSettings(Settings.PREF_SIDE_PADDING_SCALE_PREFIX, 1, 3), 1.2f)
             .putBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE, true)
             .putFloat(Settings.PREF_FONT_SCALE, 1.2f)
             .putString(Settings.PREF_EMOJI_SKIN_TONE, "🏽")
-            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, true)
             .putBoolean(Settings.PREF_NAVBAR_COLOR, true)
             .commit()
         Settings.getCustomFontFile(app).apply { parentFile?.mkdirs() }.writeText("font")
-        Settings.getCustomBackgroundFile(app, true, true).apply { parentFile?.mkdirs() }.writeText("image")
         show()
-        mapOf(ROW_HEIGHT to "90 %", ROW_GAP to "150 %", ROW_PADDING to "Angepasst", ROW_SPLIT to "Querformat", ROW_FONT_SIZE to "120 %",
-            ROW_CUSTOM_FONT to "Eigene", ROW_EMOJI to "Angepasst", ROW_IMAGE to "Eigenes")
+        mapOf(ROW_HEIGHT to "90 %", ROW_PADDING to "Angepasst", ROW_SPLIT to "Querformat", ROW_FONT_SIZE to "120 %",
+            ROW_CUSTOM_FONT to "Eigene", ROW_EMOJI to "Angepasst")
             .forEach { (tag, value) -> row(tag).assert(hasText(value)) }
-        assertEquals(ToggleableState.On, toggle(LOOK_ROW_TAG + ROW_DAY_NIGHT))
         assertEquals(ToggleableState.On, toggle(LOOK_ROW_TAG + ROW_NAVBAR))
     }
 
     @Test fun switchesWriteTheRealPreferences() {
         RgbLighting.write(prefs, RgbSettings(pattern = RgbPattern.TOPO, fps = 60))
         show()
-        listOf(LOOK_ROW_TAG + ROW_DAY_NIGHT, LOOK_ROW_TAG + ROW_NAVBAR, LOOK_RGB_SWITCH_TAG).forEach {
+        listOf(LOOK_ROW_TAG + ROW_NAVBAR, LOOK_RGB_SWITCH_TAG).forEach {
             compose.onNodeWithTag(it).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
             compose.onNodeWithTag(it).performScrollTo().performClick()
         }
         compose.waitForIdle()
-        assertTrue(prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, false))
         assertTrue(prefs.getBoolean(Settings.PREF_NAVBAR_COLOR, false))
         assertEquals(RgbSettings(enabled = true, pattern = RgbPattern.TOPO, fps = 60), RgbLighting.read(prefs))
-        listOf(LOOK_ROW_TAG + ROW_DAY_NIGHT, LOOK_ROW_TAG + ROW_NAVBAR, LOOK_RGB_SWITCH_TAG).forEach { assertEquals(ToggleableState.On, toggle(it), it) }
+        listOf(LOOK_ROW_TAG + ROW_NAVBAR, LOOK_RGB_SWITCH_TAG).forEach { assertEquals(ToggleableState.On, toggle(it), it) }
         // and back: the RGB switch changes nothing but "enabled"
-        listOf(LOOK_ROW_TAG + ROW_DAY_NIGHT, LOOK_ROW_TAG + ROW_NAVBAR, LOOK_RGB_SWITCH_TAG).forEach { compose.onNodeWithTag(it).performScrollTo().performClick() }
+        listOf(LOOK_ROW_TAG + ROW_NAVBAR, LOOK_RGB_SWITCH_TAG).forEach { compose.onNodeWithTag(it).performScrollTo().performClick() }
         compose.waitForIdle()
-        assertFalse(prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, true))
         assertFalse(prefs.getBoolean(Settings.PREF_NAVBAR_COLOR, true))
         assertEquals(RgbSettings(pattern = RgbPattern.TOPO, fps = 60), RgbLighting.read(prefs))
         assertEquals(ToggleableState.Off, toggle(LOOK_RGB_SWITCH_TAG))
@@ -271,77 +226,44 @@ class SettingsLookScreenTest {
         show()
         compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.AgentRgb).performScrollTo().performClick()
         compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.Appearance).performScrollTo().performClick()
-        compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.AgentDesign).performScrollTo().performClick()
-        assertEquals(listOf(SettingsDestination.AgentRgb, SettingsDestination.Appearance, SettingsDestination.AgentDesign), routes)
-        routes.add(0, routes.removeAt(2))
+        assertEquals(listOf(SettingsDestination.AgentRgb, SettingsDestination.Appearance), routes)
         // P119: exactly what this page opens is listed for the area, in page order
         assertEquals(routes, SettingsAreas.entries(SettingsArea.LOOK).map { it.route })
         compose.onNodeWithTag(BACK_TAG).performScrollTo().performClick()
     }
 
-    @Test fun designTilesUseTheRealDesigns() {
+    /** Stage 127: the four Block looks are the only designs, and choosing one changes nothing but the colours. */
+    @Test fun aLookChangesOnlyTheColours() {
+        FlatPreset(app, BlockStyle.Look.WEIN.theme).apply()
+        prefs.edit().putBoolean(Settings.PREF_SHOW_NUMBER_ROW, false).putFloat(BlockLooks.HEIGHT_KEY, 0.9f).commit()
+        val before = prefs.all.toMap()
         show()
-        // default colours "light" are the chosen built-in tile; only the first two rows show
-        assertEquals(true, selected(KeyboardTheme.THEME_LIGHT))
-        tile(KeyboardTheme.THEME_OCEAN).assertDoesNotExist()
-        compose.onNodeWithTag(LOOK_EDIT_TAG).assertIsNotEnabled()
-        tile(KeyboardTheme.THEME_DARK).performClick()
-        compose.waitForIdle()
-        assertEquals(KeyboardTheme.THEME_DARK, prefs.getString(Settings.PREF_THEME_COLORS, null))
-        assertEquals(true, selected(KeyboardTheme.THEME_DARK))
-        assertEquals(false, selected(KeyboardTheme.THEME_LIGHT))
-        // the flat template applies the flat preset
-        tile(DesignTiles.FLAT).performScrollTo().performClick()
-        compose.waitForIdle()
-        assertEquals(DesignTiles.FLAT, DesignTiles.selectedId(prefs))
-        // "Alle Designs" opens the design page with every tile
-        val all = DesignTiles.sections(prefs).sumOf { it.second.size }
-        compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.AgentDesign).assert(hasText("Alle $all Designs")).performClick()
-        assertEquals(listOf(SettingsDestination.AgentDesign), routes)
+        assertEquals(BlockStyle.Look.entries.size, compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).fetchSemanticsNodes().size)
+        val colours = setOf(Settings.PREF_THEME_COLORS, Settings.PREF_THEME_COLORS_NIGHT)
+        for (look in BlockStyle.Look.entries.reversed()) {
+            tile(look.theme).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).performClick()
+            compose.waitForIdle()
+            BlockStyle.Look.entries.forEach { assertEquals(it == look, selected(it.theme), "$look chosen: ${it.theme}") }
+            colours.forEach { assertEquals(look.theme, prefs.getString(it, null), it) }
+        }
+        // App.onCreate writes emoji_max_sdk from a background coroutine at an unknown moment
+        val background = Settings.PREF_EMOJI_MAX_SDK
+        assertEquals(before - colours - background, prefs.all - colours - background)
     }
 
-    @Test fun aChosenTileFromTheDesignPageIsShownToo() {
-        prefs.edit().putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_OCEAN).commit()
-        show()
-        // six tiles: the first five and the chosen one
-        assertEquals(true, selected(KeyboardTheme.THEME_OCEAN))
-        assertEquals(6, compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).fetchSemanticsNodes().size)
-    }
-
-    @Test fun ownDesignsComeFirstAndOpenTheEditor() {
-        MyDesigns.save(app, design("d1", "Nachtblau"))
-        show()
-        val own = tile(MyDesigns.THEME_PREFIX + "d1")
-        own.assert(hasText("Nachtblau"))
-        assertTrue(own.fetchSemanticsNode().boundsInRoot.top <= tile(KeyboardTheme.THEME_LIGHT).fetchSemanticsNode().boundsInRoot.top)
-        own.performClick()
+    /** What the Block looks replace has no row on the old page either, and so none in the search, which uses the same list. */
+    @Test fun theOldPageAndTheSearchDoNotOfferTheOtherDesigns() {
+        val keys = helium314.keyboard.settings.screens.createAppearanceSettings(app).map { it.key }
+        listOf(Settings.PREF_THEME_STYLE, Settings.PREF_ICON_STYLE, Settings.PREF_THEME_COLORS, Settings.PREF_THEME_COLORS_NIGHT,
+            Settings.PREF_THEME_DAY_NIGHT, Settings.PREF_THEME_KEY_BORDERS, Settings.PREF_KEY_GAP_SCALE_PREFIX).forEach { assertFalse(it in keys, it) }
+        listOf(Settings.PREF_NAVBAR_COLOR, Settings.PREF_FONT_SCALE, Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX,
+            Settings.PREF_BOTTOM_ROW_SCALE_PREFIX, Settings.PREF_SPACE_BAR_TEXT).forEach { assertTrue(it in keys, it) }
+        initPreview(app)
+        compose.setContent { Theme(dark = true) { helium314.keyboard.settings.screens.AppearanceScreen(onClickBack = {}) } }
         compose.waitForIdle()
-        assertEquals("d1", MyDesigns.selectedId(prefs))
-        assertEquals(true, selected(MyDesigns.THEME_PREFIX + "d1"))
-        assertEquals(false, selected(KeyboardTheme.THEME_LIGHT))
-        // "Bearbeiten" edits the chosen own design in the existing editor
-        compose.onNodeWithTag(LOOK_EDIT_TAG).assertIsEnabled().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("agent_design_editor").assertExists()
-        assertTrue(exists("Nachtblau"))
-    }
-
-    @Test fun newDesignAndLongPressOpenTheEditor() {
-        show()
-        compose.onNodeWithTag(LOOK_NEW_TAG).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("agent_design_editor").assertExists()
-        compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaLook).assertDoesNotExist()
-    }
-
-    @Test fun longPressOnAnOwnDesignOpensTheEditor() {
-        MyDesigns.save(app, design("d2", "Pastell"))
-        show()
-        tile(MyDesigns.THEME_PREFIX + "d2").performTouchInput { longClick() }
-        compose.waitForIdle()
-        compose.onNodeWithTag("agent_design_editor").assertExists()
-        // a long press only edits, it does not select
-        assertEquals(null, MyDesigns.selectedId(prefs))
+        listOf(R.string.theme_style, R.string.icon_style, R.string.theme_colors, R.string.key_borders, R.string.day_night_mode,
+            R.string.prefs_key_gap_scale, R.string.customize_background_image).forEach { assertFalse(exists(text(it)), text(it)) }
+        assertTrue(exists(text(R.string.theme_navbar)))
     }
 
     @Test fun rowsOpenTheExistingDialogs() {
@@ -358,7 +280,6 @@ class SettingsLookScreenTest {
             ROW_PADDING to listOf(R.string.prefs_bottom_padding_scale, R.string.prefs_side_padding_scale),
             ROW_FONT_SIZE to listOf(R.string.prefs_font_scale, R.string.prefs_hint_font_scale),
             ROW_EMOJI to listOf(R.string.custom_emoji_font, R.string.prefs_emoji_font_scale),
-            ROW_IMAGE to listOf(R.string.customize_background_image, R.string.customize_background_image_landscape),
         ).forEach { (tag, titles) ->
             row(tag).performClick()
             compose.waitForIdle()
@@ -411,13 +332,11 @@ class SettingsLookScreenTest {
     }
 
     @Test fun everyClickableIsAtLeast48dp() {
-        MyDesigns.save(app, design("d3", "Blau"))
-        prefs.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, true).commit() // shows "Tastenabstand"
         show()
         val min = 48 * app.resources.displayMetrics.density - 1
         val clickables = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick), useUnmergedTree = true).fetchSemanticsNodes()
-        // back, 6 tiles, "Alle Designs", two buttons, RGB card and switch, 11 rows
-        assertTrue(clickables.size >= 1 + 6 + 1 + 2 + 2 + 11, "clickables: ${clickables.size}")
+        // back, 4 looks, RGB card and switch, 8 rows
+        assertTrue(clickables.size >= 1 + 4 + 2 + 8, "clickables: ${clickables.size}")
         clickables.forEach { assertTrue(it.size.height >= min && it.size.width >= min, "too small: ${it.size} ${it.config}") }
     }
 
@@ -433,7 +352,7 @@ class SettingsLookScreenTest {
         assertClose(0xFF00C2A8.toInt(), image.getPixel(card.left.toInt() + 30, y), 70)
         assertClose(0xFFFFB547.toInt(), image.getPixel(card.right.toInt() - 30, y), 70)
         // the chosen tile has the amber border
-        val chosen = tile(KeyboardTheme.THEME_LIGHT).fetchSemanticsNode().boundsInRoot
+        val chosen = tile(BlockStyle.Look.WEIN.theme).fetchSemanticsNode().boundsInRoot
         assertClose(SettingsArea.LOOK.to.toArgb(), image.getPixel(chosen.left.toInt() + 2, chosen.center.y.toInt()), 40)
     }
 
@@ -453,55 +372,5 @@ class SettingsLookScreenTest {
         val file = File("build/agent-previews/$name.png").apply { parentFile!!.mkdirs() }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return bitmap
-    }
-
-    @Test fun editButtonWorksForActiveOwnDesignInDayNightMode() {
-        val dNight = MyDesigns.save(app, design("dn", "NachtDesign"))
-        prefs.edit()
-            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, true)
-            .putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT)
-            .putString(Settings.PREF_THEME_COLORS_NIGHT, dNight.themeName)
-            .commit()
-        val actRes = compose.activity.resources
-        val oldActNight = actRes.configuration.uiMode
-        val oldAppNight = app.resources.configuration.uiMode
-        try {
-            actRes.configuration.uiMode = (oldActNight and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
-            app.resources.configuration.uiMode = actRes.configuration.uiMode
-            show()
-            compose.onNodeWithTag(LOOK_EDIT_TAG).performScrollTo().assertIsEnabled().performClick()
-            compose.waitForIdle()
-            compose.onNodeWithTag("agent_design_save").assertExists()
-        } finally {
-            actRes.configuration.uiMode = oldActNight
-            app.resources.configuration.uiMode = oldAppNight
-        }
-    }
-
-    @Test fun editButtonOpensColorsScreenForUserColorSet() {
-        prefs.edit()
-            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, false)
-            .putString(Settings.PREF_THEME_COLORS, "MeinSet")
-            .putString(Settings.PREF_USER_COLORS_PREFIX + "MeinSet", "[]")
-            .commit()
-        show()
-        compose.onNodeWithTag(LOOK_EDIT_TAG).performScrollTo().assertIsEnabled().performClick()
-        compose.waitForIdle()
-        assertTrue(routes.contains(SettingsDestination.Colors + "MeinSet"), "routes=$routes")
-    }
-
-    @Test fun colorThemePickerDialogExcludesInternalDesignThemes() {
-        val saved = MyDesigns.save(app, design("d1", "Versteckt"))
-        MyDesigns.select(app, saved)
-        prefs.edit().putString(Settings.PREF_USER_COLORS_PREFIX + "Sichtbar", "[]").commit()
-        val defaultColors = KeyboardTheme.getAvailableDefaultColors(prefs, false)
-        val shown = helium314.keyboard.settings.dialogs.visibleUserColors(
-            prefs = prefs,
-            defaultColors = defaultColors,
-            selectedColor = saved.themeName,
-        )
-        assertTrue("Sichtbar" in shown, "shown=$shown")
-        assertFalse(shown.any { it.startsWith(MyDesigns.THEME_PREFIX) }, "shown=$shown")
     }
 }

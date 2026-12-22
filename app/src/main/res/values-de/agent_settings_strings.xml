@@ -18,7 +18,7 @@
     <string name="agent_settings_open">%1$s öffnen</string>
 
     <string name="agent_area_look">Aussehen</string>
-    <string name="agent_area_look_tile">Designs, RGB-Licht, Größe, Schrift</string>
+    <string name="agent_area_look_tile">Farbe, RGB-Licht, Größe, Schrift</string>
     <string name="agent_area_look_sub">Wie deine Tastatur aussieht und leuchtet.</string>
     <string name="agent_area_typing">Tippen &amp; Korrektur</string>
     <string name="agent_area_typing_tile">Autokorrektur, Vorschläge, Lernen</string>
@@ -39,9 +39,8 @@
     <string name="agent_area_system_tile">Profile, Sicherung, Updates, Diagnose</string>
     <string name="agent_area_system_sub">Sichern, wiederherstellen, aktuell halten, nachsehen.</string>
 
-    <string name="agent_area_row_design">Designs, eigene Designs und Farben</string>
     <string name="agent_area_row_rgb">Bewegtes Licht für Tasten und Hintergrund</string>
-    <string name="agent_area_row_appearance">Stil, Größe, Schrift, Hintergrundbild</string>
+    <string name="agent_area_row_appearance">Größe, Schrift, Symbole, Leertastentext</string>
     <string name="agent_area_row_correction">Autokorrektur, Leerzeichen und Satzzeichen</string>
     <string name="agent_area_row_learning">Gelernte Korrekturen und Privatsphäre</string>
     <string name="agent_area_row_dictionaries">Wörterbücher und persönliches Wörterbuch</string>

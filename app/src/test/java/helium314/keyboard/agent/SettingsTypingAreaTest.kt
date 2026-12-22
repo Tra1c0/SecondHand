@@ -40,7 +40,7 @@ import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.screens.AREA_ROW_TAG
 import helium314.keyboard.settings.screens.AREA_TAG
 import helium314.keyboard.settings.screens.AgentAreaScreen
-import helium314.keyboard.settings.screens.AgentSettingsTokens
+import helium314.keyboard.settings.screens.BlockSettingsLook
 import helium314.keyboard.settings.screens.CHOICE_TAG
 import helium314.keyboard.settings.screens.HERO_TAG
 import helium314.keyboard.settings.screens.SettingsArea
@@ -319,10 +319,10 @@ class SettingsTypingAreaTest {
     @Test fun showsTheTextsOfTheMockup() {
         show()
         compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaTyping).assertExists()
-        compose.onNodeWithTag(HERO_TAG).assert(hasText("02")).assert(hasText("Tippen & Korrektur"))
+        compose.onNodeWithTag(HERO_TAG).assert(hasText("Tippen & Korrektur"))
             .assert(hasText("Was die Tastatur verbessert, vorschlägt und lernt."))
-        listOf("AUTOKORREKTUR", "AUS", "Nur Vorschläge, nie automatisch", "BEHUTSAM", "Nur Wörter, die es nicht gibt · Umlaute bleiben",
-            "MUTIG", "Korrigiert auch knappe Fälle",
+        listOf("Autokorrektur", "Aus", "Nur Vorschläge, nie automatisch", "Behutsam", "Nur Wörter, die es nicht gibt · Umlaute bleiben",
+            "Mutig", "Korrigiert auch knappe Fälle",
             "Regeln", "Umlaut-Wörter behalten", "mochte bleibt mochte", "Rückgängig gemachte Korrekturen merken", "Löschtaste direkt danach",
             "Meine Tippfehler lernen", "Nach dreimaliger Wahl", "Großschreibung am Satzanfang", "Abkürzungen erweitern",
             "Aus dem persönlichen Wörterbuch",
@@ -356,15 +356,16 @@ class SettingsTypingAreaTest {
         val file = File("build/agent-previews/settings-area_typing.png").apply { parentFile!!.mkdirs() }
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
+        // stage 127: the page is always drawn in the Block look that is set
+        val look = BlockSettingsLook.current(app)
         val hero = compose.onNodeWithTag(HERO_TAG).fetchSemanticsNode().boundsInRoot
-        assertClose(0xFF00C2A8.toInt(), image.getPixel(hero.left.toInt() + 24, hero.top.toInt() + 24), 40)
-        // the chosen card at full colour, the others with the gradient dimmed over the dark card (choiceDim)
+        assertClose(look.tile(SettingsArea.TYPING).first.toArgb(), image.getPixel(hero.left.toInt() + 40, hero.top.toInt() + 40), 3)
+        // the chosen card is lit, the others are plain stones
         val gentle = card("gentle").fetchSemanticsNode().boundsInRoot
-        assertClose(0xFF00C2A8.toInt(), image.getPixel(gentle.left.toInt() + 6, gentle.top.toInt() + 40), 40)
+        assertClose(look.lit.toArgb(), image.getPixel(gentle.left.toInt() + 6, gentle.center.y.toInt()), 3)
         val bold = card("bold").fetchSemanticsNode().boundsInRoot
-        val dimmed = image.getPixel(bold.left.toInt() + 6, bold.top.toInt() + 40)
-        assertTrue((dimmed shr 16 and 0xFF) < 0xE0, "BOLD is dimmed: #%08X".format(dimmed))
-        assertEquals(AgentSettingsTokens.Background.toArgb(), image.getPixel(2, 2))
+        assertClose(look.stone.toArgb(), image.getPixel(bold.left.toInt() + 6, bold.center.y.toInt()), 3)
+        assertClose(look.ground.toArgb(), image.getPixel(2, 2), 0)
     }
 
     private fun assertClose(expected: Int, actual: Int, tolerance: Int) {

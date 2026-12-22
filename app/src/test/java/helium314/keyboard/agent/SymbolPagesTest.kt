@@ -72,7 +72,7 @@ class SymbolPagesTest {
     private fun reload(look: Look, locale: Locale, numberRow: Boolean, extra: SharedPreferences.Editor.() -> Unit = {}) {
         prefs.edit().clear().commit()
         latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE).edit().clear().commit()
-        if (look == Look.FLAT) FlatPreset(latinIME).apply()
+        if (look == Look.FLAT) FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         else prefs.edit().putString(Settings.PREF_THEME_STYLE, look.style).commit()
         prefs.edit().putBoolean(Settings.PREF_SHOW_NUMBER_ROW, numberRow).apply(extra).commit()
         KeyboardIconsSet.needsReload = true

@@ -7,12 +7,13 @@ import dev.agentkeyboard.core.PreferenceValue
 import dev.agentkeyboard.core.ProfileGroup
 import dev.agentkeyboard.core.ProfileStore
 import dev.agentkeyboard.core.RgbSettings
+import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardActionListener.SwipeAction
-import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.serialization.json.*
 
@@ -20,6 +21,10 @@ import kotlinx.serialization.json.*
 class KeyboardProfileStore(private val context: Context) : ProfileStore {
     private val keyboardPrefs = context.prefs()
     private val storage = context.getSharedPreferences(STORAGE_NAME, Context.MODE_PRIVATE)
+    /** The key height the Block looks are drawn for on this screen. */
+    private val blockHeight by lazy {
+        PreferenceValue.Scale(FlatPreset(context, BlockLooks.DEFAULT.theme).sizeValues().getValue(BlockLooks.HEIGHT_KEY) as Float)
+    }
 
     /** [freeText]: any string up to that length is accepted (normalised elsewhere), [choices] are ignored. */
     private class Binding(
@@ -39,16 +44,10 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
 
     private val bindings = linkedMapOf(
         ProfileGroup.DESIGN to linkedMapOf(
-            Settings.PREF_THEME_STYLE to Binding(PreferenceValue.Choice(Defaults.PREF_THEME_STYLE), KeyboardTheme.STYLES.toSet()),
-            Settings.PREF_ICON_STYLE to Binding(PreferenceValue.Choice(""), KeyboardTheme.STYLES.toSet() + ""),
-            Settings.PREF_THEME_DAY_NIGHT to Binding(PreferenceValue.Flag(Defaults.PREF_THEME_DAY_NIGHT)),
-            Settings.PREF_THEME_COLORS to Binding(PreferenceValue.Choice(Defaults.PREF_THEME_COLORS), freeText = 128),
-            Settings.PREF_THEME_COLORS_NIGHT to Binding(PreferenceValue.Choice(Defaults.PREF_THEME_COLORS_NIGHT), freeText = 128),
-            Settings.PREF_THEME_KEY_BORDERS to Binding(PreferenceValue.Flag(Defaults.PREF_THEME_KEY_BORDERS)),
-            DesignLook.PREF_CORNER_RADIUS to Binding(PreferenceValue.Scale(-1f), scaleRange = MyDesigns.CORNER_RANGE),
-            DesignLook.PREF_FONT to Binding(PreferenceValue.Choice(""), DesignLook.FONTS.toSet() + ""),
-            MyDesigns.HEIGHT_KEY to Binding(PreferenceValue.Scale(1f), scaleRange = MyDesigns.HEIGHT_RANGE),
-            MyDesigns.GAP_KEY to Binding(PreferenceValue.Scale(1f), scaleRange = MyDesigns.GAP_RANGE),
+            // stage 127: the Block look; "" (a profile from before, with another design) keeps the look that is set
+            Settings.PREF_THEME_COLORS to Binding(PreferenceValue.Choice(BlockLooks.DEFAULT.theme),
+                BlockStyle.Look.entries.map { it.theme }.toSet() + ""),
+            BlockLooks.HEIGHT_KEY to Binding(PreferenceValue.Scale(1f), scaleRange = BlockLooks.HEIGHT_RANGE),
             Settings.PREF_FONT_SCALE to Binding(PreferenceValue.Scale(Defaults.PREF_FONT_SCALE)),
             // stage 26: the whole RGB configuration as one text; "" (older profiles) = no own value
             RgbLighting.PREF to Binding(PreferenceValue.Choice(RgbSettings.DEFAULT.encode()), freeText = RgbSettings.MAX_ENCODED_LENGTH),
@@ -84,6 +83,7 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
                 is PreferenceValue.Flag -> PreferenceValue.Flag(keyboardPrefs.getBoolean(key, default.value))
                 is PreferenceValue.Choice ->
                     if (key == RgbLighting.PREF) PreferenceValue.Choice(RgbLighting.read(keyboardPrefs).encode())
+                    else if (key == Settings.PREF_THEME_COLORS) PreferenceValue.Choice(BlockLooks.current(keyboardPrefs).theme)
                     else PreferenceValue.Choice(keyboardPrefs.getString(key, default.value) ?: default.value)
                 is PreferenceValue.Scale -> PreferenceValue.Scale(keyboardPrefs.getFloat(key, default.value))
             }
@@ -103,11 +103,6 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
 
     fun saveCurrent(group: ProfileGroup) = write(capture(group))
 
-    /** The colour themes the saved design profile names, by day and by night. */
-    fun savedThemes(): List<String> = runCatching { read(ProfileGroup.DESIGN) }.getOrNull()?.values.orEmpty()
-        .filterKeys { it == Settings.PREF_THEME_COLORS || it == Settings.PREF_THEME_COLORS_NIGHT }
-        .values.mapNotNull { (it as? PreferenceValue.Choice)?.value }
-
     /**
      * Stage 34: the saved design profile names own light patterns by id and content check. When
      * the own patterns change ([RgbOwnPatterns.write]), its RGB text follows through [follow]
@@ -126,7 +121,7 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
 
     /**
      * True when the saved profile of [group] equals the current settings (stage 38h highlights its
-     * card). An empty RGB text (profiles from before stage 26) leaves the light alone, so it matches.
+     * card). An empty RGB text or colour set (older profiles) leaves the light or the look alone, so it matches.
      * Never throws: a current value outside the bindings (e.g. from a restored backup) fails
      * [capture]'s validation and simply does not match.
      */
@@ -135,7 +130,7 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
         val current = capture(group).values
         saved.values.all { (key, value) ->
             when {
-                key == RgbLighting.PREF && value is PreferenceValue.Choice && value.value.isEmpty() -> true
+                (key == RgbLighting.PREF || key == Settings.PREF_THEME_COLORS) && value is PreferenceValue.Choice && value.value.isEmpty() -> true
                 value is PreferenceValue.Scale && current[key] is PreferenceValue.Scale ->
                     kotlin.math.abs((current[key] as PreferenceValue.Scale).value - value.value) < 1e-4f
                 else -> current[key] == value
@@ -148,7 +143,10 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
     }
 
     fun reset(group: ProfileGroup) {
-        apply(ConfigurationProfile(group = group, values = bindings.getValue(group).mapValues { it.value.default }))
+        val defaults = bindings.getValue(group).mapValues { it.value.default }
+        // without a stored height the keyboard is at 100 %, but a Block look is drawn for less
+        apply(ConfigurationProfile(group = group,
+            values = if (group == ProfileGroup.DESIGN) defaults + (BlockLooks.HEIGHT_KEY to blockHeight) else defaults))
     }
 
     fun apply(profile: ConfigurationProfile) {
@@ -160,19 +158,18 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
                 is PreferenceValue.Flag -> edit.putBoolean(key, value.value)
                 is PreferenceValue.Choice ->
                     if (key in SpaceGestures.keys && value.value == SpaceGestures.INHERIT) edit.remove(key)
-                    else if ((key == DesignLook.PREF_FONT || key == Settings.PREF_ICON_STYLE) && value.value.isEmpty()) edit.remove(key)
+                    else if (key == Settings.PREF_THEME_COLORS) {
+                        if (value.value.isNotEmpty()) edit.putString(key, value.value).putString(Settings.PREF_THEME_COLORS_NIGHT, value.value)
+                    }
                     else if (key == RgbLighting.PREF) {
                         // invalid or out-of-range parts were clamped to their defaults when reading
                         if (value.value.isNotEmpty()) edit.putString(key, RgbSettings.parse(value.value).encode())
                     }
                     else edit.putString(key, value.value)
-                is PreferenceValue.Scale ->
-                    if (key == DesignLook.PREF_CORNER_RADIUS && value.value < 0f) edit.remove(key)
-                    else edit.putFloat(key, value.value)
+                is PreferenceValue.Scale -> edit.putFloat(key, value.value)
             }
         }
         check(edit.commit())
-        if (profile.group == ProfileGroup.DESIGN) MyDesigns.followColors(context) // stage 121
         KeyboardIconsSet.needsReload = true
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
     }
@@ -234,22 +231,17 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
             values = values + SpaceGestures.keys.associateWith { PreferenceValue.Choice(SpaceGestures.INHERIT) }
         }
         if (group == ProfileGroup.DESIGN) {
-            val allKeys = bindings.getValue(group).keys
-            val legacy3Keys = setOf(
-                Settings.PREF_THEME_STYLE,
-                Settings.PREF_THEME_KEY_BORDERS,
-                Settings.PREF_FONT_SCALE,
-            )
-            val legacy4Keys = legacy3Keys + RgbLighting.PREF
-            if (values.keys == legacy3Keys || values.keys == legacy4Keys || values.keys == allKeys - RgbLighting.PREF) {
-                val padded = values.toMutableMap()
-                bindings.getValue(group).forEach { (key, binding) ->
-                    if (key !in padded) {
-                        padded[key] = if (key == RgbLighting.PREF) PreferenceValue.Choice("") else binding.default
-                    }
-                }
-                values = padded
+            val before = values.keys.any { it in RETIRED_DESIGN_KEYS }
+            values = values - RETIRED_DESIGN_KEYS
+            if (before) {
+                val colors = (values[Settings.PREF_THEME_COLORS] as? PreferenceValue.Choice)?.value
+                val height = values[BlockLooks.HEIGHT_KEY]
+                values = values + mapOf(
+                    Settings.PREF_THEME_COLORS to PreferenceValue.Choice(colors?.takeIf { BlockStyle.look(it) != null }.orEmpty()),
+                    BlockLooks.HEIGHT_KEY to (height ?: blockHeight), // the oldest profiles had no height
+                )
             }
+            if (RgbLighting.PREF !in values) values = values + (RgbLighting.PREF to PreferenceValue.Choice(""))
         }
         values[RgbLighting.PREF]?.let { rgb ->
             // clamp an imported configuration field by field; a non-text value fails validation below
@@ -261,5 +253,12 @@ class KeyboardProfileStore(private val context: Context) : ProfileStore {
 
     companion object {
         const val STORAGE_NAME = "agent_keyboard_profiles"
+
+        /** Part of the design until stage 127; [decode] drops them from profiles saved or exported before. */
+        private val RETIRED_DESIGN_KEYS = setOf(
+            Settings.PREF_THEME_STYLE, Settings.PREF_ICON_STYLE, Settings.PREF_THEME_DAY_NIGHT, Settings.PREF_THEME_COLORS_NIGHT,
+            Settings.PREF_THEME_KEY_BORDERS, "agent_key_corner_radius", "agent_key_font",
+            createPrefKeyForBooleanSettings(Settings.PREF_KEY_GAP_SCALE_PREFIX, 0, 2),
+        )
     }
 }

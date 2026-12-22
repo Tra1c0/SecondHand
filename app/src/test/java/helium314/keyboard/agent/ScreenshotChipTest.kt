@@ -16,6 +16,7 @@ import android.widget.TextView
 import androidx.core.view.inputmethod.InputContentInfoCompat
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowProximityInfo
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.ClipboardThumbnails
 import helium314.keyboard.latin.InputAttributes
@@ -125,7 +126,7 @@ class ScreenshotChipTest {
 
     @Test fun tapInsertsACopyThatTheEditorMayReadAndClosesTheChip() {
         enable()
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         load(text)
         val shot = shot(1_000)
         ScreenshotChip.findOnly { _, _ -> shot }

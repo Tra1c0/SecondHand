@@ -1,3 +1,11 @@
+# Neu: Nur noch Block
+
+- **Ein Design, vier Farben**: Es gibt nur noch „Block“ in Wein, Tinte, Tanne und Bernstein. Einstellungen → Aussehen → „Farbe“ oder „Ändern“ auf der Startseite wechselt; dabei ändern sich nur die Farben.
+- **Deine Einrichtung bleibt**: Steht schon ein Block-Look, bleiben Look, Größen, Zahlenreihe und Leiste, wie sie sind. Bei jedem anderen Design erscheint nach dem Update „Block · Wein“ mit den Größen des Looks. Dasselbe gilt für eine alte Sicherung.
+- **Weg sind**: eigene Designs samt Editor, die übrigen Farben und Themen, Tag/Nacht-Wechsel, Tastenränder, Tastenabstand und Hintergrundbild. Einen hellen Look gibt es damit nicht mehr. Das RGB-Licht bleibt.
+
+Mit automatischen Tests geprüft, nicht auf deinem Telefon.
+
 # Neu: Vollprüfung der ganzen Tastatur
 
 - **Richtige Wörter bleiben**: Die Tastatur hat jetzt ein Rechtschreib-Lexikon für Deutsch, Englisch und Spanisch. Zusammengesetzte Wörter („Arbeitgeberrechte“), Beugungen („angehangen“), Namen und Englisch im deutschen Satz werden nicht mehr ersetzt und nicht mehr zerlegt vorgeschlagen.

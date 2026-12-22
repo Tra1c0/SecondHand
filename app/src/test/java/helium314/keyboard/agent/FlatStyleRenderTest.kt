@@ -19,6 +19,7 @@ import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardId
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardMode
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.KeyboardBuilder
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
@@ -65,7 +66,7 @@ class FlatStyleRenderTest {
     @Before fun applyPreset() {
         prefs.edit().clear().commit()
         latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE).edit().clear().commit()
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         prefs.edit().putString(Settings.PREF_SPACE_BAR_TEXT, listOf("DE", "EN", "ES").joinToString(FlatStyle.LANGUAGE_SEPARATOR)).commit()
         KeyboardIconsSet.needsReload = true
         Settings.getInstance().loadSettings(latinIME, Locale.GERMANY, InputAttributes(EditorInfo(), false, latinIME.packageName))

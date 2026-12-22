@@ -22,6 +22,7 @@ import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowProximityInfo
 import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
 import helium314.keyboard.keyboard.clipboard.FlatClipboard
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -71,7 +72,7 @@ class FlatClipboardTest {
     @Before fun applyPreset() {
         latinIME.prefs().edit().clear().commit()
         latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE).edit().clear().commit()
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         KeyboardIconsSet.needsReload = true
         Settings.getInstance().loadSettings(latinIME, Locale.GERMANY, InputAttributes(EditorInfo(), false, latinIME.packageName))
         KeyboardIconsSet.instance.loadIcons(context)
@@ -301,9 +302,10 @@ class FlatClipboardTest {
         assertEquals(stored, getEnabledClipboardToolbarKeys(latinIME.prefs()), "the chosen keys stay stored")
     }
 
-    /** Stage 106, default style: without the row the strip is hidden and its height goes to the list; the bottom row ("ABC") stays the way out. */
-    @Test fun withTheRowOffTheDefaultStyleGivesTheRoomOfTheStripToTheList() {
-        latinIME.prefs().edit().clear().commit()
+    /** Stage 106, HeliBoard's style: without the row the strip is hidden and its height goes to the list; the bottom row ("ABC") stays the way out. */
+    @Test fun withTheRowOffTheOldStyleGivesTheRoomOfTheStripToTheList() {
+        latinIME.prefs().edit().clear().putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED)
+            .putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT).commit() // stage 127: the default is Block
         Settings.getInstance().loadSettings(latinIME, Locale.GERMANY, InputAttributes(EditorInfo(), false, latinIME.packageName))
         assertTrue(Settings.getValues().isSecondaryStripVisible)
         assertFalse(helium314.keyboard.keyboard.FlatStyle.isActive(Settings.getValues().mColors))

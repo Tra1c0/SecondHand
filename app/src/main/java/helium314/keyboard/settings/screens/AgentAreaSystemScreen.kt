@@ -65,6 +65,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.agentkeyboard.core.ProfileGroup
 import helium314.keyboard.agent.AgentDocumentIO
+import helium314.keyboard.agent.BlockLooks
 import helium314.keyboard.agent.FlatPreset
 import helium314.keyboard.agent.KeyboardProfileStore
 import helium314.keyboard.agent.security.credentialAccessAllowed
@@ -109,12 +110,12 @@ import java.util.Locale
  */
 
 /**
- * Gradients of the profile cards, from the mockup: saved profiles, the flat look, a new profile.
- * The flat look ends darker than in the mockup (#9C9CA6): its light text keeps 4.5:1 only up to
+ * Gradients of the profile cards, from the mockup: saved profiles, the Block preset, a new profile.
+ * The preset ends darker than in the mockup (#9C9CA6): its light text keeps 4.5:1 only up to
  * the grey of the other grey cards (owner, 2026-11-14: light text on the grey cards).
  */
 private val savedGradient = Color(0xFF94A3B8) to Color(0xFFE2E8F0)
-internal val flatProfileGradient = Color(0xFF3A3A42) to Color(0xFF6B6B76)
+internal val blockProfileGradient = Color(0xFF3A3A42) to Color(0xFF6B6B76)
 private val newGradient = Color(0xFF22D3EE) to Color(0xFFA5F3FC)
 
 /** Text colour of the "UPDATES" label and the start colour of the card gradient (mockup). */
@@ -166,7 +167,7 @@ private fun checkedWhen(context: Context, checkedAt: Long, now: Long): String {
         else res.getString(R.string.agent_system_updates_on_date, span)
 }
 
-/** One card of "PROFILE": a saved profile ([group]), the flat look (null group, not [isNew]) or "+ NEUES PROFIL". */
+/** One card of "PROFILE": a saved profile ([group]), the Block preset (null group, not [isNew]) or "+ NEUES PROFIL". */
 private class ProfileCardInfo(val tag: String, val label: String, val hint: String, val colors: Pair<Color, Color>,
                               val active: Boolean, val group: ProfileGroup? = null, val isNew: Boolean = false)
 
@@ -233,10 +234,10 @@ fun AgentAreaSystemScreen(
     }
 
     val store = remember { KeyboardProfileStore(context) }
-    val flat = remember { FlatPreset(context) }
     // read the stores only after a change or a resume, not on every composition (P136)
     val version = (changed?.value ?: 0) + written
-    val cards = remember(version, resumed) { profileCards(context, store, flat) }
+    val block = remember(version, resumed) { FlatPreset(context, BlockLooks.current(prefs).theme) }
+    val cards = remember(version, resumed) { profileCards(context, store, block) }
 
     AgentSettingsTheme {
         Column(
@@ -325,14 +326,14 @@ fun AgentAreaSystemScreen(
             }
             SystemDialog.APPLY -> {
                 val card = cards.firstOrNull { it.tag == applyTag }
-                if (card == null || store == null || flat == null) LaunchedEffect(Unit) { dialog = null }
+                if (card == null) LaunchedEffect(Unit) { dialog = null }
                 else AlertDialog(
                     onDismissRequest = { dialog = null },
                     title = { Text(stringResource(R.string.agent_system_apply_title, card.label)) },
-                    text = { Text(stringResource(if (card.group == null) R.string.agent_system_apply_flat else R.string.agent_system_apply_saved)) },
+                    text = { Text(stringResource(if (card.group == null) R.string.agent_system_apply_block else R.string.agent_system_apply_saved)) },
                     confirmButton = {
                         TextButton(onClick = {
-                            val ok = runCatching { card.group?.let { store.restoreSaved(it) } ?: flat.apply() }.isSuccess
+                            val ok = runCatching { card.group?.let { store.restoreSaved(it) } ?: block.apply() }.isSuccess
                             written++
                             dialog = if (ok) null else SystemDialog.PROFILE_ERROR
                         }, Modifier.testTag(SYSTEM_APPLY_TAG)) { Text(stringResource(R.string.agent_system_apply)) }
@@ -350,18 +351,18 @@ fun AgentAreaSystemScreen(
 }
 
 /**
- * Saved profiles first (one card per area that has one), then the flat look, then "+ NEUES PROFIL".
+ * Saved profiles first (one card per area that has one), then the Block look as designed, then "+ NEUES PROFIL".
  * These are actions, not one selection: a card is highlighted while the current settings equal it.
  */
-private fun profileCards(context: Context, store: KeyboardProfileStore, flat: FlatPreset): List<ProfileCardInfo> {
+private fun profileCards(context: Context, store: KeyboardProfileStore, block: FlatPreset): List<ProfileCardInfo> {
     val res = context.resources
     val saved = store.availableGroups.filter { store.hasSaved(it) }.map { group ->
         ProfileCardInfo(PROFILE_CARD_TAG + group.name, res.getString(group.title()), res.getString(R.string.agent_system_profile_saved_hint),
             savedGradient, store.matchesCurrent(group), group)
     }
     return saved + listOf(
-        ProfileCardInfo(PROFILE_CARD_TAG + "FLAT", res.getString(R.string.agent_system_flat), res.getString(R.string.agent_system_flat_hint),
-            flatProfileGradient, runCatching { flat.isApplied() }.getOrDefault(false)),
+        ProfileCardInfo(PROFILE_CARD_TAG + "BLOCK", res.getString(R.string.agent_system_block), res.getString(R.string.agent_system_block_hint),
+            blockProfileGradient, runCatching { block.isApplied() }.getOrDefault(false)),
         ProfileCardInfo(AREA_ROW_TAG + SettingsDestination.AgentProfiles, res.getString(R.string.agent_system_new_profile),
             res.getString(R.string.agent_system_new_profile_hint), newGradient, false, isNew = true),
     )
@@ -380,7 +381,7 @@ private fun ProfileCard(card: ProfileCardInfo, index: Int, onClick: () -> Unit) 
             .then(if (card.active) Modifier.semantics { stateDescription = activeText } else Modifier)
             .heightIn(min = 92.dp).testTag(card.tag),
     ) {
-        // light text on the grey flat look card (owner, 2026-11-14), dark on the others
+        // light text on the grey card of the Block preset (owner, 2026-11-14), dark on the others
         val text = choiceText(card.colors.first, card.colors.second)
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(card.label.uppercase(Locale.getDefault()), style = AgentSettingsType.ChoiceLabel, color = text)

@@ -59,13 +59,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
+import helium314.keyboard.agent.BlockLooks
 import helium314.keyboard.keyboard.BlockMotion
 import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.FlatStyle
-import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.settings.Defaults
-import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.BlockStrip
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.Job
@@ -77,8 +75,7 @@ import kotlin.math.min
 
 /*
  * Stage 115c, part 4: the Block look of the settings (design "SecondHand: Block", pages Start and "Tippen & Korrektur").
- * The two pages show it while the keyboard shows a Block look; every other look keeps the kit of stage 38a. Lengths are
- * in units of the design's 390 wide frame, one unit is BlockStrip.DP_PER_UNIT dp as on the keyboard (text in sp).
+ * The two pages show it always (stage 127); the other area pages still use the kit of stage 38a. Lengths are in units of the design's 390 wide frame, one unit is BlockStrip.DP_PER_UNIT dp as on the keyboard (text in sp).
  */
 
 /** The colours of a Block look on the settings pages: the keyboard's palette and the colours of the tiles. */
@@ -126,13 +123,12 @@ class BlockSettingsLook private constructor(val look: BlockStyle.Look) {
 
         fun of(look: BlockStyle.Look): BlockSettingsLook = synchronized(looks) { looks.getOrPut(look) { BlockSettingsLook(look) } }
 
-        /** The Block look the keyboard shows now (by day or night), or null for any other look or key style ([BlockStyle.paletteOf]). */
-        fun current(context: Context): BlockSettingsLook? = BlockStyle.look(KeyboardTheme.currentThemeName(context))
-            ?.takeIf { context.prefs().getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == KeyboardTheme.STYLE_FLAT }?.let(::of)
+        /** The colours of the Block look that is set. */
+        fun current(context: Context): BlockSettingsLook = of(BlockLooks.current(context.prefs()))
     }
 }
 
-/** The Block look of the page, provided by [AgentSettingsTheme]; null on pages and looks without it. */
+/** The Block look of the page, provided by [AgentSettingsTheme]; null on pages without it. */
 val LocalBlockLook = staticCompositionLocalOf<BlockSettingsLook?> { null }
 
 /** A length of the design. */

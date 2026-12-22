@@ -19,25 +19,43 @@ import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.utils.prefs
 
 /**
- * One-tap preset for the Flat look: style, colours, icons, rows and sizes for portrait. The values
- * it replaces are kept in a separate file so that the previous look can be restored once.
+ * The Block look as a whole: style, colours, icons, rows, strip and sizes for portrait (the measures of the Flat look of
+ * stage 19, which the Block looks share). The values it replaces are kept in a separate file so that the previous strip,
+ * rows and sizes can be restored once.
  * It only writes appearance and layout preferences; learning, history and credentials are untouched.
  */
 class FlatPreset(
     private val context: Context,
-    /** The colours the preset sets; the Block looks use the same preset with their own colours. */
-    private val theme: String = KeyboardTheme.THEME_FLAT_BLACK,
+    /** The colours the preset sets: the theme name of a Block look. */
+    private val theme: String,
 ) {
     private val keyboardPrefs: SharedPreferences = context.prefs()
     private val backup: SharedPreferences = context.getSharedPreferences(BACKUP_NAME, Context.MODE_PRIVATE)
 
-    /** The preference values of the preset, in the order they are written. */
-    fun values(): Map<String, Any> = linkedMapOf(
+    /**
+     * What makes it a Block look: style, icons, the same colours by day and night, and the key gap, which the emoji and
+     * clipboard pages read (the joints of the keys are fixed). None of it has a setting of its own any more, so [restore]
+     * leaves it alone (stage 127).
+     */
+    fun lookValues(): Map<String, Any> = linkedMapOf(
         Settings.PREF_THEME_STYLE to KeyboardTheme.STYLE_FLAT,
         Settings.PREF_ICON_STYLE to KeyboardTheme.STYLE_FLAT,
         Settings.PREF_THEME_COLORS to theme,
         Settings.PREF_THEME_COLORS_NIGHT to theme,
+        Settings.PREF_THEME_DAY_NIGHT to false,
         Settings.PREF_THEME_KEY_BORDERS to true,
+    ) + (0..3).associate { createPrefKeyForBooleanSettings(Settings.PREF_KEY_GAP_SCALE_PREFIX, it, 2) to 1f }
+
+    /** The sizes the look is drawn for, in portrait. */
+    fun sizeValues(): Map<String, Any> = linkedMapOf(
+        portraitKey(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, 2) to heightScale(),
+        portraitKey(Settings.PREF_BOTTOM_ROW_SCALE_PREFIX, 2) to FlatStyle.BOTTOM_ROW_SCALE,
+        portraitKey(Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX, 2) to 1f,
+        portraitKey(Settings.PREF_SIDE_PADDING_SCALE_PREFIX, 3) to FlatStyle.SIDE_PADDING_SCALE,
+    )
+
+    /** Every preference value of the preset. */
+    fun values(): Map<String, Any> = lookValues() + linkedMapOf(
         Settings.PREF_NAVBAR_COLOR to true,
         Settings.PREF_SHOW_NUMBER_ROW to true,
         Settings.PREF_SHOW_EMOJI_KEY to true,
@@ -56,24 +74,14 @@ class FlatPreset(
         Settings.PREF_LAYOUT_PREFIX + LayoutType.FUNCTIONAL.name to FUNCTIONAL_LAYOUT,
         Settings.PREF_FONT_SCALE to 1f,
         Settings.PREF_HINT_FONT_SCALE to 1f,
-        portraitKey(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, 2) to heightScale(),
-        portraitKey(Settings.PREF_BOTTOM_ROW_SCALE_PREFIX, 2) to FlatStyle.BOTTOM_ROW_SCALE,
-        portraitKey(Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX, 2) to 1f,
-        portraitKey(Settings.PREF_KEY_GAP_SCALE_PREFIX, 2) to 1f,
-        portraitKey(Settings.PREF_SIDE_PADDING_SCALE_PREFIX, 3) to FlatStyle.SIDE_PADDING_SCALE,
-    )
-
-    /** The colour themes [restore] would bring back. */
-    fun savedThemes(): List<String> = listOf(Settings.PREF_THEME_COLORS, Settings.PREF_THEME_COLORS_NIGHT)
-        .mapNotNull { backup.all[VALUE_PREFIX + it] as? String }
+    ) + sizeValues()
 
     val canRestore: Boolean get() = backup.getBoolean(BACKUP_PRESENT, false)
 
     /** True while every value of the preset is set as [apply] writes it (stage 38h highlights the card). */
     fun isApplied(): Boolean {
         val current = keyboardPrefs.all
-        // stage 121: with the radius or font of an own design it is not the flat look
-        return DESIGN_KEYS.none { it in current } && values().all { (key, value) ->
+        return values().all { (key, value) ->
             val now = current[key]
             if (value is Float) now is Float && kotlin.math.abs(now - value) < 1e-4f else now == value
         }
@@ -81,34 +89,43 @@ class FlatPreset(
 
     fun apply() {
         val values = values()
-        saveBackup(values.keys + DESIGN_KEYS)
+        saveBackup(values.keys)
+        write(values)
+    }
+
+    /**
+     * Writes [values], some or all of the preset's, without a backup. [wait]: until they are on the disk; not at the start of the
+     * app, where the settings of an update may still be on their way there and the main thread would wait for those too.
+     */
+    internal fun write(values: Map<String, Any>, wait: Boolean = true) {
         val edit = keyboardPrefs.edit()
         values.forEach { (key, value) -> edit.put(key, value) }
-        check(edit.commit())
-        MyDesigns.leaveDesign(context) // stage 121: after the backup, which keeps what this removes
+        if (wait) check(edit.commit()) else edit.apply()
         reload()
     }
 
-    /** Puts back what [apply] replaced, including "was not set", and forgets the backup. */
+    /**
+     * Puts back the strip, rows and sizes [apply] replaced, including "was not set", and forgets the backup. The look itself
+     * stays: the backup may hold a design that no longer exists.
+     */
     fun restore() {
         check(canRestore)
         val edit = keyboardPrefs.edit()
         // only keys that were backed up; a key added by a newer preset and never applied is left alone
         val known = backup.getStringSet(BACKUP_KEYS, null) ?: values().keys
-        known.forEach { key ->
+        (known - lookValues().keys).forEach { key ->
             val old = backup.all[VALUE_PREFIX + key]
             if (old == null) edit.remove(key) else edit.put(key, old)
         }
         check(edit.commit())
         check(backup.edit().clear().commit())
-        MyDesigns.followColors(context)
         reload()
     }
 
     /**
      * Remembers the current value of every key that is not in the backup yet. The first apply
      * stores all of them; a later apply only adds keys that a newer version of the preset brought.
-     * So restore always returns to the look before the first apply.
+     * So restore always returns to the values before the first apply.
      */
     private fun saveBackup(keys: Set<String>) {
         val known = backup.getStringSet(BACKUP_KEYS, emptySet()).orEmpty()
@@ -144,8 +161,6 @@ class FlatPreset(
     companion object {
         const val BACKUP_NAME = "agent_flat_preset_backup"
         const val FUNCTIONAL_LAYOUT = "functional_keys_flat"
-        /** What only an own design sets: gone with the flat look, back with the look before it. */
-        private val DESIGN_KEYS = setOf(DesignLook.PREF_CORNER_RADIUS, DesignLook.PREF_FONT)
         private const val BACKUP_PRESENT = "present"
         private const val BACKUP_KEYS = "keys"
         private const val VALUE_PREFIX = "value:"

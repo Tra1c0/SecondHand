@@ -11,7 +11,7 @@ object AgentPreferences {
     const val COMMANDS_DESTINATION = "agent_commands"
     /** The Updates page (SettingsDestination.AgentUpdates), opened by the update notification. */
     const val UPDATES_DESTINATION = "agent_updates"
-    val SETTINGS_DESTINATIONS = setOf("appearance", "toolbar", "agent_design", COMMANDS_DESTINATION,
+    val SETTINGS_DESTINATIONS = setOf("appearance", "toolbar", "area_look", COMMANDS_DESTINATION,
         "preferences", "agent_workflows", // stage 24f: clipboard history setting, workflows
         UPDATES_DESTINATION,
         "languages", // stage 24g: @lang with only one enabled language

@@ -15,6 +15,7 @@ import android.widget.ImageButton
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowProximityInfo
 import helium314.keyboard.keyboard.FlatStyle
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -60,7 +61,7 @@ class FlatMenuTest {
     @Before fun applyPreset() {
         latinIME.prefs().edit().clear().commit()
         latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE).edit().clear().commit()
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         KeyboardIconsSet.needsReload = true
         Settings.getInstance().loadSettings(latinIME, Locale.GERMANY, InputAttributes(EditorInfo(), false, latinIME.packageName))
         KeyboardIconsSet.instance.loadIcons(context)
@@ -141,7 +142,7 @@ class FlatMenuTest {
         menu.onAction = { seen += menu.isOpen to it }
         menu.onClosed = { closed++ }
         val expected = listOf(
-            R.id.agent_menu_design to FlatMenuView.Action.OpenSettings(SettingsDestination.AgentDesign),
+            R.id.agent_menu_design to FlatMenuView.Action.OpenSettings(SettingsDestination.AreaLook),
             R.id.agent_menu_undo to FlatMenuView.Action.Code(KeyCode.UNDO),
             R.id.agent_menu_one_handed to FlatMenuView.Action.Code(KeyCode.TOGGLE_ONE_HANDED_MODE),
             R.id.agent_menu_emoji to FlatMenuView.Action.Code(KeyCode.EMOJI),

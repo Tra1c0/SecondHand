@@ -17,6 +17,7 @@ import helium314.keyboard.ShadowProximityInfo
 import helium314.keyboard.agent.commands.EmojiMixer
 import helium314.keyboard.agent.commands.QrCommand
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -296,7 +297,7 @@ class EmojiMixPaletteTest {
     @Test fun thePaletteHasEqualHalvesForSearchAndMixer() = checkHalves()
 
     @Test fun theFlatStyleHasTheSameHalves() {
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         helium314.keyboard.keyboard.internal.KeyboardIconsSet.needsReload = true
         load(images)
         assertTrue(helium314.keyboard.keyboard.FlatStyle.isActive(Settings.getValues().mColors))

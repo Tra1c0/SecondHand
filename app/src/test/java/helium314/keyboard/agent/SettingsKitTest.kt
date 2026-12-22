@@ -37,11 +37,8 @@ import helium314.keyboard.settings.screens.AgentSettingsTheme
 import helium314.keyboard.settings.screens.AgentSettingsTokens
 import helium314.keyboard.settings.screens.AreaHero
 import helium314.keyboard.settings.screens.BackHeader
-import helium314.keyboard.settings.screens.CHIP_TAG
 import helium314.keyboard.settings.screens.CHOICE_DIM_ALPHA
 import helium314.keyboard.settings.screens.CHOICE_TAG
-import helium314.keyboard.settings.screens.ChipItem
-import helium314.keyboard.settings.screens.ChipToggles
 import helium314.keyboard.settings.screens.Choice
 import helium314.keyboard.settings.screens.ChoiceCards
 import helium314.keyboard.settings.screens.GradientSwitch
@@ -51,7 +48,7 @@ import helium314.keyboard.settings.screens.SettingSwitchRow
 import helium314.keyboard.settings.screens.SettingsArea
 import helium314.keyboard.settings.screens.choiceDim
 import helium314.keyboard.settings.screens.choiceText
-import helium314.keyboard.settings.screens.flatProfileGradient
+import helium314.keyboard.settings.screens.blockProfileGradient
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,7 +62,7 @@ import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Stage 38a: the components of the new settings (switch semantics, choice cards, chips) and a picture of them. */
+/** Stage 38a: the components of the new settings (switch semantics, choice cards) and a picture of them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "de-w390dp-h1400dp-xhdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -75,7 +72,6 @@ class SettingsKitTest {
     private var row by mutableStateOf(true)
     private var own by mutableStateOf(false)
     private var choice by mutableIntStateOf(1)
-    private var chipOn by mutableStateOf(true)
     private var opened = 0
 
     private val gestures = SettingsArea.GESTURES
@@ -100,7 +96,6 @@ class SettingsKitTest {
                         SettingRow("Vibrationsdauer", "Systemstandard oder eigene", gestures.dot, { opened++ }, Modifier.testTag("row_nav"), value = "System")
                     }
                     GradientSwitch(own, { own = it }, gestures.from, gestures.to, Modifier.testTag("own_switch"), description = "RGB-Licht an oder aus")
-                    ChipToggles(listOf(ChipItem("@math", chipOn, { chipOn = it }, "math"), ChipItem("@ki", false, {}, "ki")), area = SettingsArea.BAR)
                 }
             }
         }
@@ -143,18 +138,6 @@ class SettingsKitTest {
         assertEquals(2, choice)
         compose.onNodeWithTag(CHOICE_TAG + "gesture").assertIsSelected()
         compose.onNodeWithTag(CHOICE_TAG + "draw").assertIsNotSelected()
-    }
-
-    @Test fun chipsAreSwitches() {
-        show()
-        compose.onNodeWithTag(CHIP_TAG + "math").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
-        assertEquals(ToggleableState.On, toggle(CHIP_TAG + "math"))
-        assertEquals(ToggleableState.Off, toggle(CHIP_TAG + "ki"))
-        compose.onNodeWithTag(CHIP_TAG + "math").performClick()
-        compose.waitForIdle()
-        assertEquals(false, chipOn)
-        val min = with(compose.density) { 48.dp.toPx() } - 1
-        assertTrue(compose.onNodeWithTag(CHIP_TAG + "ki").fetchSemanticsNode().size.height >= min)
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -230,7 +213,7 @@ class SettingsKitTest {
         val card = AgentSettingsTokens.Card.toArgb()
         fun argb(color: Color): Long = color.toArgb().toLong() and 0xFFFFFFFFL
         // AUS, NICHTS, AUSGEBLENDET; FLACHER LOOK
-        val greys = listOf(0xFF3A3A42 to 0xFF6B6B76, argb(flatProfileGradient.first) to argb(flatProfileGradient.second))
+        val greys = listOf(0xFF3A3A42 to 0xFF6B6B76, argb(blockProfileGradient.first) to argb(blockProfileGradient.second))
         for ((from, to) in greys) {
             // dark text would fail on them: that is why they get the light one
             val dark = (0..20).minOf { contrast(AgentSettingsTokens.OnGradient.toArgb(), mix(from.toInt(), to.toInt(), it / 20f)) }
@@ -244,7 +227,7 @@ class SettingsKitTest {
                 assertTrue(least >= 4.5, "light text on grey #%08X chosen $selected at $alpha: contrast $least".format(from))
             }
         }
-        assertEquals(Color(0xFF6B6B76), flatProfileGradient.second)
+        assertEquals(Color(0xFF6B6B76), blockProfileGradient.second)
         // the mockup's lighter end of the flat look would not do with light text
         val mockupEnd = contrast(AgentSettingsTokens.Text.toArgb(), 0xFF9C9CA6.toInt())
         assertTrue(mockupEnd < 4.5, "light text on #9C9CA6: $mockupEnd")

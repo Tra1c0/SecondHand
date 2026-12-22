@@ -19,7 +19,7 @@
     <string name="agent_settings_open">Open %1$s</string>
 
     <string name="agent_area_look">Appearance</string>
-    <string name="agent_area_look_tile">Designs, RGB light, size, font</string>
+    <string name="agent_area_look_tile">Colour, RGB light, size, font</string>
     <string name="agent_area_look_sub">How your keyboard looks and glows.</string>
     <string name="agent_area_typing">Typing &amp; correction</string>
     <string name="agent_area_typing_tile">Autocorrect, suggestions, learning</string>
@@ -40,9 +40,8 @@
     <string name="agent_area_system_tile">Profiles, backup, updates, diagnostics</string>
     <string name="agent_area_system_sub">Back up, restore, keep up to date, look things up.</string>
 
-    <string name="agent_area_row_design">Designs, own designs and colours</string>
     <string name="agent_area_row_rgb">Animated light for keys and background</string>
-    <string name="agent_area_row_appearance">Style, size, font, background image</string>
+    <string name="agent_area_row_appearance">Size, font, icons, space bar text</string>
     <string name="agent_area_row_correction">Autocorrect, space and punctuation</string>
     <string name="agent_area_row_learning">Learned corrections and privacy</string>
     <string name="agent_area_row_dictionaries">Dictionaries and personal dictionary</string>

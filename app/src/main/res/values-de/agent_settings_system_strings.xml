@@ -18,12 +18,12 @@
     <string name="agent_system_profiles">Profile</string>
     <string name="agent_system_profile_saved_hint">Gesicherter Stand · antippen zum Anwenden</string>
     <string name="agent_system_profile_active">entspricht den aktuellen Einstellungen</string>
-    <string name="agent_system_flat">Flacher Look</string>
-    <string name="agent_system_flat_hint">Vorlage nach deinen Screenshots</string>
+    <string name="agent_system_block">Block</string>
+    <string name="agent_system_block_hint">Vorlage: Reihen, Leiste und Größen</string>
     <string name="agent_system_new_profile">+ Neues Profil</string>
     <string name="agent_system_new_profile_hint">Aktuellen Stand sichern</string>
     <string name="agent_system_apply_title">%s anwenden?</string>
-    <string name="agent_system_apply_flat">Setzt Stil, Farben, Leiste, Layouts und Größen des flachen Looks. Auf der Seite „Tastaturprofile“ lässt sich der vorherige Look wiederherstellen.</string>
+    <string name="agent_system_apply_block">Setzt Reihen, Leiste, Layouts und Größen des Block-Looks; deine Farbe bleibt. Auf der Seite „Tastaturprofile“ lassen sich die Werte von vorher wiederherstellen.</string>
     <string name="agent_system_apply_saved">Setzt die gesicherten Werte dieses Bereichs und ersetzt die aktuellen.</string>
     <string name="agent_system_apply">Anwenden</string>
     <string name="agent_system_section_backup">Sichern</string>

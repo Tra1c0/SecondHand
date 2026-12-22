@@ -359,7 +359,7 @@ private fun DrawScope.miniKeyboard(look: BlockSettingsLook) {
 @Composable
 internal fun BlockChip(look: BlockSettingsLook, item: ChipItem, corners: Corners) {
     BlockStone(
-        look, corners, Modifier.heightIn(min = maxOf(48.u, AgentSettingsTokens.MinTouch)).testTag(CHIP_TAG + item.tag),
+        look, corners, Modifier.heightIn(min = maxOf(48.u, AgentSettingsTokens.MinTouch)).widthIn(min = AgentSettingsTokens.MinTouch).testTag(CHIP_TAG + item.tag),
         lit = item.checked, roundTo = BlockSizes.PILL,
         action = { source -> Modifier.toggleable(item.checked, source, null, role = Role.Switch, onValueChange = item.onToggle) },
     ) { text ->

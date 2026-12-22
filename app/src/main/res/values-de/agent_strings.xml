@@ -38,7 +38,7 @@
     <string name="agent_profile_design">Design</string>
     <string name="agent_profile_layout">Tastenanordnung</string>
     <string name="agent_profile_gestures">Gesten</string>
-    <string name="agent_profile_design_description">Der ganze Look: Tag und Nacht, Farben, Tastenstil, Symbole, Ränder, Rundung, Schrift, Höhe, Abstand und RGB. Ein eigenes Design kommt mit seinem Bild zurück.</string>
+    <string name="agent_profile_design_description">Farbe, Tastenhöhe, Schriftgröße und RGB-Licht.</string>
     <string name="agent_profile_layout_description">Zahlenreihe, Emoji- und Sprachtaste. Sprachen und eigene Layoutdateien verwaltest du unter Sprachen und Layouts.</string>
     <string name="agent_profile_gestures_description">Wischen, Halten und Doppeltipp auf der Leertaste sowie Wischen zum Löschen.</string>
     <string name="agent_profile_save">Sichern</string>
@@ -271,10 +271,10 @@
     <string name="theme_name_block_tinte" tools:keep="@string/theme_name_block_tinte">Block · Tinte</string>
     <string name="theme_name_block_tanne" tools:keep="@string/theme_name_block_tanne">Block · Tanne</string>
     <string name="theme_name_block_bernstein" tools:keep="@string/theme_name_block_bernstein">Block · Bernstein</string>
-    <string name="agent_flat_preset_title">Flacher Look (Vorlage)</string>
-    <string name="agent_flat_preset_description">Schwarzer Hintergrund, flache graue Tasten, Enter und ?123 als Pille, Zahlenreihe und Symbolhinweise. Setzt Stil, Farben, Icons, Reihen und Größen für das Hochformat in einem Schritt. Die Werte von vor dem ersten Anwenden bleiben erhalten, bis du sie wiederherstellst.</string>
-    <string name="agent_flat_preset_apply">Vorlage anwenden</string>
-    <string name="agent_flat_preset_restore">Vorherigen Look wiederherstellen</string>
+    <string name="agent_block_preset_title">Block (Vorlage)</string>
+    <string name="agent_block_preset_description">Alles, was zum Block-Look gehört, in einem Schritt: Zahlenreihe und Symbolhinweise, Leiste, untere Reihe und die Größen für das Hochformat. Deine Farbe bleibt. Die Werte von vor dem ersten Anwenden bleiben erhalten, bis du sie wiederherstellst.</string>
+    <string name="agent_block_preset_apply">Vorlage anwenden</string>
+    <string name="agent_block_preset_restore">Vorherige Reihen, Leiste und Größen wiederherstellen</string>
     <string name="agent_menu_design">Design</string>
     <string name="agent_menu_undo">Rückgängig</string>
     <string name="agent_menu_one_handed">Einhändig</string>
@@ -368,15 +368,6 @@
     <string name="agent_commands_permission_refused">Android hat den Zugriff nicht freigegeben. Falls kein Dialog erschien, erlaube ihn in den Systemeinstellungen dieser App (Berechtigungen → Kontakte).</string>
     <string name="agent_calculator_functions">Funktionen</string>
     <string name="agent_calculator_undefined">Nicht definiert</string>
-    <string name="agent_design_title">Design</string>
-    <string name="agent_design_entry_description">Design aus Vorschau-Kacheln wählen</string>
-    <string name="agent_design_section_standard">Standard</string>
-    <string name="agent_design_section_templates">Vorlagen</string>
-    <string name="agent_design_section_colors">Farben</string>
-    <string name="agent_design_system">Systemeinstellung</string>
-    <string name="agent_design_flat">Flacher Look</string>
-    <string name="agent_design_flat_note">Der flache Look setzt auch Reihen, Größen und die Leiste. Unter Tastaturprofile lässt sich der Look von vorher wiederherstellen.</string>
-    <string name="agent_design_more">Weitere Einstellungen zum Aussehen</string>
     <string name="agent_command_search">Websuche: %ssuch Begriff öffnet eine Websuche nach dem Begriff in der Standard-Such-App oder im Browser (sonst DuckDuckGo). Erst nach einem Tipp auf den Chip; der Begriff verlässt dann die Tastatur.</string>
     <string name="agent_command_search_chip">Im Web suchen: %s</string>
     <string name="agent_command_search_none">Keine App kann eine Websuche öffnen.</string>

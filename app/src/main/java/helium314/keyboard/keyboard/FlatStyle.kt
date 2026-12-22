@@ -122,22 +122,18 @@ object FlatStyle {
     @JvmStatic
     fun isActive(colors: Colors): Boolean = colors.themeStyle == KeyboardTheme.STYLE_FLAT
 
-    /**
-     * Labels, hints and the space bar text use [labelTypeface] in this style. A font chosen in a
-     * user design ([helium314.keyboard.agent.DesignLook]) applies to every style.
-     */
+    /** Labels, hints and the space bar text use [labelTypeface] in this style, Block looks their own typeface. */
     @JvmStatic
-    fun typeface(colors: Colors, fallback: Typeface): Typeface =
-        helium314.keyboard.agent.DesignLook.typeface() ?: when {
-            BlockStyle.isActive(colors) -> BlockStyle.textTypeface()
-            isActive(colors) -> labelTypeface
-            else -> fallback
-        }
+    fun typeface(colors: Colors, fallback: Typeface): Typeface = when {
+        BlockStyle.isActive(colors) -> BlockStyle.textTypeface()
+        isActive(colors) -> labelTypeface
+        else -> fallback
+    }
 
     /** Like [typeface] for the label of a key; the Block look sets single characters a little wider. */
     @JvmStatic
     fun keyTypeface(colors: Colors, label: String, fallback: Typeface): Typeface =
-        if (helium314.keyboard.agent.DesignLook.typeface() == null && BlockStyle.isActive(colors)) BlockStyle.typefaceFor(label)
+        if (BlockStyle.isActive(colors)) BlockStyle.typefaceFor(label)
         else typeface(colors, fallback)
 
     /**

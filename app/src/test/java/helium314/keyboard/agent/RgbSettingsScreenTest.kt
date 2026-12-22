@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.provider.Settings.Global
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -18,7 +19,6 @@ import dev.agentkeyboard.core.RgbSettings
 import dev.agentkeyboard.core.RgbTapReaction
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.settings.screens.AgentDesignScreen
 import helium314.keyboard.settings.screens.AgentRgbScreen
 import org.junit.After
 import org.junit.Before
@@ -64,13 +64,6 @@ class RgbSettingsScreenTest {
     private fun click(tag: String) {
         compose.onNodeWithTag(tag).performScrollTo().performClick()
         compose.waitForIdle()
-    }
-
-    @Test fun theDesignPageLeadsHere() {
-        compose.setContent { Theme(true) { AgentDesignScreen {} } }
-        compose.waitForIdle()
-        compose.onNodeWithTag("agent_design_rgb").performScrollTo().assertExists()
-        compose.onNode(hasText("RGB-Beleuchtung")).assertExists()
     }
 
     @Test fun everyOptionIsSavedAtOnce() {
@@ -144,9 +137,9 @@ class RgbSettingsScreenTest {
         compose.setContent {
             Theme(true) {
                 val context = androidx.compose.ui.platform.LocalContext.current
-                val design = androidx.compose.runtime.remember { MyDesigns.newDesign(context, "") }
+                val look = androidx.compose.runtime.remember { helium314.keyboard.settings.screens.PreviewLook.ofCurrent(context) }
                 androidx.compose.foundation.layout.Row {
-                    helium314.keyboard.settings.screens.DesignPreview(design, null,
+                    helium314.keyboard.settings.screens.KeyboardPreview(look,
                         androidx.compose.ui.Modifier.width(androidx.compose.ui.unit.Dp(0f)),
                         light = helium314.keyboard.settings.screens.PreviewLight(engine, { 1000L }))
                 }
@@ -154,7 +147,7 @@ class RgbSettingsScreenTest {
         }
         compose.waitForIdle()
         screenshot() // draws the zero-width preview
-        assertEquals(0, compose.onNodeWithTag("agent_design_preview").fetchSemanticsNode().size.width)
+        assertEquals(0, compose.onNodeWithTag("agent_keyboard_preview").fetchSemanticsNode().size.width)
     }
 
     @Test fun reactivePreviewLightsUpWhereTapped() {
@@ -489,23 +482,13 @@ class RgbSettingsScreenTest {
     }
 
     @Test fun previewUsesActiveThemeLookAndSlidersUseAgentSlider() {
-        val customBg = android.graphics.Color.rgb(12, 85, 42)
-        val savedDesign = MyDesigns.save(app, MyDesigns.Design(
-            id = "d1",
-            name = "Grün",
-            style = helium314.keyboard.keyboard.KeyboardTheme.STYLE_ROUNDED,
-            colors = mapOf(
-                helium314.keyboard.keyboard.KeyboardTheme.COLOR_BACKGROUND to customBg,
-                helium314.keyboard.keyboard.KeyboardTheme.COLOR_KEYS to android.graphics.Color.rgb(25, 110, 60),
-                helium314.keyboard.keyboard.KeyboardTheme.COLOR_ACCENT to android.graphics.Color.rgb(200, 220, 80),
-            ),
-        ))
-        MyDesigns.select(app, savedDesign)
+        BlockLooks.select(app, helium314.keyboard.keyboard.BlockStyle.Look.TANNE)
+        val ground = helium314.keyboard.settings.screens.BlockSettingsLook.of(helium314.keyboard.keyboard.BlockStyle.Look.TANNE).ground.toArgb()
         RgbLighting.write(prefs, RgbSettings(enabled = false))
         stillPage()
         val bounds = compose.onNodeWithTag("agent_rgb_preview").fetchSemanticsNode().boundsInRoot
         val full = screenshot()
-        assertEquals(customBg, full.getPixel((bounds.left + bounds.width * 0.5f).roundToInt(), bounds.bottom.roundToInt() - 2))
+        assertEquals(ground, full.getPixel((bounds.left + bounds.width * 0.5f).roundToInt(), bounds.bottom.roundToInt() - 2))
 
         // enable RGB and move Brightness slider via Semantics SetProgress (AgentSlider)
         compose.onNodeWithTag("agent_rgb_enabled").performScrollTo().performClick()

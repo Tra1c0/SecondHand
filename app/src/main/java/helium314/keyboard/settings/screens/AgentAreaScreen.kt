@@ -22,9 +22,8 @@ object SettingsAreas {
     private val gatheringRuns = { JniUtils.sHaveGestureLib && System.currentTimeMillis() < END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS }
 
     fun entries(area: SettingsArea): List<AreaEntry> = when (area) {
-        // 38b: the pages AgentAreaLookScreen opens, in page order ("Alle Designs", RGB card, last row)
+        // 38b: the pages AgentAreaLookScreen opens, in page order (RGB card, last row)
         SettingsArea.LOOK -> listOf(
-            AreaEntry(SettingsDestination.AgentDesign, R.string.agent_design_title, R.string.agent_area_row_design),
             AreaEntry(SettingsDestination.AgentRgb, R.string.agent_rgb_title, R.string.agent_area_row_rgb),
             AreaEntry(SettingsDestination.Appearance, R.string.settings_screen_appearance, R.string.agent_area_row_appearance),
         )

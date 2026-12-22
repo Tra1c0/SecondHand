@@ -8387,7 +8387,10 @@ class InputLogicTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test fun theChipsNeverCloseAToolbarTheUserHasOpen() {
         // stage 85: this is the old expandable bar (the fixed bar shows chips instead of the tools, see the next test)
-        val strip = selectionStripWithPrefs(Settings.PREF_TOOLBAR_MODE to helium314.keyboard.latin.utils.ToolbarMode.EXPANDABLE.name,
+        // stage 127: with an upstream style, as before; in the Block look (now the default) chips always take the place of the tools
+        val strip = selectionStripWithPrefs(Settings.PREF_THEME_STYLE to helium314.keyboard.keyboard.KeyboardTheme.STYLE_MATERIAL,
+            Settings.PREF_THEME_COLORS to helium314.keyboard.keyboard.KeyboardTheme.THEME_LIGHT,
+            Settings.PREF_TOOLBAR_MODE to helium314.keyboard.latin.utils.ToolbarMode.EXPANDABLE.name,
             AgentPreferences.FIXED_BAR to false, Settings.PREF_AUTO_SHOW_TOOLBAR to false)
         strip.setToolbarVisibility(true) // opened by hand
         selectAllBySpaceHold()

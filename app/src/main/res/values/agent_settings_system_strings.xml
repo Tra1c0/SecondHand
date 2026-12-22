@@ -18,12 +18,12 @@
     <string name="agent_system_profiles">Profiles</string>
     <string name="agent_system_profile_saved_hint">Saved state · tap to apply</string>
     <string name="agent_system_profile_active">matches the current settings</string>
-    <string name="agent_system_flat">Flat look</string>
-    <string name="agent_system_flat_hint">Preset after your screenshots</string>
+    <string name="agent_system_block">Block</string>
+    <string name="agent_system_block_hint">Preset: rows, bar and sizes</string>
     <string name="agent_system_new_profile">+ New profile</string>
     <string name="agent_system_new_profile_hint">Save the current state</string>
     <string name="agent_system_apply_title">Apply %s?</string>
-    <string name="agent_system_apply_flat">Sets style, colours, bar, layouts and sizes of the flat look. The page “Keyboard profiles” can restore the previous look.</string>
+    <string name="agent_system_apply_block">Sets rows, bar, layouts and sizes of the Block look; your colour stays. The page “Keyboard profiles” can restore the values from before.</string>
     <string name="agent_system_apply_saved">Sets the saved values of this area and replaces the current ones.</string>
     <string name="agent_system_apply">Apply</string>
     <string name="agent_system_section_backup">Back up</string>

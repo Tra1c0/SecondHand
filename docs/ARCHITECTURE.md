@@ -34,7 +34,7 @@ Kurzformen (auch als `aliases` in der Konfiguration):
 - **Befehle** – Getippte Befehle wie `@math`: Erkennung vor der Schreibmarke, Chips in der Leiste, Ausführung erst nach Tipp.
 - **Act Builder** – Natürliche Beschreibung → freigegebene Anfrage → streng validierter Workflow-Entwurf.
 - **Einstellungen und Profile** – Compose-Seiten der Agent-Funktionen sowie Design-, Layout- und Gestenprofile.
-- **Flacher Stil** – Tastenstil „Flat“, Farbsatz „Flach schwarz“ und die Vorlage, die beides mit Größen einstellt.
+- **Flacher Stil** – Tastenstil „Flat“ als Unterbau der Block-Looks (Maße, Leiste, Flächen) und die Vorlage, die Reihen, Leiste und Größen
 - **Feste Leiste** – Die Leiste wie Gboard (Etappen 85, 86 und 88): feste Plätze für die Werkzeuge, Raster aller Werkzeuge, Anpassen in der Tastatur mit eigener Berührungsverarbeitung. Das Konzept steht in `docs/LEISTE-KONZEPT.md`.
 - **RGB-Beleuchtung** – Animierte Farben für Tasten, Beschriftung, Hintergrund und Leiste (Etappe 26, überarbeitet in 29): Rechnen im Kern, Zeichnen über einen Painter.
 - **Diktat** – Diktieren über den On-device-Erkenner des Systems: zuhören, Vorschau, Einfügen erst nach eigenem Klick.
@@ -830,11 +830,7 @@ Flacher Stil (jeweils nur ein Aufruf in `FlatStyle`, Details im Abschnitt „Fla
   Symbolseiten stilunabhängig, siehe „Symbolseiten wie Gboard (Etappe 81)“ weiter unten in diesem Abschnitt;
   `LayoutParser.parseLayout` hat den Parameter `nameOverride` aus 23a nicht mehr (wieder wie Upstream).
 - `KeyboardView.java`: Schrift für Beschriftung und Hinweise, rechtsbündige Hinweise,
-  angehobene Kleinbuchstaben, jeweils nur im flachen Stil. Dazu (23f2, 112) ein Aufruf
-  `DesignLook.load` nach dem Laden der vier Tastenhintergründe (Rundung und Schrift eines
-  eigenen Designs, für alle Stile; mutiert Drawables isoliert und entpackt `DrawableWrapper`
-  für die Leertaste; `PopupKeysKeyboardView` und `MoreSuggestionsView` laden nur die Schrift);
-  `FlatStyle.typeface` nimmt zuerst die Design-Schrift.
+  angehobene Kleinbuchstaben, jeweils nur im flachen Stil.
 - `MainKeyboardView.java`: Sprachkürzel auf der Leertaste mit Punkt als Trenner und Schrift,
   nur im flachen Stil.
 - `KeyboardIconsSet.kt`: Icon-Satz für den Stil „Flat“ (Material plus `FlatStyle.iconOverrides`).
@@ -963,7 +959,7 @@ ohne Einstellung ist der Painter `null` und das Zeichnen genau wie im Upstream):
 - `LatinIME.java` (Prüfung 29): `onTrimMemory` ruft bei knappem Speicher `RgbLighting.onTrimMemory`
   (verwirft die Texturkacheln) und seit der Nachprüfung 51 `ForeignWords.closeDictionaries`.
 - `SettingsNavHost.kt` (Ziel `agent_rgb`) und `AppearanceScreen.kt` (Eintrag „RGB-Beleuchtung“
-  nach „Design“, `createAgentRgbSetting`).
+  zuerst, `createAgentRgbSetting`).
 
 Speicher, Datenschutz und Identität:
 
@@ -1058,8 +1054,8 @@ Speicher, Datenschutz und Identität:
   (Emoji-Mix-Cache, 25a) und `agent_screenshot/` für die Kopien
   der Screenshot-Pille, getrennt von den Clip-Dateien (deren Aufräumen hielte ein Unterordner
   sonst für verwaist).
-- `SettingsNavHost.kt` und `MainSettingsScreen.kt`: Ziele der Agent-Einstellungsseiten (dazu
-  `agent_design`) und seit 38a die sieben Bereichs-Routen `area_*` (`SettingsDestination.Area*`,
+- `SettingsNavHost.kt` und `MainSettingsScreen.kt`: Ziele der Agent-Einstellungsseiten
+  und seit 38a die sieben Bereichs-Routen `area_*` (`SettingsDestination.Area*`,
   je ein `composable` aus `SettingsArea.entries`). `SettingsDestination.navigateTo` sendet seit 113
   über `MutableSharedFlow(extraBufferCapacity = 8)` an ein `LaunchedEffect(navController)` statt
   `MutableStateFlow` mit `delay`-Poll, sodass auch wiederholte Navigationen auf dasselbe Ziel
@@ -1069,9 +1065,8 @@ Speicher, Datenschutz und Identität:
 - `SearchScreen.kt` (23e): optionaler Parameter `largeTitle` vor `content` (Fallstrick P46) und
   `LARGE_TITLE_BAR_TAG`; ohne ihn unverändert. Seit 38a nutzt ihn keine Seite mehr (blieb für
   spätere Seiten stehen). `ExpandableSearchField` nutzt auch die neue Startseite.
-- `AppearanceScreen.kt` (23f1): Eintrag „Design“ als erstes Element. `KeyboardTheme.kt`:
-  `getPreviewColors` für die Kacheln (`withBackgroundImage = false`: kein Dekodieren des
-  Hintergrundbilds je Kachel).
+- `AppearanceScreen.kt` (127): `REPLACED_BY_BLOCK` nennt die Upstream-Schlüssel, die es mit den Block-Looks nicht mehr gibt
+  (Stil, Symbolstil, Tastenränder, Farben, Tag/Nacht, Tastenabstand, Hintergrundbild); sie fehlen auf der Seite und in der Suche.
 - `AndroidManifest.xml` (24e): Dienst `ScreenReaderService` mit `BIND_ACCESSIBILITY_SERVICE`.
 - `AndroidManifest.xml` (`@wecker`/`@timer`): `com.android.alarm.permission.SET_ALARM` (normale
   Berechtigung, bei der Installation erteilt, keine Nachfrage).
@@ -1244,9 +1239,8 @@ Schieberegler (Etappe 28, Abschnitt „Einstellungen und Profile“, P85–P87):
 - `ColorPickerDialog.kt`: Deckkraft- und Helligkeitsleiste der Bibliothek (colorpicker-compose)
   bleiben, ihre Berührungen übernimmt `AgentSliderInput` (setzt `setAlpha`/`setBrightness` wie die
   Bibliothek, mit `fromUser = true`); dazu Slider-Semantik für TalkBack (vorher keine).
-- `ColorThemePickerDialog.kt` (112): `visibleUserColors` filtert interne eigene Designs
-  (`MyDesigns.THEME_PREFIX`, `agent_design_*`) aus der Liste benutzerdefinierter Farbsets und aus
-  dem Rückfall des gewählten Namens aus.
+- `ColorThemePickerDialog.kt`: seit 127 wieder wie Upstream (die Filterung eigener Designs aus 112 ist weg); die Einstellung,
+  die ihn öffnet, ist ausgeblendet.
 
 Einstellungen System & Daten (38h, Abschnitt „Einstellungen und Profile“):
 
@@ -1271,9 +1265,8 @@ Fehlerbehebungen und Buchstabendreher (Etappen 73, 75 und 76, Nachweise in `docs
 Update-Migrationen (Build 12, P84): `AppUpgrade.kt` läuft nach einem Update nur noch die Teile
 für jedes Update (entpackte Wörterbücher leeren, `upgradeToolbarPrefs`, Layout-Cache) und
 überspringt HeliBoards Versions-Migrationen (`FORK_UPGRADES_ONLY`); beim ersten Update von Build
-12 oder älter repariert `MyDesigns.repairKeyGapsAfterOldUpgrades` nur Abstände mit genau dem Wert
-der alten Migration (1,75 bzw. 1,1 im Querformat): Hochformat bekommt den Abstand des gewählten
-eigenen Designs, alle anderen ihren Standard; die Höhe bleibt. Test: `ForkUpgradeTest`.
+12 oder älter wurden bis 127 Tastenabstände repariert, seitdem entfernt `BlockLooks.ensure` jeden Abstand; die Höhe bleibt,
+wenn schon ein Block-Look gewählt ist. Test: `ForkUpgradeTest`.
 
 - `RichInputConnection.java` (64a): je eine Zeile `TypingPerf.app()` vor jedem lesenden Aufruf, der die App wirklich
   fragt: `getTextBeforeCursor` und `getTextAfterCursor` (in den zwei `…AndDetectLaggyConnection`, also nur wenn der
@@ -2360,7 +2353,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Mindestgröße 44 dp, Schalter 52 × 30 mit Knopf 22), `AgentSettingsType` (Schriftstile),
   `SettingsArea` (sieben Bereiche: Route, Nummer, Texte, Verlauf, Punktfarbe, breite Kachel),
   `cssGradient` (CSS-Winkel und -Länge des Verlaufs), `AgentSettingsTheme` (dunkles Schema, auch
-  für die Upstream-Suchtreffer sowie seit 113 auf `AgentDesignScreen`, `AgentDesignEditor`,
+  für die Upstream-Suchtreffer sowie seit 113 auf
   `AgentRgbScreen`, `AgentRgbPatternEditor` und `AgentProfilesScreen`), `AgentLineIcon`/`AgentRoundButton` (Lupe, Zurück, Pfeil als
   Canvas-Linien), `BackHeader`, `AreaHero`, `SectionCard` (Zeilenkarte, 8 dp innen),
   `FeatureCard` (freie Karte, 18 dp innen, Titel optional gesperrt in Großbuchstaben),
@@ -2383,16 +2376,14 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   im Bereichsverlauf wie die @-Befehle), `AreaTile`, `FooterPill`. Schriften: Systemschrift in
   denselben Stärken statt Space Grotesk/Inter (beide OFL, aber keine Schriftdateien im APK;
   Entscheidung des Leads, 38a). `K/settings/screens/AgentStartScreen.kt`: Startseite (Titel,
-  Lupe öffnet die bisherige Suche über `settingsContainer.filter`, Look-Karte mit echten Farben
-  über `KeyboardTheme.getColorsForCurrentTheme`, oberer RGB-Linie `LOOK_RGB_ACCENT_TAG` nur bei
-  `rgb.enabled`, `lookName` = eigenes Design, „Flacher Look“ oder Tastenstil und Lichtmuster der Tasten,
-  „Ändern“ → `area_look`; Schnellschalter auf `always_incognito_mode`, `RgbSettings.enabled`
+  Lupe öffnet die bisherige Suche über `settingsContainer.filter`, Look-Karte mit
+  Steintastatur, Name des Block-Looks und Lichtmuster der Tasten, „Ändern“ → nächster Look, `BlockLooks.select`; Schnellschalter auf `always_incognito_mode`, `RgbSettings.enabled`
   über `RgbLighting.write`, `vibrate_on`, `agent_symbol_drawing`; Kacheln 01 breit, 02/03, 04/05,
   06 und 07 breit; Pillen Diagnose, „Updates · Build <VERSION_CODE>“, Über).
   `K/settings/screens/AgentAreaScreen.kt`: leitet jeden `SettingsArea` an seine Seite weiter (seit 69 ohne die
   alte Übergangsseite mit Karte „Seiten“, P286) und
   `SettingsAreas.entries(area)`, die vorläufige Zuordnung der bisherigen Seiten nach
-  `Struktur.dc.html` (Aussehen: Design, RGB, Aussehen; Tippen: Textkorrektur, Gelernte Wörter,
+  `Struktur.dc.html` (Aussehen: RGB, Aussehen; Tippen: Textkorrektur, Gelernte Wörter,
   Wörterbücher; Tasten: Sprachen, Optionen, Sekundäre Layouts; Gesten: Leertaste, Symbole malen,
   Gestenschreiben (nur mit Bibliothek), Optionen als „Vibration & Ton“ (seit 38e nur noch Symbole
   malen und Gestenschreiben, siehe unten); Leiste: Leiste
@@ -2541,67 +2532,40 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `agent_settings_system_strings.xml`. Test `AT/SettingsSystemAreaTest.kt` (Bild
   `app/build/agent-previews/settings-area_system-full.png`).
 - Bereichsseite Aussehen (38b, `Aussehen.dc.html`): `K/settings/screens/AgentAreaLookScreen.kt`,
-  von `AgentAreaScreen` mit einer Zeile für `SettingsArea.LOOK` aufgerufen. Karte „Designs“: eigene
-  Designs zuerst, dann die Kacheln aus `DesignTiles.sections`; zwei Reihen (sechs Kacheln, die
-  gewählte immer dabei; `MiniLookSwatch` zeichnet echte Mini-Tastaturen mit `swatchKeyColor`,
-  Tag/Nacht zweigeteilt), Antippen wählt (`MyDesigns.select` bzw. `DesignTiles.select`), langes
-  Drücken einer eigenen Kachel, „+ Neues Design“ und „Bearbeiten“ (112: aktiv über
-  `MyDesigns.activeId` auch bei Tag/Nacht sowie für eigene HeliBoard-Farbsätze über
-  `Colors`/`ColorsNight`) öffnen `AgentDesignEditor` bzw. den Farbeditor; „Alle <n>
-  Designs“ → `agent_design`. RGB-Karte (Streifen 115° über Verlauf 110°, Zusammenfassung Muster
+  von `AgentAreaScreen` mit einer Zeile für `SettingsArea.LOOK` aufgerufen. Karte „Farbe“ (127, `LooksCard`, `LookTile`,
+  `LookSwatch`): die vier Einträge von `BlockStyle.Look`, Antippen → `BlockLooks.select`, Tags `LOOK_TILE_TAG + Thema`. RGB-Karte (Streifen 115° über Verlauf 110°, Zusammenfassung Muster
   der Tasten · Bilder/s als Hz · leuchtende Elemente über `targetLabel`, das dafür `internal` ist;
   `GradientSwitch` schreibt nur `enabled` über `RgbLighting.write`), Antippen → `agent_rgb`.
-  Abschnitte: Tastaturhöhe (0,3–1,5) und Tastenabstand (nur mit Tastenrändern, wie die alte Seite,
-  112: Anzeige einheitlich in Prozent) über `KeyboardScalePreference` mit `row` (beide gleichen über
-  `MyDesigns.syncSelectedMetrics` das aktive eigene Design ab), Ränder,
-  Schriftgröße, Emoji und Hintergrundbild als Dialog mit den Upstream-Zeilen aus
+  Abschnitte: Tastaturhöhe (0,3–1,5, `BlockLooks.HEIGHT_KEY`) über `KeyboardScalePreference` mit `row`, Ränder,
+  Schriftgröße und Emoji als Dialog mit den Upstream-Zeilen aus
   `createAppearanceSettings` (je Zeile ihr eigener Dialog), Geteilte Tastatur mit denselben
   Schaltern wie der Upstream-Dialog plus Teilungsabstand (die Gruppen-Dialoge bekommen die
   Zählersumme, ihre Bedingungen gelten auch bei offenem Dialog), Eigene Schrift über
-  `CustomFontPreference` mit `row` und `onChanged` (P146), Tag/Nacht und Navigationsleiste als `SettingSwitchRow`,
-  zuletzt „Alle Aussehen-Einstellungen“ → `appearance` (Stil, Symbolstil, Tastenränder, Farben,
-  Symbole anpassen, Leertastentext, Höhe der unteren Reihe). `SettingsAreas.entries(LOOK)` nennt
-  genau die drei Ziele der Seite in Seitenreihenfolge (P119), die Knöpfe tragen
+  `CustomFontPreference` mit `row` und `onChanged` (P146), Navigationsleiste als `SettingSwitchRow`,
+  zuletzt „Alle Aussehen-Einstellungen“ → `appearance` (Symbole anpassen, Leertastentext, Höhe der unteren Reihe). `SettingsAreas.entries(LOOK)` nennt
+  genau die zwei Ziele der Seite in Seitenreihenfolge (P119), die Knöpfe tragen
   `AREA_ROW_TAG + Route`. Texte `agent_settings_look_strings.xml`. Test
   `AT/SettingsLookScreenTest.kt` (Bild `app/build/agent-previews/settings-area_look.png`).
-- Design-Seite (23f1): `A/DesignTiles.kt` (Abschnitte, Kacheln, Auswahl; schreibt genau die
-  Schlüssel von Tag/Nacht-Schalter und Farbwähler, „Flacher Look“ über `FlatPreset.apply`) und
-  `K/settings/screens/AgentDesignScreen.kt` (Raster, Rahmen und Häkchen, TalkBack als
-  Radio-Buttons; Kachelfarben neu bei geändertem Stil oder Tastenrahmen, `DesignTiles.look`); erreichbar über Aussehen → „Design“ und die Menü-Pille „Design“
-  (`agent_design`). Test `AT/DesignTilesTest.kt` (Bild unter `app/build/reports/design-tiles/`).
-- Eigene Designs (23f2, 112): `A/MyDesigns.kt` (Modell, `HEIGHT_RANGE` 0,3..1,5, JSON-Liste
-  `agent_designs`, Speichern, Auswählen, `selectedId` inkl. gleichem Tag/Nacht-Design,
-  `activeId(context)`, `syncSelectedMetrics`, Löschen; ein Design ist ein HeliBoard-Farbsatz
-  `user_colors_agent_design_<id>` plus Werte für vorhandene Einstellungen, `selectionValues()`
-  nennt genau die Schlüssel, die die Auswahl schreibt oder entfernt; eigenes Bild in
-  `agent_designs/` neben HeliBoards Hintergrundbild, siehe `docs/STORAGE.md`), `A/DesignLook.kt`
-  (Eckenrundung und Schrift aus `agent_key_corner_radius`/`agent_key_font`, gelesen je
-  `KeyboardView`; `.mutate()` schützt gemeinsame Drawables, `DrawableWrapper` wird entpackt,
-  Pillen ab 100 dp Radius bleiben Pillen; vor Android 7 keine Rundung, weil der Radius dort
-  nicht lesbar ist) und `K/settings/screens/AgentDesignEditor.kt` (Editor mit `BackHandler`,
-  Eckenrundung auf `STYLE_FLAT || keyBorders` begrenzt, fester Live-Vorschau oben über
-  `PreviewLook` (`of`/`ofCurrent`) und `DesignPreview` inkl. `STYLE_ROUNDED`-Funktionspillen
-  und Center-Crop in `drawCover`; `decodePreviewImage` `internal`;
-  Farbwahl über HeliBoards `ColorPickerDialog`; Bild über die System-Dateiauswahl, bis zum
-  Speichern in `pending.img`). `AgentDesignScreen.kt` zeigt oben „Meine Designs“ mit Kachel „+“
-  (Antippen wählt, langes Drücken oder Stift öffnet den Editor, Löschen im Editor mit Rückfrage);
-  der Editor ersetzt die Seite ohne eigenes Navigationsziel. `DesignTiles` zeigt eigene
-  Farbsätze aus HeliBoards Farbeditor unter „Farben“ und nimmt beim Wählen einer eingebauten
-  Kachel Rundung, Schrift und Designbild zurück (`MyDesigns.leaveDesign`). Texte:
-  `agent_design_strings.xml`. Tests `AT/MyDesignsTest.kt` (genau geschriebene und entfernte
-  Schlüssel, Bild, Rundung, `InsetDrawable`, Schrift, Tag/Nacht/`syncSelectedMetrics`) und
-  `AT/DesignEditorTest.kt` (Kacheln, Editor, Löschen mit Rückfrage, `PreviewLook.ofCurrent`,
-  `drawCover`-Zuschnitt, Vorschau-Pixel; Bilder unter `app/build/reports/design-editor/`).
+- Block-Looks (127): `A/BlockLooks.kt` ist die einzige Stelle, die das Design wählt: `current`, `select` (nur Tag- und
+  Nachtfarbe) und `ensure`. `ensure` läuft am Ende von `checkVersionUpgrade` (jeder App-Start und nach dem Wiederherstellen
+  einer Sicherung) und schreibt nichts, solange die Werte von `FlatPreset.lookValues()` stimmen. Trägt die Tagfarbe
+  (oder bei eingeschaltetem Tag/Nacht-Wechsel die Nachtfarbe) schon einen Block-Look, setzt sie nur die Look-Werte (Stil,
+  Symbolstil, Farben, Tag/Nacht aus, Tastenabstand 1, Tastenränder an); ersetzt sie ein anderes Design, kommen `sizeValues()` dazu (Höhe, Ränder, untere Reihe im Hochformat).
+  Leiste, Reihen, Layouts und Schrift schreibt sie nie. Die Design-Seite (23f1), der Design-Editor und eigene Designs (23f2, 112)
+  sind mit `DesignTiles`, `MyDesigns`, `DesignLook`, `AgentDesignScreen`, `AgentDesignEditor` und dem Ziel `agent_design`
+  entfernt; HeliBoards Themen-Code bleibt unverändert, ist aber von keiner Seite mehr erreichbar. Die gemeinsame Zeichnung der
+  kleinen Tastatur für RGB-Seite und Muster-Editor liegt in `K/settings/screens/AgentKeyboardPreview.kt` (`PreviewLook`,
+  `KeyboardPreview`). Tests `AT/BlockLooksTest.kt`, `AT/SettingsLookScreenTest.kt`, `AT/ForkUpgradeTest.kt`.
 
 - RGB-Seite (26, neu gestaltet 29a, 112, Abschnitt „RGB-Beleuchtung“): `K/settings/screens/AgentRgbScreen.kt`
   und `AgentRgbCurveEditor.kt` (alle Optionen, speichert jede Änderung
-  sofort über `RgbLighting.write`, `LivePreview` nutzt `PreviewLook.ofCurrent(context)` samt
-  aktivem Hintergrundbild, Vorschau oben mit `withFrameNanos` und `RgbFramePacer`,
+  sofort über `RgbLighting.write`, `LivePreview` nutzt `PreviewLook.ofCurrent(context)`,
+  Vorschau oben mit `withFrameNanos` und `RgbFramePacer`,
   Tipp auf die Vorschau probiert die Effekte; bei ausgeschalteten Android-Animationen steht sie
-  still). Die Vorschau ist `DesignPreview` aus `AgentDesignEditor.kt` mit `PreviewLight` (gleiche
+  still). Die Vorschau ist `KeyboardPreview` aus `AgentKeyboardPreview.kt` mit `PreviewLight` (gleiche
   Engine und Farbregeln wie die Tastatur). Bildwiederholrate als Karte mit zwei Farbflächen (37,
-  `AgentRgbFrameRate.kt`). Einträge auf der Design-Seite (`agent_design_rgb`) und
-  unter Aussehen. Texte: `agent_rgb_strings.xml`. Tests `AT/RgbSettingsScreenTest.kt`,
+  `AgentRgbFrameRate.kt`). Einträge unter
+  Aussehen. Texte: `agent_rgb_strings.xml`. Tests `AT/RgbSettingsScreenTest.kt`,
   `AT/RgbFrameRateCardTest.kt`. Eigene Lichtmuster (34): Galerie, Knöpfe und Editor
   `K/settings/screens/AgentRgbPatternEditor.kt` an Stelle der Seite (übernimmt `PreviewLook` und
   Hintergrundbild), Texte `agent_rgb_pattern_strings.xml`, Test `AT/RgbPatternEditorTest.kt`
@@ -2689,13 +2653,12 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Erzwingung wirklich einschaltete) und `learning`. `Diagnose.Section` hat `appPackage` und `appForced` für den
   Knopf der Karte. Tests: `CT/ForcedCorrectionTest.kt`, `AT/LastFieldTest.kt`, `AT/DiagnoseScreenTest.kt`,
   `AT/SettingsTypingAreaTest.kt`, `InputLogicTest` (`a forced app …`).
-- `KeyboardProfileStore.kt` (26, 112): das Designprofil enthält neben `PREF_THEME_STYLE`,
-  `PREF_THEME_KEY_BORDERS`, `PREF_FONT_SCALE` und `agent_rgb_lighting` (als Text über `Binding.freeText`;
-  beim Lesen feldweise über `RgbSettings.parse` begrenzt, leer = „unverändert lassen“) auch
-  `PREF_ICON_STYLE`, `PREF_THEME_DAY_NIGHT`, `PREF_THEME_COLORS`, `PREF_THEME_COLORS_NIGHT`,
-  `DesignLook.PREF_CORNER_RADIUS`, `DesignLook.PREF_FONT`, `MyDesigns.HEIGHT_KEY` und
-  `MyDesigns.GAP_KEY`. `Binding.scaleRange` prüft je Bindung, `apply` entfernt Sentinels
-  (`""` bzw. `< 0f`), `decode` migriert 3-, 4- und 11-Schlüssel-Profile.
+- `KeyboardProfileStore.kt` (26, 112, 127): das Designprofil enthält `PREF_THEME_COLORS` (nur ein Block-Look, sonst leer),
+  `PREF_FONT_SCALE`, `BlockLooks.HEIGHT_KEY` und `agent_rgb_lighting` (als Text über `Binding.freeText`; beim Lesen feldweise über
+  `RgbSettings.parse` begrenzt, leer = „unverändert lassen“). Profile von vor 127 nennen auch Stil, Symbolstil, Tag/Nacht,
+  Ränder, Rundung, Schrift und Abstand (`RETIRED_DESIGN_KEYS`): `decode` nimmt sie an und lässt sie weg, ein anderes Design
+  darin ändert den Look nicht. `Binding.scaleRange` prüft je Bindung, `apply` entfernt Sentinels (`""` bzw. `< 0f`), `decode`
+  liest auch 3-, 4- und 11-Schlüssel-Profile.
 - Tipp-Leistung (64): `A/TypingPerf.kt` (64a) ist der Zähler ohne Text. `Hook` nennt die gemessenen Stellen mit festen
   Namen (`COMMAND`, `STRIP_CHIPS`, `FORMAT_CHIPS`, `FIELD_CHIPS`, `MEMORY_CHIPS`, `UPDATE_CHIP`, `FIELD_START`,
   `WORD_COMMIT`, `LEARNING`); `measure(hook) { … }` (inline) oder `begin()` / `end(hook, token)` messen einen Lauf mit zwei
@@ -2749,7 +2712,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 
 ## Flacher Stil
 
-> Tastenstil „Flat“, Farbsatz „Flach schwarz“ und die Vorlage, die beides mit Größen einstellt.
+> Tastenstil „Flat“ als Unterbau der Block-Looks (Maße, Leiste, Flächen) und die Vorlage, die Reihen, Leiste und Größen
+> einstellt. Den Farbsatz „Flach schwarz“ kann seit 127 niemand mehr wählen; Tests nutzen ihn weiter.
 
 - Auftrag: Aussehen nach fünf Screenshots des Owners (1200 px breit, 3,25 px je dp,
   Tastatur-View 793 px hoch: 39 px oberer Rand, 722 px Reihen, 32 px unterer Rand), als Ausgangspunkt für ein eigenes Design. Alle Maße stehen als
@@ -2954,8 +2918,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   den Fingerpunkt, `setKeyboard` meldet den Wechsel vor dem Tausch, `onShowPopupKeysPanel` nimmt die Kappen sofort weg),
   `Key.isPressedOrLocked()` (Popup), `KeyboardTheme.getThemeColors` (lädt die Schrift; die Block-Themen stehen nicht in
   `getAvailableDefaultColors`, also nicht im Farbwähler, weil ihre Steine nur auf der Flat-Geometrie passen),
-  `FlatStyle.typeface`/`keyTypeface` (Mona Sans), `FlatPreset(context, theme)`, `DesignTiles.Tile.Block` (Vorlagen),
-  Startseite (`lookName`).
+  `FlatStyle.typeface`/`keyTypeface` (Mona Sans), `FlatPreset(context, theme)`,
+  `BlockLooks` (127).
 - Schrift: `assets/fonts/MonaSans-Variable.ttf` (Google-Fonts-Ausgabe, unverändert; SIL OFL 1.1 mit reserviertem Namen „Mona“,
   daher nicht verkleinert, Lizenz daneben in `MonaSans-OFL.txt`), Breiten- und Gewichtsachse über `Typeface.Builder` ab
   Android 8; davor `sans-serif-medium`.
@@ -3112,8 +3076,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   wachsen; solange schluckt die Seite Berührungen. Ohne Systemanimationen, oder wenn nach 250 ms kein Bild kam, wechselt
   sie sofort.
 - Haken: `KeyboardTheme.currentThemeName` (Fork-Zeile: Name des Themas, das die Tastatur jetzt zeigt, ohne die Farben zu
-  bauen; `getColorsForCurrentTheme` nutzt es), `DesignTiles.changeBlockLook` (schreibt nur die Tag- und/oder Nachtfarbe, die
-  den gezeigten Block-Look trägt; anders als `select` nicht die ganze Vorlage), `AgentSettingsTheme(block)`, `BackHeader`,
+  bauen; `getColorsForCurrentTheme` nutzt es), `BlockLooks.select` (seit 127; schreibt nur Tag- und
+  Nachtfarbe, nicht die ganze Vorlage), `AgentSettingsTheme(block)`, `BackHeader`,
   `AreaHero`, `SectionCard`, `SettingRow(icon)` und `ChoiceCards` verzweigen bei `LocalBlockLook` in die Block-Fassung;
   `AgentStartScreen` (`BlockStartContent`, `FooterPills`, `areaRows`, `blockLookName`), `AgentAreaTypingScreen` (Icons der
   Zeilen, `BlockLevels`, `TypingSwitchRow` mit `BlockSwitchRow`).
@@ -3121,7 +3085,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Lint), Richtungs-Icons mit `autoMirrored`; Lizenz in `assets/licenses/Phosphor-Icons-MIT.txt`. Die 17 Icons der Vorlage sind
   genau diese; Zeilen, die die Vorlage nicht zeigt, bekommen passende aus derselben Reihe.
 - Abweichungen von der Vorlage: Chips und Zeilen mindestens 48 dp; die Fuge unter dem Kopf der Regeln 2,2 statt 1,6;
-  „Ändern“ wechselt im Block-Look den Look (die Vorlage zeigt den Kreis), in anderen Looks öffnet es weiter Aussehen.
+  „Ändern“ wechselt den Look (die Vorlage zeigt den Kreis).
 - Grenzen: nur Startseite und „Tippen & Korrektur“; die Übergänge zwischen den Seiten (Kachel wächst zur Kopfzeile, Steine
   setzen sich) fehlen. Das Bild der alten Seite kostet einmal etwa Breite × Höhe × 4 Byte für 520 ms.
 - Tests: `AT/SettingsBlockLookTest` (Startseite: Grundfarbe, Kachelfarben, Fugen 2,2 quer und längs, nur Außenecken rund,
@@ -4861,7 +4825,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - **P50** Ein Kotlin-Zugriff auf `Defaults.PREF_KEY_GAP_SCALE[0]` (bzw.
   `PREF_KEYBOARD_HEIGHT_SCALE[0]`) aus einer anderen Datei ließ den Compiler ein ungültiges
   `Defaults.<clinit>` erzeugen (`VerifyError: Bad local variable type`, jeder Robolectric-Test
-  bricht ab, auch bei vollem Neubau). `MyDesigns` nutzt deshalb `1f` (Standard im Hochformat).
+  bricht ab, auch bei vollem Neubau). (Seit 127 liest kein Fork-Code den Abstand mehr.)
   Bei so einem `VerifyError` zuerst den letzten neuen Zugriff auf `Defaults` prüfen.
 - **P51** `InputLogicTest` ersetzt `Handler.sendMessage` und `sendMessageDelayed` für alle
   Handler und gibt die Nachrichten an `LatinIME.mHandler`. Fork-Code, der dort läuft, plant
@@ -7426,7 +7390,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (895 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (888 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7437,27 +7401,27 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (116): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (114): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, BlockListenBar,
-  CalculatorView, CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning,
-  ConvertCommand, CorrectionGuards, CorrectionMemory, CorrectionUndoChip, CurrentWordShown,
-  CursorTrackDiag, CursorTrackpad, DateCommand, DebugModeReset, DesignLook, DesignTiles, Diagnose,
+  BlockLooks, CalculatorView, CharacterCommand, ClipVault, ClipVaultSection, ContactCommand,
+  ContextLearning, ConvertCommand, CorrectionGuards, CorrectionMemory, CorrectionUndoChip,
+  CurrentWordShown, CursorTrackDiag, CursorTrackpad, DateCommand, DebugModeReset, Diagnose,
   Dictation, EmailDomainChips, EmojiCommand, EmojiMixPalette, EmojiSuggestions,
   EncryptedActionRunStore, EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView,
   FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas,
   HapticChain, InformalWordsStore, InlineAutofill, InlineEmojiSearch, JournaledModelCall,
   JournaledRun, KeyLatency, KeyboardCommands, KeyboardProfileStore, LastField, LearningData,
   LearningWrites, LoadingDotsView, LockState, ManualWorkflowDraft, Memory, MemoryChips,
-  ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors,
-  PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip,
-  RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip,
-  SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel,
-  SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures, SpellingGuard, SubtypeSwitchLog,
-  SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher,
-  TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer,
-  WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary,
-  WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
+  ModelSettings, MyData, OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors, PlaceCommand,
+  PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture,
+  RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand,
+  SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel, SliderHaptics,
+  SmartPasteChips, SpaceDetents, SpaceGestures, SpellingGuard, SubtypeSwitchLog, SymbolDrawing,
+  SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration,
+  TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete,
+  WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner,
+  WorkflowInputSummary, WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7470,38 +7434,37 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (145): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (143): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
-  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest,
+  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest, BlockLooksTest,
   BlockOpenAndListenWiringTest, BlockPanelTest, BlockStripTest, BlockStyleRenderTest,
   BundledEmojiDictTest, CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest,
   ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest, CommandTemplatesTest,
   ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest, CurrentWordShownTest,
   CursorGestureTrackerTest, CursorTrackDiagTest, CursorTrackpadReasonTest, DatePlaceCommandsTest,
-  DebugPrivacyTest, DesignEditorTest, DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest,
-  DictationSessionTest, DictationUiTest, EditorDialogsTest, EmojiMixPaletteTest,
-  EmojiMixRecentsTest, EncryptedActionRunStoreTest, EncryptedCredentialStoreTest,
-  FieldCorrectionMemoryTest, FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest,
-  FlatMenuTest, FlatPanelTest, FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest,
-  ForkUpgradeTest, FormatGuardChipsTest, GridPillsTest, HapticChainTest, HardeningClipHistoryTest,
-  ImagePasteTest, InformalWordsStoreTest, InlineAutofillCardTest, InlineAutofillGenerationTest,
-  InlineAutofillResponseTest, InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest,
-  JournaledModelCallTest, KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest,
-  LastFieldTest, LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest,
-  LongTextBudgetTest, ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest,
-  MoreProvidersTest, MyDataScreenTest, MyDataStoreTest, MyDesignsTest, OpenAiProviderTest,
-  PromptStoreTest, PromptsScreenTest, PromptsWindowTest, RgbFrameRateCardTest,
-  RgbLightingRenderTest, RgbPatternEditorTest, RgbSettingsScreenTest, RgbTilesTest,
-  ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest, SelectedTextCommitTest, SettingsAreaAiTest,
-  SettingsAreaGesturesTest, SettingsBarAreaTest, SettingsBlockLookTest, SettingsKeysScreenTest,
-  SettingsKitTest, SettingsLookScreenTest, SettingsSearchTest, SettingsStartScreenTest,
-  SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest, SkillSettingsTest,
-  SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest, SpaceGesturesTest,
-  StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest, TestRunJournal,
-  ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest, TypedWordFirstTest,
-  TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest, UpdateCheckTest,
-  UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,
+  DebugPrivacyTest, DiagnoseCorrectionTest, DiagnoseScreenTest, DictationSessionTest,
+  DictationUiTest, EditorDialogsTest, EmojiMixPaletteTest, EmojiMixRecentsTest,
+  EncryptedActionRunStoreTest, EncryptedCredentialStoreTest, FieldCorrectionMemoryTest,
+  FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest, FlatMenuTest, FlatPanelTest,
+  FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest,
+  GridPillsTest, HapticChainTest, HardeningClipHistoryTest, ImagePasteTest, InformalWordsStoreTest,
+  InlineAutofillCardTest, InlineAutofillGenerationTest, InlineAutofillResponseTest,
+  InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest,
+  KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest,
+  LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
+  ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
+  MyDataStoreTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest, PromptsWindowTest,
+  RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest, RgbSettingsScreenTest,
+  RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest, SelectedTextCommitTest,
+  SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest, SettingsBlockLookTest,
+  SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest, SettingsSearchTest,
+  SettingsStartScreenTest, SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest,
+  SkillSettingsTest, SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest,
+  SpaceGesturesTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
+  TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest,
+  TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest,
+  UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,
   WorkflowBuilderContractTest, WorkflowBuilderSettingsTest, WorkflowCommandTest,
   WorkflowConditionSummaryTest, WorkflowDraftRunnerTest, WorkflowSettingsTest, WorkflowStoreTest
 - `AT/commands/` (10): ClockCommandsTest, CommandSystemTest, EmojiMixCommandTest,
@@ -7582,19 +7545,18 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `K/settings/preferences/` (7): BackupRestorePreference, CustomFontPreference,
   KeyboardScalePreference, LoadGestureLibPreference, ReorderSwitchPreference, SliderPreference,
   TextInputPreference
-- `K/settings/screens/` (51): AboutScreen, AdvancedScreen, AgentAiScreen, AgentAreaAiScreen,
+- `K/settings/screens/` (50): AboutScreen, AdvancedScreen, AgentAiScreen, AgentAreaAiScreen,
   AgentAreaBarScreen, AgentAreaGesturesScreen, AgentAreaKeysScreen, AgentAreaLookScreen,
   AgentAreaScreen, AgentAreaSystemScreen, AgentAreaTypingScreen, AgentCommandsScreen,
-  AgentDesignEditor, AgentDesignScreen, AgentDiagnoseScreen, AgentDictationScreen,
-  AgentEmojiMixSection, AgentForcedAppsDialog, AgentLearningScreen, AgentMemoryScreen,
-  AgentMyDataScreen, AgentProfilesScreen, AgentPromptsScreen, AgentRgbCurveEditor,
-  AgentRgbFrameRate, AgentRgbPatternEditor, AgentRgbScreen, AgentRunStatus,
-  AgentScreenReaderSection, AgentScreenshotScreen, AgentSearchEntries, AgentSettingsKit,
-  AgentSkillsScreen, AgentSlider, AgentSnippetsSection, AgentSpaceScreen, AgentStartScreen,
-  AgentSymbolsScreen, AgentUpdatePrompts, AgentUpdatesScreen, AgentWorkflowsScreen,
-  AppearanceScreen, ColorsScreen, DictionaryScreen, GestureTypingScreen, MainSettingsScreen,
-  PreferencesScreen, TextCorrectionScreen, ToolbarScreen, WorkflowBuilderDialog,
-  WorkflowDraftProtection
+  AgentDiagnoseScreen, AgentDictationScreen, AgentEmojiMixSection, AgentForcedAppsDialog,
+  AgentKeyboardPreview, AgentLearningScreen, AgentMemoryScreen, AgentMyDataScreen,
+  AgentProfilesScreen, AgentPromptsScreen, AgentRgbCurveEditor, AgentRgbFrameRate,
+  AgentRgbPatternEditor, AgentRgbScreen, AgentRunStatus, AgentScreenReaderSection,
+  AgentScreenshotScreen, AgentSearchEntries, AgentSettingsKit, AgentSkillsScreen, AgentSlider,
+  AgentSnippetsSection, AgentSpaceScreen, AgentStartScreen, AgentSymbolsScreen, AgentUpdatePrompts,
+  AgentUpdatesScreen, AgentWorkflowsScreen, AppearanceScreen, ColorsScreen, DictionaryScreen,
+  GestureTypingScreen, MainSettingsScreen, PreferencesScreen, TextCorrectionScreen, ToolbarScreen,
+  WorkflowBuilderDialog, WorkflowDraftProtection
 - `K/settings/screens/gesturedata/` (1): Share
 - `agent-core/` (1): build.gradle
 - `app/` (1): build.gradle
@@ -7626,31 +7588,30 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `app/src/main/res/mipmap-xhdpi/` (2): ic_launcher, ic_launcher_round
 - `app/src/main/res/mipmap-xxhdpi/` (2): ic_launcher, ic_launcher_round
 - `app/src/main/res/mipmap-xxxhdpi/` (2): ic_launcher, ic_launcher_round
-- `app/src/main/res/values-de/` (40): agent_ai_area_strings, agent_alarm_strings, agent_bar_strings,
+- `app/src/main/res/values-de/` (39): agent_ai_area_strings, agent_alarm_strings, agent_bar_strings,
   agent_bar_tools_strings, agent_barcalm_strings, agent_charart_strings, agent_clipvault_strings,
-  agent_command_system_strings, agent_design_strings, agent_diagnose_strings,
-  agent_emoji_mix_strings, agent_format_strings, agent_gestures_strings, agent_hardening_strings,
-  agent_language_strings, agent_memory_strings, agent_name_strings, agent_prompt_strings,
-  agent_rgb_pattern_strings, agent_rgb_strings, agent_selection_strings,
-  agent_settings_keys_strings, agent_settings_look_strings, agent_settings_strings,
-  agent_settings_system_strings, agent_shelf_strings, agent_slider_strings,
-  agent_smart_paste_strings, agent_snippet_strings, agent_space_strings, agent_strings,
-  agent_suggest_strings, agent_symbol_strings, agent_touch_strings, agent_trackdiag_strings,
-  agent_typing_strings, agent_update_prompt_strings, agent_update_strings, strings,
-  strings-talkback-descriptions
-- `app/src/main/res/values/` (50): agent_ai_area_strings, agent_alarm_strings, agent_attrs,
+  agent_command_system_strings, agent_diagnose_strings, agent_emoji_mix_strings,
+  agent_format_strings, agent_gestures_strings, agent_hardening_strings, agent_language_strings,
+  agent_memory_strings, agent_name_strings, agent_prompt_strings, agent_rgb_pattern_strings,
+  agent_rgb_strings, agent_selection_strings, agent_settings_keys_strings,
+  agent_settings_look_strings, agent_settings_strings, agent_settings_system_strings,
+  agent_shelf_strings, agent_slider_strings, agent_smart_paste_strings, agent_snippet_strings,
+  agent_space_strings, agent_strings, agent_suggest_strings, agent_symbol_strings,
+  agent_touch_strings, agent_trackdiag_strings, agent_typing_strings, agent_update_prompt_strings,
+  agent_update_strings, strings, strings-talkback-descriptions
+- `app/src/main/res/values/` (49): agent_ai_area_strings, agent_alarm_strings, agent_attrs,
   agent_bar_strings, agent_bar_tools_strings, agent_barcalm_strings, agent_charart_ids,
   agent_charart_strings, agent_clipvault_strings, agent_command_system_strings,
-  agent_design_strings, agent_diagnose_strings, agent_emoji_mix_strings, agent_format_strings,
-  agent_gestures_strings, agent_hardening_strings, agent_ids, agent_language_strings,
-  agent_memory_strings, agent_name_strings, agent_prompt_strings, agent_prompts_ids,
-  agent_rgb_pattern_strings, agent_rgb_strings, agent_search_strings, agent_selection_strings,
-  agent_settings_keys_strings, agent_settings_look_strings, agent_settings_strings,
-  agent_settings_system_strings, agent_shelf_ids, agent_shelf_strings, agent_slider_strings,
-  agent_smart_paste_strings, agent_snippet_strings, agent_space_strings, agent_strings,
-  agent_suggest_strings, agent_symbol_strings, agent_touch_strings, agent_trackdiag_strings,
-  agent_typing_strings, agent_update_prompt_strings, agent_update_strings, attrs, clip_provider,
-  donottranslate, gesture_data, strings, themes-flat
+  agent_diagnose_strings, agent_emoji_mix_strings, agent_format_strings, agent_gestures_strings,
+  agent_hardening_strings, agent_ids, agent_language_strings, agent_memory_strings,
+  agent_name_strings, agent_prompt_strings, agent_prompts_ids, agent_rgb_pattern_strings,
+  agent_rgb_strings, agent_search_strings, agent_selection_strings, agent_settings_keys_strings,
+  agent_settings_look_strings, agent_settings_strings, agent_settings_system_strings,
+  agent_shelf_ids, agent_shelf_strings, agent_slider_strings, agent_smart_paste_strings,
+  agent_snippet_strings, agent_space_strings, agent_strings, agent_suggest_strings,
+  agent_symbol_strings, agent_touch_strings, agent_trackdiag_strings, agent_typing_strings,
+  agent_update_prompt_strings, agent_update_strings, attrs, clip_provider, donottranslate,
+  gesture_data, strings, themes-flat
 - `app/src/main/res/xml/` (4): agent_data_extraction_rules, agent_screen_reader,
   clipboard_provider_path, spellchecker
 - `app/src/test/java/helium314/keyboard/` (2): KeyboardParserTest, Shadows

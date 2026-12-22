@@ -57,6 +57,7 @@ fun checkVersionUpgrade(context: Context) {
     val oldVersion = prefs.getInt(Settings.PREF_VERSION_CODE, 0)
     if (oldVersion != BuildConfig.VERSION_CODE)
         AppUpgrade.onUpgrade(context)
+    helium314.keyboard.agent.BlockLooks.ensure(context) // fork, stage 127: only the Block looks remain
 }
 
 fun transferOldPinnedClips(context: Context) {
@@ -106,8 +107,6 @@ private object AppUpgrade {
         // the key gaps of an own design (oldVersion <= 3901). Only what is meant for every update runs.
         // A newer upstream pin brings new migrations: they are skipped too and must be added here.
         if (FORK_UPGRADES_ONLY) {
-            // builds up to 12 had already run them on each update: give an own design its gaps back
-            if (oldVersion <= 12) helium314.keyboard.agent.MyDesigns.repairKeyGapsAfterOldUpgrades(prefs)
             helium314.keyboard.agent.DebugModeReset.runOnce(prefs) // stage 62: leave debug mode once
             upgradeToolbarPrefs(prefs)
             LayoutUtilsCustom.onLayoutFileChanged()

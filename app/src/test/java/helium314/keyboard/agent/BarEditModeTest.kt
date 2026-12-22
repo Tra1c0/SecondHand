@@ -883,7 +883,7 @@ class BarEditModeTest {
             helium314.keyboard.agent.LockState.clock = { System.nanoTime() / 1_000_000 + 10_000 }
             latinIME.mKeyboardActionListener.onCodeInput(KeyCode.AGENT_DESIGN, -1, -1, false)
             val intent = org.robolectric.Shadows.shadowOf(latinIME.application).nextStartedActivity
-            assertEquals(helium314.keyboard.settings.SettingsDestination.AgentDesign, intent.getStringExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION))
+            assertEquals(helium314.keyboard.settings.SettingsDestination.AreaLook, intent.getStringExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION))
         } finally {
             org.robolectric.Shadows.shadowOf(keyguard).setIsDeviceLocked(false)
             helium314.keyboard.agent.LockState.resetForTest()

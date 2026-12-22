@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
+import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.KeyboardActionListener
 import dev.agentkeyboard.core.ProfileGroup
 import dev.agentkeyboard.core.UpdateReleases
@@ -33,7 +34,6 @@ import helium314.keyboard.agent.updates.UpdateError
 import helium314.keyboard.agent.updates.UpdateSettings
 import helium314.keyboard.agent.updates.UpdateStatus
 import helium314.keyboard.agent.updates.Updates
-import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
@@ -101,7 +101,7 @@ class SettingsSystemAreaTest {
 
     /** Keys this page writes; removed after each test (Fallstrick P32). */
     private val written = listOf(Settings.PREF_URL_DETECTION, Settings.PREF_ENABLE_HARDWARE_KEYBOARD, Settings.PREF_EMOJI_MAX_SDK,
-        Settings.PREF_THEME_STYLE) + FlatPreset(RuntimeEnvironment.getApplication()).values().keys +
+        Settings.PREF_THEME_STYLE) + FlatPreset(RuntimeEnvironment.getApplication(), BlockLooks.DEFAULT.theme).values().keys +
         // applying the gestures profile writes all its keys
         KeyboardProfileStore(RuntimeEnvironment.getApplication()).capture(ProfileGroup.GESTURES).values.keys
 
@@ -159,7 +159,7 @@ class SettingsSystemAreaTest {
         compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaSystem).assertExists()
         compose.onNodeWithTag(HERO_TAG).assert(hasText("07")).assert(hasText("System & Daten"))
             .assert(hasText("Sichern, wiederherstellen, aktuell halten, nachsehen."))
-        listOf("UPDATES", "Jetzt prüfen", "Diagnose", "PROFILE", "FLACHER LOOK", "Vorlage nach deinen Screenshots",
+        listOf("UPDATES", "Jetzt prüfen", "Diagnose", "PROFILE", "BLOCK", "Vorlage: Reihen, Leiste und Größen",
             "+ NEUES PROFIL", "Aktuellen Stand sichern", "Sichern", "Sichern und Wiederherstellen", "Tastatureinstellungen und Wörter als Datei",
             "Profile exportieren", "Design, Tasten, Gesten einzeln", "Für Fortgeschrittene", "Emoji-Version",
             "Welche Emojis angeboten werden", "URL-Erkennung", "Adressen als ein Wort", "Hardware-Tastatur",
@@ -281,17 +281,18 @@ class SettingsSystemAreaTest {
 
     /** While locked the profile cards and the gesture library stay: they are in device-protected storage (P145). */
     private fun assertProfilesShown() {
-        listOf(PROFILE_CARD_TAG + "FLAT", AREA_ROW_TAG + SettingsDestination.AgentProfiles,
+        listOf(PROFILE_CARD_TAG + "BLOCK", AREA_ROW_TAG + SettingsDestination.AgentProfiles,
             SYSTEM_ROW_TAG + SettingsWithoutKey.LOAD_GESTURE_LIB).forEach { compose.onNodeWithTag(it).performScrollTo().assertExists() }
     }
 
     @Test fun profileCardsAreButtonsThatApplyTheRealProfiles() {
         val store = KeyboardProfileStore(app)
-        app.prefs().edit().putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED).commit()
+        BlockLooks.select(app, BlockStyle.Look.TANNE)
+        app.prefs().edit().putFloat(Settings.PREF_FONT_SCALE, 1.2f).commit()
         store.saveCurrent(ProfileGroup.DESIGN)
         start()
         fun node(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode()
-        val tags = listOf(PROFILE_CARD_TAG + ProfileGroup.DESIGN, PROFILE_CARD_TAG + "FLAT", AREA_ROW_TAG + SettingsDestination.AgentProfiles)
+        val tags = listOf(PROFILE_CARD_TAG + ProfileGroup.DESIGN, PROFILE_CARD_TAG + "BLOCK", AREA_ROW_TAG + SettingsDestination.AgentProfiles)
         tags.forEach {
             assertEquals(Role.Button, node(it).config.getOrNull(SemanticsProperties.Role), it)
             assertEquals(null, node(it).config.getOrNull(SemanticsProperties.Selected), it)
@@ -304,17 +305,19 @@ class SettingsSystemAreaTest {
         assertEquals(active, node(tags[0]).config.getOrNull(SemanticsProperties.StateDescription))
         assertEquals(null, node(tags[1]).config.getOrNull(SemanticsProperties.StateDescription))
 
-        // the flat look: confirm, then FlatPreset.apply writes its values
+        // the Block preset: confirm, then FlatPreset.apply writes its values; the chosen colour stays
+        fun preset() = FlatPreset(app, BlockStyle.Look.TANNE.theme)
         compose.onNodeWithTag(tags[1]).performScrollTo().performClick()
         compose.waitForIdle()
-        assertTrue(exists("Flacher Look anwenden?"))
+        assertTrue(exists("Block anwenden?"))
         compose.onNodeWithTag(SYSTEM_APPLY_TAG).performClick()
         compose.waitForIdle()
-        assertEquals(KeyboardTheme.STYLE_FLAT, app.prefs().getString(Settings.PREF_THEME_STYLE, null))
-        assertTrue(FlatPreset(app).isApplied())
-        assertTrue(FlatPreset(app).canRestore)
+        assertEquals(BlockStyle.Look.TANNE, BlockLooks.current(app.prefs()))
+        assertEquals(1f, app.prefs().getFloat(Settings.PREF_FONT_SCALE, 0f))
+        assertTrue(preset().isApplied())
+        assertTrue(preset().canRestore)
         assertEquals(active, node(tags[1]).config.getOrNull(SemanticsProperties.StateDescription))
-        // the saved design (rounded) no longer matches
+        // the saved design (another font size) no longer matches
         assertEquals(null, node(tags[0]).config.getOrNull(SemanticsProperties.StateDescription))
 
         // the saved design profile: cancel changes nothing, apply restores it
@@ -323,12 +326,12 @@ class SettingsSystemAreaTest {
         assertTrue(exists("Design anwenden?"))
         compose.onNodeWithText("Abbrechen").performClick()
         compose.waitForIdle()
-        assertEquals(KeyboardTheme.STYLE_FLAT, app.prefs().getString(Settings.PREF_THEME_STYLE, null))
+        assertEquals(1f, app.prefs().getFloat(Settings.PREF_FONT_SCALE, 0f))
         compose.onNodeWithTag(tags[0]).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(SYSTEM_APPLY_TAG).performClick()
         compose.waitForIdle()
-        assertEquals(KeyboardTheme.STYLE_ROUNDED, app.prefs().getString(Settings.PREF_THEME_STYLE, null))
+        assertEquals(1.2f, app.prefs().getFloat(Settings.PREF_FONT_SCALE, 0f))
         assertEquals(active, node(tags[0]).config.getOrNull(SemanticsProperties.StateDescription))
 
         // "+ NEUES PROFIL" opens the profiles page

@@ -12,15 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -66,7 +63,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import helium314.keyboard.latin.R
 import helium314.keyboard.settings.SettingsDestination
@@ -89,21 +85,20 @@ object AgentSettingsTokens {
     val Border = Color(0xFF2A2A31)
     val Text = Color(0xFFF2F2F5)
     val Muted = Color(0xFFA3A3AD)
-    /** Values in rows, footer pills and chips that are off. */
+    /** Values in rows. */
     val Soft = Color(0xFFC9C9D1)
     val Chevron = Color(0xFF8E8E99)
-    /** Round buttons and footer pills. */
+    /** Round buttons. */
     val Button = Color(0xFF1E1E24)
     val ChipBorder = Color(0xFF33333B)
     val SwitchOff = Color(0xFF3A3A42)
-    /** Insets inside a card (gesture buttons, design tiles). */
+    /** Insets inside a card (gesture buttons, look tiles). */
     val Inset = Color(0xFF0F0F13)
     /** Text on gradients and on the light button. */
     val OnGradient = Color(0xFF0B0B0F)
 
     val CardRadius = 28.dp
     val HeroRadius = 30.dp
-    val TileRadius = 26.dp
     val ChoiceRadius = 22.dp
     val RowRadius = 18.dp
     /** Minimum touch size (Material and WCAG 2.2 AAA ask for 48 dp; stage 69 raised it from 44 dp). */
@@ -119,20 +114,16 @@ object AgentSettingsTokens {
 object AgentSettingsType {
     private val heading = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold)
     private val body = TextStyle(fontFamily = FontFamily.Default)
-    val PageTitle = heading.copy(fontSize = 32.sp, letterSpacing = (-0.5).sp)
     val HeroTitle = heading.copy(fontSize = 34.sp, letterSpacing = (-0.5).sp)
     val Number = heading.copy(fontSize = 13.sp)
     val SectionTitle = heading.copy(fontSize = 20.sp)
     val SpacedTitle = heading.copy(fontSize = 20.sp, letterSpacing = 1.5.sp)
-    val TileTitle = heading.copy(fontSize = 19.sp, lineHeight = 1.15.em)
     val ChoiceLabel = heading.copy(fontSize = 19.sp, letterSpacing = 3.sp)
-    val TileSub = body.copy(fontSize = 12.5.sp, lineHeight = 1.35.em, fontWeight = FontWeight.Medium)
     val HeroSub = body.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
     val RowTitle = body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     val Small = body.copy(fontSize = 12.5.sp)
     val Label = body.copy(fontSize = 13.sp)
     val Button = body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    val LookName = body.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 }
 
 /**
@@ -224,7 +215,7 @@ fun AgentSettingsTheme(block: BlockSettingsLook? = null, content: @Composable ()
 }
 
 /** Line icons of the mockup (24 × 24 viewport, stroke 2, round caps). */
-enum class LineIcon { SEARCH, BACK, CHEVRON }
+enum class LineIcon { BACK, CHEVRON }
 
 @Composable
 fun AgentLineIcon(icon: LineIcon, color: Color, size: Dp, modifier: Modifier = Modifier) {
@@ -232,17 +223,13 @@ fun AgentLineIcon(icon: LineIcon, color: Color, size: Dp, modifier: Modifier = M
         val s = this.size.width / 24f
         val stroke = Stroke(width = 2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (icon) {
-            LineIcon.SEARCH -> {
-                drawCircle(color, radius = 7f * s, center = Offset(11f * s, 11f * s), style = stroke)
-                drawLine(color, Offset(20f * s, 20f * s), Offset(16.5f * s, 16.5f * s), 2f * s, StrokeCap.Round)
-            }
             LineIcon.BACK -> drawPath(Path().apply { moveTo(15f * s, 5f * s); lineTo(8f * s, 12f * s); lineTo(15f * s, 19f * s) }, color, style = stroke)
             LineIcon.CHEVRON -> drawPath(Path().apply { moveTo(9f * s, 6f * s); lineTo(15f * s, 12f * s); lineTo(9f * s, 18f * s) }, color, style = stroke)
         }
     }
 }
 
-/** Round 48 dp button with a line icon (search on the start page, back on area pages). */
+/** Round 48 dp button with a line icon (back on area pages). */
 @Composable
 fun AgentRoundButton(icon: LineIcon, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -293,7 +280,7 @@ fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composa
 }
 
 /**
- * Dark card for free content (choice cards, chips, design tiles): 18 dp inside, the title spaced
+ * Dark card for free content (choice cards, look tiles): 18 dp inside, the title spaced
  * and in capitals when [spaced], an optional [hint] on the right of the title.
  */
 @Composable
@@ -569,63 +556,8 @@ private fun ChoiceCard(choice: Choice, index: Int, selected: Boolean, onClick: (
     }
 }
 
-/** One chip of [ChipToggles]. */
+/** One of the quick toggles of the start page ([BlockChips]). */
 class ChipItem(val label: String, val checked: Boolean, val onToggle: (Boolean) -> Unit, val tag: String = label)
-
-/**
- * Toggle chips that wrap. [area] null: the light chips of the start page (on = light, off = dark
- * with a border); with an area: on = area gradient, off = outlined (command chips of the bar
- * page). Each chip is a switch for TalkBack and at least 48 dp high.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ChipToggles(items: List<ChipItem>, modifier: Modifier = Modifier, area: SettingsArea? = null) {
-    val t = AgentSettingsTokens
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { item ->
-            val shape = RoundedCornerShape(if (area == null) 22.dp else 20.dp)
-            val (background, border, text) = when {
-                area == null && item.checked -> Triple(Brush.linearGradient(listOf(t.Text, t.Text)), Color.Transparent, t.OnGradient)
-                area == null -> Triple(Brush.linearGradient(listOf(t.Card, t.Card)), t.ChipBorder, t.Soft)
-                item.checked -> Triple(cssGradient(120f, area.from, area.to), Color.Transparent, t.OnGradient)
-                else -> Triple(Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)), t.SwitchOff, t.Chevron)
-            }
-            Box(
-                Modifier.heightIn(min = t.MinTouch).widthIn(min = t.MinTouch).clip(shape).background(background).border(1.dp, border, shape)
-                    .toggleable(value = item.checked, role = Role.Switch, onValueChange = item.onToggle)
-                    .padding(horizontal = if (area == null) 15.dp else 14.dp, vertical = if (area == null) 11.dp else 8.dp)
-                    .testTag(CHIP_TAG + item.tag),
-                contentAlignment = Alignment.Center,
-            ) { Text(item.label, style = AgentSettingsType.Button, color = text) }
-        }
-    }
-}
-
-/** Gradient tile of an area on the start page: number, title, subtitle at the bottom. */
-@Composable
-fun AreaTile(area: SettingsArea, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = AgentSettingsTokens.OnGradient
-    Column(
-        modifier.heightIn(min = if (area.wide) 110.dp else 150.dp).clip(RoundedCornerShape(AgentSettingsTokens.TileRadius))
-            .background(area.brush()).clickable(role = Role.Button, onClick = onClick).padding(16.dp)
-            .testTag(TILE_TAG + area.route),
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
-    ) {
-        Text(area.number, style = AgentSettingsType.Number, color = c, modifier = Modifier.alpha(0.7f))
-        Text(stringResource(area.title), style = AgentSettingsType.TileTitle, color = c)
-        Text(stringResource(area.tileSubtitle), style = AgentSettingsType.TileSub, color = c)
-    }
-}
-
-/** Small dark pill (footer of the start page), 48 dp high to be easy to hit. */
-@Composable
-fun FooterPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier.heightIn(min = AgentSettingsTokens.MinTouch).widthIn(min = AgentSettingsTokens.MinTouch).clip(RoundedCornerShape(18.dp)).background(AgentSettingsTokens.Button)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, style = AgentSettingsType.Label, color = AgentSettingsTokens.Soft) }
-}
 
 const val BACK_TAG = "agent_settings_back"
 const val HERO_TAG = "agent_area_hero"

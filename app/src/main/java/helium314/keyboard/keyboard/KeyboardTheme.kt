@@ -159,25 +159,19 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)!!
         }
 
-        /** fork: colours of a built-in colour theme for the preview tiles of the design page (DesignTiles) */
-        /** Colours of a theme for a preview; [withBackgroundImage] false skips decoding the user's background image. */
-        fun getPreviewColors(context: Context, themeName: String, themeStyle: String, withBackgroundImage: Boolean = true): Colors =
-            getThemeColors(themeName, themeStyle, context, context.prefs(), false, withBackgroundImage)
-
-        private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean,
-                                   withBackgroundImage: Boolean = true): Colors {
+        private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {
             // the Flat style only exists with key backgrounds
             val hasBorders = themeStyle == STYLE_FLAT || prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
-            val backgroundImage = if (withBackgroundImage) Settings.readUserBackgroundImage(context, isNight) else null
             BlockStyle.look(themeName)?.let { look -> // fork: see BlockStyle
                 BlockStyle.loadTypefaces(context)
-                return BlockStyle.colors(look, themeStyle, hasBorders, backgroundImage)
+                return BlockStyle.colors(look, themeStyle, hasBorders)
             }
+            val backgroundImage = Settings.readUserBackgroundImage(context, isNight)
             return when (themeName) {
                 THEME_FLAT_BLACK -> FlatStyle.colors(themeStyle, hasBorders, backgroundImage)
                 THEME_DYNAMIC -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage)
-                    else getThemeColors(THEME_LIGHT, themeStyle, context, prefs, isNight, withBackgroundImage)
+                    else getThemeColors(THEME_LIGHT, themeStyle, context, prefs, isNight)
                 }
                 THEME_LIGHT -> DefaultColors(
                     themeStyle,

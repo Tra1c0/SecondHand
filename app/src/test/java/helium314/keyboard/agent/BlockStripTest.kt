@@ -18,6 +18,7 @@ import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowProximityInfo
 import helium314.keyboard.keyboard.BlockStyle
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.InputAttributes
@@ -248,7 +249,7 @@ class BlockStripTest {
 
         // the Flat look keeps its strip: no stones, the grey circle
         prefs.edit().clear().commit()
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         reload()
         val flat = build()
         flat.strip.setSuggestions(SuggestedWords.getEmptyInstance(), false)
@@ -357,11 +358,9 @@ class BlockStripTest {
         reload()
         assertEquals(null, BlockStrip.palette())
         assertFalse(BlockStyle.isActive(Settings.getValues().mColors))
-        assertEquals(null, helium314.keyboard.settings.screens.BlockSettingsLook.current(latinIME))
         prefs.edit { putString(Settings.PREF_THEME_STYLE, helium314.keyboard.keyboard.KeyboardTheme.STYLE_FLAT) }
         reload()
         assertEquals(palette, BlockStrip.palette())
-        assertTrue(helium314.keyboard.settings.screens.BlockSettingsLook.current(latinIME) != null)
     }
 
     @Test fun hidingTheKeyboardHalfWayLeavesEverythingAtRest() {

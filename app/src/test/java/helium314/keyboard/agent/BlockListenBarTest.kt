@@ -11,6 +11,7 @@ import android.view.inputmethod.EditorInfo
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowProximityInfo
 import helium314.keyboard.keyboard.BlockStyle
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
@@ -62,7 +63,7 @@ class BlockListenBarTest {
         animations(false)
         latinIME.prefs().edit().clear().commit()
         latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE).edit().clear().commit()
-        if (theme != null) FlatPreset(latinIME, theme).apply() else FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, theme ?: KeyboardTheme.THEME_FLAT_BLACK).apply()
         reload()
     }
 

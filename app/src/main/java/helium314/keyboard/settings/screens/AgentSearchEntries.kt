@@ -44,7 +44,6 @@ internal val KEYWORDS = mapOf(
     SettingsDestination.AreaBar to R.string.agent_search_kw_area_bar,
     SettingsDestination.AreaAi to R.string.agent_search_kw_area_ai,
     SettingsDestination.AreaSystem to R.string.agent_search_kw_area_system,
-    SettingsDestination.AgentDesign to R.string.agent_search_kw_agent_design,
     SettingsDestination.AgentRgb to R.string.agent_search_kw_agent_rgb,
     SettingsDestination.Appearance to R.string.agent_search_kw_appearance,
     SettingsDestination.TextCorrection to R.string.agent_search_kw_text_correction,

@@ -23,7 +23,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import helium314.keyboard.keyboard.BlockStyle
-import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.prefs
@@ -83,7 +82,7 @@ class SettingsBlockLookTest {
 
     @Before fun block() {
         clear()
-        DesignTiles.select(app, DesignTiles.Tile.Block(BlockStyle.Look.WEIN))
+        FlatPreset(app, BlockStyle.Look.WEIN.theme).apply()
     }
 
     @After fun reset() {
@@ -189,7 +188,7 @@ class SettingsBlockLookTest {
         compose.mainClock.autoAdvance = false
         val change = bounds(LOOK_CHANGE_TAG)
         clickAendern()
-        assertEquals(DesignTiles.BLOCK_PREFIX + BlockStyle.Look.TINTE.theme, DesignTiles.selectedId(app.prefs()))
+        assertEquals(BlockStyle.Look.TINTE, BlockLooks.current(app.prefs()))
         compose.mainClock.advanceTimeBy(RECOLOUR_MS / 5L)
         var image = capture("settings-block-recolour")
         // near "Ändern" the new look, far from it still the old one
@@ -206,7 +205,7 @@ class SettingsBlockLookTest {
             clickAendern()
             compose.mainClock.advanceTimeBy(RECOLOUR_MS + 100L)
         }
-        assertEquals(DesignTiles.BLOCK_PREFIX + BlockStyle.Look.WEIN.theme, DesignTiles.selectedId(app.prefs()))
+        assertEquals(BlockStyle.Look.WEIN, BlockLooks.current(app.prefs()))
         assertTrue(routes.isEmpty(), "Ändern stays on the page in the Block look")
     }
 
@@ -229,21 +228,21 @@ class SettingsBlockLookTest {
     }
 
     @Test fun aendernChangesOnlyTheColours() {
-        // the owner's own layout after the Block look was chosen, and a different look by night
+        // the owner's own layout after the Block look was chosen
         val toolbar = "VOICE;true,CLIPBOARD;true"
         app.prefs().edit().putBoolean(Settings.PREF_SHOW_NUMBER_ROW, false).putString(Settings.PREF_TOOLBAR_KEYS, toolbar)
-            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, true).putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_FLAT_BLACK)
-            .commit()
+            .putFloat(BlockLooks.HEIGHT_KEY, 0.9f).commit()
+        val before = app.prefs().all.toMap()
         animations(false)
         start()
         compose.onNodeWithTag(LOOK_CHANGE_TAG).performClick()
         compose.waitForIdle()
         val prefs = app.prefs()
-        assertEquals(BlockStyle.Look.TINTE.theme, prefs.getString(Settings.PREF_THEME_COLORS, null), "by day: the next look")
-        assertEquals(KeyboardTheme.THEME_FLAT_BLACK, prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null), "by night: unchanged")
-        assertEquals(false, prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, true))
-        assertEquals(toolbar, prefs.getString(Settings.PREF_TOOLBAR_KEYS, null))
-        assertEquals(KeyboardTheme.STYLE_FLAT, prefs.getString(Settings.PREF_THEME_STYLE, null))
+        val colours = setOf(Settings.PREF_THEME_COLORS, Settings.PREF_THEME_COLORS_NIGHT)
+        colours.forEach { assertEquals(BlockStyle.Look.TINTE.theme, prefs.getString(it, null), it) }
+        // App.onCreate writes emoji_max_sdk from a background coroutine at an unknown moment
+        val background = Settings.PREF_EMOJI_MAX_SDK
+        assertEquals(before - colours - background, prefs.all - colours - background)
         assertEquals("Block · Tinte · Licht: aus", compose.onNodeWithTag(LOOK_NAME_TAG).fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.Text)?.joinToString { it.text })
     }
@@ -331,14 +330,6 @@ class SettingsBlockLookTest {
         assertEquals(32f, switchThumb(0.55f, false).width, 0.01f)
         assertEquals(7f, switchThumb(0f, false).left)
         assertTrue(switchThumb(0.2f, true).width > 16f && switchThumb(0.2f, true).width < 32f)
-    }
-
-    @Test fun otherLooksKeepTheKitOfStage38() {
-        clear() // no Block look
-        start()
-        assertTrue(compose.onAllNodesWithText("01").fetchSemanticsNodes().isNotEmpty(), "area numbers")
-        compose.onNodeWithTag(LOOK_CHANGE_TAG).performScrollTo().performClick()
-        assertEquals(SettingsDestination.AreaLook, routes.last(), "Ändern opens Aussehen")
     }
 
     private fun assertColor(expected: Color, actual: Int, what: String, tolerance: Int = 6) {

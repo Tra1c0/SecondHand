@@ -17,6 +17,7 @@ import dev.agentkeyboard.core.AiTextAction
 import dev.agentkeyboard.core.LocalTextAction
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowProximityInfo
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.LatinIME
@@ -55,7 +56,7 @@ class FlatPanelTest {
     @Before fun applyPreset() {
         latinIME.prefs().edit().clear().commit()
         latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE).edit().clear().commit()
-        FlatPreset(latinIME).apply()
+        FlatPreset(latinIME, KeyboardTheme.THEME_FLAT_BLACK).apply()
         reloadSettings()
     }
 
@@ -273,7 +274,8 @@ class FlatPanelTest {
     }
 
     @Test fun otherStylesKeepThePlainPanel() {
-        latinIME.prefs().edit().clear().commit()
+        latinIME.prefs().edit().clear().putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED)
+            .putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT).commit() // stage 127: the default is Block
         reloadSettings()
         val panel = AgentPanelView(ContextThemeWrapper(latinIME, R.style.KeyboardTheme_LXX_Base_Border))
         val close = panel.findViewById<Button>(R.id.agent_close)

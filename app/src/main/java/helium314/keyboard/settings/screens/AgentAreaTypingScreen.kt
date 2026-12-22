@@ -8,23 +8,15 @@ import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,16 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import helium314.keyboard.agent.AgentPreferences
 import helium314.keyboard.agent.ForcedApps
@@ -162,17 +149,15 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
     val memory = bool(AgentPreferences.MEMORY, false)
     val reverts = bool(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT)
 
-    // stage 115c: the page in the Block look while the keyboard shows one
+    // stage 115c: the page in the Block look
     val block = remember(changed?.value, written) { BlockSettingsLook.current(context) }
     AgentSettingsTheme(block) {
         Column(
-            Modifier.fillMaxSize().background(block?.ground ?: AgentSettingsTokens.Background).windowInsetsPadding(WindowInsets.safeDrawing)
+            Modifier.fillMaxSize().background(block.ground).windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState())
-                .then(if (block == null) Modifier.padding(start = AgentSettingsTokens.PagePadding, end = AgentSettingsTokens.PagePadding,
-                    top = 16.dp, bottom = 32.dp)
-                else Modifier.padding(horizontal = BlockSizes.MARGIN.u, vertical = BlockSizes.SPACE.u))
+                .padding(horizontal = BlockSizes.MARGIN.u, vertical = BlockSizes.SPACE.u)
                 .testTag(AREA_TAG + area.route),
-            verticalArrangement = Arrangement.spacedBy(if (block == null) 16.dp else BlockSizes.SPACE.u),
+            verticalArrangement = Arrangement.spacedBy(BlockSizes.SPACE.u),
         ) {
             BackHeader(onClickBack)
             AreaHero(area)
@@ -188,16 +173,8 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
                     Color(0xFFFFC94D), Color(0xFFFF9F43), TYPING_LEVEL_TAG + "bold"),
             )
             val custom = if (level == null) stringResource(R.string.agent_typing_level_custom) else null
-            if (block != null) BlockLevels(block, stringResource(R.string.agent_typing_autocorrect), choices, level?.ordinal ?: -1,
+            BlockLevels(block, stringResource(R.string.agent_typing_autocorrect), choices, level?.ordinal ?: -1,
                 { TypingAutocorrect.apply(prefs, levels[it]); written++ }, end = custom, endTag = TYPING_CUSTOM_TAG)
-            else ChoiceCards(
-                stringResource(R.string.agent_typing_autocorrect), choices,
-                selected = level?.ordinal ?: -1,
-                onSelect = { TypingAutocorrect.apply(prefs, levels[it]); written++ },
-            ) {
-                if (custom != null) Text(custom, style = AgentSettingsType.Small,
-                    color = AgentSettingsTokens.Muted, modifier = Modifier.testTag(TYPING_CUSTOM_TAG))
-            }
 
             SectionCard(stringResource(R.string.agent_typing_rules)) {
                 PrefSwitch(R.drawable.block_ic_text_align_left, R.string.agent_typing_sentence_context, stringResource(R.string.agent_typing_sentence_context_sub),
@@ -343,29 +320,12 @@ private fun PrefSwitch(
         { read(key, default) }, enabled, TYPING_SWITCH_TAG + key) { write(key, it) }
 }
 
-/**
- * [SettingSwitchRow] of the kit with an enabled state: disabled rows are at 45 % and cannot be
- * toggled (TalkBack reads them as disabled).
- */
+/** A switch of the page; a disabled one cannot be toggled (TalkBack reads it as disabled). */
 @Composable
 private fun TypingSwitchRow(@DrawableRes icon: Int, title: String, summary: String, checked: () -> Boolean, enabled: Boolean, tag: String,
                             onChange: (Boolean) -> Unit) {
-    val area = SettingsArea.TYPING
     val on = checked() // read here, so a changed preference recomposes this row
-    LocalBlockLook.current?.let { BlockSwitchRow(it, icon, title, summary, on, enabled, Modifier.testTag(tag), onChange); return }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = AgentSettingsTokens.MinTouch).clip(RoundedCornerShape(AgentSettingsTokens.RowRadius))
-            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .alpha(if (enabled) 1f else 0.45f).padding(12.dp).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(12.dp).clip(CircleShape).background(area.dot))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = AgentSettingsType.RowTitle, color = AgentSettingsTokens.Text)
-            Text(summary, style = AgentSettingsType.Small, color = AgentSettingsTokens.Muted)
-        }
-        GradientSwitch(on, null, area.from, area.to)
-    }
+    BlockSwitchRow(checkNotNull(LocalBlockLook.current), icon, title, summary, on, enabled, Modifier.testTag(tag), onChange)
 }
 
 /** Values of the nav rows that need disk or a content provider, read once off the main thread. */

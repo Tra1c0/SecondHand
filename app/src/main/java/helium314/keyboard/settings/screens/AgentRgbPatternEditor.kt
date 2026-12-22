@@ -82,7 +82,6 @@ import dev.agentkeyboard.core.RgbSettings
 import dev.agentkeyboard.core.RgbStop
 import dev.agentkeyboard.core.RgbTarget
 import dev.agentkeyboard.core.RgbWaveform
-import helium314.keyboard.agent.MyDesigns
 import helium314.keyboard.latin.R
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.dialogs.ColorPickerDialog
@@ -96,7 +95,7 @@ import kotlin.math.roundToInt
  * The editor of one own light pattern (stage 34), shown in place of the RGB page: the live preview
  * at the top (the keyboard mock with the real frame rate, taps try the typing reactions), below
  * it the name with duplicate, export and delete, the layers, and for the chosen layer its shape and
- * blend mode, colour stops (the colour picker of the design editor) and palette mode, the motion
+ * blend mode, colour stops (HeliBoard's colour picker) and palette mode, the motion
  * (speed, direction, scale, offset, opacity and the curve editor of stage 29) and the reaction to
  * typing. Every finished change is saved at once ([onChange]); while a slider or a curve point is
  * dragged only the preview follows (a draft), so neither the page nor the setting changes per move.
@@ -108,7 +107,7 @@ import kotlin.math.roundToInt
 internal fun RgbPatternEditor(
     pattern: RgbOwnPattern,
     preview: (RgbOwnPattern) -> RgbSettings,
-    design: MyDesigns.Design? = null,
+    look: PreviewLook,
     animate: Boolean,
     onChange: (RgbOwnPattern) -> Unit,
     onRename: (String) -> String?,
@@ -116,8 +115,6 @@ internal fun RgbPatternEditor(
     onExport: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
-    look: PreviewLook? = null,
-    previewImage: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
     // the pattern being dragged: read only by the preview
     val draft = remember(pattern.id) { mutableStateOf<RgbOwnPattern?>(null) }
@@ -152,10 +149,8 @@ internal fun RgbPatternEditor(
 
     AgentSettingsTheme {
         SearchSettingsScreen(::back, stringResource(R.string.agent_rgb_pattern_editor_title), emptyList()) {
-        val previewContext = androidx.compose.ui.platform.LocalContext.current
-        val shownLook = look ?: remember(design) { PreviewLook.of(previewContext, requireNotNull(design)) }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            LivePreview(shownLook, { preview(draft.value ?: pattern) }, animate, previewImage)
+            LivePreview(look, { preview(draft.value ?: pattern) }, animate)
             RgbNote(stringResource(R.string.agent_rgb_pattern_preview_label, preview(pattern).fps))
         }
         Column(

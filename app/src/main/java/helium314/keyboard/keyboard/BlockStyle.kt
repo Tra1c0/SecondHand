@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.PorterDuff
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.os.Build
 import android.widget.ImageView
 import androidx.core.graphics.drawable.DrawableCompat
@@ -30,9 +29,12 @@ import kotlin.math.sin
  * [BlockKeyPainter], which keeps their own changes to single lines.
  */
 object BlockStyle {
+    /** Theme name of the look a fresh install starts with (stage 127); a constant because [helium314.keyboard.latin.settings.Defaults] needs one. */
+    const val DEFAULT_THEME = "block_wein"
+
     /** One look: theme name, hue in degrees and a factor for the chroma of every colour. */
     enum class Look(val theme: String, val hue: Double, val chromaScale: Double) {
-        WEIN("block_wein", 5.0, 1.0),
+        WEIN(DEFAULT_THEME, 5.0, 1.0),
         TINTE("block_tinte", 262.0, 0.92),
         TANNE("block_tanne", 158.0, 0.62),
         BERNSTEIN("block_bernstein", 62.0, 0.66),
@@ -102,9 +104,9 @@ object BlockStyle {
         }
     }
 
-    /** Colours of the look in the shape the keyboard reads them; every colour type is filled. */
+    /** Colours of the look in the shape the keyboard reads them; every colour type is filled. A background image is not shown. */
     @JvmStatic
-    fun colors(look: Look, themeStyle: String, hasBorders: Boolean, backgroundImage: Drawable?): Colors {
+    fun colors(look: Look, themeStyle: String, hasBorders: Boolean): Colors {
         val p = palette(look)
         val base = DefaultColors(
             themeStyle, hasBorders,
@@ -142,7 +144,7 @@ object BlockStyle {
         map[ColorType.SUGGESTION_TYPED_WORD] = p.ink
         map[ColorType.SUGGESTION_VALID_WORD] = p.ink
         map[ColorType.SUGGESTION_AUTO_CORRECT] = p.ink
-        return BlockColors(look, p, AllColors(map, themeStyle, hasBorders, backgroundImage))
+        return BlockColors(look, p, AllColors(map, themeStyle, hasBorders, null))
     }
 
     /** The colours of a Block look; [KeyboardView] draws stones instead of key drawables when it sees them. */

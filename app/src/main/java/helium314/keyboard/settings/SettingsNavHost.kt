@@ -20,7 +20,6 @@ import helium314.keyboard.settings.screens.AboutScreen
 import helium314.keyboard.settings.screens.AgentDictationScreen
 import helium314.keyboard.settings.screens.AgentScreenshotScreen
 import helium314.keyboard.settings.screens.AgentCommandsScreen
-import helium314.keyboard.settings.screens.AgentDesignScreen
 import helium314.keyboard.settings.screens.AgentLearningScreen
 import helium314.keyboard.settings.screens.AgentProfilesScreen
 import helium314.keyboard.settings.screens.AgentSpaceScreen
@@ -101,7 +100,6 @@ fun SettingsNavHost(
         composable(SettingsDestination.AgentDictation) { AgentDictationScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentScreenshots) { AgentScreenshotScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentCommands) { AgentCommandsScreen(onClickBack = ::goBack) }
-        composable(SettingsDestination.AgentDesign) { AgentDesignScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentUpdates) { AgentUpdatesScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentSpace) { AgentSpaceScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentSymbols) { helium314.keyboard.settings.screens.AgentSymbolsScreen(onClickBack = ::goBack) }
@@ -178,7 +176,6 @@ object SettingsDestination {
     const val AgentDictation = "agent_dictation"
     const val AgentScreenshots = "agent_screenshots"
     const val AgentCommands = "agent_commands"
-    const val AgentDesign = "agent_design"
     const val AgentUpdates = helium314.keyboard.agent.AgentPreferences.UPDATES_DESTINATION
     const val AgentSpace = "agent_space"
     const val AgentRgb = "agent_rgb"
