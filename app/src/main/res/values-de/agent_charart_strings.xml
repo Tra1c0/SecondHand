@@ -35,6 +35,7 @@
     <string name="agent_char_art_photo_empty">Keine Fotos oder Screenshots gefunden.</string>
     <string name="agent_char_art_photo_allow">Bilder erlauben</string>
     <string name="agent_char_art_photo_loading">Bilder laden …</string>
+    <string name="agent_char_art_photo_failed">Dieses Bild lässt sich nicht laden.</string>
     <string name="agent_char_art_photo_item">Bild %d als Vorlage</string>
     <string name="agent_char_art_style_braille">Braille</string>
     <string name="agent_char_art_style_blocks">Blöcke</string>

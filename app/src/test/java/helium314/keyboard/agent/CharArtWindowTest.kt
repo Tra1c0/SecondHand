@@ -842,6 +842,24 @@ class CharArtWindowTest {
         assertFalse(string(R.string.agent_char_art_photo_allow) in notes)
     }
 
+    /** Stage 126: a picture that is gone or broken by the time it is tapped says so; the tap did nothing before. */
+    @Test fun aPictureThatCannotBeLoadedSaysSo() {
+        pen()
+        window.images = object : CharArtImages {
+            override fun allowed() = true
+            override fun recent(limit: Int) = listOf(Uri.parse("content://media/external/images/media/1"))
+            private var thumbnail = true
+            override fun load(uri: Uri, maxPx: Int): Bitmap? =
+                if (thumbnail) Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).also { thumbnail = false } else null
+        }
+        window.background = { it.run() }
+        tap(string(R.string.agent_char_art_tab_photo))
+        idle()
+        views(window.findViewById(R.id.agent_char_art_photos)).first { it is android.widget.ImageView }.performClick()
+        idle()
+        assertEquals(string(R.string.agent_char_art_photo_failed), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
+
     /** N13: Shift and ß give ẞ; the width is written when the finger lifts; TalkBack names the agent keys. */
     @Test fun capitalSharpSWidthOnLiftAndTalkBack() {
         // the German keys of the window (the test keyboard is English)

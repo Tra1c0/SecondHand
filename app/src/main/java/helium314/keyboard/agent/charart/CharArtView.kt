@@ -672,8 +672,10 @@ class CharArtView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         background(Runnable {
             val bitmap = runCatching { source.load(uri, PHOTO_PX) }.getOrNull()
             handler.post {
-                if (generation != pickGeneration || visibility != View.VISIBLE || bitmap == null) return@post
-                usePhoto(bitmap)
+                if (generation != pickGeneration || visibility != View.VISIBLE) return@post
+                // deleted or broken since the strip was read (stage 126: the tap did nothing)
+                if (bitmap == null) android.widget.Toast.makeText(context, R.string.agent_char_art_photo_failed, android.widget.Toast.LENGTH_SHORT).show()
+                else usePhoto(bitmap)
             }
         })
     }

@@ -40,6 +40,7 @@
     <string name="agent_char_art_photo_allow">Allow pictures</string>
     <string name="agent_char_art_photo_loading">Loading pictures …</string>
     <!-- %d: number of the picture, newest first -->
+    <string name="agent_char_art_photo_failed">This picture cannot be loaded.</string>
     <string name="agent_char_art_photo_item">Picture %d as template</string>
     <string name="agent_char_art_style_braille">Braille</string>
     <string name="agent_char_art_style_blocks">Blocks</string>
