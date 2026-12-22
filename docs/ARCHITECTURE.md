@@ -2814,7 +2814,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   echte `ClipboardHistoryView`, Chip) und `FlatPanelTest` (IDs, Typen und Callbacks, Positionen,
   Balken). Jeder dieser Tests lädt danach die Standardeinstellungen neu (Fallstrick P32). Bilder unter `app/build/reports/flat-style/`, nicht versioniert.
 
-### Block-Look (Etappe 115a, D1: Steine, Farben, Schrift)
+### Block-Look (Etappe 115a/b: Steine, Farben, Schrift, Tipp-Bewegungen)
 
 > Vier Farblooks „Block · Wein/Tinte/Tanne/Bernstein“ auf der Geometrie des Flat-Stils: die Tasten sind Steine einer Platte,
 > nur schmale Fugen trennen sie, nur die vier Außenecken der Platte sind rund. Vorlage: Artefakt „SecondHand: Block“ der
@@ -2826,23 +2826,63 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Einheiten (`GAP` 2,2, `INNER_RADIUS` 6, `OUTER_RADIUS` 22, `PILL_RADIUS` 24, `PRESSED_RADIUS` 22, Seitenrand 6 px und
   Reihenüberstand 11 px der 1200-px-Vorlage, Halbstein ab 12 Einheiten, 8,5 px Überstand), Schriften (`loadTypefaces`).
 - `K/keyboard/BlockKeyPainter.kt`: `BlockKeyPainter` zeichnet in `KeyboardView.onDrawKey` statt des Hintergrund-Drawables
-  einen Stein (nur `MainKeyboardView`, `forView`); Farbe nach Art (Zeichen, Funktion, Zahlenreihe, Leertaste, Enter, Umschalten
-  an) und Zustand (`Key.isPressedOrLocked`); `labelColor`/`tintIcon` geben Beschriftung und Icon auf hellen Steinen die dunkle
-  Farbe. `BlockGeometry` (reine Zahlen, getestet): Zelle bis zur Fugenmitte, Randzellen bis Seitenrand bzw. Reihenüberstand,
-  Abstandhalter ohne Zelle (ihr Platz gehört den Nachbarn), Stein = Zelle minus halbe Fuge, Halbstein für a und l, Eckradien
-  mit gemeinsamem Schrumpfen wie CSS.
-- Haken: `KeyboardView` (Feld `mBlockPainter`, Steine statt Drawable, im Software-Pfad immer alle Tasten neu, Beschriftungs-
-  und Icon-Farbe), `Key.isPressedOrLocked()`, `KeyboardTheme` (Themen in `getAvailableDefaultColors`, `getThemeColors` lädt die
-  Schrift), `FlatStyle.typeface`/`keyTypeface` (Mona Sans), `FlatPreset(context, theme)`, `DesignTiles.Tile.Block` (Vorlagen;
-  Block-Farben stehen nicht unter „Farben“, weil ihre Steine nur auf der Flat-Geometrie passen), Startseite (`lookName`).
+  einen Stein (`forView`: die Haupt-`MainKeyboardView` und `PopupKeysKeyboardView`, nur im Flat-Stil mit Block-Farben; die
+  untere Reihe von Emoji- und Zwischenablage-Fläche, ebenfalls `MainKeyboardView` mit `bottom_row_keyboard`, bleibt bis
+  115c beim Drawable); Farbe nach Art
+  (Zeichen, Funktion, Zahlenreihe, Leertaste, Enter, Umschalten an) und Druckzustand; `labelColor`/`tintIcon` geben
+  Beschriftung und Icon auf hellen Steinen die dunkle Farbe. `tintIcon` ersetzt den Farbfilter des geteilten Icons nur für
+  diesen einen Zeichenvorgang, `restoreIcon` setzt ihn danach zurück (wie `RgbKeyPainter`; sonst bliebe ein losgelassenes
+  Icon dunkel). Popup des langen Drückens: Steinreihe in der Druckfarbe auf dem Grund, Enden rund (21 Einheiten), die
+  gewählte Taste hell und rund.
+- `K/keyboard/BlockGeometry.kt` (reine Zahlen, getestet, ohne Allokation im Zeichnen): Zelle bis zur Fugenmitte, Randzellen
+  bis Seitenrand bzw. Reihenüberstand, Abstandhalter ohne Zelle (ihr Platz gehört den Nachbarn), Stein = Zelle minus halbe
+  Fuge, Halbstein für a und l (trägt die Plattenecke), Eckradien mit Fortschritt (Ruhe → Rundung, Feder darf überschießen)
+  und gemeinsamem Schrumpfen wie CSS. Zahlenreihe nur, wenn die oberste Reihe aus mindestens 7 Ziffern besteht (nicht der
+  Ziffernblock).
+- Bewegungen (115b), `K/keyboard/BlockMotion.kt`: Dauern und Kurven der Vorlage (`cubic-bezier(.2,.8,.2,1)`, Licht
+  `(.45,0,.55,1)`, spätes Ausblenden `(.5,0,.9,.5)`, Feder `linear(0,.3 11%,…)` mit 5 % Überschuss). `BlockKeyPainter` merkt
+  sich je gedrückter Taste Zeitpunkt, Fingerpunkt und die Werte beim letzten Wechsel (eine Bewegung kehrt von dort um, wo
+  sie gerade ist) und rechnet jeden Wert aus der Zeit (`AnimationUtils.currentAnimationTimeMillis`, im Bild gesperrt auf die
+  Vsync-Zeit, so dass Eingabe und erstes Bild dieselbe Zeit sehen), ohne Animator. Der Fingerpunkt kommt je Pointer-ID aus
+  `processMotionEvent` (beim Bewegen alle Finger); wechselt die Tastatur unter einem gehaltenen Finger (Umschalten,
+  Großschreibung am Satzanfang), wandert der Druck auf die Taste an derselben Stelle, das Loslassen der alten Taste findet
+  ihn (`moved`):
+  Buchstabe heller Stein (sofort an, 160 ms aus) und Kappe (42 × 46 Einheiten über dem Stein, Ring in Grundfarbe, Buchstabe
+  1,36-fach und 42 Einheiten höher in Dunkel; 50 ms hoch, 160 ms zurück, spät ausgeblendet; der Buchstabe blendet nicht mit
+  aus, sondern geht auf die Taste zurück und nimmt dort die helle Farbe an); Funktionstaste Licht als Kreis vom Fingerpunkt
+  (120 ms an, 220 ms aus), Rundung auf 22 Einheiten mit Feder (140/300 ms), dunkle Schrift (50 ms an, 90 ms aus nach 90 ms);
+  Enter mit weißem Licht; Löschen-Icon stupst 3 Einheiten nach links und schwingt beim Wiederholen; Umschalt-Welle (neue
+  Buchstaben kommen gestaucht und blass, Verzögerung nach Abstand zur Umschalttaste); Seitenwechsel (Zeichen, Zahlen): jeder
+  neue Stein wächst 240 ms aus dem alten Stein mit der größten Überdeckung, Beschriftungen rollen 15 Einheiten von unten ein
+  (Verzögerung nach Abstand zur Wechseltaste). Solange etwas läuft, bittet `afterDraw` per `postOnAnimation` um das nächste
+  Bild (Tastatur und Kappen), danach nicht mehr. Ohne Systemanimationen (`FlatStyle.animationsEnabled`) springt alles.
+- `K/keyboard/BlockCapPreview.kt`: `AbstractDrawingPreview` auf dem `DrawingPreviewPlacerView` (deckt die ganze Eingabeansicht,
+  daher reicht die Kappe der oberen Reihe über die Leiste); ersetzt im Block-Look das Tastenvorschau-Popup. Gegen Flackern:
+  derselbe Zustand entscheidet, ob die Tastatur die Beschriftung weglässt (`takesLabel`) und ob die Kappe sie zeichnet; bei
+  einem Wechsel werden Taste und Kappe im selben Bild ungültig, die Kappe liegt im Fenster über der Tastatur und wird nach
+  ihr gezeichnet.
+- Haken: `KeyboardView` (Feld `mBlockPainter` mit `getBlockPainter()`, Steine statt Drawable, im Software-Pfad immer alle
+  Tasten neu, `beginLabel` um die Beschriftung für Welle und Einrollen, `takesLabel`/`hidesHint` für die Kappe, `iconShift`,
+  Beschriftungs- und Icon-Farbe samt `restoreIcon`, `afterDraw`), `MainKeyboardView` (`BlockCapPreview` anmelden,
+  `onKeyPressed` meldet den Druck und zeigt im Block-Look kein Vorschau-Popup, `onKeyReleased`, `processMotionEvent` meldet
+  den Fingerpunkt, `setKeyboard` meldet den Wechsel vor dem Tausch, `onShowPopupKeysPanel` nimmt die Kappen sofort weg),
+  `Key.isPressedOrLocked()` (Popup), `KeyboardTheme.getThemeColors` (lädt die Schrift; die Block-Themen stehen nicht in
+  `getAvailableDefaultColors`, also nicht im Farbwähler, weil ihre Steine nur auf der Flat-Geometrie passen),
+  `FlatStyle.typeface`/`keyTypeface` (Mona Sans), `FlatPreset(context, theme)`, `DesignTiles.Tile.Block` (Vorlagen),
+  Startseite (`lookName`).
 - Schrift: `assets/fonts/MonaSans-Variable.ttf` (Google-Fonts-Ausgabe, unverändert; SIL OFL 1.1 mit reserviertem Namen „Mona“,
   daher nicht verkleinert, Lizenz daneben in `MonaSans-OFL.txt`), Breiten- und Gewichtsachse über `Typeface.Builder` ab
   Android 8; davor `sans-serif-medium`.
-- Grenzen: Popups, Tastenvorschau, Leiste und Flächen sehen noch aus wie im Flat-Stil; RGB-Licht färbt die Steine nicht
-  (Beschriftungen ja). Animationen folgen in 115b/c.
+- Grenzen: Leiste und Flächen sehen noch aus wie im Flat-Stil (115c); RGB-Licht färbt die Steine nicht (Beschriftungen ja).
+  Der Bewegungsschalter wird beim Bau der Ansicht gelesen (wie die Farben); eine geänderte Systemanimation wirkt beim
+  nächsten Neuaufbau. Kontrast Stein zu Grund etwa 1,4:1 (geschätzt), so in der Vorlage; die Beschriftungen tragen die
+  Tasten.
 - Tests: `BlockStyleTest` (OKLCH gegen bekannte Werte, Helligkeitsstufen und Kontraste aller Looks, Zellen, Fugen, Halbsteine,
-  Ecken), `BlockStyleRenderTest` (echte `MainKeyboardView` mit 1200 px: Fugen, Halbstein, Plattenecken, Enter und Umschalten
-  hell, gedrückte Tasten). Bilder unter `app/build/reports/block-style/`, nicht versioniert.
+  Ecken, Ziffernblock ohne Zahlenreihe, Rundung mit Fortschritt, Feder, Fortschritt), `BlockStyleRenderTest` (echte
+  `MainKeyboardView` mit 1200 px: Fugen, Halbstein, Plattenecken, Enter und Umschalten hell, gedrückte Tasten, helles Icon
+  nach dem Loslassen, Kappe, Licht vom Finger Bild für Bild auf der Schattenuhr, Kappe fällt ohne Bild ohne Buchstaben,
+  Umschalt-Welle, Seitenwechsel endet wie ohne Bewegung, ohne Systemanimationen alles sofort). Bilder unter
+  `app/build/reports/block-style/`, nicht versioniert.
 
 - Etappe 70 (A5, A6): `FlatStyle.scrollWhenTooLong` lässt den Lauftext `MARQUEE_REPEATS` = 3 Mal
   laufen (vorher endlos). Der Lade-Puls von `FlatPanelStyle` hält an, sobald das Panel nicht

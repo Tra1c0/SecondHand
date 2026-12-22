@@ -152,4 +152,42 @@ class BlockStyleTest {
         assertEquals(20f, (radii[0] + radii[2]) / unit, 0.01f)
         assertEquals(BlockStyle.OUTER_RADIUS / BlockStyle.INNER_RADIUS, radii[0] / radii[2], 0.01f)
     }
+
+    @Test fun theTopRowOfANumberPadIsNoNumberRow() {
+        val pad = (0 until 4).flatMap { r ->
+            (0 until 3).map { c -> BlockGeometry.Box(100f + c * 300f, 20f + r * 190f, 280f, 170f, digit = true) }
+        }
+        assertTrue(BlockGeometry.cells(pad, 1200f, 793f, unit).none { it!!.numberRow })
+    }
+
+    @Test fun cornersRoundOffWithTheProgressOfAPress() {
+        val radii = FloatArray(8)
+        val cell = cells[1]!!
+        BlockGeometry.radii(cell, unit, BlockStyle.PRESSED_RADIUS, radii, 0f)
+        assertEquals(BlockStyle.INNER_RADIUS, radii[0] / unit, 0.01f)
+        BlockGeometry.radii(cell, unit, BlockStyle.PRESSED_RADIUS, radii, 0.5f)
+        assertEquals((BlockStyle.INNER_RADIUS + BlockStyle.PRESSED_RADIUS) / 2, radii[0] / unit, 0.01f)
+        // the spring overshoots, the radius follows as far as the stone allows
+        BlockGeometry.radii(cell, unit, BlockStyle.PRESSED_RADIUS, radii, 1.05f)
+        val stone = BlockGeometry.stone(cell, unit)
+        assertEquals(minOf(BlockStyle.PRESSED_RADIUS * 1.05f - BlockStyle.INNER_RADIUS * 0.05f,
+            stone.width() / 2 / unit, stone.height() / 2 / unit), radii[0] / unit, 0.01f)
+    }
+
+    @Test fun theSpringOvershootsAndSettles() {
+        assertEquals(0f, BlockMotion.spring(0f))
+        assertEquals(1f, BlockMotion.spring(1f))
+        assertEquals(1.05f, BlockMotion.spring(0.48f), 0.001f)
+        assertEquals(0.76f, BlockMotion.spring(0.25f), 0.001f)
+        val samples = (0..48).map { BlockMotion.spring(it / 100f) }
+        samples.zipWithNext { a, b -> assertTrue(b >= a) }
+        assertTrue((48..100).map { BlockMotion.spring(it / 100f) }.zipWithNext().all { (a, b) -> b <= a + 1e-6f })
+    }
+
+    @Test fun progressStartsAndEndsCleanly() {
+        assertEquals(0f, BlockMotion.progress(-5, 100))
+        assertEquals(0.5f, BlockMotion.progress(50, 100))
+        assertEquals(1f, BlockMotion.progress(100, 100))
+        assertEquals(1f, BlockMotion.progress(0, 0)) // movements off
+    }
 }

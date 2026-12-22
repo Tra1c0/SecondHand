@@ -7890,3 +7890,31 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
   hell und rund. Bilder angesehen (klein-, großgeschrieben, gedrückt).
 - Unverändert grün: `FlatStyleTest` 10, `FlatStyleRenderTest` 6, `DesignTilesTest` 4.
 - Nicht geprüft: auf einem Telefon; ob `Typeface.Builder` die Breitenachse auf dem Xiaomi 15 so setzt wie Chrome im Artefakt.
+
+## Etappe 115b: Block-Look D2 (Tipp-Bewegungen) und Befunde zu 115a, 2026-12-22
+
+- Prüfer zu 115a (read-only) fand: 🔴 dunkles Icon blieb nach dem Loslassen auf dem geteilten Drawable (behoben:
+  Filter nur für einen Zeichenvorgang, `restoreIcon`; Test `releasedFunctionKeyGetsItsLightIconBack`), Block-Farben im
+  Farbwähler auch für Material/Holo (behoben: nicht mehr in `getAvailableDefaultColors`, `forView` verlangt den Flat-Stil),
+  Allokationen je Taste und Bild (behoben: `BlockGeometry` mit Ausgabe-Parametern), Ziffernblock als Zahlenreihe (behoben:
+  mindestens 7 Ziffern; Test), Halbstein ohne Plattenecke (behoben), Zellen-Cache ohne Höhe (behoben), ANLEITUNG fehlte
+  (ergänzt). Offen gelassen: Kontrast Stein zu Grund etwa 1,4:1 (Vorlage des Owners, siehe ARCHITECTURE).
+- Prüfer zu 115b (read-only) fand: Steine auch auf der unteren Reihe von Emoji- und Zwischenablage-Fläche (behoben: nicht
+  bei `bottom_row_keyboard`), Druck ging bei Tastaturwechsel unter gehaltenem Finger verloren (behoben: wandert auf die
+  Taste an derselben Stelle; Test `aHeldLetterKeepsItsCapWhenTheKeyboardChanges`), Schriftgewicht der Kappe sprang
+  (behoben: fünf Stufen 500 bis 600), Fingerpunkt beim Bewegen nur von Pointer 0 (behoben: je Pointer-ID). Geprüft und
+  verworfen: `Drawable.getColorFilter` ist ab API 21 da (`api-versions.xml`, since="21"); `currentAnimationTimeMillis` ist
+  während der Eingabe auf die Vsync-Zeit des Bildes gesperrt, Eingabe und erstes Bild sehen dieselbe Zeit.
+- `BlockStyleTest` 12/12 grün (neu: Ziffernblock, Rundung mit Fortschritt, Feder überschießt 5 % und fällt zurück,
+  Fortschritt). `BlockStyleRenderTest` 10/10 grün (neu: helles Icon nach dem Loslassen, Kappe über e mit dunklem Buchstaben
+  und ohne Buchstaben auf der Taste, ohne Vorschau-Einstellung keine Kappe; Licht vom Finger links vor rechts und wachsend
+  auf der Schattenuhr, zurück nach 100 ms teilweise, nach 500 ms weg und kein weiteres Bild; Kappe fällt 13 Bilder lang, in
+  jedem trägt sie den Buchstaben oder die Taste zeigt ihn; Welle: Y fertig, P noch blass nach 260 ms; Seitenwechsel endet
+  pixelgleich mit einer ohne Bewegung gezeichneten Zeichenseite; Druck bleibt beim Wechsel auf Großbuchstaben; ohne
+  Systemanimationen alles sofort). Bilder angesehen (Kappe, Licht halb, Welle, Seitenwechsel Anfang, Kappe nach Wechsel).
+- Unverändert grün: `FlatStyleTest` 10, `FlatStyleRenderTest` 6, `DesignTilesTest` 4, `UpdatePromptsTest` 8.
+- Ganze Unit-Suite: 2397 Tests, 8 rot: die bekannten 7 (`InputLogicTest.insertLetterIntoWordHangulFails`,
+  `StringUtilsTest.detectEmojisAtEndFails`, `XLinkTest` ×5 ohne Netz) und `UpdatePromptsTest`, weil `release-notes/next.md`
+  während des Laufs geändert wurde; danach allein 8/8 grün.
+- Nicht geprüft: auf einem Telefon oder im Emulator (Flackern, Bildrate, Mehrfinger, Popup des langen Drückens nur am Code
+  und im Bild-Test nicht gezeichnet).

@@ -205,6 +205,11 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         mSlidingKeyInputDrawingPreview = new SlidingKeyInputDrawingPreview(mainKeyboardViewAttr);
         mSlidingKeyInputDrawingPreview.setDrawingView(drawingPreviewPlacerView);
         mainKeyboardViewAttr.recycle();
+        if (getBlockPainter() != null) { // fork: caps of the Block look
+            final BlockCapPreview caps = new BlockCapPreview(getBlockPainter());
+            caps.setDrawingView(drawingPreviewPlacerView);
+            getBlockPainter().setCapView(caps);
+        }
 
         mDrawingPreviewPlacerView = drawingPreviewPlacerView;
 
@@ -305,6 +310,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void setKeyboard(@NonNull final Keyboard keyboard) {
         // Remove any pending messages, except dismissing preview and key repeat.
         mTimerHandler.cancelLongPressTimers();
+        if (getBlockPainter() != null) getBlockPainter().onKeyboardChanged(getKeyboard(), keyboard); // fork: Block wave and page change
         super.setKeyboard(keyboard);
         mKeyDetector.setKeyboard(
                 keyboard, -getPaddingLeft(), -getPaddingTop() + getVerticalCorrection());
@@ -369,7 +375,13 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             return;
         }
         mKeyPreviewDrawParams.setVisibleOffset(-keyboard.mVerticalGap);
-        if (withPreview && key.hasPreview() && mKeyPreviewDrawParams.isPopupEnabled()) {
+        final boolean preview = withPreview && key.hasPreview() && mKeyPreviewDrawParams.isPopupEnabled();
+        if (getBlockPainter() != null) { // fork: the Block look shows a cap instead of the preview popup
+            if (preview) locatePreviewPlacerView();
+            getBlockPainter().onPressed(key, preview);
+            return;
+        }
+        if (preview) {
             showKeyPreview(key);
         }
     }
@@ -391,6 +403,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void onKeyReleased(@NonNull final Key key, final boolean withAnimation) {
         key.onReleased();
         invalidateKey(key);
+        if (getBlockPainter() != null) getBlockPainter().onReleased(key, withAnimation); // fork: Block
         if (key.hasPreview()) {
             if (withAnimation) {
                 dismissKeyPreview(key);
@@ -566,6 +579,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         // Dismiss another {@link PopupKeysPanel} that may be being showed.
         onDismissPopupKeysPanel();
         // Dismiss all key previews that may be being showed.
+        if (getBlockPainter() != null) getBlockPainter().dropCaps(); // fork: the popup takes over from the Block cap
         PointerTracker.setReleasedKeyGraphicsToAllKeys();
         // Dismiss sliding key input preview that may be being showed.
         mSlidingKeyInputDrawingPreview.dismissSlidingKeyInputPreview();
@@ -625,6 +639,17 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         final int index = event.getActionIndex();
         final int id = event.getPointerId(index);
         final PointerTracker tracker = PointerTracker.getPointerTracker(id);
+        if (getBlockPainter() != null) { // fork: the light of a pressed Block key starts at its finger
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_MOVE) {
+                for (int i = 0; i < event.getPointerCount(); i++)
+                    getBlockPainter().touchAt(event.getPointerId(i), event.getX(i) - getPaddingLeft(), event.getY(i) - getPaddingTop());
+            } else if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                getBlockPainter().touchAt(id, event.getX(index) - getPaddingLeft(), event.getY(index) - getPaddingTop());
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+                getBlockPainter().touchEnded(id);
+            }
+        }
         // When a popup keys panel is showing, we should ignore other fingers' single touch events
         // other than the finger that is showing the popup keys panel.
         if (isShowingPopupKeysPanel() && !tracker.isShowingPopupKeysPanel()

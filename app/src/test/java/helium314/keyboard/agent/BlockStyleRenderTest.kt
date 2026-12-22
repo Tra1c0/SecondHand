@@ -44,16 +44,20 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
+import java.time.Duration
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
  * Draws the real keyboard view in the Block look at the size of the Flat reference (1200 px wide)
- * and checks the stones on the pixels: joints, half stones, plate corners, light and colours.
- * The pictures are written to build/reports/block-style/.
+ * and checks the stones on the pixels: joints, half stones, plate corners, light and colours,
+ * and the movements frame by frame on the shadow clock. The pictures are written to
+ * build/reports/block-style/.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -65,6 +69,7 @@ class BlockStyleRenderTest {
     private val unit = WIDTH / BlockStyle.UNIT_WIDTH
 
     @Before fun applyPreset() {
+        animations(false) // states at once, unless a test turns the movements on
         prefs.edit().clear().commit()
         latinIME.getSharedPreferences(FlatPreset.BACKUP_NAME, Context.MODE_PRIVATE).edit().clear().commit()
         FlatPreset(latinIME, BlockStyle.Look.WEIN.theme).apply()
@@ -80,6 +85,11 @@ class BlockStyleRenderTest {
     }
 
     private fun hex(color: Int) = String.format("#%06X", color and 0xFFFFFF)
+
+    private fun animations(on: Boolean) = android.provider.Settings.Global.putFloat(latinIME.contentResolver,
+        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, if (on) 1f else 0f)
+
+    private fun advance(ms: Long) = ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
 
     @Test fun keysAreStonesWithNarrowJoints() {
         assertTrue(BlockStyle.isActive(Settings.getValues().mColors))
@@ -136,9 +146,9 @@ class BlockStyleRenderTest {
         assertEquals(hex(palette.lit), hex(picture.getPixel(shift.x + shift.width / 2, shift.y + 6)))
         assertTrue(colourCount(picture, shift.x, shift.y, shift.width, shift.height, palette.onLit) > 100, "dark shift icon")
 
-        val (pressedKeyboard, pressed) = render(KeyboardElement.ALPHABET, EditorInfo(), "keyboard-pressed.png") { kb ->
-            kb.sortedKeys.single { it.label == "e" }.onPressed()
-            kb.sortedKeys.single { it.code == KeyCode.DELETE }.onPressed()
+        val (pressedKeyboard, pressed) = render(KeyboardElement.ALPHABET, EditorInfo(), "keyboard-pressed.png") { kb, view ->
+            view.onKeyPressed(kb.sortedKeys.single { it.label == "e" }, false)
+            view.onKeyPressed(kb.sortedKeys.single { it.code == KeyCode.DELETE }, false)
         }
         val e = pressedKeyboard.sortedKeys.single { it.label == "e" }
         assertEquals(hex(palette.pressed), hex(pressed.getPixel(e.x + 10, e.y + e.height - 10)))
@@ -146,6 +156,172 @@ class BlockStyleRenderTest {
         // a pressed function key is lit and rounds off: its corner shows the ground
         assertEquals(hex(palette.lit), hex(pressed.getPixel(delete.x + delete.width / 2, delete.y + delete.height - 8)))
         assertEquals(hex(palette.ground), hex(pressed.getPixel(delete.x + 6, delete.y + delete.height - 6)))
+    }
+
+    @Test fun releasedFunctionKeyGetsItsLightIconBack() {
+        // the icons are shared drawables: the dark colour of the lit stone must not stay on them
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        val delete = keyboard.sortedKeys.single { it.code == KeyCode.DELETE }
+        val shift = keyboard.sortedKeys.single { it.code == KeyCode.SHIFT }
+        view.onKeyPressed(delete, false)
+        view.onKeyPressed(shift, false)
+        val lit = draw(view, "keyboard-delete-pressed.png")
+        assertTrue(colourCount(lit, delete.x, delete.y, delete.width, delete.height, palette.onLit) > 100, "dark icon while pressed")
+        view.onKeyReleased(delete, false)
+        view.onKeyReleased(shift, false)
+        val released = draw(view, "keyboard-delete-released.png")
+        assertEquals(hex(palette.functionalKey), hex(released.getPixel(delete.x + delete.width / 2, delete.y + delete.height - 8)))
+        assertTrue(colourCount(released, delete.x, delete.y, delete.width, delete.height, palette.ink) > 100, "light delete icon again")
+        assertTrue(colourCount(released, shift.x, shift.y, shift.width, shift.height, palette.ink) > 100, "light shift icon again")
+        assertEquals(0, colourCount(released, delete.x, delete.y, delete.width, delete.height, palette.onLit))
+    }
+
+    @Test fun pressedLetterRisesAsLitCap() {
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        view.setKeyPreviewPopupEnabled(true)
+        val e = keyboard.sortedKeys.single { it.label == "e" }
+        val three = keyboard.sortedKeys.single { it.label == "3" }
+        view.onKeyPressed(e, true)
+        val picture = draw(view, "keyboard-cap.png", caps = true)
+        val cx = e.x + e.width / 2
+        // the cap stands 46 units above the stone over the row above, ringed by the ground
+        assertEquals(hex(palette.lit), hex(picture.getPixel((cx - 15 * unit).toInt(), (e.y - 10 * unit).toInt())))
+        assertEquals(hex(palette.lit), hex(picture.getPixel(cx, e.y + e.height - 6)))
+        assertTrue(three.y + three.height > e.y - 46 * unit, "cap reaches into the number row")
+        // the letter is on the cap, dark and larger, not on the key
+        assertTrue(colourCount(picture, cx - (21 * unit).toInt(), (e.y - 46 * unit).toInt(), (42 * unit).toInt(), e.height,
+            palette.onLit) > 150, "dark letter on the cap")
+        assertEquals(0, colourCount(picture, e.x, e.y, e.width, e.height, palette.ink), "no light letter on the key")
+        // without the key preview setting the letter stays on its pressed stone
+        view.onKeyReleased(e, false)
+        view.setKeyPreviewPopupEnabled(false)
+        view.onKeyPressed(e, true)
+        val plain = draw(view, "keyboard-no-cap.png", caps = true)
+        assertEquals(hex(palette.pressed), hex(plain.getPixel(e.x + 10, e.y + e.height - 10)))
+        assertTrue(colourCount(plain, e.x, e.y, e.width, e.height, palette.ink) > 100, "letter on the key")
+        assertEquals(0, colourCount(plain, e.x, (e.y - 46 * unit).toInt(), e.width, (40 * unit).toInt(), palette.lit))
+    }
+
+    @Test fun lightRunsOutFromTheFingerAndBack() {
+        animations(true)
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        val painter = view.blockPainter!!
+        val delete = keyboard.sortedKeys.single { it.code == KeyCode.DELETE }
+        fun litPixels() = colourCount(draw(view), delete.x, delete.y, delete.width, delete.height, palette.lit)
+        painter.touchAt(0, delete.x + 8f, delete.y + delete.height / 2f)
+        view.onKeyPressed(delete, false)
+        val start = litPixels()
+        advance(60)
+        val picture = draw(view, "keyboard-light.png")
+        val half = colourCount(picture, delete.x, delete.y, delete.width, delete.height, palette.lit)
+        // it starts at the finger: the left half is lit before the right half
+        val leftLit = colourCount(picture, delete.x, delete.y, delete.width / 2, delete.height, palette.lit)
+        val rightLit = colourCount(picture, delete.x + delete.width / 2, delete.y, delete.width / 2, delete.height, palette.lit)
+        assertTrue(leftLit > rightLit, "light from the finger: $leftLit > $rightLit")
+        advance(200)
+        val full = litPixels()
+        assertTrue(start < half && half < full, "light grows: $start < $half < $full")
+        assertTrue(painter.needsNextFrame(), "delete swings while held")
+        view.onKeyReleased(delete, true)
+        advance(100)
+        val going = litPixels()
+        assertTrue(going in 1 until full, "light goes back: $going")
+        advance(400)
+        assertEquals(0, litPixels())
+        assertFalse(painter.needsNextFrame(), "nothing moves at rest")
+    }
+
+    @Test fun capFallsBackWithoutLosingTheLetter() {
+        animations(true)
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        view.setKeyPreviewPopupEnabled(true)
+        val e = keyboard.sortedKeys.single { it.label == "e" }
+        view.onKeyPressed(e, true)
+        advance(100)
+        draw(view, caps = true)
+        view.onKeyReleased(e, true)
+        // in every frame of the fall the cap carries the letter, or the key shows it again
+        val painter = view.blockPainter!!
+        var onCap = 0
+        for (frame in 0..12) {
+            val picture = draw(view, caps = true)
+            if (painter.hidesHint(e)) onCap++
+            else assertTrue(colourCount(picture, e.x, e.y, e.width, e.height, palette.ink) > 100, "letter on the key in frame $frame")
+            advance(16)
+        }
+        assertTrue(onCap in 3..11, "the cap falls for a while: $onCap frames")
+        val rest = draw(view, "keyboard-cap-released.png", caps = true)
+        assertEquals(hex(palette.key), hex(rest.getPixel(e.x + 10, e.y + e.height - 10)))
+        assertTrue(colourCount(rest, e.x, e.y, e.width, e.height, palette.ink) > 100, "letter back on its key")
+        assertFalse(view.blockPainter!!.needsNextFrame())
+    }
+
+    @Test fun shiftWaveStartsAtTheShiftKey() {
+        animations(true)
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        val shifted = load(KeyboardElement.ALPHABET_MANUAL_SHIFTED)
+        view.setKeyboard(shifted)
+        val near = shifted.sortedKeys.single { it.label == "Y" }
+        val far = shifted.sortedKeys.single { it.label == "P" }
+        // Y next to the shift key is in place while P, far away, is still coming
+        advance(260)
+        val picture = draw(view, "keyboard-wave.png")
+        fun ink(k: helium314.keyboard.keyboard.Key) = colourCount(picture, k.x, k.y, k.width, k.height, palette.ink)
+        assertTrue(ink(near) > 100 && ink(far) * 4 < ink(near), "the wave reaches Y before P: ${ink(near)} > ${ink(far)}")
+        advance(1000)
+        val rest = draw(view)
+        assertTrue(colourCount(rest, far.x, far.y, far.width, far.height, palette.ink) > 100, "P in the end")
+        assertFalse(view.blockPainter!!.needsNextFrame())
+        assertTrue(keyboard !== shifted)
+    }
+
+    @Test fun symbolPageMovesTheStonesAndEnds() {
+        animations(true)
+        val (_, view) = build(KeyboardElement.ALPHABET)
+        val symbols = load(KeyboardElement.SYMBOLS)
+        view.setKeyboard(symbols)
+        val first = draw(view, "keyboard-morph-start.png")
+        advance(1000)
+        val last = draw(view, "keyboard-morph-end.png")
+        assertFalse(first.sameAs(last), "the page change moves")
+        assertFalse(view.blockPainter!!.needsNextFrame())
+        // at rest the symbol page looks as if it had been drawn without movement
+        animations(false)
+        val (_, still) = build(KeyboardElement.SYMBOLS)
+        assertTrue(draw(still).sameAs(last), "same end state")
+    }
+
+    @Test fun aHeldLetterKeepsItsCapWhenTheKeyboardChanges() {
+        // a second finger shifts the keyboard (or the text field asks for capitals) while e is held
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        view.setKeyPreviewPopupEnabled(true)
+        val e = keyboard.sortedKeys.single { it.label == "e" }
+        view.onKeyPressed(e, true)
+        draw(view, caps = true)
+        val shifted = load(KeyboardElement.ALPHABET_AUTOMATIC_SHIFTED)
+        view.setKeyboard(shifted)
+        val bigE = shifted.sortedKeys.single { it.label == "E" }
+        val held = draw(view, "keyboard-cap-shifted.png", caps = true)
+        val cx = e.x + e.width / 2
+        assertEquals(hex(palette.lit), hex(held.getPixel((cx - 15 * unit).toInt(), (e.y - 10 * unit).toInt())))
+        assertEquals(0, colourCount(held, bigE.x, bigE.y, bigE.width, bigE.height, palette.ink), "E only on the cap")
+        // the release names the key of the old keyboard
+        view.onKeyReleased(e, true)
+        val rest = draw(view, caps = true)
+        assertTrue(hex(palette.lit) != hex(rest.getPixel((cx - 15 * unit).toInt(), (e.y - 10 * unit).toInt())), "cap gone")
+        assertTrue(colourCount(rest, bigE.x, bigE.y, bigE.width, bigE.height, palette.ink) > 100, "E back on its key")
+        assertFalse(view.blockPainter!!.needsNextFrame())
+    }
+
+    @Test fun animationsOffShowsEveryStateAtOnce() {
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        val delete = keyboard.sortedKeys.single { it.code == KeyCode.DELETE }
+        view.onKeyPressed(delete, false)
+        assertFalse(view.blockPainter!!.needsNextFrame())
+        val picture = draw(view)
+        assertEquals(hex(palette.lit), hex(picture.getPixel(delete.x + delete.width / 2, delete.y + delete.height - 8)))
+        view.onKeyReleased(delete, true)
+        assertEquals(hex(palette.functionalKey), hex(draw(view).getPixel(delete.x + delete.width / 2, delete.y + delete.height - 8)))
     }
 
     private fun colourCount(picture: Bitmap, left: Int, top: Int, width: Int, height: Int, colour: Int): Int {
@@ -156,7 +332,13 @@ class BlockStyleRenderTest {
     }
 
     private fun render(element: KeyboardElement, editorInfo: EditorInfo, fileName: String, mode: KeyboardMode = KeyboardMode.TEXT,
-                       before: (Keyboard) -> Unit = {}): Pair<Keyboard, Bitmap> {
+                       before: (Keyboard, MainKeyboardView) -> Unit = { _, _ -> }): Pair<Keyboard, Bitmap> {
+        val (keyboard, view) = build(element, editorInfo, mode)
+        before(keyboard, view)
+        return keyboard to draw(view, fileName)
+    }
+
+    private fun load(element: KeyboardElement, editorInfo: EditorInfo = EditorInfo(), mode: KeyboardMode = KeyboardMode.TEXT): Keyboard {
         val context = ContextThemeWrapper(latinIME, R.style.KeyboardTheme_Flat)
         KeyboardIconsSet.instance.loadIcons(context)
         val layoutParams = KeyboardLayoutSet.Params()
@@ -168,20 +350,30 @@ class BlockStyleRenderTest {
         layoutParams.settingsValues = Settings.getValues()
         val builder = KeyboardBuilder(context, KeyboardParams(UniqueKeysCache.NO_CACHE))
         builder.load(KeyboardId(element, layoutParams))
-        val keyboard = builder.build()
-        before(keyboard)
+        return builder.build()
+    }
 
-        val view = MainKeyboardView(context, null)
+    private fun build(element: KeyboardElement, editorInfo: EditorInfo = EditorInfo(), mode: KeyboardMode = KeyboardMode.TEXT):
+            Pair<Keyboard, MainKeyboardView> {
+        val keyboard = load(element, editorInfo, mode)
+        val view = MainKeyboardView(ContextThemeWrapper(latinIME, R.style.KeyboardTheme_Flat), null)
         view.setKeyboard(keyboard)
         view.startDisplayLanguageOnSpacebar(false, LanguageOnSpacebarUtils.FORMAT_TYPE_LANGUAGE_ONLY, false)
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, WIDTH, HEIGHT)
+        return keyboard to view
+    }
+
+    /** One frame of [view]; with [caps] also the overlay with the caps, which lies at the view's origin here. */
+    private fun draw(view: MainKeyboardView, fileName: String? = null, caps: Boolean = false): Bitmap {
         val picture = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)
         canvas.drawColor(Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND))
+        view.invalidateAllKeys()
         view.draw(canvas)
-        save(picture, fileName)
-        return keyboard to picture
+        if (caps) view.blockPainter!!.drawCaps(canvas)
+        if (fileName != null) save(picture, fileName)
+        return picture
     }
 
     private fun save(picture: Bitmap, fileName: String) {

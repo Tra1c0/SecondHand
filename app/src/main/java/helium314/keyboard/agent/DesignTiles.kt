@@ -54,8 +54,8 @@ object DesignTiles {
             add(Tile.Colors(KeyboardTheme.THEME_LIGHT))
             add(Tile.Colors(KeyboardTheme.THEME_DARK))
         }
-        // the Block colours belong to their templates: without the Flat geometry their stones do not fit
-        val colors = available.filterNot { it in STANDARD || BlockStyle.look(it) != null }.map { Tile.Colors(it) } +
+        // the Block colours are not in the list of colour sets: they belong to their templates
+        val colors = available.filterNot { it in STANDARD }.map { Tile.Colors(it) } +
             userColorSets(prefs).map { Tile.Colors(it) }
         val templates = listOf(Tile.Flat) + BlockStyle.Look.entries.map { Tile.Block(it) }
         return listOf(Section.STANDARD to standard, Section.TEMPLATES to templates, Section.COLORS to colors)

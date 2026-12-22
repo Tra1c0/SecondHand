@@ -118,7 +118,8 @@ object BlockStyle {
         map[ColorType.SHIFT_KEY_ICON] = p.ink
         map[ColorType.KEY_PREVIEW_BACKGROUND] = p.lit
         map[ColorType.KEY_PREVIEW_TEXT] = p.onLit
-        map[ColorType.POPUP_KEYS_BACKGROUND] = p.pressed
+        // the popup is a row of pressed-colour stones on the ground, see BlockKeyPainter
+        map[ColorType.POPUP_KEYS_BACKGROUND] = p.ground
         map[ColorType.POPUP_KEY_TEXT] = p.ink
         map[ColorType.POPUP_KEY_ICON] = p.ink
         map[ColorType.ACTION_KEY_POPUP_KEYS_BACKGROUND] = p.lit
@@ -170,6 +171,8 @@ object BlockStyle {
     @Volatile private var text: Typeface? = null
     /** Labels of more than one character such as "?123": weight 650, width 100. */
     @Volatile private var strong: Typeface? = null
+    /** The letter on the cap of a pressed key: weight 500 to 600 in five steps, width 108. */
+    @Volatile private var cap: Array<Typeface>? = null
     private val medium: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
     /** Loads the typefaces once; safe to call again. Failing to read the font keeps the system font. */
@@ -181,6 +184,7 @@ object BlockStyle {
             fun build(variation: String) = Typeface.Builder(assets, FONT_ASSET).setFontVariationSettings(variation).build()
             text = build("'wght' 500, 'wdth' 100")
             strong = build("'wght' 650, 'wdth' 100")
+            cap = Array(CAP_STEPS) { build("'wght' ${500 + 100 * it / (CAP_STEPS - 1)}, 'wdth' 108") }
             label = build("'wght' 500, 'wdth' 108")
         }
     }
@@ -193,6 +197,13 @@ object BlockStyle {
 
     @JvmStatic
     fun strongTypeface(): Typeface = strong ?: medium
+
+    private const val CAP_STEPS = 5
+
+    /** The cap's letter on its way up: from the key's weight 500 ([rise] 0) to 600 ([rise] 1). */
+    @JvmStatic
+    fun capTypeface(rise: Float): Typeface =
+        cap?.get((rise.coerceIn(0f, 1f) * (CAP_STEPS - 1) + 0.5f).toInt()) ?: medium
 
     /** Typeface of a key label: single characters wide, longer labels strong. */
     @JvmStatic
