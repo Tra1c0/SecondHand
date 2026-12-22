@@ -55,6 +55,7 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   als Designer eigene Vorschläge treffen. Vielleicht mehrere Ideen und Artefakte wären meine Idee.“ Klarstellung am selben Tag:
   „Nicht ALLE anderen Tasten, sondern alle tasten wo man wischen kann wie bei leer- und Löschtaste.“ Erst Analyse und Entwürfe zum
   Anfassen, dann seine Wahl, dann der Bau.
+  Stand 2026-12-22: drei bedienbare Ideen (Schiene, Fläche, Stufen) liegen zur Auswahl vor, siehe `docs/WISCH-KONZEPT.md`; gebaut wird nach der Wahl.
 - **134 Einstellungen neu geordnet**: „komplettes Settings restructering bis auf die fertige Main page im block style. Settings sind mir
   irgendwie zu unübersichtlich und überladen was das frühere design angeht. Vielleicht kannst du das selbst nochmal nachvollziehen statt
   dort zu raten. Zudem gibt es gerade 3 unterschiedliche Designs. Das alte, das neue block und das erste unter ‚weitere Einstellungen‘.“
