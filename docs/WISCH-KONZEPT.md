@@ -49,6 +49,10 @@ oben ziehen löst lieblich animiert stufen aus.“ Vor dem Einbau wollte er dazu
 - **Löschtaste:** dieselbe Schiene; ein heller Balken hinter dem Stein zeigt, wie viel markiert ist. Über der Schiene schauen drei Kanten
   hervor. Verlässt der Finger die Schiene oben (von der Tastenmitte 47 dp, damit schräges Wischen nichts auslöst), springen sie
   nacheinander heraus: Wort, Satz, Alles davor. Die Schiene selbst bleibt „Buchstabe“. Hysterese 7 dp, Schritte 26 / 40 / 34 dp.
+- **Abbrechen beim Löschen** (Owner, 22.12.2026: „kannst du es machen, dass nach unten ziehen alles abbricht? ähnlich wie beim ersten versuch“):
+  Verlässt der Finger die Schiene unten (von der Tastenmitte rund 45 dp), wird die untere Reihe zu einem Stein „Nichts löschen“, die Markierung
+  verschwindet sofort, Loslassen löscht nichts. Zieht er ohne Absetzen wieder hoch, ist die Markierung zurück. Gilt auch aus den Stufen;
+  der Rand läuft dort nicht weiter. Auf der Leertaste bleibt unten der Zeilenlauf.
 - **Bewegung:** Beim Hochziehen kommen die Kanten entgegen, dann federn sie um 48 ms versetzt in ihre Reihen, die Tasten weichen als Welle vom
   Finger aus, das Licht läuft vom Finger über den gewählten Stein. Beim Loslassen fällt alles in die Taste zurück. Ohne Systemanimationen
   springt es ohne Bewegung um.
