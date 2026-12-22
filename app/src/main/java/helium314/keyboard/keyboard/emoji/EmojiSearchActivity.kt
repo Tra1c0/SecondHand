@@ -299,8 +299,7 @@ class EmojiSearchActivity : ComponentActivity() {
             .putExtra(IME_CLOSED_KEY, imeClosed)
         pressedKey?.let {
             val emoji = getEmoji(it) ?: return@let
-            intent.putExtra(EMOJI_KEY, emoji)
-            RecentEmojis.add(emoji)
+            intent.putExtra(EMOJI_KEY, emoji) // remembered where it is inserted, under the rules of that field (LatinIME)
         }
         sendBroadcast(intent)
     }

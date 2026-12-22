@@ -273,6 +273,17 @@ class SettingsKeysScreenTest {
         compose.onNodeWithText(app.getString(android.R.string.cancel)).performClick()
         compose.waitForIdle()
 
+        // stage 118: "Standard" builds the keyboard anew as a new order does; the old popups stayed until the next rebuild
+        prefs.edit().putString(Settings.PREF_POPUP_KEYS_ORDER, Defaults.PREF_POPUP_KEYS_ORDER.split(";").reversed().joinToString(";")).commit()
+        val reload = helium314.keyboard.keyboard.KeyboardSwitcher::class.java.getDeclaredField("mThemeNeedsReload").apply { isAccessible = true }
+        reload.setBoolean(helium314.keyboard.keyboard.KeyboardSwitcher.getInstance(), false)
+        compose.onNodeWithTag(KEYS_ROW_TAG + Settings.PREF_POPUP_KEYS_ORDER).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.button_default)).performClick()
+        compose.waitForIdle()
+        assertFalse(prefs.contains(Settings.PREF_POPUP_KEYS_ORDER))
+        assertTrue(reload.getBoolean(helium314.keyboard.keyboard.KeyboardSwitcher.getInstance()))
+
         // more popup keys: list of Erweitert
         compose.onNodeWithTag(KEYS_ROW_TAG + Settings.PREF_MORE_POPUP_KEYS).performScrollTo().performClick()
         compose.waitForIdle()

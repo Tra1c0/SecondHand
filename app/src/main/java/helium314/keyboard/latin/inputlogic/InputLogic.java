@@ -476,6 +476,7 @@ public final class InputLogic {
         cancelDoubleSpacePeriodCountdown();
         mInputLogicHandler.reset();
         mConnection.requestCursorUpdates(true, true);
+        helium314.keyboard.agent.InlineEmojiSearch.INSTANCE.reset();
         setInlineEmojiSearchAction(false);
     }
 
@@ -591,7 +592,7 @@ public final class InputLogic {
         mLatinIME.invalidateAgentEditor();
         mFieldCorrections.ownEdit(mConnection.getExpectedSelectionStart()); // fork, stage 49 review N1: the user's pick
         restoreComposition();
-        if (isInlineEmojiSearchAction()) {
+        if (isInlineEmojiSearchAction() && suggestionInfo.isEmoji()) { // fork, stage 117: a word replaces a word, not the colon
             deleteTextReplacedByEmoji();
         } else composeTouchedWordForPick(settingsValues, currentKeyboardScript);
 
@@ -677,7 +678,7 @@ public final class InputLogic {
         mLastComposedWord.deactivate();
 
         if (suggestionInfo.isEmoji()) {
-            RecentEmojis.add(suggestion);
+            RecentEmojis.addUnlessIncognito(suggestion, settingsValues); // fork, stage 118
             helium314.keyboard.agent.EmojiSuggestions.recordEmojiPicked(suggestion, settingsValues);
         }
 
@@ -1277,6 +1278,7 @@ public final class InputLogic {
                 mLatinIME.requestHideSelf(0);
                 break;
             case KeyCode.INLINE_EMOJI_SEARCH_DONE:
+                helium314.keyboard.agent.InlineEmojiSearch.INSTANCE.dismiss(getInlineEmojiSearchMarker()); // fork, stage 117
                 setInlineEmojiSearchAction(false);
                 inputTransaction.setRequiresUpdateSuggestions();
                 break;
@@ -1509,7 +1511,7 @@ public final class InputLogic {
             resetComposingState(false /* alsoResetLastComposedWord */);
         }
 
-        enterInlineEmojiSearchIfNeeded(codePoint, settingsValues);
+        followInlineEmojiSearch(StringUtils.newSingleCodePointString(codePoint));
 
         if (isComposingWord) {
             mWordComposer.applyProcessedEvent(event);
@@ -1567,7 +1569,9 @@ public final class InputLogic {
         }
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
-            if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()) {
+            // fork, stage 117: ":D" and ":xD" are no words to correct
+            if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()
+                    && ! helium314.keyboard.agent.InlineEmojiSearch.INSTANCE.isSmiley(getInlineEmojiSearchString(mConnection.getTextBeforeCursor(50, 0)))) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
                         : StringUtils.newSingleCodePointString(codePoint);
                 // fork, stage 84: a symbol that is no space and no ':' (inline emoji search) shows the neutral strip right after
@@ -1654,7 +1658,7 @@ public final class InputLogic {
                 }
             }
 
-            enterInlineEmojiSearchIfNeeded(codePoint, settingsValues);
+            followInlineEmojiSearch(StringUtils.newSingleCodePointString(codePoint));
 
             mConnection.commitCodePoint(codePoint);
 
@@ -2967,7 +2971,7 @@ public final class InputLogic {
             mSpaceState = SpaceState.NONE;
         }
         mWordComposer.setBatchInputWord(batchInputText);
-        enterInlineEmojiSearchIfNeeded(batchInputText.codePointAt(0), settingsValues);
+        followInlineEmojiSearch(batchInputText);
         setComposingTextInternal(batchInputText, 1);
         mConnection.endBatchEdit();
         // Space state must be updated before calling updateShiftState
@@ -3404,27 +3408,62 @@ public final class InputLogic {
         else sendDownUpKeyEvent(KeyEvent.KEYCODE_PASTE);
     }
 
-    private void enterInlineEmojiSearchIfNeeded(int codePoint, SettingsValues settingsValues) {
-        if (mEmojiDictionaryFacilitator == null || isInlineEmojiSearchAction()) {
+    /**
+     * Fork, stage 117: begins, goes on with or ends the search in the text field before [added] is written behind the cursor. HeliBoard
+     * asked only at the first character behind the colon and never ended the search, see {@link helium314.keyboard.agent.InlineEmojiSearch}.
+     */
+    private void followInlineEmojiSearch(CharSequence added) {
+        if (mEmojiDictionaryFacilitator == null) return;
+        if (added.length() == 1 && added.charAt(0) == INLINE_EMOJI_SEARCH_MARKER) {
+            helium314.keyboard.agent.InlineEmojiSearch.INSTANCE.preload(mLatinIME);
+            setInlineEmojiSearchAction(false);
             return;
         }
-
-        if (isStartOfInlineEmojiSearch(codePoint, mConnection.getCodePointBeforeCursor(), mConnection.getCharBeforeBeforeCursor(),
-                                       settingsValues)) {
-            if (mWordComposer.isBatchMode())
-                // when entering inline emoji search with glide typing, the action is not set when the word is added
-                // this means we don't detect inline search mode, so we remove to word now
-                BackgroundGatheringCache.INSTANCE.removeLast(mWordComposer.getTypedWord());
-            setInlineEmojiSearchAction(true);
+        final CharSequence before = mConnection.getTextBeforeCursor(50, 0);
+        final boolean on = before != null && isInlineEmojiSearch(getInlineEmojiSearchString(before.toString() + added));
+        if (on && !isInlineEmojiSearchAction() && mWordComposer.isBatchMode()) {
+            // when entering inline emoji search with glide typing, the action is not set when the word is added
+            // this means we don't detect inline search mode, so we remove to word now
+            BackgroundGatheringCache.INSTANCE.removeLast(mWordComposer.getTypedWord());
         }
+        setInlineEmojiSearchAction(on);
+    }
+
+    private boolean isInlineEmojiSearch(final String query) {
+        return helium314.keyboard.agent.InlineEmojiSearch.INSTANCE.isWordQuery(query)
+                && !helium314.keyboard.agent.InlineEmojiSearch.INSTANCE.isDismissed(getInlineEmojiSearchMarker())
+                && !findInlineEmojis(query).isEmpty();
+    }
+
+    /** Where the last colon before the cursor stands, or -1. */
+    private int getInlineEmojiSearchMarker() {
+        final CharSequence before = mConnection.getTextBeforeCursor(50, 0);
+        final int index = before == null ? -1 : before.toString().lastIndexOf(INLINE_EMOJI_SEARCH_MARKER);
+        final int start = mConnection.getExpectedSelectionStart();
+        return index < 0 || start < 0 ? -1 : start - before.length() + index;
+    }
+
+    private java.util.List<String> findInlineEmojis(final String query) {
+        final String language = mEmojiDictionaryFacilitator.getMainLocale().getLanguage();
+        final ArrayList<String> languages = new ArrayList<>(helium314.keyboard.keyboard.emoji.EmojiSearchIndex.INSTANCE.getLANGUAGES());
+        if (languages.remove(language)) languages.add(0, language);
+        return helium314.keyboard.agent.InlineEmojiSearch.INSTANCE.find(mLatinIME, query, languages, words -> {
+            final ArrayList<String> found = new ArrayList<>();
+            for (final SuggestedWordInfo info : mEmojiDictionaryFacilitator.getSuggestions(words)) if (info.isEmoji()) found.add(info.mWord);
+            return found;
+        });
     }
 
     private void updateInlineEmojiSearch() {
-        setInlineEmojiSearchAction(getInlineEmojiSearchString() != null);
+        // fork, stage 117: the emoji and clipboard views stay open (":-D" from the page of emoticons closed them)
+        final KeyboardSwitcher switcher = KeyboardSwitcher.getInstance();
+        if (!isInlineEmojiSearchAction() && (switcher.isShowingEmojiPalettes() || switcher.isShowingClipboardHistory())) return;
+        setInlineEmojiSearchAction(mEmojiDictionaryFacilitator != null && isInlineEmojiSearch(getInlineEmojiSearchString()));
     }
 
     private void setInlineEmojiSearchAction(boolean on) {
         if (on != isInlineEmojiSearchAction()) {
+            KeyboardSwitcher.getInstance().saveKeyboardState(); // fork, stage 117: the symbol page and caps lock stay
             KeyboardSwitcher.getInstance().loadKeyboard(mLatinIME.getCurrentInputEditorInfo(), Settings.getValues(),
                             mLatinIME.getCurrentAutoCapsState(), mLatinIME.getCurrentRecapitalizeState(),
                             on? new KeyboardLayoutSet.InternalAction(KeyCode.INLINE_EMOJI_SEARCH_DONE,"!icon/close_history") : null);
@@ -3444,23 +3483,22 @@ public final class InputLogic {
             return;
         }
 
-        var suggestions = mEmojiDictionaryFacilitator.getSuggestions(StringUtilsKt.splitOnWhitespace(input));
-        if (suggestions.isEmpty()) {
+        var emojis = findInlineEmojis(input);
+        if (emojis.isEmpty()) {
             callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
             return;
         }
 
         var typedWordInfo = new SuggestedWordInfo(input, "", SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_TYPED,
                                  Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE);
-        var suggestedWordInfos = new ArrayList<SuggestedWordInfo>(suggestions.size() + 1);
+        var suggestedWordInfos = new ArrayList<SuggestedWordInfo>(emojis.size() + 1);
         suggestedWordInfos.add(typedWordInfo);
-        for (var suggestion: suggestions) {
-            if (suggestion.isEmoji()) {
-                Suggest.addDebugInfo(suggestion, input);
-                suggestedWordInfos.add(Suggest.useDefaultEmojiSkinTone(suggestion));
-            }
+        int score = SuggestedWordInfo.MAX_SCORE;
+        for (var emoji: emojis) {
+            suggestedWordInfos.add(Suggest.useDefaultEmojiSkinTone(new SuggestedWordInfo(emoji, "", --score, SuggestedWordInfo.KIND_SHORTCUT,
+                                     Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)));
         }
-        callback.onGetSuggestedWords(new SuggestedWords(suggestedWordInfos, suggestions.mRawSuggestions, typedWordInfo,
+        callback.onGetSuggestedWords(new SuggestedWords(suggestedWordInfos, null /* rawSuggestions */, typedWordInfo,
                                      false /* typedWordValid */, false /* autoCorrectEnabled */,
                                      false /* isObsoleteSuggestions */, SuggestedWords.INPUT_STYLE_TYPING, sequenceNumber));
     }
@@ -3518,7 +3556,7 @@ public final class InputLogic {
         return text.substring(markerIndex + 1);
     }
 
-    // public for testing
+    // public for testing (fork, stage 117: only the test uses it any more, see followInlineEmojiSearch)
     public static boolean isStartOfInlineEmojiSearch(int codePoint, int codePointBeforeCursor, int charBeforeBeforeCursor,
                                                       SettingsValues settingsValues) {
         return codePointBeforeCursor == INLINE_EMOJI_SEARCH_MARKER && codePoint != INLINE_EMOJI_SEARCH_MARKER

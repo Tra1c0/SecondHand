@@ -72,8 +72,12 @@ object EmojiSearchIndex {
     /** True when at least one index file is there; otherwise the caller keeps the old dictionary search. */
     fun available(context: Context): Boolean = LANGUAGES.any { entries(context, it).isNotEmpty() }
 
-    /** All emojis matching [query] in any of [languages] (the keyboard's language first), best first, without unsupported ones. */
-    fun search(context: Context, query: String, languages: List<String> = LANGUAGES, supported: (String) -> Boolean = { true }): List<String> {
+    /**
+     * All emojis matching [query] in any of [languages] (the keyboard's language first), best first, without unsupported ones.
+     * [wordStarts]: a term has to begin a word, inside of one it does not count (stage 117, the search in the text field).
+     */
+    fun search(context: Context, query: String, languages: List<String> = LANGUAGES, wordStarts: Boolean = false,
+               supported: (String) -> Boolean = { true }): List<String> {
         val terms = fold(query).split(' ').filter { it.isNotBlank() }
         if (terms.isEmpty()) return emptyList()
         class Hit(val emoji: String, val score: Int, val nameLength: Int, val order: Int, val language: Int, val common: Int)
@@ -84,7 +88,7 @@ object EmojiSearchIndex {
                 var matches = true
                 for (term in terms) {
                     val rank = entry.rank(term)
-                    if (rank == null) { matches = false; break }
+                    if (rank == null || wordStarts && rank > 3) { matches = false; break }
                     score += rank
                 }
                 if (!matches) continue

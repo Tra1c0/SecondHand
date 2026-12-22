@@ -2185,6 +2185,8 @@ public class LatinIME extends InputMethodService implements
 
     public void launchEmojiSearch() {
         Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
+        final EditorInfo field = getCurrentInputEditorInfo();
+        mEmojiSearchApp = field == null ? null : field.packageName;
         startActivity(new Intent().setClass(this, EmojiSearchActivity.class)
                           .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
     }
@@ -2192,6 +2194,7 @@ public class LatinIME extends InputMethodService implements
     // fork, stage 93a: the search sends its result at the tap, while the keyboard still serves the search field; it is kept
     // until the field of the app is back (onStartInputView) and inserted there, never into the search field
     private Intent mPendingEmojiSearchDone;
+    private String mEmojiSearchApp; // fork, stage 118: the app the search was opened in
     private long mPendingEmojiSearchDoneAt;
 
     private void onEmojiSearchDone(Intent intent) {
@@ -2210,11 +2213,20 @@ public class LatinIME extends InputMethodService implements
                 requestHideSelf(0);
             } else {
                 mHandler.postDelayed(mKeyboardSwitcher::setEmojiKeyboard, 100);
-                if (intent.hasExtra(EmojiSearchActivity.EMOJI_KEY)) {
-                     onTextInput(intent.getStringExtra(EmojiSearchActivity.EMOJI_KEY));
+                if (intent.hasExtra(EmojiSearchActivity.EMOJI_KEY) && isFieldOfEmojiSearch()) {
+                     final String emoji = getSelectedEmoji(intent);
+                     onTextInput(emoji);
+                     helium314.keyboard.keyboard.emoji.RecentEmojis.addUnlessIncognito(emoji, mSettings.getCurrent());
                 }
             }
         }
+    }
+
+    /** Fork, stage 118: a searched emoji goes into the app it was searched for, and into no password. */
+    private boolean isFieldOfEmojiSearch() {
+        final EditorInfo field = getCurrentInputEditorInfo();
+        return field != null && (mEmojiSearchApp == null || mEmojiSearchApp.equals(field.packageName))
+                && !mSettings.getCurrent().mInputAttributes.mIsPasswordField;
     }
 
     private static boolean isImeClosed(Intent intent) {

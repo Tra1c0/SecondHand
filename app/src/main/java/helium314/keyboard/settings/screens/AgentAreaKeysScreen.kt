@@ -413,7 +413,11 @@ private fun OrderDialog(key: String, default: String, title: String, prefs: Shar
             onWritten()
         },
         onDismissRequest = onDismiss,
-        onNeutral = { prefs.edit { remove(key) }; onWritten() },
+        onNeutral = {
+            prefs.edit { remove(key) }
+            KeyboardSwitcher.getInstance().setThemeNeedsReload() // stage 118: as after a new order, else the old popups stay
+            onWritten()
+        },
         neutralButtonText = if (prefs.contains(key)) stringResource(R.string.button_default) else null,
         items = items,
         title = { Text(title) },

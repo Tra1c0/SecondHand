@@ -266,10 +266,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     /** Shows the recent emojis while a symbol page is open, and the previous strip afterwards. */
     fun showRecentEmojis(show: Boolean) {
         val row = emojiRow ?: return
+        // stage 118: the other symbol page shows the emoji tapped last in front; under the finger nothing moves
+        if (show && row.isVisible) FlatStrip.fillEmojiRow(row, recentEmojisForRow())
         if (show == row.isVisible) return
         if (show) {
             toolbarBeforeEmojis = toolbarContainer.isVisible
-            FlatStrip.fillEmojiRow(row, FlatStrip.emojisToShow(runCatching { helium314.keyboard.keyboard.emoji.RecentEmojis.get() }.getOrDefault(emptyList())))
+            FlatStrip.fillEmojiRow(row, recentEmojisForRow())
             row.isVisible = true
             setToolbarVisibility(toolbarBeforeEmojis)
         } else {
@@ -277,6 +279,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setToolbarVisibility(toolbarBeforeEmojis)
         }
     }
+
+    private fun recentEmojisForRow() =
+        FlatStrip.emojisToShow(runCatching { helium314.keyboard.keyboard.emoji.RecentEmojis.get() }.getOrDefault(emptyList()))
 
     private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
         resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
@@ -340,7 +345,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (!fixedBar) FlatStrip.arrange(this, findViewById(R.id.suggestions_strip_wrapper), toolbarExpandKey, toolbarContainer, toolbar, pinnedKeys)
             emojiRow = FlatStrip.createEmojiRow(findViewById(R.id.suggestions_strip_wrapper), toolbarContainer) { emoji ->
                 if (::listener.isInitialized) (listener as? helium314.keyboard.latin.LatinIME)?.onTextInput(emoji)
-                runCatching { helium314.keyboard.keyboard.emoji.RecentEmojis.add(emoji) }
+                runCatching { helium314.keyboard.keyboard.emoji.RecentEmojis.addUnlessIncognito(emoji, Settings.getValues()) }
             }
         }
 

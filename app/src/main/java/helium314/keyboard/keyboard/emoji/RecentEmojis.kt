@@ -25,6 +25,15 @@ object RecentEmojis {
         set(recents.take(MAX_COUNT))
     }
 
+    /**
+     * Fork, stage 118: remembers an emoji written from outside the emoji view (search, suggestion, row above the symbols) under the rule
+     * of the view: nothing in incognito, which includes password fields and fields that forbid learning. [settings] of the field it went to.
+     */
+    @JvmStatic
+    fun addUnlessIncognito(emoji: String, settings: helium314.keyboard.latin.settings.SettingsValues) {
+        if (!settings.mIncognitoModeEnabled) add(emoji)
+    }
+
      @JvmStatic
      fun addCodepoint(emoji: Int) {
          if (emoji > 0) add(StringUtils.newSingleCodePointString(emoji))

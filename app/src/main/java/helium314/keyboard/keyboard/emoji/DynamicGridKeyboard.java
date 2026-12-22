@@ -267,6 +267,12 @@ final class DynamicGridKeyboard extends Keyboard {
 
     public void loadRecentKeys(Collection<DynamicGridKeyboard> keyboards) {
         List<String> emojis = RecentEmojis.get();
+        // fork, stage 118: the list is read anew. Added to a full grid, the newest emoji (from the search or the strip) was number 33
+        // and fell out at once
+        synchronized (mLock) {
+            mGridKeys.clear();
+            mCachedGridKeys = null;
+        }
         for (String emoji : emojis) {
             Key key;
             if (StringUtils.codePointCount(emoji) == 1) {

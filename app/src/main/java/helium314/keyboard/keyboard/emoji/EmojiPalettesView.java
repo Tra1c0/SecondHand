@@ -354,8 +354,11 @@ public final class EmojiPalettesView extends LinearLayout
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS);
             if (category != mEmojiCategory.getCurrentCategory()) {
                 setCurrentCategory(category, false);
-                updateEmojiCategoryPageIdView();
+            } else { // fork, stage 118: the marked tab goes back to the start of its category
+                mEmojiCategory.setCurrentCategoryPageId(0);
+                if (mPager.getAdapter() instanceof PagerAdapter adapter) adapter.scrollTo(category, 0);
             }
+            updateEmojiCategoryPageIdView();
         }
     }
 
@@ -442,6 +445,7 @@ public final class EmojiPalettesView extends LinearLayout
         params.updateParams(mEmojiLayoutParams.getBottomRowKeyboardHeight(), keyVisualAttr);
         new EmojiLayoutParams(getResources()).setEmojiListProperties(mPager); // necessary when floating
         mEmojiCategory.reloadRecents(); // in case recents changed from outside emoji keyboards
+        recentsChanged();
         setupSidePadding();
         initDictionaryFacilitator();
     }
@@ -497,6 +501,12 @@ public final class EmojiPalettesView extends LinearLayout
         if (!initialized) return;
         mMixer.stop(); // leaving the palette clears the mixer's choice
         getRecentsKeyboard().flushPendingRecentKeys();
+        recentsChanged();
+    }
+
+    /** Fork, stage 118: the list shows what the recents hold now, with or without their heading. */
+    private void recentsChanged() {
+        if (mPager.getAdapter() instanceof PagerAdapter adapter) adapter.recentsChanged();
     }
 
     private DynamicGridKeyboard getRecentsKeyboard() {
@@ -520,6 +530,7 @@ public final class EmojiPalettesView extends LinearLayout
         EmojiCategory.Category oldCategory = mEmojiCategory.getCurrentCategory();
         if (initial || oldCategory != category) {
             mEmojiCategory.setCurrentCategory(category);
+            if (!initial) mEmojiCategory.setCurrentCategoryPageId(0); // fork, stage 118: the page of the category before stayed
 
             // stage 93b: a tab (or the start) moves the continuous list; scrolling calls setCurrentCategoryFromScroll instead
             if (oldCategory == EmojiCategory.Category.RECENTS && !initial && mPager.getAdapter() instanceof PagerAdapter) {
