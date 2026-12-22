@@ -8020,3 +8020,30 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
   0 rot. Bilder angesehen (geschlossen, halb offen, offen; Balken leise und laut). Lint (`lintDebugNoMinify`): in den Dateien der
   Etappe keine Fehler, nur Hinweise (KTX).
 - Nicht geprüft: auf einem Telefon (Flackern beim Hereinschieben, echte Lautstärkewerte des Erkenners), Android unter 9.
+
+## Etappe 115c Teil 4: Startseite und „Tippen & Korrektur“ im Block-Look, 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ (Startseite: Titel mit Lupe, Look-Karte mit Steintastatur und „Ändern“, Chips,
+  Kachelplatte, Fußpillen, Farbwechsel als Kreis 520 ms; „Tippen & Korrektur“: Kopf, Stufen, Regeln mit Schaltern;
+  Druck mit Licht vom Finger, Schalter mit gestrecktem Knopf, Stufen mit Lichtübergabe). Icons der Vorlage mit
+  Phosphor 2.1.1 abgeglichen (alle 17 gleich).
+- Prüfer (read-only) fand: 🔴 „Ändern“ wandte die ganze Block-Vorlage an und setzte so Leiste, Zahlenreihe, Größen,
+  Tastenlayout und die Nachtfarbe zurück (behoben: `DesignTiles.changeBlockLook` schreibt nur die Farbe der Seite, die den
+  gezeigten Block-Look trägt; Test „Ändern changes only the colours“), „Ändern“ mit fester Breite bricht bei großer Schrift
+  (behoben: Mindestbreite), Name auf der Look-Karte bei Block nur nachts falsch (behoben: Name aus dem gezeigten Look),
+  Text breiter Kacheln konnte bei großer Schrift unter das Zeichen laufen (behoben: nebeneinander), TalkBack sagte den
+  neuen Look nicht an (behoben: Live-Region), ein Bild je Zeichnen statt je Anfrage (behoben), Ausrichtungs-Icon in RTL
+  nicht gespiegelt (behoben). Nicht übernommen: Spiegelung der kleinen Tastatur in RTL (die alte Vorschau spiegelt auch).
+- Eigene Funde beim Bauen: das Bild der alten Seite aus einer aufgezeichneten Ebene trug schon die neuen Farben der
+  Stein-Ebenen (behoben: beim nächsten Bild in Software in eine Bitmap gezeichnet); „Ändern“ nahm die ganze Breite der
+  Karte ein (behoben).
+- Gegenprobe: ohne Bild der alten Seite, mit Licht aus der Mitte statt vom Finger, mit umgekehrter Lichtübergabe der
+  Stufen, ohne Rundung der gedrückten Kachel, ohne Block-Schalterzeile und mit der ganzen Vorlage statt nur der Farben
+  schlägt jeweils die zugehörige Prüfung fehl; mit dem Code grün.
+- Grün: `SettingsBlockLookTest` 10/10; `Settings*`, `Block*`, `DesignTiles*`, `Flat*`, `*KeyboardTheme*` 208 Tests, 0 rot
+  (die Seiten anderer Looks mit `SettingsStartScreenTest`, `SettingsTypingAreaTest` unverändert); ganzes Paket
+  `helium314.keyboard.agent.*` 1683 Tests, 0 rot. Bilder angesehen (Startseite, Druck, Kreis halb, Kachel gedrückt,
+  „Tippen & Korrektur“ an und aus, Stufen im Wechsel). Lint (`lintDebugNoMinify`) nach den Prüfer-Korrekturen: keine Fehler, in den Dateien der
+  Etappe nur drei ältere Hinweise in `AgentSettingsKit.kt` (Zeilen, die die Etappe nicht ändert).
+- Nicht geprüft: auf einem Telefon (Kreis und Bild der alten Seite mit echter Hardware-Zeichnung, Ruckeln beim Bild,
+  große Schrift, TalkBack, RTL), Android unter 9.

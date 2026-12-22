@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import dev.agentkeyboard.core.RgbTarget
+import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import dev.agentkeyboard.core.RgbSettings
 import helium314.keyboard.agent.AgentPreferences
@@ -72,7 +75,8 @@ import helium314.keyboard.settings.SettingsDestination
 /**
  * Stage 38a: the start page of the settings (mockup Main.dc.html). Title with search, the look
  * card ("Ändern" opens the appearance area), four quick toggles on the real preferences, the seven
- * area tiles and the footer pills. Shown for every keyboard style.
+ * area tiles and the footer pills. Shown for every keyboard style; in the Block look (stage 115c) as stones, where
+ * "Ändern" switches to the next Block look and the new colours grow in a circle from it.
  */
 @Composable
 fun AgentStartScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit) {
@@ -80,24 +84,40 @@ fun AgentStartScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit) {
     var searchText by remember { mutableStateOf(TextFieldValue()) }
     fun closeSearch() { showSearch = false; searchText = TextFieldValue() }
     BackHandler { if (showSearch) closeSearch() else onClickBack() }
-    AgentSettingsTheme {
-        Column(Modifier.fillMaxSize().background(AgentSettingsTokens.Background).windowInsetsPadding(WindowInsets.safeDrawing)
+    val context = LocalContext.current
+    // stage 115c: the page in the Block look while the keyboard shows one; "Ändern" then changes the look in a circle
+    val changed = (context.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
+    var looks by remember { mutableIntStateOf(0) }
+    val block = remember(changed?.value, looks) { BlockSettingsLook.current(context) }
+    val recolour = rememberRecolour()
+    val startRecolour = rememberRecolourStarter(recolour, rememberBlockMotion())
+    AgentSettingsTheme(block) {
+        Column(Modifier.fillMaxSize().then(if (block == null) Modifier else Modifier.recolourHost(recolour))
+            .background(block?.ground ?: AgentSettingsTokens.Background).windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag(START_TAG)) {
             if (showSearch) {
-                StartTitle(onSearch = { closeSearch() }, Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp))
+                if (block != null) BlockStartTitle(block, onSearch = { closeSearch() },
+                    Modifier.padding(start = BlockSizes.MARGIN.u, end = BlockSizes.MARGIN.u, top = 28.u))
+                else StartTitle(onSearch = { closeSearch() }, Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp))
+                val field = block?.stone ?: AgentSettingsTokens.Card
+                val line = block?.head ?: AgentSettingsTokens.Border
                 ExpandableSearchField(
                     expanded = true, onDismiss = { closeSearch() }, search = searchText, onSearchChange = { searchText = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = AgentSettingsTokens.Card, unfocusedContainerColor = AgentSettingsTokens.Card,
-                        focusedIndicatorColor = AgentSettingsTokens.Border, unfocusedIndicatorColor = AgentSettingsTokens.Border,
+                        focusedContainerColor = field, unfocusedContainerColor = field,
+                        focusedIndicatorColor = line, unfocusedIndicatorColor = line,
                     ),
                 )
                 if (searchText.text.isNotBlank()) {
                     val items = SettingsActivity.settingsContainer.filter(searchText.text)
                     LazyColumn(Modifier.fillMaxSize()) { items(items) { it.Preference() } }
                 }
-            } else StartContent(onNavigate, onSearch = { showSearch = true })
+            } else StartContent(onNavigate, onSearch = { showSearch = true }, block) { centre, radius ->
+                val look = block ?: return@StartContent
+                val next = BlockStyle.Look.entries[(look.look.ordinal + 1) % BlockStyle.Look.entries.size]
+                startRecolour(centre, radius) { DesignTiles.changeBlockLook(context, next); looks++ }
+            }
         }
     }
 }
@@ -112,7 +132,7 @@ private fun StartTitle(onSearch: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StartContent(onNavigate: (String) -> Unit, onSearch: () -> Unit) {
+private fun StartContent(onNavigate: (String) -> Unit, onSearch: () -> Unit, block: BlockSettingsLook?, onRecolour: (Offset, Float) -> Unit) {
     val context = LocalContext.current
     val prefs = context.prefs()
     // recompose when a preference changes elsewhere (SettingsActivity counts) or here
@@ -120,6 +140,27 @@ private fun StartContent(onNavigate: (String) -> Unit, onSearch: () -> Unit) {
     var written by remember { mutableIntStateOf(0) }
     if ((changed?.value ?: 0) + written < 0) Log.v("irrelevant", "read both counters to recompose on a change")
     fun toggle(key: String, value: Boolean) { prefs.edit { putBoolean(key, value) }; written++ }
+    // read (and own patterns resolved, stage 34) only when one of the two settings changed, not on every recomposition
+    val rgbText = prefs.getString(RgbLighting.PREF, null)
+    val patternsText = prefs.getString(RgbOwnPatterns.PREF, null)
+    val rgb = remember(rgbText, patternsText) { RgbLighting.read(prefs) }
+    val chips = listOf(
+        ChipItem(stringResource(R.string.agent_settings_quick_incognito),
+            prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE),
+            { toggle(Settings.PREF_ALWAYS_INCOGNITO_MODE, it); KeyboardSwitcher.getInstance().setThemeNeedsReload() }, QUICK_INCOGNITO),
+        ChipItem(stringResource(R.string.agent_settings_quick_rgb), rgb.enabled,
+            { RgbLighting.write(prefs, rgb.copy(enabled = it).normalized()); written++ }, QUICK_RGB),
+        ChipItem(stringResource(R.string.agent_settings_quick_vibration),
+            prefs.getBoolean(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON),
+            { toggle(Settings.PREF_VIBRATE_ON, it) }, QUICK_VIBRATION),
+        ChipItem(stringResource(R.string.agent_settings_quick_symbols),
+            prefs.getBoolean(AgentPreferences.SYMBOL_DRAWING, false),
+            { toggle(AgentPreferences.SYMBOL_DRAWING, it) }, QUICK_SYMBOLS),
+    )
+    if (block != null) {
+        BlockStartContent(block, onNavigate, onSearch, blockLookName(context, prefs, block), lightName(rgb), chips, onRecolour)
+        return
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -127,60 +168,80 @@ private fun StartContent(onNavigate: (String) -> Unit, onSearch: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         StartTitle(onSearch, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
-        // read (and own patterns resolved, stage 34) only when one of the two settings changed, not on every recomposition
-        val rgbText = prefs.getString(RgbLighting.PREF, null)
-        val patternsText = prefs.getString(RgbOwnPatterns.PREF, null)
-        val rgb = remember(rgbText, patternsText) { RgbLighting.read(prefs) }
         LookCard(lookName(context, prefs), lightName(rgb), rgb.enabled) { onNavigate(SettingsArea.LOOK.route) }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.agent_settings_quick), style = AgentSettingsType.Label, color = AgentSettingsTokens.Muted,
                 modifier = Modifier.padding(horizontal = 4.dp))
-            ChipToggles(listOf(
-                ChipItem(stringResource(R.string.agent_settings_quick_incognito),
-                    prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE),
-                    { toggle(Settings.PREF_ALWAYS_INCOGNITO_MODE, it); KeyboardSwitcher.getInstance().setThemeNeedsReload() }, QUICK_INCOGNITO),
-                ChipItem(stringResource(R.string.agent_settings_quick_rgb), rgb.enabled,
-                    { RgbLighting.write(prefs, rgb.copy(enabled = it).normalized()); written++ }, QUICK_RGB),
-                ChipItem(stringResource(R.string.agent_settings_quick_vibration),
-                    prefs.getBoolean(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON),
-                    { toggle(Settings.PREF_VIBRATE_ON, it) }, QUICK_VIBRATION),
-                ChipItem(stringResource(R.string.agent_settings_quick_symbols),
-                    prefs.getBoolean(AgentPreferences.SYMBOL_DRAWING, false),
-                    { toggle(AgentPreferences.SYMBOL_DRAWING, it) }, QUICK_SYMBOLS),
-            ))
+            ChipToggles(chips)
         }
 
         AreaGrid(onNavigate)
 
         // stage 69: wraps to a second line with a large font instead of cutting the last pill off
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FooterPill(stringResource(R.string.agent_settings_footer_diagnose), { onNavigate(SettingsDestination.AgentDiagnose) },
-                Modifier.testTag(FOOTER_TAG + SettingsDestination.AgentDiagnose))
-            FooterPill(stringResource(R.string.agent_settings_footer_updates, BuildConfig.VERSION_CODE),
-                { onNavigate(SettingsDestination.AgentUpdates) }, Modifier.testTag(FOOTER_TAG + SettingsDestination.AgentUpdates))
-            FooterPill(stringResource(R.string.agent_settings_footer_about), { onNavigate(SettingsDestination.About) },
-                Modifier.testTag(FOOTER_TAG + SettingsDestination.About))
+        FooterPills(onNavigate, null)
+    }
+}
+
+/** The footer pills (Diagnose, Updates, Über); wrap to a second line with a large font (stage 69). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FooterPills(onNavigate: (String) -> Unit, block: BlockSettingsLook?) {
+    FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            stringResource(R.string.agent_settings_footer_diagnose) to SettingsDestination.AgentDiagnose,
+            stringResource(R.string.agent_settings_footer_updates, BuildConfig.VERSION_CODE) to SettingsDestination.AgentUpdates,
+            stringResource(R.string.agent_settings_footer_about) to SettingsDestination.About,
+        ).forEach { (text, route) ->
+            val tag = Modifier.testTag(FOOTER_TAG + route)
+            if (block != null) BlockFooterPill(block, text, { onNavigate(route) }, tag) else FooterPill(text, { onNavigate(route) }, tag)
         }
     }
+}
+
+/** The start page in the Block look: title and search stone, the look card, the quick toggles, the plate of tiles, the footer. */
+@Composable
+private fun BlockStartContent(
+    block: BlockSettingsLook, onNavigate: (String) -> Unit, onSearch: () -> Unit, design: String, light: String, chips: List<ChipItem>,
+    onRecolour: (Offset, Float) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = BlockSizes.MARGIN.u, end = BlockSizes.MARGIN.u, top = 28.u, bottom = 17.u),
+    ) {
+        BlockStartTitle(block, onSearch)
+        Spacer(Modifier.height(18.u))
+        BlockLookCard(block, design, light, onRecolour)
+        Spacer(Modifier.height(16.u))
+        Text(stringResource(R.string.agent_settings_quick), style = blockText(14f, 500), color = block.dim,
+            modifier = Modifier.padding(start = 4.u))
+        Spacer(Modifier.height(9.u))
+        BlockChips(block, chips)
+        Spacer(Modifier.height(18.u))
+        BlockAreaPlate(block, areaRows(), onNavigate)
+        Spacer(Modifier.height(18.u))
+        FooterPills(onNavigate, block)
+    }
+}
+
+/** The rows of tiles as in the mockup: 01 wide, 02/03, 04/05, 06 wide, 07 wide (from [SettingsArea.wide]). */
+private fun areaRows(): List<List<SettingsArea>> = buildList {
+    var pending: SettingsArea? = null
+    SettingsArea.entries.forEach { area ->
+        when {
+            area.wide -> { pending?.let { add(listOf(it)) }; pending = null; add(listOf(area)) }
+            pending == null -> pending = area
+            else -> { add(listOf(pending!!, area)); pending = null }
+        }
+    }
+    pending?.let { add(listOf(it)) }
 }
 
 /** The tiles as in the mockup: 01 wide, 02/03, 04/05, 06 wide, 07 wide (rows from [SettingsArea.wide]). */
 @Composable
 private fun AreaGrid(onNavigate: (String) -> Unit) {
-    val rows = buildList {
-        var pending: SettingsArea? = null
-        SettingsArea.entries.forEach { area ->
-            when {
-                area.wide -> { pending?.let { add(listOf(it)) }; pending = null; add(listOf(area)) }
-                pending == null -> pending = area
-                else -> { add(listOf(pending!!, area)); pending = null }
-            }
-        }
-        pending?.let { add(listOf(it)) }
-    }
+    val rows = areaRows()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -304,6 +365,12 @@ internal fun lookName(context: Context, prefs: SharedPreferences): String {
         return tile.removePrefix(DesignTiles.BLOCK_PREFIX).getStringResourceOrName("theme_name_", context)
     val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) ?: Defaults.PREF_THEME_STYLE
     return style.getStringResourceOrName("style_name_", context)
+}
+
+/** The name on the look card of the Block start page: the design's name, or the Block look the keyboard shows now. */
+private fun blockLookName(context: Context, prefs: SharedPreferences, block: BlockSettingsLook): String {
+    MyDesigns.selectedId(prefs)?.let { id -> MyDesigns.get(prefs, id)?.name?.takeIf { it.isNotBlank() }?.let { return it } }
+    return block.look.theme.getStringResourceOrName("theme_name_", context)
 }
 
 /** The pattern of the keys' light, or "aus". */

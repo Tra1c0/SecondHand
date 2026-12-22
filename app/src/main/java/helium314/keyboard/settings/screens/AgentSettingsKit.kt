@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -196,19 +197,29 @@ private class CssGradient(private val angle: Float, private val stops: List<Pair
     override fun hashCode() = angle.hashCode() * 31 + stops.hashCode()
 }
 
-/** Dark scheme of the mockup for the new pages and for the upstream search results shown on them. */
+/**
+ * Dark scheme of the mockup for the new pages and for the upstream search results shown on them. With [block] (stage
+ * 115c) the scheme takes the colours of that Block look, and the kit's sections, rows, back button, hero and choices
+ * draw themselves in it ([LocalBlockLook]).
+ */
 @Composable
-fun AgentSettingsTheme(content: @Composable () -> Unit) {
+fun AgentSettingsTheme(block: BlockSettingsLook? = null, content: @Composable () -> Unit) {
     val t = AgentSettingsTokens
-    val scheme = darkColorScheme(
+    val scheme = if (block == null) darkColorScheme(
         primary = t.Text, onPrimary = t.OnGradient,
         background = t.Background, onBackground = t.Text,
         surface = t.Background, onSurface = t.Text, onSurfaceVariant = t.Muted,
         surfaceContainer = t.Card, surfaceContainerHigh = t.Card, surfaceContainerHighest = t.Button,
         surfaceVariant = t.Card, outline = t.ChipBorder, outlineVariant = t.Border,
+    ) else darkColorScheme(
+        primary = block.lit, onPrimary = block.onLit,
+        background = block.ground, onBackground = block.ink,
+        surface = block.ground, onSurface = block.ink, onSurfaceVariant = block.dim,
+        surfaceContainer = block.stone, surfaceContainerHigh = block.stone, surfaceContainerHighest = block.stone,
+        surfaceVariant = block.stone, outline = block.dim, outlineVariant = block.head,
     )
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        CompositionLocalProvider(LocalContentColor provides t.Text, content = content)
+        CompositionLocalProvider(LocalContentColor provides (block?.ink ?: t.Text), LocalBlockLook provides block, content = content)
     }
 }
 
@@ -244,6 +255,7 @@ fun AgentRoundButton(icon: LineIcon, description: String, onClick: () -> Unit, m
 /** Back button with the name of the page above ("Einstellungen"). */
 @Composable
 fun BackHeader(onBack: () -> Unit, label: String = stringResource(R.string.agent_settings_title), modifier: Modifier = Modifier) {
+    LocalBlockLook.current?.let { BlockBackHeader(it, onBack, label, modifier); return }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AgentRoundButton(LineIcon.BACK, stringResource(R.string.agent_settings_back), onBack, Modifier.testTag(BACK_TAG))
         Text(label, style = AgentSettingsType.Label, color = AgentSettingsTokens.Muted)
@@ -253,6 +265,7 @@ fun BackHeader(onBack: () -> Unit, label: String = stringResource(R.string.agent
 /** Gradient card at the top of an area page: number, title, subtitle. */
 @Composable
 fun AreaHero(area: SettingsArea, modifier: Modifier = Modifier) {
+    LocalBlockLook.current?.let { BlockHero(it, area, modifier); return }
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(AgentSettingsTokens.HeroRadius)).background(area.brush())
             .padding(horizontal = 20.dp, vertical = 22.dp)
@@ -270,6 +283,7 @@ fun AreaHero(area: SettingsArea, modifier: Modifier = Modifier) {
 /** Dark card with a title and rows ([SettingRow], [SettingSwitchRow]): 8 dp inside, title 20 sp. */
 @Composable
 fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    LocalBlockLook.current?.let { BlockSection(it, title, modifier, content = content); return }
     Column(cardModifier(modifier).padding(8.dp)) {
         if (title != null)
             Text(title, style = AgentSettingsType.SectionTitle, color = AgentSettingsTokens.Text,
@@ -319,7 +333,7 @@ private fun Dot(color: Color) = Box(Modifier.size(12.dp).clip(CircleShape).backg
 
 /**
  * A row that opens something: dot, title, summary, then [value] and a chevron. The whole row is
- * one button for TalkBack ("<title> öffnen").
+ * one button for TalkBack ("<title> öffnen"). In the Block look a stone with [icon] instead of the dot.
  */
 @Composable
 fun SettingRow(
@@ -330,7 +344,9 @@ fun SettingRow(
     modifier: Modifier = Modifier,
     value: String? = null,
     enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
 ) {
+    LocalBlockLook.current?.let { BlockLinkRow(it, icon, title, summary, value, enabled, modifier, onClick); return }
     val label = stringResource(R.string.agent_settings_open, title)
     Row(
         modifier.fillMaxWidth().heightIn(min = AgentSettingsTokens.MinTouch).clip(RoundedCornerShape(AgentSettingsTokens.RowRadius))
@@ -524,6 +540,10 @@ fun ChoiceCards(
     modifier: Modifier = Modifier,
     below: @Composable ColumnScope.() -> Unit = {},
 ) {
+    LocalBlockLook.current?.let { block ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { BlockLevels(block, title, choices, selected, onSelect); below() }
+        return
+    }
     FeatureCard(title, modifier, spaced = true) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             choices.forEachIndexed { i, choice -> ChoiceCard(choice, i, i == selected) { onSelect(i) } }

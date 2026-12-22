@@ -2901,7 +2901,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Schrift: `assets/fonts/MonaSans-Variable.ttf` (Google-Fonts-Ausgabe, unverändert; SIL OFL 1.1 mit reserviertem Namen „Mona“,
   daher nicht verkleinert, Lizenz daneben in `MonaSans-OFL.txt`), Breiten- und Gewichtsachse über `Typeface.Builder` ab
   Android 8; davor `sans-serif-medium`.
-- Grenzen: Einstellungen sehen noch aus wie im Flat-Stil (115c, Teil 4); RGB-Licht färbt die Steine nicht
+- Grenzen: Einstellungen außer Startseite und „Tippen & Korrektur“ (115c, Teil 4) sehen aus wie im Flat-Stil; RGB-Licht färbt die Steine nicht
   (Beschriftungen ja).
   Der Bewegungsschalter wird beim Bau der Ansicht gelesen (wie die Farben); eine geänderte Systemanimation wirkt beim
   nächsten Neuaufbau. Kontrast Stein zu Grund etwa 1,4:1 (geschätzt), so in der Vorlage; die Beschriftungen tragen die
@@ -3026,6 +3026,51 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Haken fehlt (gegengeprüft). Beim geschlossenen Enter ist der Pfeil hell auf der Tastenfarbe (`BlockKeyPainter.rising`),
   erst mit dem Öffnen wird er dunkel auf dem Licht. Der Test ohne Systemanimationen kann eine fehlende Abfrage in `rise`
   nicht von einem fehlenden Aufruf unterscheiden; das deckt der Haken-Test mit Animationen.
+
+### Block-Look: Einstellungen (Etappe 115c, Teil 4)
+
+> Wie die Vorlage („SecondHand: Block“, Startseite und „Tippen & Korrektur“). Gilt, solange die Tastatur jetzt (Tag oder Nacht)
+> ein Block-Thema zeigt; sonst bleiben die Seiten, Wege und Tests von Etappe 38 unverändert.
+
+- `K/settings/screens/BlockSettingsKit.kt`: `BlockSettingsLook` (Farben eines Looks für die Seiten: Grund, Stein, Kopf, Tinte,
+  Licht; Kachelfarben je Bereich in OKLCH wie die Vorlage; `current` liest `KeyboardTheme.currentThemeName`),
+  `LocalBlockLook`, Einheiten (`u` = `BlockStrip.DP_PER_UNIT` dp), `BlockSizes` (Fuge 2,2, innen 6, außen 28, Pille 24),
+  `blockText` (Mona Sans mit Breite und Gewicht, wie die Tastatur), `Corners`, `BlockCurves`, `BlockStone` (Stein mit
+  eigener Form: ein Druck füllt ihn vom Finger aus mit Licht, mindestens 100 ms sichtbar, und rundet seine Ecken federnd;
+  ohne Systemanimationen sofort), `BlockSwitch` (52 × 30 Einheiten, Knopf streckt sich auf dem Weg, Haken wird aufgedeckt,
+  RTL gespiegelt), `BlockRadio`.
+- `K/settings/screens/BlockSettingsPages.kt`: Kopf mit rundem Zurück-Stein, `BlockHero`, `BlockSection` (Kopfstein, Zeilen
+  mit Fugen, außen rund), `BlockSwitchRow`/`BlockLinkRow` (Icon, Text, Schalter oder Wert und Pfeil; mindestens 48 dp),
+  `BlockLevels` (Stufen als Steine; die gewählte leuchtet, das alte Licht läuft zur neuen Wahl hin aus), Startseite
+  (`BlockStartTitle`, `BlockLookCard` mit kleiner Steintastatur, Name und hellem „Ändern“, `BlockChips` mit drei verbundenen
+  und freien Pillen, `BlockAreaPlate` mit Kacheln einer Platte, ohne Nummern, Zeichen nur zur Zierde, `BlockFooterPill`)
+  und der Farbwechsel: `Recolour`/`recolourHost`/`rememberRecolourStarter` holen beim nächsten Bild ein Bild der alten
+  Seite (in Software in eine Bitmap gezeichnet, damit die Steine darin nicht schon die neuen Farben ihrer Ebenen tragen),
+  wechseln den Look und lassen die neue Seite in `RECOLOUR_MS` = 520 ms als Kreis von „Ändern“ aus über das alte Bild
+  wachsen; solange schluckt die Seite Berührungen. Ohne Systemanimationen, oder wenn nach 250 ms kein Bild kam, wechselt
+  sie sofort.
+- Haken: `KeyboardTheme.currentThemeName` (Fork-Zeile: Name des Themas, das die Tastatur jetzt zeigt, ohne die Farben zu
+  bauen; `getColorsForCurrentTheme` nutzt es), `DesignTiles.changeBlockLook` (schreibt nur die Tag- und/oder Nachtfarbe, die
+  den gezeigten Block-Look trägt; anders als `select` nicht die ganze Vorlage), `AgentSettingsTheme(block)`, `BackHeader`,
+  `AreaHero`, `SectionCard`, `SettingRow(icon)` und `ChoiceCards` verzweigen bei `LocalBlockLook` in die Block-Fassung;
+  `AgentStartScreen` (`BlockStartContent`, `FooterPills`, `areaRows`, `blockLookName`), `AgentAreaTypingScreen` (Icons der
+  Zeilen, `BlockLevels`, `TypingSwitchRow` mit `BlockSwitchRow`).
+- Icons: 40 Phosphor-Icons 2.1.1 (MIT) als `res/drawable/block_ic_*.xml`, Pfade unverändert (nur Zahlen mit führender Null,
+  Lint), Richtungs-Icons mit `autoMirrored`; Lizenz in `assets/licenses/Phosphor-Icons-MIT.txt`. Die 17 Icons der Vorlage sind
+  genau diese; Zeilen, die die Vorlage nicht zeigt, bekommen passende aus derselben Reihe.
+- Abweichungen von der Vorlage: Chips und Zeilen mindestens 48 dp; die Fuge unter dem Kopf der Regeln 2,2 statt 1,6;
+  „Ändern“ wechselt im Block-Look den Look (die Vorlage zeigt den Kreis), in anderen Looks öffnet es weiter Aussehen.
+- Grenzen: nur Startseite und „Tippen & Korrektur“; die Übergänge zwischen den Seiten (Kachel wächst zur Kopfzeile, Steine
+  setzen sich) fehlen. Das Bild der alten Seite kostet einmal etwa Breite × Höhe × 4 Byte für 520 ms.
+- Tests: `AT/SettingsBlockLookTest` (Startseite: Grundfarbe, Kachelfarben, Fugen 2,2 quer und längs, nur Außenecken rund,
+  keine Nummern, Texte da, Kacheln öffnen ihre Bereiche; Chips verbunden, Rolle Schalter, Licht vom Finger, an bleibt hell,
+  aus wieder Stein; „Ändern“: nach einem Fünftel nahe „Ändern“ neu, fern alt, am Ende überall neu, vier Mal zurück zu
+  Wein, kein Seitenwechsel; ohne Systemanimationen sofort; nur die Farben ändern sich, Nachtfarbe, Zahlenreihe, Leiste und
+  Stil bleiben; gedrückte Kachel rundet ihre Ecken; „Tippen & Korrektur“: Kopf, Schalter mit Rolle und Zustand, Spur hell,
+  Knopf an und aus, Prefs; Stufen: Wahl schreibt die Stufe, Licht geht über, das alte läuft zur neuen hin aus; Knopf
+  streckt sich; andere Looks mit Nummern und „Ändern“ öffnet Aussehen). Gegengeprüft: ohne Bild der alten Seite, mit Licht
+  aus der Mitte, mit umgekehrter Lichtübergabe, ohne Rundung der Kachel, ohne Block-Schalterzeile und mit der ganzen
+  Vorlage statt nur der Farben schlägt jeweils eine Prüfung fehl. Bilder unter `app/build/agent-previews/settings-block-*.png`.
 
 - Etappe 70 (A5, A6): `FlatStyle.scrollWhenTooLong` lässt den Lauftext `MARQUEE_REPEATS` = 3 Mal
   laufen (vorher endlos). Der Lade-Puls von `FlatPanelStyle` hält an, sobald das Panel nicht
@@ -7267,7 +7312,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (849 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (850 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7311,7 +7356,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (142): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (143): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
   BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest,
@@ -7335,15 +7380,16 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,
   RgbSettingsScreenTest, RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest,
   SelectedTextCommitTest, SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest,
-  SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest, SettingsSearchTest,
-  SettingsStartScreenTest, SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest,
-  SkillSettingsTest, SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest,
-  SpaceGesturesTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
-  TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest,
-  TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest,
-  UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,
-  WorkflowBuilderContractTest, WorkflowBuilderSettingsTest, WorkflowCommandTest,
-  WorkflowConditionSummaryTest, WorkflowDraftRunnerTest, WorkflowSettingsTest, WorkflowStoreTest
+  SettingsBlockLookTest, SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest,
+  SettingsSearchTest, SettingsStartScreenTest, SettingsSystemAreaTest, SettingsTypingAreaTest,
+  SkillBindingStoreTest, SkillSettingsTest, SliderFeelTest, SmartPasteChipsTest, SnipCommandTest,
+  SpaceDetentsTest, SpaceGesturesTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest,
+  SymbolSettingsScreenTest, TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest,
+  TouchZonesDynamicTest, TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest,
+  UndoOfferTest, UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest,
+  WordBeforeDeleteTest, WorkflowBuilderContractTest, WorkflowBuilderSettingsTest,
+  WorkflowCommandTest, WorkflowConditionSummaryTest, WorkflowDraftRunnerTest, WorkflowSettingsTest,
+  WorkflowStoreTest
 - `AT/commands/` (10): ClockCommandsTest, CommandSystemTest, EmojiMixCommandTest,
   LanguageCommandTest, LongCommandTest, QrCommandTest, ScreenReaderServiceTest, SubtypeChoiceTest,
   TranslateCommandTest, UrlCommandTest

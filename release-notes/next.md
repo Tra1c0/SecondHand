@@ -1,3 +1,13 @@
+# Neu: Einstellungen im Block-Look
+
+- **Startseite**: Zeigt die Tastatur einen Block-Look, trägt die Startseite der Einstellungen seine Farben. Die sieben Bereiche liegen als Kacheln einer Platte mit schmalen Fugen, mit Zeichen wie „Aa“ oder „ä“ statt Nummern; „Dein Look“ zeigt eine kleine Steintastatur, die Schnellschalter sind Steine.
+- **Ändern**: Im Block-Look wechselt „Ändern“ gleich zum nächsten Block-Look (Wein, Tinte, Tanne, Bernstein und wieder Wein); der neue wächst als Kreis von „Ändern“ aus über die Seite. Nur die Farben ändern sich, dein Tastenlayout, Größen und die Leiste bleiben. In anderen Looks öffnet „Ändern“ wie bisher „Aussehen“.
+- **Tippen & Korrektur**: Abschnitte, Zeilen und Schalter sind Steine mit Icons; ein Schalter streckt seinen Knopf auf dem Weg, eine gewählte Autokorrektur-Stufe übernimmt das Licht der alten.
+- **Drücken**: Was du drückst, füllt sich vom Finger aus mit Licht; Kacheln runden dabei ihre Ecken. Sind die Systemanimationen aus, springt alles.
+- **Noch nicht**: Die übrigen Einstellungsseiten sehen noch aus wie vorher, und der Übergang zwischen den Seiten ist ohne die Bewegung der Vorlage.
+
+Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Neu: Tastatur öffnet sich und Diktat-Balken im Block-Look
 
 - **Öffnen**: Kommt die Tastatur im Block-Look herein, ist sie zuerst eine geschlossene Platte; Reihe für Reihe von unten öffnen sich die Fugen und die Tasten bekommen ihre Farben. Du kannst sofort tippen. Sind die Systemanimationen aus, ist sie gleich offen.

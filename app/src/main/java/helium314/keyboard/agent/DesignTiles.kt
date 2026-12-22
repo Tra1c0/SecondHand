@@ -128,6 +128,22 @@ object DesignTiles {
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
     }
 
+    /**
+     * "Ändern" on the start page in a Block look (stage 115c, part 4): [next] takes the place of the Block look the keyboard
+     * shows now, by day, by night or both, wherever it is set. Only the colours change; layout, sizes, the strip and the
+     * other half of a day/night pair stay as they are, unlike [select], which applies the whole preset.
+     */
+    fun changeBlockLook(context: Context, next: BlockStyle.Look) {
+        val prefs = context.prefs()
+        val shown = KeyboardTheme.currentThemeName(context)
+        if (BlockStyle.look(shown) == null) return
+        prefs.edit {
+            if (dayColors(prefs) == shown) putString(Settings.PREF_THEME_COLORS, next.theme)
+            if (nightColors(prefs) == shown) putString(Settings.PREF_THEME_COLORS_NIGHT, next.theme)
+        }
+        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+    }
+
     /** Preview colours of a theme; the flat tile shows its own style, the others the current one. */
     fun swatch(context: Context, theme: String, style: String = currentStyle(context)): Swatch {
         // the swatch colours do not depend on the user's background image: do not decode it per tile
