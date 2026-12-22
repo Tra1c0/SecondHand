@@ -1424,7 +1424,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   - `InputAttributes.java` (Build 60): Passwort-Erkennung am Hinweistext, immer an. `InlineAutofillUtils.java` (Build 60): Autofill-Chips
     verschwinden mit ihrer Leiste. `ClipboardHistoryManager.kt`, `ClipboardHistoryView.kt`: Pille, Geheimnisse und Bilder (119).
   - `EmojiPalettesView.java`, `DynamicGridKeyboard.java`, `RecentEmojis.kt`, `EmojiSearchActivity.kt`: Ansicht, volle Liste „Zuletzt
-    benutzt“, nichts merken bei Inkognito (116, 118).
+    benutzt“, nichts merken bei Inkognito (116, 118); die Suche wartet beim Öffnen auf ihre Tastatur (P520, 126), dafür
+    `KeyboardSwitcher.servesEmojiSearch` und `isKeyboardRequested`.
   - `SuggestionStripLayoutHelper.java`, `SuggestionStripView.kt`: Plätze der Leiste für Wort, Emoji und Korrektur (114, 115).
   - `BackupRestorePreference.kt`, `AboutScreen.kt`, `ColorsScreen.kt`, `gesturedata/Share.kt`: eine Zieldatei, die sich nicht öffnen
     lässt, ist ein gemeldeter Fehler (`AgentDocumentIO`, 121). `ReorderSwitchPreference.kt`, `TextInputPreference.kt`: „Standard“ wirkt
@@ -7241,6 +7242,9 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   (`SpelledWord.protectsFromLearned`): Fast jeder Vertipper mit großem Anfangsbuchstaben ist in irgendeiner Sprache ein Nachname.
   Der Schreibvorgang muss dabei auf demselben Faden vor der Nachfrage laufen (126): `Memory` gab ihn an den Hintergrund ab, die
   Nachfrage kam zu früh und meldete Erfolg; Löschen geht dort über `Memory.deleted`.
+- **P520** Die erste Tastatur, die ein eigenes Fenster (Emoji-Suche) sieht, gehört noch zum Feld der App (126): Beim Feldwechsel
+  verschwindet sie und kommt für das neue Feld wieder (Emulator: 64 ms, unter Last über 200 ms). Wer aus „Tastatur weg“ „Nutzer hat sie
+  geschlossen“ schließt, muss vorher fragen, ob sie schon für dieses Fenster arbeitet; sonst schließt sich das Fenster selbst.
 
 ## Datei-Inventar
 

@@ -2722,6 +2722,11 @@ def _open_emoji_search(d):
     """Comma key held: the emoji view; its key "Emojis suchen": the search."""
     d.refresh_keys()
     d.hold_and_choose(",", ("Emoji",))
+    return _emoji_view_to_search(d)
+
+
+def _emoji_view_to_search(d):
+    """The emoji view is open: its key "Emojis suchen" opens the search."""
     deadline = time.time() + 10
     while True:
         screen = dump()
@@ -2774,8 +2779,7 @@ def emoji_search_starts_empty(d):
         _log_emoji_search()
         raise
     time.sleep(1.5)
-    d.focus("text")
-    screen = _open_emoji_search(d)
+    screen = _emoji_view_to_search(d)  # the search goes back to the emoji view it was opened from
     again = _emoji_search_field(screen).text
     d.expect_equal("opened again the search is empty", "katze" in again.lower(), False)
     d.keymap = screen.keys()
