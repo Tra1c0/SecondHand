@@ -1,5 +1,19 @@
 # Prüfnachweise
 
+## Etappe 128: Dein gewähltes Wort bleibt links (2026-12-22)
+
+Auftrag des Besitzers (Screenshot „beim schreiben|“): „Bei "schreiben" steht statt "schreiben" links einfach der nächste Vorschlag über die ganze leiste.“
+
+- **Automatische Tests:** `CurrentWordShownTest` und drei neue Fälle in `InputLogicTest` („beim schrei“ → „schreiben“ gewählt: links „schreiben“,
+  daneben „können“; Tipp links zeigt die Alternativen, Tipp daneben schreibt mit Leerzeichen; „E-Mail“ ganz, Teile einer Adresse nie). Zusammen mit
+  den Klassen der Leiste und denen mit der echten Vorschlags-Engine 642 Fälle, 1 Fehler = bekannter Altfehler `insertLetterIntoWordHangulFails`.
+- **Beim Testen gefunden und behoben:** Ein Wort mit zerlegtem Umlaut (o + ¨) wurde beim Antippen nur ab dem Umlaut wieder aufgenommen, eine
+  Alternative hätte nur den Rest ersetzt. So ein Wort bleibt jetzt unverändert stehen.
+- **Prüfer (nur lesend):** kein kritischer oder hoher Befund. Behoben: Wörter mit Bindestrich standen nur zur Hälfte da; kombinierte Zeichen beendeten
+  das Wort; der ausstehende Abstand ging verloren, wenn das Wort nicht wieder aufgenommen wird. Angenommen: Gibt es keinen Vorschlag für das nächste
+  Wort, zeigt die Leiste wie bisher die Werkzeuge.
+- **Nicht geprüft:** auf keinem Telefon; der Weg über einen echten Tipp auf die Leiste und die verzögerte Aktualisierung sind im Test nachgestellt.
+
 ## Etappe 127: Nur noch Block (2026-12-22)
 
 Auftrag des Besitzers: „Du kannst mein design vollständig ersetzen. Entferne alle designs bis auf block.“ Zuerst auf Build 62 gebaut, dann auf

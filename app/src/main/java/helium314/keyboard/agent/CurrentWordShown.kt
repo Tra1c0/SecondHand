@@ -49,6 +49,31 @@ object CurrentWordShown {
             words.mIsObsoleteSuggestions, SuggestedWords.INPUT_STYLE_TYPING, words.mSequenceNumber)
     }
 
+    /**
+     * Stage 128 (owner, 2026-12-22: "Bei 'schreiben' steht statt 'schreiben' links einfach der nächste Vorschlag über die ganze
+     * Leiste"): the cursor stands right behind [word], but the word is not composed (it was picked from the strip or
+     * swiped), so [words] are the predictions of the next word. [word] takes the place left of the centre
+     * (index 1 in the order of predictions), the best prediction keeps the centre. A tap on it resumes it, see
+     * `InputLogic.resumeWordBesidePredictions`.
+     */
+    @JvmStatic
+    fun besidePredictions(words: SuggestedWords, word: String): SuggestedWords {
+        if (word.isEmpty() || words.isEmpty || !words.isPrediction || words.isPunctuationSuggestions) return words
+        val next = (0 until words.size()).map { words.getInfo(it) }.filter { it.mWord != word }
+        if (next.isEmpty()) return words
+        val list = ArrayList<SuggestedWordInfo>(next.size + 1)
+        list.add(next.first())
+        list.add(typed(word))
+        list.addAll(next.drop(1))
+        return SuggestedWords(list, words.mRawSuggestions, words.mTypedWordInfo, words.mTypedWordValid, false,
+            words.mIsObsoleteSuggestions, words.mInputStyle, words.mSequenceNumber)
+    }
+
+    /** Whether [info] is the word that [besidePredictions] put beside the predictions [words]. */
+    @JvmStatic
+    fun isWordBesidePredictions(words: SuggestedWords, info: SuggestedWordInfo): Boolean =
+        words.isPrediction && info.isKindOf(SuggestedWordInfo.KIND_TYPED) && info.mSourceDict == Dictionary.DICTIONARY_USER_TYPED
+
     private fun typed(word: String) = SuggestedWordInfo(word, "", SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_TYPED,
         Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
 }

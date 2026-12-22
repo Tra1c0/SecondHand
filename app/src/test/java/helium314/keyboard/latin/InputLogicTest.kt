@@ -957,6 +957,59 @@ class InputLogicTest {
         assertFalse("ok" in stripSlots())
     }
 
+    // stage 128 (owner, screenshot: "beim schreiben|" and only "können" over the whole strip)
+    @Test fun `a picked word stands left of the predictions and a tap on it resumes it`() = withSimilarWords("können", "schreibe", locale = Locale.GERMAN) {
+        chainInput("beim schrei")
+        pickSuggestion("schreiben")
+        assertEquals("beim schreiben", text)
+        assertFalse(composer.isComposingWord)
+        updateStrip()
+        assertTrue(inputLogic.mSuggestedWords.isPrediction)
+        assertEquals("schreiben", stripSlots()[0])
+        assertEquals("können", stripSlots()[1])
+        // the word itself is not written a second time: its alternatives appear
+        tapSlot(0)
+        assertEquals("beim schreiben", text)
+        assertTrue(composer.isComposingWord)
+        assertEquals("schreiben", composer.typedWord)
+        assertEquals("schreiben", stripSlots()[0])
+        pickSuggestion("schreibe")
+        assertEquals("beim schreibe", text)
+    }
+
+    @Test fun `a prediction beside the picked word is written behind a space`() = withSimilarWords("können", locale = Locale.GERMAN) {
+        chainInput("beim schrei")
+        pickSuggestion("schreiben")
+        updateStrip()
+        latinIME.pickSuggestionManually(inputLogic.mSuggestedWords.getInfo(0))
+        handleMessages()
+        assertEquals("beim schreiben können", text)
+        // behind a space, at a separator and with a selection there is no word at the cursor
+        input(' ')
+        updateStrip()
+        assertEquals(listOf(null, "können", null), stripSlots())
+    }
+
+    @Test fun `the picked word stands left as a whole, with its hyphen and its marks`() {
+        // the part of an address is no word
+        for ((word, left) in listOf("E-Mail" to "E-Mail", "scho\u0308n" to "scho\u0308n", "foo.com" to null)) {
+            setText("")
+            withSimilarWords("schreiben", locale = Locale.GERMAN) {
+                chainInput("die ma")
+                pickSuggestion(word)
+                updateStrip()
+                assertEquals("schreiben", stripSlots()[1])
+                assertEquals(left, stripSlots()[0])
+                if (left != null) {
+                    tapSlot(0)
+                    assertEquals("die $word", text)
+                    // the marks end a word for upstream's resuming: such a word is not taken up again, never only its last letters
+                    assertEquals(if (word == "E-Mail") word else "", composer.typedWord)
+                }
+            }
+        }
+    }
+
     // stage 96 (owner): while characters of a word are deleted it stands left as it is; a long press on it puts back the original
     @Test fun `deleting shows the word as it stands left and the long press restores it`() = withSimilarWords("Lösung", locale = Locale.GERMAN) {
         // this rig drops the delayed strip update of a key (handleMessages ignores MSG_UPDATE_SUGGESTION_STRIP), so the test asks
@@ -1421,6 +1474,18 @@ class InputLogicTest {
             testKeyboard = null
             inputLogic.mSuggest = Suggest(real)
         }
+    }
+
+    /** The delayed update of the strip that [handleMessages] drops, with the suggestion thread answering while the main thread waits. */
+    private fun updateStrip() {
+        val suggestions = kotlin.concurrent.thread {
+            val end = System.nanoTime() + 5_000_000_000
+            while (messages.isEmpty() && System.nanoTime() < end) Thread.sleep(1)
+            dispatch(messages.removeAt(0))
+        }
+        inputLogic.performUpdateSuggestionStripSync(settingsValues, SuggestedWords.INPUT_STYLE_NONE)
+        suggestions.join()
+        handleMessages()
     }
 
     /** The words in the three strip slots, start side first, as `SuggestionStripLayoutHelper` places them. */

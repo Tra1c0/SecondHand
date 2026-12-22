@@ -2337,7 +2337,7 @@ public final class InputLogic {
             setSuggestedWords(suggestedWords); // fork, stage 84: what LatinIME.setSuggestions does first, without the strip
         } else if (!(suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_BEGINNING_OF_SENTENCE_PREDICTION
                 && mLatinIME.tryShowClipboardSuggestion())) {
-            mSuggestionStripViewAccessor.setSuggestions(suggestedWords);
+            mSuggestionStripViewAccessor.setSuggestions(withPickedWord(settingsValues, suggestedWords)); // fork, stage 128
         }
         if (!suggestedWords.isEmpty() && settingsValues.mSuggestionsEnabled && isInlineEmojiSearchAction()) {
             mSuggestionStripViewAccessor.showSuggestionStrip();
@@ -2393,6 +2393,36 @@ public final class InputLogic {
                 settingsValues.mAutoCorrectEnabled ? Constants.GET_SUGGESTED_WORDS_TIMEOUT : 0);
         mLateSuggestions = null;
         if (suggestedWords != null) showSuggestedWords(suggestedWords, settingsValues, showOnStrip);
+    }
+
+    /**
+     * Fork, stage 128 (owner: "beim schreiben|" showed only "können", over the whole strip): while the next words are suggested right
+     * behind a word that was picked or swiped, that word stands left of them ({@link helium314.keyboard.agent.CurrentWordShown#besidePredictions}).
+     */
+    private SuggestedWords withPickedWord(final SettingsValues settingsValues, final SuggestedWords suggestedWords) {
+        if (!suggestedWords.isPrediction() || suggestedWords.isEmpty()) return suggestedWords;
+        final String word = touchedWord(settingsValues, true /* afterPick */);
+        return word.isEmpty() || mTouchedLettersAfter > 0 || !isResumableWord(settingsValues, word) ? suggestedWords
+                : helium314.keyboard.agent.CurrentWordShown.besidePredictions(suggestedWords, word);
+    }
+
+    /**
+     * Fork, stage 128: a tap on the word beside the predictions resumes it (its alternatives appear) instead of writing it a
+     * second time behind a space.
+     * @return false if {@code suggestionInfo} is not that word: an ordinary pick.
+     */
+    public boolean resumeWordBesidePredictions(final SettingsValues settingsValues, final SuggestedWordInfo suggestionInfo,
+            final String currentKeyboardScript) {
+        if (mWordComposer.isComposingWord()
+                || !helium314.keyboard.agent.CurrentWordShown.isWordBesidePredictions(mSuggestedWords, suggestionInfo)) return false;
+        final TextRange range = mConnection.getWordRangeAtCursor(settingsValues.mSpacingAndPunctuations, currentKeyboardScript);
+        // an umlaut written as two characters ends a word there: only its last letters would be resumed and replaced, so it stays as it is
+        if (range != null && !suggestionInfo.mWord.contentEquals(range.mWord)) return true;
+        final int spaceState = mSpaceState;
+        mSpaceState = SpaceState.NONE; // the automatic space of the pick would come before an alternative
+        restartSuggestionsOnWordTouchedByCursor(settingsValues, currentKeyboardScript);
+        if (!mWordComposer.isComposingWord()) mSpaceState = spaceState; // a word in a link is not resumed: the next one still needs its space
+        return true;
     }
 
     /**
@@ -2537,12 +2567,20 @@ public final class InputLogic {
      * still to come, the next word is suggested). Reads the connection's cache; the app is asked only when a word ends at the cursor.
      */
     @NonNull private String touchedWord(final SettingsValues settingsValues) {
+        return touchedWord(settingsValues, false);
+    }
+
+    /** [afterPick]: also a word just picked or swiped (stage 128), then with its hyphens, as a tap on it resumes it ("E-Mail", not "Mail"). */
+    @NonNull private String touchedWord(final SettingsValues settingsValues, final boolean afterPick) {
         mTouchedLettersAfter = 0;
         if (!settingsValues.needsToLookupSuggestions() || !settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
                 || mWordComposer.isComposingWord() || mInputLogicHandler.isInBatchInput() || mConnection.hasSelection()
-                || mConnection.getExpectedSelectionStart() < 0 || mSpaceState == SpaceState.PHANTOM || isInlineEmojiSearchAction()) return "";
+                || mConnection.getExpectedSelectionStart() < 0 || mSpaceState == SpaceState.PHANTOM && !afterPick || isInlineEmojiSearchAction()) return "";
         final CharSequence before = mConnection.getTextBeforeCursor(MAX_TOUCHED_WORD, 0);
-        final int start = before == null ? 0 : wordStartIn(before);
+        int start = before == null ? 0 : wordStartIn(before);
+        while (afterPick && start > 1 && settingsValues.mSpacingAndPunctuations.isWordConnector(before.charAt(start - 1))
+                && isWordLetter(Character.codePointBefore(before, start - 1))) start = wordStartIn(before.subSequence(0, start - 1));
+        if (afterPick && start > 0 && (before.charAt(start - 1) == '.' || settingsValues.mSpacingAndPunctuations.isWordConnector(before.charAt(start - 1)))) return "";
         if (before == null || start == before.length() || privateTextAtCursor(before.length() - start, 0)) return "";
         if (start > 0 && (Character.isDigit(before.charAt(start - 1)) || "@/_#\\".indexOf(before.charAt(start - 1)) >= 0)) return "";
         final String word = before.subSequence(start, before.length()).toString();
@@ -2558,7 +2596,9 @@ public final class InputLogic {
     private int mTouchedLettersAfter = 0;
 
     private static boolean isWordLetter(final int codePoint) {
-        return Character.isLetter(codePoint) || codePoint == '\'' || codePoint == '’';
+        final int type = Character.getType(codePoint); // a mark belongs to its letter (Hindi vowels, an umlaut written as two characters)
+        return Character.isLetter(codePoint) || codePoint == '\'' || codePoint == '’'
+                || type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK;
     }
 
     private static int wordStartIn(final CharSequence before) {

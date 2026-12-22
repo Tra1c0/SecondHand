@@ -1998,6 +1998,8 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
         if (mAgentEditorController.isBlockingInput()) return;
+        // fork, stage 128: the picked word, shown left of the predictions, is resumed and not written again
+        if (mInputLogic.resumeWordBesidePredictions(mSettings.getCurrent(), suggestionInfo, mKeyboardSwitcher.getCurrentKeyboardScript())) return;
         helium314.keyboard.agent.UndoOffer.onTextChange(); // stage 88: every chosen suggestion (strip, more suggestions, chips) changes the text
         helium314.keyboard.agent.SymbolDrawing.beforeSuggestionPick(mInputLogic.hasActiveComposition()); // stage 31: drawn symbol keeps its place
         final InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(

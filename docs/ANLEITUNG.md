@@ -1717,6 +1717,9 @@ Rückgängig-Chip: Direkt nach einer Korrektur steht „↩“ mit deinem getipp
 zurück wie die Löschtaste. Solange er da ist, fehlen die Vorschläge für das nächste Wort. Abschalten: Einstellungen → Tippen &
 Korrektur → Regeln → „Rückgängig-Chip nach Korrektur“.
 
+Gewähltes Wort: Hast du ein Wort aus der Leiste gewählt oder gewischt, steht es links, daneben die Vorschläge für das nächste
+Wort. Ein Tipp auf dein Wort zeigt seine Alternativen, ein Tipp auf einen Vorschlag schreibt ihn mit Leerzeichen dahinter.
+
 Wort beim Löschen: Gehst du in ein Wort zurück, steht es links in der Leiste (war es korrigiert, dein
 getipptes Wort). Löschst du Buchstaben daraus, steht links das Wort, wie es gerade ist („lösch“). Ein
 Tipp setzt es ein; ein Langdruck darauf (so lang wie auf einer Buchstabentaste) holt das Wort zurück,

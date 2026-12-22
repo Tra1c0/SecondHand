@@ -44,6 +44,30 @@ class CurrentWordShownTest {
         assertEquals(listOf("lösch", "lösche", "lösch", "löscht"), shown.list())
     }
 
+    // ---- stage 128: the picked word beside the predictions of the next word ----
+
+    private fun predictions(vararg words: String) = SuggestedWords(ArrayList(words.map { info(it, SuggestedWordInfo.KIND_PREDICTION) }), null, null, false,
+        false, false, SuggestedWords.INPUT_STYLE_PREDICTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER)
+
+    @Test fun theWordAtTheCursorStandsBesideThePredictions() {
+        // the owner's screenshot: "beim schreiben|" and the only prediction "können" over the whole strip
+        val one = CurrentWordShown.besidePredictions(predictions("können"), "schreiben")
+        assertEquals(listOf("können", "schreiben"), one.list()) // index 0 centre, 1 left
+        assertEquals(2, one.wordCountToShow)
+        assertFalse(one.mWillAutoCorrect)
+        assertEquals(listOf("können", "schreiben", "und", "ist"), CurrentWordShown.besidePredictions(predictions("können", "und", "ist"), "schreiben").list())
+        assertEquals(listOf(false, true), (0..1).map { CurrentWordShown.isWordBesidePredictions(one, one.getInfo(it)) })
+    }
+
+    @Test fun onlyPredictionsGetTheWordBesideThem() {
+        val typing = words("schreiben", "schreibe")
+        assertEquals(typing.list(), CurrentWordShown.besidePredictions(typing, "schreiben").list())
+        assertFalse(CurrentWordShown.isWordBesidePredictions(typing, typing.getInfo(0)))
+        assertEquals(emptyList<String>(), CurrentWordShown.besidePredictions(SuggestedWords.getEmptyInstance(), "schreiben").list())
+        // the word itself as the only prediction ("sehr" after "sehr") stays what it was
+        assertEquals(listOf("sehr"), CurrentWordShown.besidePredictions(predictions("sehr"), "sehr").list())
+    }
+
     @Test fun nothingIsRepeated() {
         val shown = CurrentWordShown.arrange(words("hallo", "hallo", "Hallo", "Hallo"), "hallo", "hallo", "hallo")
         assertEquals(listOf("hallo", "Hallo", "hallo"), shown.list())

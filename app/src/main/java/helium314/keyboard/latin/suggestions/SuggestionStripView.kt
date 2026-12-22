@@ -688,7 +688,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun isOwnWordSlot(view: View): Boolean {
         val index = view.tag as? Int ?: return false
         val words = suggestedWords
-        if (index != helium314.keyboard.agent.CurrentWordShown.LEFT_INDEX || index >= words.size() || words.isPunctuationSuggestions) return false
+        if (index >= words.size() || words.isPunctuationSuggestions) return false
+        if (helium314.keyboard.agent.CurrentWordShown.isWordBesidePredictions(words, words.getInfo(index))) return true // stage 128
+        if (index != helium314.keyboard.agent.CurrentWordShown.LEFT_INDEX) return false
         return words.mWillAutoCorrect || words.getInfo(index).mSourceDict == Dictionary.DICTIONARY_USER_TYPED
     }
 

@@ -1,3 +1,9 @@
+# Neu: Dein gewähltes Wort bleibt links
+
+- **Links dein Wort, daneben das nächste**: Nach einem Wort, das du aus der Leiste gewählt oder gewischt hast, füllte ein einzelner Vorschlag die ganze Leiste („beim schreiben“ → nur „können“). Jetzt steht links dein Wort. Ein Tipp darauf zeigt seine Alternativen, ein Tipp auf den Vorschlag schreibt ihn mit Leerzeichen dahinter.
+
+Mit automatischen Tests geprüft, nicht auf deinem Telefon.
+
 # Neu: Nur noch Block
 
 - **Ein Design, vier Farben**: Es gibt nur noch „Block“ in Wein, Tinte, Tanne und Bernstein. Einstellungen → Aussehen → „Farbe“ oder „Ändern“ auf der Startseite wechselt; dabei ändern sich nur die Farben.
