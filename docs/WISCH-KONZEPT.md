@@ -1,6 +1,6 @@
 # Wischgesten mit mehr Platz (Etappe 133)
 
-Stand 22.12.2026: Entwurf zur Auswahl, noch nichts gebaut. Bedienbar im Artefakt „SecondHand: Wischgesten“
+Stand 22.12.2026: zweiter Entwurf (Mix, Punkt 5) zur Abnahme, noch nichts gebaut. Bedienbar im Artefakt „SecondHand: Wischgesten“
 (https://claude.ai/artifact/BF8bP7tZrYUkj6uRUXGzn8, nur für den Owner sichtbar).
 
 ## 1. Auftrag
@@ -36,7 +36,26 @@ Gerechnet mit 2000 zufälligen Sprüngen in einem Text von 216 Zeichen, langsame
 - Gelöscht wird erst beim Loslassen, vorher ist es im Feld markiert.
 - Passwortfeld, Inkognito, gesperrtes Gerät: kein Text in Schiene und Fläche, keine Stufen „Wort“ und „Satz“. Gespeichert wird nichts.
 
-## 5. Offen
+## 5. Die Wahl des Owners: ein Mix (22.12.2026, zweiter Entwurf)
 
-- Auswahl durch den Owner.
+Seine Worte: „in meinem kopf war schiene ohne text, weil mein finger eh alles verdeckt, aber deine angepasste logik mit den rändern und
+automatischem weiter schieben ist genial. die gerne übernehmen. beim löschen können wir stufen nehmen, allerdings erstmal als schiene. nach
+oben ziehen löst lieblich animiert stufen aus.“ Vor dem Einbau wollte er dazu einen weiteren Entwurf; er liegt im selben Artefakt („Mix“).
+
+- **Leertaste:** Schiene ohne Text, 84 dp hoch. Ein heller Stein folgt dem Finger und streckt sich mit dem Tempo. Zieht der Finger hoch,
+  wächst die Schiene mit, der Cursor wechselt die Zeile (26 dp).
+- **Ränder** (34 dp links und rechts, nach mindestens 20 dp Weg): Der Cursor läuft weiter und wird schneller. Buchstaben 9 bis 30, Wörter
+  3 bis 7, Sätze 1,2 bis 2,2 je Sekunde; Zeilen oben und unten 4 je Sekunde (nur Leertaste). Drei Pfeile neben dem Finger zeigen das Tempo.
+- **Löschtaste:** dieselbe Schiene; ein heller Balken hinter dem Stein zeigt, wie viel markiert ist. Über der Schiene schauen drei Kanten
+  hervor. Verlässt der Finger die Schiene oben (von der Tastenmitte 47 dp, damit schräges Wischen nichts auslöst), springen sie
+  nacheinander heraus: Wort, Satz, Alles davor. Die Schiene selbst bleibt „Buchstabe“. Hysterese 7 dp, Schritte 26 / 40 / 34 dp.
+- **Bewegung:** Beim Hochziehen kommen die Kanten entgegen, dann federn sie um 48 ms versetzt in ihre Reihen, die Tasten weichen als Welle vom
+  Finger aus, das Licht läuft vom Finger über den gewählten Stein. Beim Loslassen fällt alles in die Taste zurück. Ohne Systemanimationen
+  springt es ohne Bewegung um.
+- **Eigene Zusätze, noch zu bestätigen:** die Wortspur (jedes Wort ein Balken, kein Text; im Entwurf abschaltbar) und der Fächer aus Punkt 4,
+  zu dem er sich noch nicht geäußert hat.
+
+## 6. Offen
+
+- Sein Ja zum Mix, Wortspur an oder aus, Fächer ja oder nein.
 - Danach: Was geschieht mit „Sprache wechseln“ und „Touchpad-Modus“ (beide laufen heute mit dem Wisch mit) und mit den drei Rastpunkten?
