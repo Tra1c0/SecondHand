@@ -45,11 +45,13 @@ object InlineEmojiSearch {
         return EmojiSearchIndex.search(context, query, languages, wordStarts = true) { !SupportedEmojis.isUnsupported(it) }.take(MAX_RESULTS)
     }
 
-    /** A colon was typed: the index is read before the first letter needs it. */
+    /** A colon was typed: the index of every language is read before the second letter needs it (stage 123: before, only the German one). */
     fun preload(context: Context) {
         dismissedMarker = -1
         if (!preloading.compareAndSet(false, true)) return
-        Thread({ EmojiSearchIndex.available(context.applicationContext ?: context) }, "agent-emoji-search").apply { isDaemon = true; start() }
+        val app = context.applicationContext ?: context
+        for (language in EmojiSearchIndex.LANGUAGES)
+            Thread({ EmojiSearchIndex.entries(app, language) }, "agent-emoji-search-$language").apply { isDaemon = true; start() }
     }
 
     /** The owner ended the search whose colon stands at [marker]; it does not come back with the next letter. */

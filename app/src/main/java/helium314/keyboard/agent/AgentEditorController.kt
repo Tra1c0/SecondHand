@@ -544,7 +544,10 @@ class AgentEditorController @JvmOverloads constructor(
         charArtSelection = null
         // the editor adapter checks the selection again and calls onAgentTextSubmitted (commitSelection)
         when (editor.apply(selection, art)) {
-            ApplyOutcome.SUBMITTED -> charArtInserted(art, selection.text)
+            ApplyOutcome.SUBMITTED -> {
+                if (inputLogic.takeInsertWasCut()) Toast.makeText(ime, R.string.agent_insert_cut, Toast.LENGTH_LONG).show()
+                charArtInserted(art, selection.text)
+            }
             ApplyOutcome.REJECTED -> {
                 charArt?.setReplaceable(false)
                 Toast.makeText(ime, R.string.agent_char_art_expired, Toast.LENGTH_SHORT).show()

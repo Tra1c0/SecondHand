@@ -49,6 +49,20 @@ class EngineInlineEmojiTest {
         }
     }
 
+    /** Stage 123 (review): reading the three indexes takes a moment; the key of the second letter must not wait for it. */
+    @Test fun `a colon reads the index of every language`() {
+        val index = helium314.keyboard.keyboard.emoji.EmojiSearchIndex
+        engine.field("Hallo ")
+        // as after a start of the keyboard, whatever the other tests have read
+        (index.javaClass.getDeclaredField("cache").apply { isAccessible = true }.get(index) as MutableMap<*, *>).clear()
+        val search = helium314.keyboard.agent.InlineEmojiSearch
+        (search.javaClass.getDeclaredField("preloading").apply { isAccessible = true }.get(search) as java.util.concurrent.atomic.AtomicBoolean).set(false)
+        type(":")
+        val end = System.currentTimeMillis() + 10_000
+        while (!index.LANGUAGES.all { index.isLoaded(it) } && System.currentTimeMillis() < end) Thread.sleep(20)
+        assertEquals(index.LANGUAGES, index.LANGUAGES.filter { index.isLoaded(it) })
+    }
+
     @Test fun `a word behind a colon finds its emoji on every layout`() {
         for (layout in listOf("de", "en-US", "es")) {
             engine.use(layout)

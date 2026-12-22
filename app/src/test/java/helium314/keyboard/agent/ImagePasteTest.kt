@@ -74,6 +74,19 @@ class ImagePasteTest {
         assertTrue("danach" in entries().map { it.first }) // and the next clip is kept as usual
     }
 
+    // stage 123 (review): with an empty clipboard nothing is brought back, and the report still comes later
+    @Test fun `the pasted image is no entry when the clipboard was empty`() {
+        manager.clearPrimaryClip()
+        dao.clear()
+        latinIME.clipboardHistoryManager.pasteWithoutChangingClips(image)
+        reported()
+        assertEquals(emptyList(), entries())
+        manager.setPrimaryClip(ClipData.newPlainText("", "danach"))
+        assertEquals(listOf("danach"), entries().map { it.first })
+        manager.setPrimaryClip(ClipData("", arrayOf("image/png"), ClipData.Item(image.contentUri)))
+        waitUntil { entries().size == 2 } // copied by the owner later: kept as usual
+    }
+
     @Test fun `something copied right after pasting an image stays`() {
         manager.setPrimaryClip(ClipData.newPlainText("", "vorher"))
         latinIME.clipboardHistoryManager.pasteWithoutChangingClips(image)

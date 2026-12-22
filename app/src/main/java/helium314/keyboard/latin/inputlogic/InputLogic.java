@@ -601,7 +601,10 @@ public final class InputLogic {
         restoreComposition();
         if (isInlineEmojiSearchAction() && suggestionInfo.isEmoji()) { // fork, stage 117: a word replaces a word, not the colon
             deleteTextReplacedByEmoji();
-        } else composeTouchedWordForPick(settingsValues, currentKeyboardScript);
+        } else if (!composeTouchedWordForPick(settingsValues, currentKeyboardScript)) {
+            return new InputTransaction(settingsValues, Event.createSuggestionPickedEvent(suggestionInfo),
+                    SystemClock.uptimeMillis(), mSpaceState, keyboardCapsMode);
+        }
 
         SuggestedWords suggestedWords = mSuggestedWords;
         String suggestion = suggestionInfo.mWord;
@@ -2443,6 +2446,7 @@ public final class InputLogic {
      * still to come, the next word is suggested). Reads the connection's cache; the app is asked only when a word ends at the cursor.
      */
     @NonNull private String touchedWord(final SettingsValues settingsValues) {
+        mTouchedLettersAfter = 0;
         if (!settingsValues.needsToLookupSuggestions() || !settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
                 || mWordComposer.isComposingWord() || mInputLogicHandler.isInBatchInput() || mConnection.hasSelection()
                 || mConnection.getExpectedSelectionStart() < 0 || mSpaceState == SpaceState.PHANTOM || isInlineEmojiSearchAction()) return "";
@@ -2456,8 +2460,11 @@ public final class InputLogic {
         int end = 0;
         while (after != null && end < after.length() && isWordLetter(Character.codePointAt(after, end)))
             end += Character.charCount(Character.codePointAt(after, end));
+        mTouchedLettersAfter = end;
         return end == 0 ? word : word + after.subSequence(0, end);
     }
+    /** How much of the last {@link #touchedWord} stands behind the cursor. */
+    private int mTouchedLettersAfter = 0;
 
     private static boolean isWordLetter(final int codePoint) {
         return Character.isLetter(codePoint) || codePoint == '\'' || codePoint == '’';
@@ -2479,19 +2486,24 @@ public final class InputLogic {
 
     /**
      * Fork, stage 114: the strip shows words for the word at the cursor, but the app has ended the composition: a picked word must replace
-     * that word, not follow it ("TestingTesting").
+     * that word, not follow it ("TestingTesting"). Stage 123 (review): exactly the letters the strip shows are composed; what the resuming
+     * counts as the word can be longer ("-Zimmer" in "5-Zimmer") or nothing (another script), and the word was written twice.
+     * Returns false when the pick must not write anything: a word in a link stays as it is, and one that cannot be found may not be doubled.
      */
-    private void composeTouchedWordForPick(final SettingsValues settingsValues, final String script) {
+    private boolean composeTouchedWordForPick(final SettingsValues settingsValues, final String script) {
         final SuggestedWordInfo typed = mSuggestedWords.mTypedWordInfo;
-        if (typed == null || mSuggestedWords.isPrediction() || mWordComposer.isComposingWord() || !findCursorAgain()
-                || !typed.mWord.equals(touchedWord(settingsValues))) return;
+        if (typed == null || mSuggestedWords.isPrediction() || mWordComposer.isComposingWord()) return true;
+        if (!findCursorAgain()) return false;
+        if (!typed.mWord.equals(touchedWord(settingsValues))) return true;
         final TextRange range = mConnection.getWordRangeAtCursor(settingsValues.mSpacingAndPunctuations, script);
-        if (range == null || !typed.mWord.contentEquals(range.mWord) || range.mHasUrlSpans) return;
+        if (range != null && range.mHasUrlSpans) return false;
         final int cursor = mConnection.getExpectedSelectionStart();
         final int[] codePoints = StringUtils.toCodePointArray(typed.mWord);
         mWordComposer.setComposingWord(codePoints, mLatinIME.getCoordinatesForCurrentKeyboard(codePoints));
-        mWordComposer.setCursorPositionWithinWord(typed.mWord.codePointCount(0, range.getNumberOfCharsInWordBeforeCursor()));
-        mConnection.setComposingRegion(cursor - range.getNumberOfCharsInWordBeforeCursor(), cursor + range.getNumberOfCharsInWordAfterCursor());
+        final int before = typed.mWord.length() - mTouchedLettersAfter;
+        mWordComposer.setCursorPositionWithinWord(typed.mWord.codePointCount(0, before));
+        mConnection.setComposingRegion(cursor - before, cursor + mTouchedLettersAfter);
+        return true;
     }
 
     private void restartSuggestions(final TextRange range) {

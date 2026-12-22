@@ -177,9 +177,9 @@ public class LatinIME extends InputMethodService implements
     }
     /** Stage 119: whether Backspace would take the last correction back now, see InputLogic. */
     public boolean canTakeCorrectionBack() { return mInputLogic.canTakeCorrectionBack(); }
-    /** Stage 119: false only if the field itself shows something else than text right before the cursor (dropped or cut by a filter). */
+    /** Stage 119: false only if the field itself shows that text did not arrive as a whole (dropped or cut by a filter). */
     public boolean agentFieldTook(final String text) {
-        return !Boolean.FALSE.equals(mInputLogic.mConnection.fieldShowsBeforeCursor(text));
+        return !Boolean.FALSE.equals(mInputLogic.mConnection.fieldTook(text));
     }
     /** Stage 42 after review: false while replaceCommandText would refuse for now (blocked input, a gesture still being processed). */
     public boolean canReplaceAgentCommand() {

@@ -761,6 +761,25 @@ class CharArtWindowTest {
         assertFalse(shown(R.id.agent_char_art_replace)) // the selection is gone: no second replacement
     }
 
+    /** Stage 123 (review): a field with a length limit takes a part; before, only the next insertion said so. */
+    @Test fun aSelectionReplacedOnlyInPartSaysSo() {
+        ShadowInputMethodService.text = "Hallo Welt"
+        ShadowInputMethodService.selectionStart = 6
+        ShadowInputMethodService.selectionEnd = 10
+        ShadowInputMethodService.currentInputType = InputType.TYPE_CLASS_TEXT
+        val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT; initialSelStart = 6; initialSelEnd = 10 }
+        latinIME.onStartInput(info, false)
+        latinIME.onStartInputView(info, false)
+        idle()
+        pen()
+        tap(string(R.string.agent_char_art_tab_text))
+        tap(string(R.string.agent_char_art_mode_unicode))
+        ShadowInputMethodService.inputFilter = { it.take(4) }
+        tap(R.id.agent_char_art_replace)
+        assertEquals("Hallo 𝐖𝐞", field)
+        assertEquals(string(R.string.agent_insert_cut), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
+
     /** N7: art too large for one commit is refused with its own message, not "the field changed". */
     @Test fun tooLargeArtSaysSo() {
         startField("Hi ")

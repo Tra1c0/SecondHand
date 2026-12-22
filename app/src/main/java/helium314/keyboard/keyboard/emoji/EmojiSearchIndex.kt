@@ -41,7 +41,8 @@ object EmojiSearchIndex {
     private fun commonness(emoji: String) = COMMON[emoji.replace("\uFE0F", "")] ?: Int.MAX_VALUE
 
     val LANGUAGES = listOf("de", "en", "es")
-    private val cache = HashMap<String, List<Entry>>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, List<Entry>>()
+    private val locks = LANGUAGES.associateWith { Any() }
     private val MARKS = Regex("\\p{Mn}+")
 
     fun fold(text: String): String {
@@ -49,8 +50,12 @@ object EmojiSearchIndex {
         return Normalizer.normalize(lower, Normalizer.Form.NFD).replace(MARKS, "")
     }
 
-    @Synchronized
-    fun entries(context: Context, language: String): List<Entry> = cache[language] ?: run {
+    internal fun isLoaded(language: String) = cache.containsKey(language)
+
+    // one lock per language, so that they can be read at the same time (stage 123)
+    fun entries(context: Context, language: String): List<Entry> = cache[language] ?: synchronized(locks[language] ?: this) { cache[language] ?: read(context, language) }
+
+    private fun read(context: Context, language: String): List<Entry> {
         val read = runCatching {
             context.assets.open("emoji_search/search_$language.tsv").bufferedReader().useLines { lines ->
                 lines.filter { it.isNotBlank() && !it.startsWith("#") }.mapIndexedNotNull { index, line ->
@@ -66,7 +71,7 @@ object EmojiSearchIndex {
             }
         }
         // a failed read is not kept: the next search tries again (review L4)
-        read.getOrNull()?.also { cache[language] = it } ?: emptyList()
+        return read.getOrNull()?.also { cache[language] = it } ?: emptyList()
     }
 
     /** True when at least one index file is there; otherwise the caller keeps the old dictionary search. */

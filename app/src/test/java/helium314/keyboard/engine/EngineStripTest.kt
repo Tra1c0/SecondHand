@@ -141,6 +141,32 @@ class EngineStripTest {
         assertEquals("Das Testing", ShadowInputMethodService.text.trimEnd())
     }
 
+    /** Whatever the bar shows for the word at the cursor: a tap on it leaves the text as it is (a space behind it is fine). */
+    @Test fun `tapping the word at the cursor leaves words with a hyphen, a digit or other letters as they are`() {
+        val wrong = mutableListOf<String>()
+        for ((text, cursor) in listOf("Eine 5-Zimmer" to 13, "ein 3-fach" to 10, "im A4-Format" to 12, "-Milch" to 6, "Haus Müller-Lüdenscheid" to 23,
+                "Haus Müller-Lüdenscheid" to 15, "Das ist Привет" to 14, "Das ist Привет" to 11, "die E-Mail" to 10, "geht's" to 6)) {
+            engine.field(text)
+            engine.moveCursor(cursor)
+            val word = left() ?: continue
+            latinIME.pickSuggestionManually((0 until engine.bar.words.size()).map { engine.bar.words.getInfo(it) }.first { it.mWord == word })
+            engine.rig.settle()
+            if (ShadowInputMethodService.text.trimEnd() != text) wrong += "$text at $cursor, '$word' tapped: ${ShadowInputMethodService.text}"
+        }
+        assertEquals(emptyList(), wrong)
+    }
+
+    @Test fun `tapping the word at the cursor after a letter typed in a word with a hyphen`() {
+        engine.field("Haus Müller-Lüdnscheid")
+        engine.moveCursor(15)
+        type("e")
+        val word = left()
+        assertEquals("Haus Müller-Lüdenscheid", ShadowInputMethodService.text)
+        latinIME.pickSuggestionManually((0 until engine.bar.words.size()).map { engine.bar.words.getInfo(it) }.first { it.mWord == word })
+        engine.rig.settle()
+        assertEquals("Haus Müller-Lüdenscheid", ShadowInputMethodService.text.trimEnd(), "'$word' tapped")
+    }
+
     /** The app ends the composition by itself, and the next key comes before anything else has run. */
     private fun appEndsComposition() {
         ShadowInputMethodService.composingStart = -1

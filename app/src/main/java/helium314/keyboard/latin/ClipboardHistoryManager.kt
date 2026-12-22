@@ -194,7 +194,10 @@ class ClipboardHistoryManager(
     private fun isOwnImagePaste(): Boolean {
         if (tempPrimaryClip) return true
         val clip = clipboardManager.primaryClip ?: return false
-        if (pastedImage != null && holds(clip, pastedImage)) return true
+        if (pastedImage != null) {
+            if (holds(clip, pastedImage)) return true
+            pastedImage = null // something else was copied since
+        }
         val back = broughtBack ?: return false
         broughtBack = null
         return sameClip(clip, back)
@@ -278,10 +281,8 @@ class ClipboardHistoryManager(
         latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
             Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false))
         tempPrimaryClip = false
-        if (primaryClip == null) {
-            pastedImage = null
-            return
-        }
+        // stage 123 (review): the image stays on the clipboard then, and Android still has to report it
+        if (primaryClip == null) return
         // we need to wait a little before switching back to the original primary clip
         // a. it can happen that we switch back before the pasting has started, in that case we only past the primary clip
         // b. if we switch while the clip is pasted, it might crash the app (tested with joplin and logseq)
@@ -289,7 +290,7 @@ class ClipboardHistoryManager(
         GlobalScope.launch {
             delay(500)
             // stage 119: something copied meanwhile stays
-            val stillOurs = holds(clipboardManager.primaryClip, pastedImage)
+            val stillOurs = holds(clipboardManager.primaryClip, content.contentUri)
             pastedImage = null
             if (!stillOurs) return@launch
             broughtBack = primaryClip

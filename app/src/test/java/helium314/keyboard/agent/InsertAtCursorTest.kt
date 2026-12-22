@@ -82,6 +82,36 @@ class InsertAtCursorTest {
         assertTrue(rich.takeInsertWasCut())
     }
 
+    /** Stage 123 (review): a field that writes the text in its own way ("4111 1111 …") has taken it all. */
+    @Test fun aFieldThatGroupsOrStripsTookTheWholeText() {
+        filter = { it.chunked(4).joinToString(" ") }
+        assertEquals(ApplyOutcome.SUBMITTED, rich.insertTextIfCursorUnchanged("4111111111111111", 7))
+        assertEquals("prefix 4111 1111 1111 1111 suffix", field.text.toString())
+        assertFalse(rich.takeInsertWasCut())
+        assertEquals(26, rich.expectedSelectionStart)
+        assertEquals(true, rich.fieldTook("4111111111111111"))
+        filter = { it.toString().replace(" ", "") }
+        assertEquals(ApplyOutcome.SUBMITTED, rich.insertTextIfCursorUnchanged("DE89 3704 0044", 26))
+        assertFalse(rich.takeInsertWasCut())
+        assertEquals(true, rich.fieldTook("DE89 3704 0044"))
+        // cut, dropped, or nothing to compare
+        filter = { it.take(9) }
+        assertEquals(ApplyOutcome.SUBMITTED, rich.insertTextIfCursorUnchanged("5500000000000004", 38))
+        assertEquals(false, rich.fieldTook("5500000000000004"))
+        assertTrue(rich.takeInsertWasCut())
+        assertEquals(false, rich.fieldTook("🌹🌹"))
+        assertEquals(false, rich.fieldTook("7"))
+    }
+
+    /** Stage 123 (review): what one insertion found out is not told about the next one. */
+    @Test fun aCutInsertionIsForgottenWithTheNextOne() {
+        filter = { it.take(2) }
+        rich.insertTextIfCursorUnchanged("Welt", 7)
+        filter = null
+        assertEquals(ApplyOutcome.SUBMITTED, rich.insertTextIfCursorUnchanged("Hallo", 9))
+        assertFalse(rich.takeInsertWasCut())
+    }
+
     @Test fun emptyTextWrongPlaceOrNewSelectionNeverCommits() {
         // The cursor really is at 7 here, so only the guards keep these from committing.
         assertEquals(ApplyOutcome.REJECTED, rich.insertTextIfCursorUnchanged("", 7))

@@ -321,6 +321,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
     /** One selected-text request, with no selection restoration, deletion fallback or retry. */
     public ApplyOutcome replaceSelectedTextIfUnchanged(final String expected, final String replacement,
             final int selectionStart, final int selectionEnd) {
+        mLastInsertWasCut = false;
         final InputConnection connection = mParent.getCurrentInputConnection();
         if (connection == null || mComposingText.length() != 0 || selectionStart < 0 || selectionEnd <= selectionStart
                 || expected.length() != (long) selectionEnd - selectionStart
@@ -353,7 +354,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             int cursor = selectionStart + replacement.length();
             // stage 120: like insertTextIfCursorUnchanged, a field may take only a part of the text
             if (!replacement.isEmpty() && Boolean.FALSE.equals(fieldShowsBeforeCursor(replacement))) {
-                mLastInsertWasCut = true;
+                mLastInsertWasCut = Boolean.FALSE.equals(fieldTook(replacement));
                 cursor = editorCursor(connection);
             }
             if (cursor < 0 || !resetCachesUponCursorMoveAndReturnSuccess(cursor, cursor, false))
@@ -372,6 +373,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
      * holds a composing span, which commitText would replace.
      */
     public ApplyOutcome insertTextIfCursorUnchanged(final String text, final int position) {
+        mLastInsertWasCut = false;
         final InputConnection connection = mParent.getCurrentInputConnection();
         if (connection == null || mComposingText.length() != 0 || position < 0 || text.isEmpty()
                 || (long) position + text.length() > Integer.MAX_VALUE
@@ -411,7 +413,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                 final int actual = TextUtils.equals(cachedBefore, before) ? position : editorCursor(connection);
                 if (actual < 0 || !resetCachesUponCursorMoveAndReturnSuccess(actual, actual, false)) uncertain = true;
                 else if (actual == position) return ApplyOutcome.REJECTED; // nothing of it arrived
-                else mLastInsertWasCut = true;
+                else mLastInsertWasCut = Boolean.FALSE.equals(fieldTook(text));
             } else {
                 final int cursor = position + text.length();
                 if (!resetCachesUponCursorMoveAndReturnSuccess(cursor, cursor, false)) uncertain = true;
@@ -447,6 +449,29 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         // an editor may answer a long read with less than asked for: then the end of the text has to match
         final String asked = before.length() == 0 ? text : text.substring(Math.max(0, text.length() - before.length()));
         return sameButForCase(asked.replace('\n', ' '), before.toString().replace('\n', ' '));
+    }
+
+    /**
+     * Fork, stage 123 (review): whether the field took all of [text], also when it writes it in its own way ("4111 1111 …" for a card number,
+     * an IBAN without its spaces): then the letters and digits have to be there. Null while the field does not answer, or when it is none that
+     * keeps text (a terminal empties it after every commit).
+     */
+    @Nullable
+    public Boolean fieldTook(final String text) {
+        final android.view.inputmethod.EditorInfo editor = mParent.getCurrentInputEditorInfo();
+        if (editor != null && editor.inputType == android.text.InputType.TYPE_NULL) return null;
+        final Boolean shown = fieldShowsBeforeCursor(text);
+        final String wanted = lettersAndDigits(text);
+        if (!Boolean.FALSE.equals(shown) || wanted.isEmpty()) return shown;
+        final InputConnection connection = mParent.getCurrentInputConnection();
+        final CharSequence before = connection == null ? null : connection.getTextBeforeCursor(2 * text.length() + 16, 0);
+        return before == null ? null : (Boolean) lettersAndDigits(before).endsWith(wanted);
+    }
+
+    private static String lettersAndDigits(final CharSequence text) {
+        final StringBuilder result = new StringBuilder(text.length());
+        text.codePoints().filter(Character::isLetterOrDigit).forEach(result::appendCodePoint);
+        return result.toString().toLowerCase(java.util.Locale.ROOT);
     }
 
     /** Fork, stage 119: [shown] is [text], or all of it in capital or in small letters as fields with such a filter show it. */

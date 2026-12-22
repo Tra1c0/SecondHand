@@ -118,6 +118,10 @@ class EngineChipsTest {
         assertEquals(ApplyOutcome.SUBMITTED, logic.insertGeneratedText("lange Antwort", 6))
         assertEquals("Hallo lange", text)
         assertEquals(latinIME.getString(helium314.keyboard.latin.R.string.agent_insert_cut), ShadowToast.getTextOfLatestToast())
+        // stage 123 (review): a field that groups the digits has taken the number; the vault said "still in the vault" and kept the clip
+        ShadowInputMethodService.inputFilter = { it.chunked(4).joinToString(" ") }
+        assertTrue(latinIME.onPrivateTextInput("4111111111111111"))
+        engine.field("Hallo lange")
         ShadowInputMethodService.inputFilter = null
         type(" ja")
         assertEquals("Hallo lange ja", text)
