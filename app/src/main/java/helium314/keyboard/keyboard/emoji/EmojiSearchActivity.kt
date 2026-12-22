@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
+import android.os.SystemClock
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
@@ -118,6 +119,7 @@ class EmojiSearchActivity : ComponentActivity() {
     }
     private val colors = Settings.getValues().mColors
     private var imeOpened = false
+    private var openedAt = 0L
     private var firstSearchDone = false
     private var screenHeight by Delegates.notNull<Int>()
     private lateinit var hintLocales: LocaleList
@@ -140,12 +142,47 @@ class EmojiSearchActivity : ComponentActivity() {
      */
     internal var searchText: String = ""
 
-    private val closer = Runnable {
-        if (!imeVisible) {
+    private val mainHandler = Handler(android.os.Looper.getMainLooper())
+    private val closer = object : Runnable {
+        override fun run() {
+            if (imeVisible) return
+            if (keyboardStillComing()) {
+                mainHandler.postDelayed(this, 200)
+                return
+            }
             Log.d(TAG, "IME closed")
             imeClosed = true
             cancel()
         }
+    }
+
+    /**
+     * Stage 126: the first keyboard seen here is still the one of the app's field. It goes while the field changes and comes back for the
+     * search; on a slow device that takes longer than the 200 ms of [closer], and the search closed itself. So right after the opening a
+     * missing keyboard counts as closed only when it works for the search already and is not about to be shown.
+     */
+    private fun keyboardStillComing(): Boolean {
+        val switcher = KeyboardSwitcher.getInstance()
+        return SystemClock.uptimeMillis() - openedAt < OPENING_MS && (!switcher.servesEmojiSearch() || switcher.isKeyboardRequested)
+    }
+
+    /** The keyboard came, went or changed its height: the search goes when the keyboard goes. @return false when the search is closing */
+    internal fun onKeyboardPlaced(visible: Boolean): Boolean {
+        imeVisible = visible
+        if (imeOpened && !imeVisible) {
+            mainHandler.removeCallbacks(closer)
+            mainHandler.postDelayed(closer, 200)
+        }
+        if (imeOpened && !isAlphaKeyboard()) {
+            cancel()
+            return false
+        }
+        if (imeVisible && firstSearchDone && isAlphaKeyboard()) {
+            Log.d(TAG, "IME opened in onGloballyPositioned")
+            imeOpened = true
+            mainHandler.removeCallbacks(closer)
+        }
+        return true
     }
 
     @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -167,21 +204,9 @@ class EmojiSearchActivity : ComponentActivity() {
                     Column(modifier = Modifier.wrapContentHeight().background(Color(colors.get(ColorType.MAIN_BACKGROUND)))
                         .clickable(false) {}.onGloballyPositioned {
                             val bottom = it.localToScreen(Offset(0f, it.size.height.toFloat())).y.toInt()
-                            imeVisible = bottom < screenHeight - 100
-                            Log.d(TAG, "imeVisible: $imeVisible, firstSearchDone: $firstSearchDone, imeOpened: $imeOpened, " +
+                            Log.d(TAG, "imeVisible: ${bottom < screenHeight - 100}, firstSearchDone: $firstSearchDone, imeOpened: $imeOpened, " +
                                 "bottom: $bottom, keyboardState: ${KeyboardSwitcher.getInstance().keyboardSwitchState}")
-                            if (imeOpened && !imeVisible) {
-                                Handler(this@EmojiSearchActivity.mainLooper).postDelayed(closer, 200)
-                            }
-                            if (imeOpened && !isAlphaKeyboard()) {
-                                cancel()
-                                return@onGloballyPositioned
-                            }
-                            if (imeVisible && firstSearchDone && isAlphaKeyboard()) {
-                                Log.d(TAG, "IME opened in onGloballyPositioned")
-                                imeOpened = true
-                                Handler(this@EmojiSearchActivity.mainLooper).removeCallbacks(closer)
-                            }
+                            if (!onKeyboardPlaced(bottom < screenHeight - 100)) return@onGloballyPositioned
                             heightPx = it.size.height
                             heightDp = with(localDensity) { it.size.height.toDp() }
                         }) {
@@ -287,6 +312,7 @@ class EmojiSearchActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        mainHandler.removeCallbacks(closer)
         Log.d(TAG, "search ending. Emoji selected: ${pressedKey != null}. imeClosed: $imeClosed") // stage 65: not which emoji
         sendDone()
         super.onStop()
@@ -311,6 +337,7 @@ class EmojiSearchActivity : ComponentActivity() {
 
     private fun init() {
         Log.d(TAG, "init start")
+        openedAt = SystemClock.uptimeMillis()
         @Suppress("DEPRECATION")
         screenHeight = windowManager.defaultDisplay.height
         Log.d(TAG, "screenHeight: $screenHeight")
@@ -371,7 +398,8 @@ class EmojiSearchActivity : ComponentActivity() {
 
     private fun search(text: String) {
         initDictionaryFacilitator(this)
-        if (dictionaryFacilitator == null) {
+        // stage 126: the bundled index finds by name without an emoji dictionary for the language of the keyboard
+        if (dictionaryFacilitator == null && !EmojiSearchIndex.available(this)) {
             cancel()
             return
         }
@@ -437,6 +465,7 @@ class EmojiSearchActivity : ComponentActivity() {
         const val IME_CLOSED_KEY: String = "IME_CLOSED"
         const val EMOJI_KEY: String = "EMOJI"
         private const val STATE_SEARCH_TEXT = "searchText"
+        private const val OPENING_MS = 5000L
         private const val PRIVATE_IME_OPTIONS_PREFIX: String = "helium314.keyboard.keyboard.emoji.search"
         private var dictionaryFacilitator: SingleDictionaryFacilitator? = null
 

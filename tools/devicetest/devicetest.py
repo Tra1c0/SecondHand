@@ -2762,13 +2762,12 @@ def emoji_search_starts_empty(d):
     typed = _emoji_search_field(screen).text
     d.expect_equal("the search holds the typed word", typed.strip().lower(), "katze")
     shot(d, "emoji_search")
+    # the button of the search itself, above the keyboard; the image of the same name below it belongs to Android
     back = [n for n in screen.nodes if n.package == KEYBOARD_PACKAGE and n.visible and n.desc in ("Zurück", "Previous")
-            and not n.cls.endswith(".Key")]
-    log("INFO back buttons: %s" % ["%s %r at %s" % (n.cls, n.desc, n.center) for n in back])
-    if back:
-        tap(*back[0].center)
-    else:
-        shell("input keyevent KEYCODE_BACK", check=False)
+            and n.center[1] < _emoji_search_field(screen).center[1]]
+    if not back:
+        raise CheckFailed("the search has no back button above its field")
+    tap(*back[0].center)
     try:
         d.wait(lambda s: _emoji_search_field(s) is None and s.by_id("field_text") is not None, "the test app after the search")
     except DeviceError:
@@ -2783,9 +2782,31 @@ def emoji_search_starts_empty(d):
     d.type("herz")
     time.sleep(1.5)
     d.expect_equal("and takes the next word alone", _emoji_search_field(dump()).text.strip().lower(), "herz")
+    _android_back(dump(), "in the emoji search")
+    time.sleep(2.0)
+    screen = dump()
+    log("INFO after Android's back button in the search: search open %s, keyboard keys %d" % (_emoji_search_field(screen) is not None,
+                                                                                           len(screen.keys())))
+    _log_emoji_search()
     shell("input keyevent KEYCODE_BACK", check=False)
     time.sleep(1.0)
     shell("input keyevent KEYCODE_BACK", check=False)
+    d.start("emoji_search_starts_empty")
+    d.focus("text")
+    screen = dump()
+    log("INFO keyboard keys in a plain field: %d" % len(screen.keys()))
+    _android_back(screen, "in a plain field")
+    time.sleep(2.0)
+    log("INFO after Android's back button in a plain field: keyboard keys %d" % len(dump().keys()))
+
+
+def _android_back(screen, where):
+    """Taps the back image Android draws below the keyboard (gesture navigation), if there is one."""
+    images = [n for n in screen.nodes if n.package == KEYBOARD_PACKAGE and n.visible and n.desc in ("Zurück", "Back", "Previous")
+              and n.cls.endswith("ImageView")]
+    log("INFO Android's back image %s: %s" % (where, [(n.desc, n.rect if hasattr(n, "rect") else n.center) for n in images]))
+    if images:
+        tap(*images[0].center)
 
 
 def reported_words(d):

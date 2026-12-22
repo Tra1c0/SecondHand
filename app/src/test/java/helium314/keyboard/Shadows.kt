@@ -175,6 +175,8 @@ class ShadowInputMethodService {
         var nullTextBeforeCursor = false
         /** Stage 84: sees every call of the keyboard into the editor (name, and the text of a write), none by default. */
         var callListener: ((String, String?) -> Unit)? = null
+        /** Stage 126: false while the system has hidden the keyboard. */
+        var inputViewShown = true
 
         // convenience for access
         val textBeforeCursor get() = text.substring(0, selectionStart)
@@ -213,6 +215,7 @@ class ShadowInputMethodService {
             nullSelectedText = false
             nullTextBeforeCursor = false
             callListener = null
+            inputViewShown = true
         }
     }
 
@@ -231,7 +234,7 @@ class ShadowInputMethodService {
     @Implementation
     fun getCurrentInputConnection() = ic
     @Implementation
-    fun isInputViewShown() = true // otherwise selection updates will do nothing
+    fun isInputViewShown() = inputViewShown // true by default, otherwise selection updates will do nothing
 
     // essentially this is the text field we're editing in
     private val ic = object : InputConnection {

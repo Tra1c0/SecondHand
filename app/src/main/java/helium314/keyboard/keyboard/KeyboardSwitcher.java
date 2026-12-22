@@ -108,6 +108,16 @@ public final class KeyboardSwitcher {
         sInstance.initInternal(latinIme);
     }
 
+    /** Fork, stage 126: the keyboard works for the field of the emoji search, not (still) for the field of the app. */
+    public boolean servesEmojiSearch() {
+        return mLatinIME != null && mLatinIME.isEmojiSearch();
+    }
+
+    /** Fork, stage 126: the system wants the keyboard on the screen; it may still be on its way there. */
+    public boolean isKeyboardRequested() {
+        return mLatinIME != null && mLatinIME.isInputViewShown();
+    }
+
     private void initInternal(final LatinIME latinIme) {
         mLatinIME = latinIme;
         mRichImm = RichInputMethodManager.getInstance();
