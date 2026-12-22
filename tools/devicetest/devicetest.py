@@ -2803,6 +2803,17 @@ def android_back_button(d):
         raise DeviceError("this device draws no back image below the keyboard")
     if dump().keys():
         _log_back_button("SecondHand")
+        shown = shell("dumpsys input", check=False, timeout=30).splitlines()
+        for i, line in enumerate(shown):
+            if "name='" in line or "InputMethod" in line or "touchableRegion" in line:
+                log("INFO window " + line.strip()[:400])
+            if i > 400:
+                break
+        for name, step in (("longer", "input swipe 162 2305 162 2305 150"), ("lower", "input tap 162 2375"), ("edge", "input tap 100 2290")):
+            shell("logcat -c", check=False)
+            shell(step)
+            time.sleep(2.0)
+            _log_back_button(name)
         others = [line for line in shell("ime list -s -a", check=False).splitlines() if line and KEYBOARD_PACKAGE not in line and "oice" not in line]
         log("INFO other keyboards: %s" % others)
         for other in others[:1]:
@@ -2828,7 +2839,7 @@ def android_back_button(d):
 def _log_back_button(which):
     log("INFO %s: %s" % (which, shell("dumpsys input_method | grep -E 'mInputShown|mCurMethodId|mCurId' | tr -s ' '", check=False).replace("\n", " ")[:300]))
     for line in adb("logcat", "-d", timeout=30, check=False).splitlines():
-        if re.search(r"KeyButtonView|Back button event|requestHideSelf|hideSoftInput|HIDE_SOFT|OnBackInvoked|ImeTracker", line):
+        if re.search(r"back-button|KeyButtonView|Back button event|requestHideSelf|hideSoftInput|HIDE_SOFT|OnBackInvoked|ImeTracker", line):
             log("INFO " + line.strip()[:230])
 
 
