@@ -134,6 +134,11 @@ class EmojiSearchActivity : ComponentActivity() {
     private var resultsWindowHeight = 0
     /** Stage 93a: the selection was sent at the tap already, onStop sends nothing more. */
     private var doneSent = false
+    /**
+     * Stage 116: belongs to this search and not to the class, where it outlived the closing: the next search began with the old word.
+     * Only a search the system itself rebuilds (dark mode, font size) gets it back.
+     */
+    internal var searchText: String = ""
 
     private val closer = Runnable {
         if (!imeVisible) {
@@ -146,6 +151,7 @@ class EmojiSearchActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        searchText = savedInstanceState?.getString(STATE_SEARCH_TEXT).orEmpty()
         init()
         enableEdgeToEdge()
         setContent {
@@ -273,6 +279,11 @@ class EmojiSearchActivity : ComponentActivity() {
         imeOpened = false
         firstSearchDone = false
         search(searchText)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_SEARCH_TEXT, searchText)
     }
 
     override fun onStop() {
@@ -426,9 +437,9 @@ class EmojiSearchActivity : ComponentActivity() {
         const val EMOJI_SEARCH_DONE_ACTION: String = "EMOJI_SEARCH_DONE"
         const val IME_CLOSED_KEY: String = "IME_CLOSED"
         const val EMOJI_KEY: String = "EMOJI"
+        private const val STATE_SEARCH_TEXT = "searchText"
         private const val PRIVATE_IME_OPTIONS_PREFIX: String = "helium314.keyboard.keyboard.emoji.search"
         private var dictionaryFacilitator: SingleDictionaryFacilitator? = null
-        private var searchText: String = ""
 
         fun decodePrivateImeOptions(editorInfo: EditorInfo?): PrivateImeOptions = PrivateImeOptions(
             editorInfo?.privateImeOptions?.takeIf { it.startsWith(PRIVATE_IME_OPTIONS_PREFIX) }
