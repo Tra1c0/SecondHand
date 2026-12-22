@@ -2786,31 +2786,40 @@ def emoji_search_starts_empty(d):
     d.type("herz")
     time.sleep(1.5)
     d.expect_equal("and takes the next word alone", _emoji_search_field(dump()).text.strip().lower(), "herz")
-    _android_back(dump(), "in the emoji search")
-    time.sleep(2.0)
-    screen = dump()
-    log("INFO after Android's back button in the search: search open %s, keyboard keys %d" % (_emoji_search_field(screen) is not None,
-                                                                                           len(screen.keys())))
-    _log_emoji_search()
     shell("input keyevent KEYCODE_BACK", check=False)
     time.sleep(1.0)
     shell("input keyevent KEYCODE_BACK", check=False)
-    d.start("emoji_search_starts_empty")
+
+
+def android_back_button(d):
+    """The back image Android draws below the keyboard (gesture navigation) hides the keyboard, and in the emoji search the search too."""
+    owner_settings()
+    d.start("android_back_button")
     d.focus("text")
+    d.type("und ")
+    d.wait_for_suggestions()
+    if not _android_back(d, dump()):
+        raise DeviceError("this device draws no back image below the keyboard")
+    d.expect_equal("the keyboard keys left after Android's back button", len(dump().keys()), 0)
+    d.expect_field("text", "Und ")
+    d.focus("text")
+    _open_emoji_search(d)
+    _android_back(d, dump())
     screen = dump()
-    log("INFO keyboard keys in a plain field: %d" % len(screen.keys()))
-    _android_back(screen, "in a plain field")
-    time.sleep(2.0)
-    log("INFO after Android's back button in a plain field: keyboard keys %d" % len(dump().keys()))
+    if _emoji_search_field(screen) is not None:
+        _log_emoji_search()
+    d.expect_equal("the emoji search is open after Android's back button", _emoji_search_field(screen) is not None, False)
 
 
-def _android_back(screen, where):
-    """Taps the back image Android draws below the keyboard (gesture navigation), if there is one."""
+def _android_back(d, screen):
+    """Taps the upper quarter of the image: its lower half lies below the window of the system's gesture bar."""
     images = [n for n in screen.nodes if n.package == KEYBOARD_PACKAGE and n.visible and n.desc in ("Zurück", "Back", "Previous")
               and n.cls.endswith("ImageView")]
-    log("INFO Android's back image %s: %s" % (where, [(n.desc, n.rect if hasattr(n, "rect") else n.center) for n in images]))
+    log("INFO Android's back image: %s" % [(n.desc, n.left, n.top, n.right, n.bottom) for n in images])
     if images:
-        tap(*images[0].center)
+        tap(images[0].center[0], images[0].top + (images[0].bottom - images[0].top) // 4)
+        time.sleep(2.5)
+    return bool(images)
 
 
 def reported_words(d):
@@ -3643,7 +3652,7 @@ SCENARIOS = [keyboard_is_secondhand, key_positions_reported, typing_text, delete
              retro_examples, retro_keeps_correct, retro_undo, retro_punctuation, retro_send_single_line, typing_latency,
              # stage 124: the owner's examples, the strip read every few milliseconds, a web and a Compose field
              strip_keeps_typed_word, strip_word_after_tap, strip_after_field_change, emoji_while_typing, emoji_search_inline,
-             emoji_search_starts_empty, reported_words, web_field, compose_field, rotation_keeps_typing]
+             emoji_search_starts_empty, android_back_button, reported_words, web_field, compose_field, rotation_keeps_typing]
 
 
 # Scenarios that fail because the keyboard does not do what was expected of it, found by these tests
