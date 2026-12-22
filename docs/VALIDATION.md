@@ -1,5 +1,14 @@
 # Prüfnachweise
 
+## Überschrift „Autokorrektur“ stand senkrecht (2026-12-22)
+
+Bei der Bestandsaufnahme für Etappe 134 gefunden: Passt keine der drei Stufen (auch mit den Standardwerten), stand der Hinweis „Eigene Einstellung …“
+neben der Überschrift und ließ ihr keine Breite, ein Buchstabe je Zeile. So seit Etappe 115c, also auch in Build 63 und 64. Jetzt steht der Hinweis darunter.
+
+- **Automatische Tests:** `SettingsBlockLookTest` prüft Breite und Höhe der Überschrift; vor der Änderung schlug er fehl („0 x 579“). Mit
+  `SettingsTypingAreaTest` und `SettingsStartScreenTest` 32 Tests, 0 Fehler. Bild angesehen.
+- **Nicht geprüft:** auf keinem Telefon.
+
 ## Etappe 132: Emoji-Seite neu im Block-Stil (2026-12-22)
 
 Auftrag des Besitzers: „die Freiheit gebe, die komplette Emoji-page neu in Block zu denken, inkl. buttons und verhalten beim neu öffnen.“ Konzept

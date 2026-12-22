@@ -133,17 +133,17 @@ internal fun BlockHero(look: BlockSettingsLook, area: SettingsArea, modifier: Mo
  * corners of the section are round; the rows draw their inner corners.
  */
 @Composable
-internal fun BlockSection(look: BlockSettingsLook, title: String?, modifier: Modifier = Modifier, end: String? = null,
-                          endTag: String = "", content: @Composable ColumnScope.() -> Unit) {
+internal fun BlockSection(look: BlockSettingsLook, title: String?, modifier: Modifier = Modifier, note: String? = null,
+                          noteTag: String = "", content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(BlockSizes.OUTER.u)), verticalArrangement = Arrangement.spacedBy(BlockSizes.JOINT.u)) {
-        if (title != null) Row(
+        if (title != null) Column(
             Modifier.fillMaxWidth().heightIn(min = 49.4f.u).clip(RoundedCornerShape(BlockSizes.INNER.u))
                 .drawWithContent { drawRect(look.head); drawContent() }.padding(horizontal = 20.u, vertical = 10.u),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(3.u, Alignment.CenterVertically),
         ) {
-            Text(title, style = blockText(19f, 750, 108), color = look.ink, modifier = Modifier.weight(1f).semantics { heading() })
-            if (end != null) Text(end, style = blockText(13.5f, 500, 88), color = look.dim, textAlign = TextAlign.End,
-                modifier = Modifier.padding(start = 12.u).testTag(endTag))
+            Text(title, style = blockText(19f, 750, 108), color = look.ink, modifier = Modifier.semantics { heading() })
+            // below the title: a sentence beside it left the title no width (one letter per line)
+            if (note != null) Text(note, style = blockText(13.5f, 500, 88), color = look.dim, modifier = Modifier.testTag(noteTag))
         }
         content()
     }
@@ -220,11 +220,11 @@ private class LevelLights(count: Int, selected: Int) {
 @Composable
 internal fun BlockLevels(
     look: BlockSettingsLook, title: String, choices: List<Choice>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
-    end: String? = null,
-    endTag: String = "",
+    note: String? = null,
+    noteTag: String = "",
 ) {
     val state = remember(choices.size) { LevelLights(choices.size, selected) }
-    BlockSection(look, title, modifier, end, endTag) {
+    BlockSection(look, title, modifier, note, noteTag) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(BlockSizes.JOINT.u)) {
             choices.forEachIndexed { i, choice ->
                 val light = state.lights[i]

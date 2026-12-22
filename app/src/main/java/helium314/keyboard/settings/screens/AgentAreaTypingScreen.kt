@@ -174,7 +174,7 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
             )
             val custom = if (level == null) stringResource(R.string.agent_typing_level_custom) else null
             BlockLevels(block, stringResource(R.string.agent_typing_autocorrect), choices, level?.ordinal ?: -1,
-                { TypingAutocorrect.apply(prefs, levels[it]); written++ }, end = custom, endTag = TYPING_CUSTOM_TAG)
+                { TypingAutocorrect.apply(prefs, levels[it]); written++ }, note = custom, noteTag = TYPING_CUSTOM_TAG)
 
             SectionCard(stringResource(R.string.agent_typing_rules)) {
                 PrefSwitch(R.drawable.block_ic_text_align_left, R.string.agent_typing_sentence_context, stringResource(R.string.agent_typing_sentence_context_sub),

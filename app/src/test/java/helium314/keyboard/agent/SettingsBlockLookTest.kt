@@ -19,10 +19,12 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import helium314.keyboard.keyboard.BlockStyle
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.prefs
@@ -271,6 +273,10 @@ class SettingsBlockLookTest {
         assertColor(wein.ground, image.getPixel(hero.left.toInt() + 3, hero.top.toInt() + 3), "round hero")
         // the default levels match none: the head says so
         compose.onNodeWithTag(TYPING_CUSTOM_TAG).assertExists()
+        // the note of the own setting is below the title and does not squeeze it: its longest word stays in one line
+        val title = compose.onNodeWithText(app.getString(R.string.agent_typing_autocorrect)).fetchSemanticsNode()
+        assertTrue(title.size.width > px(100f) && title.size.height < px(30f), "the title is ${title.size}")
+        assertTrue(bounds(TYPING_CUSTOM_TAG).top >= title.boundsInRoot.bottom, "the note is below the title")
         val key = AgentPreferences.AUTOCORRECT_SENTENCE_CONTEXT
         val row = compose.onNodeWithTag(TYPING_SWITCH_TAG + key)
         row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))

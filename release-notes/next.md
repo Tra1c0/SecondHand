@@ -1,3 +1,7 @@
+# Behoben: Überschrift „Autokorrektur“
+
+- **Tippen & Korrektur**: Die Überschrift stand Buchstabe für Buchstabe untereinander, wenn keine der drei Stufen passte. Jetzt steht der Hinweis darunter.
+
 # Neu: Emoji-Seite komplett neu
 
 - **Oben steht, was du wohl suchst**: „Passt zum Text“ (eine Reihe zu deinen letzten Wörtern, nur auf dem Gerät), „Zuletzt benutzt“ (zwei Reihen), dann alles andere mit Überschriften.
