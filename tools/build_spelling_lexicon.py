@@ -154,9 +154,12 @@ def capitalized(word):
 
 
 def one_letter_away(words, frequencies):
-    """word -> the highest frequency of another word one insertion, deletion, replacement or swap away."""
+    """word -> the highest frequency of another word one insertion, deletion, replacement or swap away; none with "ß", which no key
+    beside a letter types ("begrünt" is no slip of "begrüßt")."""
     index = {}
     for word, zipf in frequencies.items():
+        if "ß" in word:
+            continue
         for key in {word} | {word[:i] + word[i + 1:] for i in range(len(word))}:
             index.setdefault(key, []).append((zipf, word))
 
@@ -254,6 +257,19 @@ def words_of(sources, language, report):
     used = {w for w, z in frequencies.items() if z >= USED_ZIPF and LETTERS.match(w)}
     nouns, lemmas, names = sources.nouns() if language == "de" else (set(), {}, set())
     accepted = sources.accepted(language, listed | used | {capitalized(w) for w in used} | nouns | names)
+    swiss, sharp = set(), set()
+    if language == "de":  # stage 122: the frequency list writes every "ß" as "ss", so "heißt", "Straße" and "groß" were in no use at all
+        lower = {w.lower() for w in accepted}
+        sharp = {w.replace("ss", "ß") for w in used if "ss" in w and w not in lower}
+        accepted |= {w for w in sources.accepted(language, sharp | {capitalized(w) for w in sharp}) if w.islower() or w.lower() not in accepted}
+        listed |= {w for w in accepted if w[0].isupper() and w.lower() in sharp and w.lower() not in accepted}
+        sharp -= lower
+        for w in {w.lower() for w in accepted if "ß" in w}:
+            plain = w.replace("ß", "ss")
+            frequencies[w] = max(frequencies.get(w, 0), frequencies.get(plain, 0))
+            if plain not in lower:  # "strasse", not "Masse"
+                frequencies[plain] = 0
+                swiss.add(plain)
     if language == "de":  # the Wiktionary knows more nouns and names than the spelling dictionary, also "Umstande" and "Mutze"
         umlauts = {}
         for w in accepted:
@@ -295,7 +311,7 @@ def words_of(sources, language, report):
             if len(w) > 5 and w.endswith("en") and flags.get(w, 0) == CAPITAL and frequencies.get(participle, 0) >= max(1.5, frequencies[w] - VERB_NOUN):
                 add(w, LOWER)
         for w in read("german_verb_lemmas.txt"):  # "posten", "pennen": a noun has the same letters
-            if w.islower():
+            if w.islower() and w not in swiss:
                 add(w, LOWER)
         forms, verbs = colloquial_verbs(frequencies, dict(flags), {w for w in known if flags[w] & LOWER} | slang, skeletons)
         nearest = one_letter_away(forms, {w: z for w, z in frequencies.items() if z >= 4})
@@ -306,7 +322,7 @@ def words_of(sources, language, report):
             print("de: verbs", len(verbs), " ".join(sorted(verbs, key=lambda v: -frequencies.get(v, 0))))
     other = set() if language == "en" else sources.accepted("en", {w for w in used if w.isascii()})  # asked in its own lexicon
     doubled = {}
-    for w in known:
+    for w in known - sharp:  # "Weisbach" is another name than "Weißbach"
         doubled[undoubled(w)] = max(doubled.get(undoubled(w), 0), frequencies.get(w, 0))
     unlisted = {w for w in used if w not in flags and w not in other and frequencies[w] >= UNLISTED_ZIPF and len(w) >= 4
                 and w.isalpha() and skeleton(w) not in skeletons and undoubled(w) not in doubled

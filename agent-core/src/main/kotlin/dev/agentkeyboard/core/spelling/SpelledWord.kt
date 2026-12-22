@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.agentkeyboard.core.spelling
 
+import dev.agentkeyboard.core.ApostropheShortForms
 import dev.agentkeyboard.core.SwappedLetters
 import java.text.Normalizer
 
@@ -35,9 +36,23 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
     /** The typed word is a word of the keyboard language, not only a name or a word its lexicon knows without its case. */
     val isListed: Boolean get() = verdict != SpellingVerdict.UNKNOWN && verdict != SpellingVerdict.OTHER_CASE
 
+    private val english = if (spelling.language == "en") spelling else others.firstOrNull { it.language == "en" }
+    private val inEnglish = spelling.language == "en" || english != null && leansTo(english)
+
+    /**
+     * Stage 122: the English contraction that was typed without its apostrophe ("dont": "don't"), on the English layout, in an English sentence on
+     * another one, and as a first word, which may be either language. null in a sentence of the keyboard language: there "isnt" is "ist".
+     */
+    val contraction: String? = if (english == null || !inEnglish && (previous.isNotEmpty() || verdict.isWord)) null
+        else ApostropheShortForms.englishContraction(typed, allowAmbiguousWithGerman = inEnglish)
+
+    /** Whether [contraction] may replace the typed word on its own: the sentence is English, which has no such word ("cant", "lets" and "wont" are). */
+    val isContractionSure: Boolean = contraction != null && inEnglish && !verdict.isWord && !english!!.check(typed).isWord
+
     /** Whether [candidate] must not replace the typed word on its own; as a suggestion it is always fine. */
     fun protectsFrom(candidate: String): Boolean {
-        if (candidate == typed) return false
+        if (candidate == typed || candidate == contraction) return false
+        if (contraction != null) return true
         val onlyCase = candidate.equals(typed, ignoreCase = true)
         // "revision" on the Spanish layout is "revisión" without its accent, "fur" is "für", "Betina" is "Bettina": not the word of the other language
         if (verdict == SpellingVerdict.UNKNOWN && !onlyCase && candidate.length >= typed.length && simplified(candidate) == simplified(typed)) return false
@@ -73,18 +88,51 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
 
     /**
      * The common word an unknown one of [MIN_SWAPPED] letters or more becomes by swapping two neighbouring letters, with its capital
-     * ("desing": "Design"), or null when no or more than one swap makes one. Shorter ones: [SwappedLetters.candidate], by frequency.
+     * ("desing": "Design"), or null when no or more than one swap makes one. Shorter ones: [SwappedLetters.candidate], by frequency,
+     * which also comes first for five letters.
      */
     val unswapped: String? by lazy {
         if (typed.length < MIN_SWAPPED || verdict != SpellingVerdict.UNKNOWN || others.any { it.check(typed).isWord }) null
         else SwappedLetters.swaps(typed.lowercase()).mapNotNull { word ->
             if (!spelling.isCommon(word)) null else when (spelling.check(word)) {
-                SpellingVerdict.CORRECT -> word
+                // an English word that German texts use too ("title") is no evidence of a slip in a German one
+                SpellingVerdict.CORRECT -> word.takeIf { others.none { it.isOnlyBorrowed(word) } }
                 SpellingVerdict.NEEDS_CAPITAL -> withCapital(word)
                 else -> null
             }
         }.singleOrNull()
     }
+
+    /**
+     * Stage 122: the common word an unknown one of [MIN_MENDED] letters or more becomes by one of the usual slips that leave its other letters
+     * alone, with the capital of its noun: one letter doubled ("verdamt": "verdammt"), one of two equal ones left out ("übrigenns": "übrigens"),
+     * in German the dots of its umlauts or its ß ("uberwacht", "ueberwacht", "draussen"). null when none or more than one word fits. A capital
+     * was typed: only a word that is no name, or "Petersson" would become "Peterson".
+     */
+    val mended: String? by lazy {
+        if (typed.length < MIN_MENDED || foreignSentence || borrowed || verdict !in NOT_LISTED || !typed.all { it.isLetter() }
+                || typed.drop(1).any { it.isUpperCase() }) null
+        else typed.lowercase().let { redoublings(it) + if (spelling.language == "de") umlauts(it) else emptySet() }
+            .filter { spelling.isCommon(it) }.let { words -> words.singleOrNull() ?: words.singleOrNull(::isWithoutSharpS) }
+            // "strasse" could be a compound of "Rasse"
+            ?.takeIf { isWithoutSharpS(it) || verdict == SpellingVerdict.UNKNOWN && others.none { other -> other.check(typed).isWord } }?.let { word ->
+                when (spelling.check(word)) {
+                    SpellingVerdict.CORRECT -> word
+                    SpellingVerdict.NEEDS_CAPITAL -> word.takeIf { typed[0].isLowerCase() || spelling.endsCompounds(it) }?.let { withCapital(it) }
+                    else -> null
+                }
+            }
+    }
+
+    /**
+     * Whether the typed word is [word] with "ss" for "ß" ("weiss", "draussen"), the Swiss spelling. The main dictionary has some of them, so there it
+     * is no evidence of a word; a capital may be a name ("Weiss"), and a word of another language in lower case stays ("gross").
+     */
+    fun isWithoutSharpS(word: String): Boolean =
+        typed[0].isLowerCase() && word.lowercase().replace("ß", "ss") == typed && others.none { it.check(typed) == SpellingVerdict.CORRECT }
+
+    /** Whether the engine's own [correction] is as likely as [mended] and [unswapped]: a missing space or another common word one letter away. */
+    fun isAsClose(correction: String): Boolean = ' ' in correction || isCommonNeighbour(correction)
 
     /**
      * [suggestion] with the capital its noun has ("design": "Design"): the main dictionary has some 4000 nouns only in lower case. Not
@@ -144,12 +192,13 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
     private fun leansTo(other: Spelling): Boolean {
         var here = 0
         var there = 0
+        var rather = 0 // "the", "but" and "you" are in the German lexicon too, but ten times as common in English texts ("her" as well)
         for (word in previous.take(MAX_PREVIOUS)) {
             val known = spelling.isListed(word)
             val knownThere = other.isListed(word) && other.isCommon(word)
-            if (known && !knownThere) here++ else if (knownThere && !known) there++
+            if (known && !knownThere) here++ else if (knownThere && !known) there++ else if (known && other.isOnlyBorrowed(word)) rather++
         }
-        return there > here
+        return there > here || here == 0 && rather > 0
     }
 
     private fun isBeforeNoun(word: String): Boolean = word.lowercase().let { it in BEFORE_NOUN || spelling.isDeclined(it) }
@@ -159,12 +208,41 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
         private const val MIN_SURE_COMMON = 5
         private const val MIN_SURE = 8
         private const val MAX_PREVIOUS = 3
-        private const val MIN_SWAPPED = SwappedLetters.MAX_LETTERS + 1
+        private const val MIN_SWAPPED = 5
         private const val MIN_CUT_LEAD = 170
+        private const val MIN_MENDED = 4
+        private val NOT_LISTED = setOf(SpellingVerdict.UNKNOWN, SpellingVerdict.FORMED, SpellingVerdict.FORMED_NEEDS_CAPITAL)
+        private const val MAX_UMLAUTS = 3
+        private val WITHOUT_DOTS = listOf("ae" to "ä", "oe" to "ö", "ue" to "ü", "a" to "ä", "o" to "ö", "u" to "ü", "ss" to "ß")
         /** Articles, prepositions, forms of "haben" and quantities that no finite verb follows; the declined words are found by their forms. */
         private val BEFORE_NOUN = ("der die das den dem des ein kein mein dein sein ihr unser euer im am zum zur vom beim ins ans aufs in an auf aus bei " +
             "mit nach von vor für ohne gegen um durch über unter hinter neben zwischen seit trotz wegen pro hab habe hast hat haben habt hatte hatten " +
             "viel mehr wenig genug etwas").split(' ').toHashSet()
+
+        /** The words that [word] becomes with one of its single letters doubled or one of two equal neighbours left out. */
+        internal fun redoublings(word: String): Set<String> {
+            val result = LinkedHashSet<String>()
+            for (i in word.indices) {
+                val before = i > 0 && word[i - 1] == word[i]
+                val after = i < word.lastIndex && word[i + 1] == word[i]
+                if (!before && !after) result += word.substring(0, i) + word[i] + word.substring(i)
+                else if (after) result += word.removeRange(i, i + 1)
+            }
+            return result
+        }
+
+        /** The German words that [word] becomes when the dots of one or more umlauts or a ß are put where they may be missing. */
+        internal fun umlauts(word: String): Set<String> {
+            val result = LinkedHashSet<String>()
+            fun write(i: Int, text: String, changed: Int) {
+                if (i == word.length) { if (changed > 0) result += text; return }
+                write(i + 1, text + word[i], changed)
+                if (changed < MAX_UMLAUTS) for ((plain, dotted) in WITHOUT_DOTS)
+                    if (word.startsWith(plain, i)) write(i + plain.length, text + dotted, changed + 1)
+            }
+            write(0, "", 0)
+            return result
+        }
 
         /** Without accents and doubled letters. */
         private fun simplified(word: String) = Normalizer.normalize(word.lowercase(), Normalizer.Form.NFD)

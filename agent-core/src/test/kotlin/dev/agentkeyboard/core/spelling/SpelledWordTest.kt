@@ -96,7 +96,51 @@ class SpelledWordTest {
     @Test fun `one swap makes a common word`() {
         assertEquals("Design", word("desing").unswapped)
         assertEquals("schreiben", word("shcreiben").unswapped)
+        assertEquals("bleib", word("belib").unswapped)
+        assertNull(word("tilte").unswapped)
         for (typed in listOf("Arbeitgeberrechte", "design", "agent", "xyzabc", "weird")) assertEquals(null, word(typed).unswapped)
+    }
+
+    @Test fun `the usual slips make a common word`() {
+        for ((slip, meant) in listOf("verdamt" to "verdammt", "Kafee" to "Kaffee", "kafee" to "Kaffee", "unötige" to "unnötige", "übrigenns" to "übrigens",
+                "Gästee" to "Gäste", "verrraten" to "verraten", "dannke" to "danke", "uberwacht" to "überwacht", "ueberprueft" to "überprüft",
+                "uberwaltigt" to "überwältigt", "Hollaender" to "Holländer", "draussen" to "draußen", "heisst" to "heißt", "weiss" to "weiß", "strasse" to "Straße"))
+            assertEquals(meant, word(slip).mended, slip)
+        // correct words, words of the other languages, names the lexicon lacks, too short ones, commands
+        for (typed in listOf("Heer", "Käfer", "Masse", "Frauen", "neue", "schon", "wood", "Petersson", "Marcell", "Weiss", "Strauss", "gross", "muss", "Masse", "wil", "horenn2")) assertNull(word(typed).mended, typed)
+        assertTrue(word("lagee").isAsClose("lager"))
+        assertTrue(word("dassein").isAsClose("dass ein"))
+        assertFalse(word("Kafee").isAsClose("Käfer"))
+    }
+
+    @Test fun `an English contraction without its apostrophe`() {
+        val english = { typed: String, before: String -> SpelledWord(typed, spelling("en"), listOf(spelling("de"), spelling("es")),
+            before.split(' ').filter { it.isNotEmpty() }.reversed()) }
+        // in an English sentence or on the English layout it is corrected when English has no such word, else offered
+        for ((typed, meant) in listOf("dont" to "don't", "didnt" to "didn't", "isnt" to "isn't", "youre" to "you're", "Thats" to "That's")) {
+            for (word in listOf(word(typed, "yeah but they"), english(typed, ""))) {
+                assertEquals(meant, word.contraction, typed)
+                assertTrue(word.isContractionSure, typed)
+                assertTrue(word.protectsFrom("dient"), typed)
+            }
+        }
+        for ((typed, meant) in listOf("cant" to "can't", "ive" to "I've", "wont" to "won't", "lets" to "let's", "im" to "I'm")) {
+            assertEquals(meant, word(typed, "yeah but they").contraction, typed)
+            assertFalse(word(typed, "yeah but they").isContractionSure, typed)
+        }
+        for (before in listOf("but I", "why", "you and the")) assertEquals("wouldn't", word("wouldnt", before).contraction, before)
+        // as the first word it may be either language: not replaced, but offered
+        assertEquals("didn't", word("didnt").contraction)
+        assertFalse(word("didnt").isContractionSure)
+        assertTrue(word("didnt").protectsFrom("dient"))
+        // in a German sentence it is a slip of a German word, and "im" is one
+        assertNull(word("isnt", "kommst du her").contraction)
+        for (typed in listOf("isnt", "didnt", "dont")) {
+            assertNull(word(typed, "ich glaube das").contraction)
+            assertFalse(word(typed, "ich glaube das").protectsFrom("ist"))
+        }
+        assertNull(word("im").contraction)
+        assertNull(word("were", "yeah but they").contraction)
     }
 
     @Test fun `a swap is likelier than a missing space between rare words`() {

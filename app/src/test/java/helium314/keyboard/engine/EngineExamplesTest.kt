@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.engine
 
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowLocaleManagerCompat
@@ -55,5 +56,43 @@ class EngineExamplesTest {
             typed("Es geht um ", word)
             assertTrue(engine.bar.words.let { words -> (0 until words.size()).none { ' ' in words.getWord(it) } }, engine.state())
         }
+    }
+
+    // stage 121 (h F3): the switch "Schlaue Vorhersagen & Worttrennung" is on and promises exactly this
+    @Test fun `two very common words without a space get it`() {
+        // off: the word stays as it is (asked first: once "ich bin" was written, the typing history knows the two words)
+        val switch = helium314.keyboard.agent.AgentPreferences.SMART_BIGRAM_PREDICTIONS
+        engine.preference(switch, false)
+        assertEquals("Ja, ichbin ", typed("Ja, ", "ichbin "))
+        engine.preference(switch, true)
+        assertEquals("Ja, ich bin ", typed("Ja, ", "ichbin "))
+        assertEquals("Das ist gar nicht ", typed("Das ist ", "garnicht "))
+        assertEquals("Ja, gute Nacht ", typed("Ja, ", "gutenacht "))
+    }
+
+    // English on the German layout, as the owner writes: "didnt" became "dient", "isnt" "ist"; on the English one "dont" "font"
+    @Test fun `an English contraction gets its apostrophe`() {
+        for (layout in listOf("de", "en-US")) {
+            engine.setUp(layout)
+            assertEquals("yeah they didn't ", typed("yeah they ", "didnt "))
+            assertEquals("I think it isn't ", typed("I think it ", "isnt "))
+            assertEquals("but they don't ", typed("but they ", "dont "))
+        }
+        engine.setUp("de")
+        assertEquals("ich glaube das ist ", typed("ich glaube das ", "isnt "))
+        assertEquals("ich bin im ", typed("ich bin ", "im "))
+        assertEquals("didnt ", typed("", "didnt "))
+    }
+
+    @Test fun `the usual slips inside a word are corrected`() {
+        engine.setUp("de")
+        fun typed(word: String): String { engine.field(" "); "$word ".forEach(engine::tap); return ShadowInputMethodService.text.trim() }
+        for ((slip, meant) in listOf("Kafee" to "Kaffee", "verdamt" to "verdammt", "unötige" to "unnötige", "Kofer" to "Koffer", "drinen" to "drinnen",
+                "übrigenns" to "übrigens", "dannke" to "danke", "Gästee" to "Gäste",
+                "uberwacht" to "überwacht", "uebliche" to "übliche", "draussen" to "draußen", "heisst" to "heißt", "strasse" to "Straße", "spass" to "Spaß", "mogren" to "morgen", "erwsicht" to "erwischt",
+                "krrieg" to "Krieg", "blickk" to "Blick", "leckker" to "lecker"))
+            assertEquals(meant, typed(slip))
+        // stretched words, words of the slang list and correct words with such a neighbour (names the lexicon lacks: SpelledWordTest)
+        for (word in listOf("neee", "jaaa", "Kaffee", "Käfer", "Heer", "Beet", "Rase", "Masse", "Weiss", "gross", "muss", "dass", "scheisse", "begrünt")) assertEquals(word, typed(word))
     }
 }

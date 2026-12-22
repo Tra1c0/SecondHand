@@ -174,7 +174,9 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
     public int getFrequency(final String word) {
         if (mLock.readLock().tryLock()) {
             try {
-                return mBinaryDictionary.getFrequency(word);
+                // fork, stage 122: null until the file is read, which made the suggestion thread crash
+                final BinaryDictionary binaryDictionary = getBinaryDictionary();
+                if (binaryDictionary != null) return binaryDictionary.getFrequency(word);
             } finally {
                 mLock.readLock().unlock();
             }
@@ -195,6 +197,16 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
     @Override
     public void close() {
         asyncExecuteTaskWithWriteLock(this::closeBinaryDictionary);
+    }
+
+    /** Fork, stage 122: {@link #close()} that is done when it returns: nothing is written to the file any more. */
+    public void closeNow() {
+        mLock.writeLock().lock();
+        try {
+            closeBinaryDictionary();
+        } finally {
+            mLock.writeLock().unlock();
+        }
     }
 
     protected Map<String, String> getHeaderAttributeMap() {

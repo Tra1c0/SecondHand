@@ -51,6 +51,17 @@ public class PersonalizationHelper {
         }
     }
 
+    /** Fork, stage 121: forgets every open history, so that the next use reads the files again (they are about to be replaced). */
+    public static void closeAllUserHistoryDictionaries() {
+        synchronized (sLangUserHistoryDictCache) {
+            for (final SoftReference<UserHistoryDictionary> ref : sLangUserHistoryDictCache.values()) {
+                final UserHistoryDictionary dict = ref == null ? null : ref.get();
+                if (dict != null) dict.closeNow();
+            }
+            sLangUserHistoryDictCache.clear();
+        }
+    }
+
     public static void removeAllUserHistoryDictionaries(final Context context) {
         synchronized (sLangUserHistoryDictCache) {
             for (final ConcurrentHashMap.Entry<String, SoftReference<UserHistoryDictionary>> entry

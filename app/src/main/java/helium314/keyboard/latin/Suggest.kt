@@ -168,15 +168,17 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // fork, stages 107/108: "gibts" -> "gibt's", and a rare dictionary word -> its very common neighbour by the owner's weights
         val nextWords by lazy { getNextWordSuggestions(ngramContext, keyboard, inputStyleIfNotPrediction, settingsValuesForSuggestion) }
         // stage 113: the rules that look for the word a slip was meant to be leave a correctly spelled word alone
-        val mayBeSlip = spelled == null || !Settings.getValues().mKeepValidWords || !spelled.isCertain
+        val mayBeSlip = (spelled == null || !Settings.getValues().mKeepValidWords || !spelled.isCertain) && spelled?.contraction == null
         val hasAutoCorrection = learnedCorrection
             || applyAccentApostrophe(typedWordString, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyEnglishI(typedWordString, ngramContext, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyShortForm(typedWordString, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
-            || applyEnglishContraction(typedWordString, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
+            || applyEnglishContraction(typedWordString, spelled, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyNounCapital(typedWordString, spelled, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || mayBeSlip && applyMergedWordSplit(typedWordString, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
-            || mayBeSlip && applySwappedLetters(typedWordString, spelled?.unswapped, capsMode, ngramContext, suggestionResults,
+            || mayBeSlip && applySwappedLetters(typedWordString, capsMode, ngramContext, suggestionResults,
+                suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { after }
+            || mayBeSlip && applyMended(typedWordString, spelled, capsMode, ngramContext, suggestionResults,
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { after }
             || mayBeSlip && applyNeighborKey(typedWordString, capsMode, ngramContext, suggestionResults,
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { after }
@@ -187,7 +189,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             || mayBeSlip && applyLearnedSlangTypo(typedWordString, suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection)
             || guardedAutoCorrection
         // stage 113: the noun is offered also when only the owner can decide ("das leben": "Leben", which the main dictionary lacks)
-        spelled?.capitalizedOffer?.let { offerWord(it, suggestionsContainer, if (hasAutoCorrection) 1 else 0) }
+        (spelled?.capitalizedOffer ?: spelled?.contraction)?.let { offerWord(it, suggestionsContainer, if (hasAutoCorrection) 1 else 0) }
         // Reversible: boost tap-typing suggestions that match next-word predictions when not overriding autocorrection
         if (!resultsArePredictions && !hasAutoCorrection && Settings.getValues().mEnhancedAutocorrectRanking
             && typedWordString.isNotEmpty() && suggestionsContainer.size > 1) {
@@ -406,16 +408,62 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
      * of another language the owner kept, undone corrections, commands, dictionary shortcuts), and only
      * with the switch "Swapped letters" on. The engine's own results are not needed: the word is added
      * when the engine did not offer it. The result is an ordinary automatic correction, so Backspace
-     * and the rejected-pair memory treat it like every other one. [unswapped]: the same for a longer word (stage 113).
+     * and the rejected-pair memory treat it like every other one. Longer words: [applyMended].
      */
     private fun applySwappedLetters(
-        typed: String, unswapped: String?, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
+        typed: String, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
+        suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
+        engineCorrection: String?, followingText: () -> CharSequence?,
+    ): Boolean = Settings.getValues().mSwappedLettersCorrection && applySlip(typed, capsMode, ngramContext, results, suggestions, isCorrectionEnabled,
+        // the engine's own correction wins unless it is the same word
+        wordComposer, engineCorrection, { true }, followingText) { facilitator, known ->
+            // the candidate is judged only in the dictionary of the keyboard language
+            val language = facilitator.mainLocale.language
+            SwappedLetters.candidate(typed, language, known) { facilitator.mainFrequency(it, language) }
+        }
+
+    /**
+     * Stage 122: the word that the usual slips made of [typed], as the spelling lexicon finds it: a letter doubled or not doubled, umlauts without
+     * their dots ([SpelledWord.mended][dev.agentkeyboard.core.spelling.SpelledWord.mended]; with "satzbezogene Autokorrektur" on, like the neighbour
+     * key) or two letters swapped in a longer word (stage 113, "desing"; with the switch "Swapped letters"). The engine often rates it below its
+     * threshold or behind a word farther away ("Kafee": "Käfer"); its own correction stays when it is as close, a word of the personal
+     * dictionary or the contacts, or when "satzbezogene Autokorrektur" is off.
+     */
+    private fun applyMended(
+        typed: String, spelled: dev.agentkeyboard.core.spelling.SpelledWord?, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
         suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
         engineCorrection: String?, followingText: () -> CharSequence?,
     ): Boolean {
         val settings = Settings.getValues()
+        if (spelled == null) return false
+        val word = spelled.mended?.takeIf { settings.mContextualAutocorrection } ?: spelled.unswapped?.takeIf { settings.mSwappedLettersCorrection } ?: return false
+        val own = suggestions.firstOrNull()?.mSourceDict?.mDictType.let { it == Dictionary.TYPE_USER || it == Dictionary.TYPE_CONTACTS }
+        val respelled = spelled.isWithoutSharpS(word)
+        return applySlip(typed, capsMode, ngramContext, results, suggestions, isCorrectionEnabled, wordComposer, engineCorrection,
+            { own || !settings.mContextualAutocorrection || spelled.isAsClose(it) }, followingText, respelled) { facilitator, known ->
+                if (!respelled && known()) return@applySlip null
+                // correct in both cases: the one the engine offers when it is far more common ("mratin": "Martin", "krrieg": "Krieg"; "leckker": "lecker")
+                val language = facilitator.mainLocale.language
+                val offered = suggestions.map { it.mWord }.filter { it.equals(word, ignoreCase = true) }.maxByOrNull { facilitator.mainFrequency(it, language) }
+                offered?.takeIf { facilitator.mainFrequency(it, language) > facilitator.mainFrequency(word, language) + FAR_MORE_COMMON } ?: word
+            }
+    }
+
+    /**
+     * What the rules for a slip inside one word share: whether [typed] may be corrected at all, and [meant] put first. [engineWins]: whether the
+     * engine's own correction, another word than [meant], stays. [respelled]: the typed word is only the Swiss spelling of the meant one ("strasse"),
+     * which the main dictionary and the list of verbs have too: that they know it says nothing. [meant] gets the question whether a dictionary
+     * knows the typed word.
+     */
+    private fun applySlip(
+        typed: String, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
+        suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
+        engineCorrection: String?, engineWins: (String) -> Boolean, followingText: () -> CharSequence?, respelled: Boolean = false,
+        meant: (DictionaryFacilitatorImpl, () -> Boolean) -> String?,
+    ): Boolean {
+        val settings = Settings.getValues()
         val facilitator = mDictionaryFacilitator as? DictionaryFacilitatorImpl ?: return false
-        if (!settings.mSwappedLettersCorrection || !isCorrectionEnabled || typed.isEmpty() || !wordComposer.isComposingWord
+        if (!isCorrectionEnabled || typed.isEmpty() || !wordComposer.isComposingWord
             || wordComposer.isResumed || wordComposer.hasDigits() || wordComposer.isCursorFrontOrMiddleOfComposingWord
             || (wordComposer.isMostlyCaps && !wordComposer.isAllUpperCase)
             || helium314.keyboard.agent.KeyboardCommands.isCommandWord(typed)
@@ -424,7 +472,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // a dictionary shortcut or whitelist entry is a wish of the owner or the dictionary
         if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
         // the engine's first suggestion is the typed word in another case ("ort" -> "Ort"): a known word, stays
-        if (suggestions.firstOrNull()?.mWord.equals(typed, ignoreCase = true)) return false
+        if (!respelled && suggestions.firstOrNull()?.mWord.equals(typed, ignoreCase = true)) return false
         // the typed word is known to a main dictionary of any active language as typed, in lower case, with a
         // capital first letter or in upper case ("Ort", "BSI"), or a main-dictionary result is the typed word in
         // some case, or the personal dictionary, the contacts or the apps know it (the typing history does not
@@ -438,16 +486,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                     || it.mSourceDict.mDictType == Dictionary.TYPE_APPS)
             }
         }
-        // the candidate is judged only in the dictionary of the keyboard language
         val language = locale.language
-        val meant = SwappedLetters.candidate(typed, language, known) { facilitator.mainFrequency(it, language) }
-            // stage 113: a longer word, judged by the spelling lexicon ("desing" -> "Design")
-            // in the case the engine offers it ("mratin": "Martin")
-            ?: unswapped?.takeIf { !known() }?.let { word -> suggestions.firstOrNull { it.mWord.equals(word, ignoreCase = true) }?.mWord ?: word } ?: return false
-        // the engine's own correction wins unless it is the same word
-        if (engineCorrection != null && !engineCorrection.equals(meant, ignoreCase = true)) return false
+        val target = meant(facilitator, known) ?: return false
+        if (engineCorrection != null && !engineCorrection.equals(target, ignoreCase = true) && engineWins(engineCorrection)) return false
         // stage 101 (A): a regular form of a German verb stays as typed
-        if (isUnknownGermanVerbForm(typed)) return false
+        if (!respelled && isUnknownGermanVerbForm(typed)) return false
         val context = Settings.getCurrentContext()
         // stage 46 / 71 / 51: own words, slang and kept words of another language stay as typed
         if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
@@ -455,8 +498,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         if (helium314.keyboard.agent.InformalWordsStore.protects(context, typed, learnLanguage, language)) return false
         if (ForeignWords.isRemembered(context, settings, learnLanguage, typed)) return false
         // stage 20a: a correction the owner undid is not applied again
-        if (settings.mRememberRejectedCorrections && context != null && RejectedCorrections.contains(context, typed, meant)) return false
-        val wanted = capitalize(meant, capsMode, facilitator.mainLocale)
+        if (settings.mRememberRejectedCorrections && context != null && RejectedCorrections.contains(context, typed, target)) return false
+        val wanted = capitalize(target, capsMode, facilitator.mainLocale)
         // stage 72: the German verb preference keeps priority, as over a learned correction
         if (settings.mContextualAutocorrection && learnLanguage == "de" &&
             preferredGermanVerb(typed, wanted, suggestions, results, ngramContext, followingText) != null) return false
@@ -1003,14 +1046,17 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
     /** Block 1: English contractions ("dont" -> "don't", "cant" -> "can't", "youre" -> "you're", "im" -> "I'm"). */
     private fun applyEnglishContraction(
-        typed: String, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
+        typed: String, spelled: dev.agentkeyboard.core.spelling.SpelledWord?, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
         suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
     ): Boolean {
         val settings = Settings.getValues()
-        if (!settings.mEnhancedAutocorrectRanking || !settings.mContextualAutocorrection
+        if (!settings.mContextualAutocorrection
             || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
             || wordComposer.isCursorFrontOrMiddleOfComposingWord
             || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
+        // stage 122: also without the switch for the enhanced ranking, whose text does not name it: "didnt" became "dient" on the German keyboard
+        spelled?.contraction?.takeIf { spelled.isContractionSure }?.let { return putContractionFirst(typed, it, capsMode, suggestions) }
+        if (!settings.mEnhancedAutocorrectRanking) return false
         // Fast exit before touching any other-language dictionaries (stage 51)
         if (dev.agentkeyboard.core.ApostropheShortForms.englishContraction(typed, allowAmbiguousWithGerman = true) == null) return false
         if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
@@ -1032,6 +1078,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         }
         // Do not override a word known in the active keyboard language's main dictionary
         if (results.any { it.mWord.equals(typed, ignoreCase = true) && it.mSourceDict.mDictType == Dictionary.TYPE_MAIN && it.mSourceDict.mLocale?.language == keyboardLang }) return false
+        return putContractionFirst(typed, target, capsMode, suggestions)
+    }
+
+    private fun putContractionFirst(typed: String, target: String, capsMode: CapsMode, suggestions: ArrayList<SuggestedWordInfo>): Boolean {
+        if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
         val context = Settings.getCurrentContext()
         if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
         if (context != null && RejectedCorrections.contains(context, typed, target)) return false
@@ -1045,7 +1096,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
     ): Boolean {
         val settings = Settings.getValues()
-        if (!settings.mEnhancedAutocorrectRanking || !settings.mSmartBigramPredictions
+        // stage 121: this switch alone, as its text says (it also needed "enhanced ranking", so "ichbin" stayed)
+        if (!settings.mSmartBigramPredictions
             || !isCorrectionEnabled || !wordComposer.isComposingWord || wordComposer.isResumed
             || wordComposer.isCursorFrontOrMiddleOfComposingWord
             || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
@@ -1410,6 +1462,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
         // Close to -2**31
         private const val SUPPRESS_SUGGEST_THRESHOLD = -2000000000
+        /** Of the main dictionary's frequencies (0 to 255): ten times as common. */
+        private const val FAR_MORE_COMMON = 28
 
         private const val MAXIMUM_AUTO_CORRECT_LENGTH_FOR_GERMAN = 12
         // TODO: should we add Finnish here?
