@@ -92,6 +92,31 @@ class EventParserTest {
         assertEvent("el sábado a las 10 fútbol", date(11, 14), at(10), "fútbol", "es")
     }
 
+    /** Stage 125: now is a Thursday. "Next week" was a part of the title, and the appointment landed in this week without a word. */
+    @Test fun aNamedWeekMovesTheWeekday() {
+        assertEvent("nächste Woche Freitag 15 Uhr Zahnarzt", date(11, 20), at(15), "Zahnarzt")
+        assertEvent("Freitag nächste Woche Zahnarzt", date(11, 20), null, "Zahnarzt")
+        assertEvent("am Montag nächster Woche Zahnarzt", date(11, 16), null, "Zahnarzt")
+        assertEvent("kommende Woche Donnerstag Sport", date(11, 19), null, "Sport")
+        assertEvent("diese Woche Samstag Kino", date(11, 14), null, "Kino")
+        assertEvent("friday next week 3pm dentist", date(11, 20), at(15), "dentist", "en")
+        assertEvent("el viernes de la próxima semana cena", date(11, 20), null, "cena", "es")
+        assertEvent("el viernes la semana que viene cena", date(11, 20), null, "cena", "es")
+        // a week without a weekday names no day: nothing is invented, the words stay in the title
+        assertNull(parse("nächste Woche Zahnarzt"))
+        assertEvent("morgen nächste Woche planen", date(11, 13), null, "nächste Woche planen")
+    }
+
+    /** Stage 125: "next Thursday" on a Thursday is not today. */
+    @Test fun theNextSameWeekdayIsNotToday() {
+        assertEvent("nächsten Donnerstag Müll", date(11, 19), null, "Müll")
+        assertEvent("kommenden Donnerstag 20 Uhr Sport", date(11, 19), at(20), "Sport")
+        assertEvent("next thursday 8pm movie", date(11, 19), at(20), "movie", "en")
+        assertEvent("el próximo jueves cena", date(11, 19), null, "cena", "es")
+        assertEvent("diesen Donnerstag 20 Uhr Sport", date(11, 12), at(20), "Sport")
+        assertEvent("nächsten Freitag Feier", date(11, 13), null, "Feier") // another weekday: the next one, as before
+    }
+
     @Test fun timeWithoutDateIsTodayIfAheadOtherwiseTomorrow() {
         assertEvent("20 Uhr Kino", date(11, 12), at(20), "Kino")
         assertEvent("um 9 Uhr Arzt", date(11, 13), at(9), "Arzt")

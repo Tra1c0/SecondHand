@@ -11,6 +11,7 @@ package dev.agentkeyboard.core
  *   hora(s), m/min/Minute(n)/minute(s)/minuto(s), s/sek/sec/seg/Sekunde(n)/second(s)/segundo(s).
  * - Halves: "halbe Stunde", "eine halbe Stunde", "half an hour", "half a minute", "media hora";
  *   "eine Stunde und halb", "an hour and a half", "una hora y media" add half the unit.
+ * - Fractions: "1/2 Stunde", "1 1/2 Stunden", "1½ h" and "3/4 h", with a unit only; "Viertelstunde" and "Dreiviertelstunde".
  * - Parts follow each other, optionally joined by und/and/y: "1 h 20 min", "2 min 30 s". A bare
  *   number right after a part counts in the next smaller unit: "1 h 20" is 1:20:00, "2 min 30" 2:30.
  * - "1:30" is minutes and seconds, "1:30:00" hours, minutes and seconds; "1:30 h" hours and
@@ -90,6 +91,9 @@ object TimerParser {
         ).forEach { (words, value) -> words.forEach { put(it, value.toDouble()) } }
     }
 
+    private val FRACTIONS = mapOf("1/2" to 0.5, "1/4" to 0.25, "3/4" to 0.75, "½" to 0.5, "¼" to 0.25, "¾" to 0.75)
+    private val QUARTER_HOURS = mapOf("viertelstunde" to 0.25, "dreiviertelstunde" to 0.75)
+
     private val HALF = setOf("halb", "halbe", "halben", "half", "media", "medio")
     private val ARTICLES = setOf("eine", "einer", "ne", "a", "an", "una", "un")
     private val JOINERS = setOf("und", "and", "y", "&", "+")
@@ -100,6 +104,10 @@ object TimerParser {
     private fun number(key: String?): Double? = when {
         key == null -> null
         NUMBER.matches(key) -> key.replace(',', '.').toDouble()
+        key in FRACTIONS -> FRACTIONS[key]
+        // "1½"
+        FRACTIONS.containsKey(key.takeLast(1)) && key.dropLast(1).length in 1..5 && key.dropLast(1).all { it in '0'..'9' } ->
+            key.dropLast(1).toDouble() + FRACTIONS.getValue(key.takeLast(1))
         else -> NUMBER_WORDS[key]
     }
 
@@ -219,8 +227,15 @@ object TimerParser {
                     return if (add(0.5, unit)) u + 1 else -1
                 }
             }
-            val value = number(k) ?: return -1
-            val unit = unit(key(i + 1))
+            // "Viertelstunde", "eine Dreiviertelstunde"
+            val quarters = if (k in ARTICLES) i + 1 else i
+            QUARTER_HOURS[key(quarters)]?.let { return if (add(it, HOUR)) quarters + 1 else -1 }
+            var value = number(k) ?: return -1
+            // "1 1/2 Stunden": the fraction belongs to the number, but only with a unit after it
+            val fraction = if (NUMBER.matches(k)) FRACTIONS[key(i + 1)]?.takeIf { unit(key(i + 2)) != null } else null
+            if (fraction != null) value += fraction
+            val unitAt = if (fraction != null) i + 2 else i + 1
+            val unit = unit(key(unitAt))
             if (unit == null) {
                 // "1 h 20", "2 min 30": the next smaller unit, whole numbers below 60 only
                 val smaller = when (lastUnit) { HOUR -> MINUTE; MINUTE -> SECOND; else -> return -1 }
@@ -228,7 +243,7 @@ object TimerParser {
                 return if (add(value, smaller)) i + 1 else -1
             }
             if (!add(value, unit)) return -1
-            var end = i + 2
+            var end = unitAt + 1
             // "eine Stunde und halb", "an hour and a half", "una hora y media"
             var j = end
             if (key(j) in JOINERS) {

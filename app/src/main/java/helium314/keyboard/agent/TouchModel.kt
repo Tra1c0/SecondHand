@@ -509,6 +509,7 @@ object TouchModel {
     fun deleteScene(context: Context, id: Int) = synchronized(lock) {
         dynamics.deleteScene(id)
         saveDynamicsIfChanged(context)
+        LearningWrites.requireSaved(prefs(context))
     }
 
     /** For tests: the engine behind the short-term layer. */

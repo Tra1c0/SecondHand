@@ -171,4 +171,18 @@ class EngineExamplesTest {
         assertEquals("Das ist ein Beispiel ", typed("Das ist ein ", "Beispeil "))
         TypoMemory.clear(latinIME)
     }
+
+    // stage 125 (review): the capital of a noun or of the start of a sentence made a learned slip a name of the other languages, and "Hes" was
+    // compared with "he's" instead of "He's"
+    @Test fun `a learned slip is corrected with a capital too`() {
+        TypoMemory.clear(latinIME)
+        FieldCorrectionMemory.clear(latinIME)
+        repeat(3) { TypoMemory.confirm(latinIME, "Hsus", "Haus", null, Settings.getValues()) }
+        assertEquals("Das ist mein Haus ", typed("Das ist mein ", "Hsus "))
+        engine.setUp("en-US")
+        repeat(3) { TypoMemory.confirm(latinIME, "hes", "he's", null, Settings.getValues()) }
+        assertEquals("I think he's ", typed("I think ", "hes "))
+        assertEquals("He's ", typed("", "Hes "))
+        TypoMemory.clear(latinIME)
+    }
 }

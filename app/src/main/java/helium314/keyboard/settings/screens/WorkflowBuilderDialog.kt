@@ -82,7 +82,7 @@ internal fun WorkflowBuilderDialog(model: String, onDismiss: () -> Unit, onPrepa
     val displayedPrompt = prompt
     val validPrompt = runCatching { WorkflowBuilderContract.request(displayedPrompt, model) }.isSuccess
     AlertDialog(onDismissRequest = ::close,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false, securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text(stringResource(if (displayedApproval == null) R.string.agent_builder_title else R.string.agent_builder_send_review)) },
         text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),

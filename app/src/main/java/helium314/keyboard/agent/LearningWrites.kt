@@ -2,6 +2,7 @@
 package helium314.keyboard.agent
 
 import android.content.Context
+import android.content.SharedPreferences
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -74,6 +75,12 @@ object LearningWrites {
 
         internal val waiting: Boolean get() = synchronized(lock) { pending }
     }
+
+    /**
+     * Stage 125 (review): waits until everything changed in [prefs] is in its file, and throws when it is not. An `apply()` before it that
+     * failed is made up for here: the file is older than the memory then, and an empty commit writes it again.
+     */
+    internal fun requireSaved(prefs: SharedPreferences) = check(prefs.edit().commit()) { "NOT_SAVED" }
 
     /** A writer for the store guarded by [lock]; [write] writes its current state (under [lock]). */
     internal fun writer(lock: Any, write: (Context) -> Unit): Writer = Writer(lock, write).also { writers += it }

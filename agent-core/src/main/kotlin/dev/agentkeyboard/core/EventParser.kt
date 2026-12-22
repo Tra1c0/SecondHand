@@ -14,6 +14,8 @@ import java.util.TimeZone
  *   weekdays (next occurrence, today included unless its time has passed), 24.12., 24.12.2026,
  *   24/12 (12/24 when the keyboard language is English), 2026-12-24, "24. Dezember",
  *   "December 24th", "24 de diciembre". A date without a year is its next occurrence.
+ *   "nächsten Donnerstag" on a Thursday is a week ahead. "nächste/diese Woche", "next/this week" and "la próxima
+ *   semana"/"la semana que viene" next to a weekday name the week it is in (stage 125); without a weekday they are title.
  * - Times: 18:30, 18.30 Uhr, 18 Uhr (30), 18h30, 6pm, 6:30 p.m., halb acht, viertel nach/vor
  *   acht, viertel acht, dreiviertel acht, zehn nach acht, half past seven, quarter to eight,
  *   "a las ocho y media", "8 menos cuarto", noon/Mittag/mediodía. A bare number or number word
@@ -130,6 +132,12 @@ object EventParser {
         "nächsten", "nächster", "nächste", "naechsten", "kommenden", "kommender", "diesen", "dieser",
         "this", "next", "coming", "próximo", "próxima", "proximo", "proxima", "este", "esta",
     )
+    private val NEXT_WORDS = setOf("nächsten", "nächster", "nächste", "naechsten", "naechster", "naechste", "kommenden", "kommender", "kommende",
+        "next", "coming", "próximo", "próxima", "proximo", "proxima")
+    private val THIS_WORDS = setOf("diese", "dieser", "this", "esta")
+    private val WEEK_WORDS = setOf("woche", "week", "semana")
+    /** Words that lead to a named week: "in der nächsten Woche", "de la próxima semana". */
+    private val WEEK_LEADS = listOf(listOf("in", "der"), listOf("de", "la"), listOf("der"), listOf("la"), listOf("of"), emptyList())
     private val TIME_CONNECTORS = setOf("um", "at", "gegen", "ab", "a", "las", "la", "around", "ca.", "circa", "sobre", "hacia", "@")
 
     private val AM_WORDS = setOf("am", "a.m.", "a.m")
@@ -190,6 +198,11 @@ object EventParser {
         val used = BooleanArray(tokens.size)
         var date: DatePart? = null
         var weekday: Int? = null
+        /** The weekday was named as the next one: never today. */
+        var notToday = false
+        /** 0 for this week, 1 for the next one, null when no week was named; [weekTokens] go back to the title without a weekday. */
+        var week: Int? = null
+        var weekTokens: IntRange? = null
         var time: PendingTime? = null
         var period: Period? = null
         /** Tokens of a period word; given back to the title if there is no time. */
@@ -207,12 +220,30 @@ object EventParser {
         private fun scan() {
             var i = 0
             while (i < tokens.size) {
-                val end = matchPeriod(i).takeIf { it > 0 } ?: matchPart(i)
+                val end = matchWeek(i).takeIf { it > 0 } ?: matchPeriod(i).takeIf { it > 0 } ?: matchPart(i)
                 if (end > i) {
                     for (k in i until end) used[k] = true
                     i = end
                 } else i++
             }
+        }
+
+        private fun matchWeek(i: Int): Int {
+            if (week != null) return -1
+            for (lead in WEEK_LEADS) {
+                if (lead.indices.any { key(i + it) != lead[it] }) continue
+                val j = i + lead.size
+                val (shift, end) = when {
+                    key(j) in NEXT_WORDS && key(j + 1) in WEEK_WORDS -> 1 to j + 2
+                    key(j) in THIS_WORDS && key(j + 1) in WEEK_WORDS -> 0 to j + 2
+                    key(j) == "semana" && key(j + 1) == "que" && key(j + 2) == "viene" -> 1 to j + 3
+                    else -> continue
+                }
+                week = shift
+                weekTokens = i until end
+                return end
+            }
+            return -1
         }
 
         private fun matchPeriod(i: Int): Int {
@@ -267,6 +298,7 @@ object EventParser {
             WEEKDAYS[k]?.let {
                 if (weekday != null) return -1
                 weekday = it
+                notToday = key(j - 1) in NEXT_WORDS
                 return j + 1
             }
             STRONG_DOT_DATE.matchEntire(k)?.let { match ->
@@ -474,10 +506,16 @@ object EventParser {
                 null -> null
             }
             val wanted = weekday
-            if (day == null && wanted != null) {
-                var ahead = Math.floorMod(wanted - today.dayOfWeek, 7)
-                if (ahead == 0 && clock != null && clock <= now.time) ahead = 7
-                day = today.plusDays(ahead.toLong())
+            val namedWeek = week
+            if (day == null && wanted != null && namedWeek != null) {
+                day = today.plusDays((wanted - today.dayOfWeek + 7 * namedWeek).toLong())
+            } else {
+                weekTokens?.forEach { used[it] = false } // no weekday to place in that week: the words are title
+                if (day == null && wanted != null) {
+                    var ahead = Math.floorMod(wanted - today.dayOfWeek, 7)
+                    if (ahead == 0 && (notToday || clock != null && clock <= now.time)) ahead = 7
+                    day = today.plusDays(ahead.toLong())
+                }
             }
             if (wanted != null && day!!.dayOfWeek != wanted) return null
             if (day == null) {

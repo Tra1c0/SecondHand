@@ -409,6 +409,9 @@ object SymbolDrawing {
         }.apply()
     }
 
+    /** After a delete button of the page (stage 125): throws when the file still has the symbol. */
+    fun requireSaved(context: Context) = LearningWrites.requireSaved(prefs(context))
+
     /** Stage 36: the personal templates, the symbol changed longest ago first. */
     @JvmStatic fun personalSymbols(context: Context): List<OwnInkSymbols.Symbol> =
         PersonalInkSymbols.parse(prefs(context).getString(PERSONAL_SYMBOLS, null))

@@ -83,7 +83,7 @@ fun AgentSymbolsScreen(onClickBack: () -> Unit) {
                         val delete = stringResource(R.string.agent_symbols_delete, symbol.text)
                         TextButton(onClick = {
                             own = own.filterIndexed { i, _ -> i != index }
-                            SymbolDrawing.saveOwnSymbols(context, own)
+                            reportIfLeft(context) { SymbolDrawing.saveOwnSymbols(context, own); SymbolDrawing.requireSaved(context) }
                         }, modifier = Modifier.semantics { contentDescription = delete }) { Text(stringResource(R.string.delete)) }
                     }
                 }
@@ -113,13 +113,13 @@ fun AgentSymbolsScreen(onClickBack: () -> Unit) {
                         val delete = stringResource(R.string.agent_symbols_delete, symbol.text)
                         TextButton(onClick = {
                             personal = PersonalInkSymbols.remove(personal, symbol.text)
-                            SymbolDrawing.savePersonalSymbols(context, personal)
+                            reportIfLeft(context) { SymbolDrawing.savePersonalSymbols(context, personal); SymbolDrawing.requireSaved(context) }
                         }, modifier = Modifier.semantics { contentDescription = delete }) { Text(stringResource(R.string.delete)) }
                     }
                 }
                 if (personal.isNotEmpty()) TextButton(onClick = {
                     personal = emptyList()
-                    SymbolDrawing.savePersonalSymbols(context, personal)
+                    reportIfLeft(context) { SymbolDrawing.savePersonalSymbols(context, personal); SymbolDrawing.requireSaved(context) }
                 }, modifier = Modifier.testTag("agent_symbol_personal_clear")) { Text(stringResource(R.string.agent_symbols_personal_delete_all)) }
                 if (calibrating) CalibrationCard(onDone = { calibrating = false }) { text, cloud ->
                     // saved at once: stopping half way keeps what was drawn

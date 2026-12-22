@@ -96,10 +96,13 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
                   android:exported="false" />
 
         <!-- Activities -->
+        <!-- fork, stage 125: turning or unfolding the phone keeps the settings as they are (Compose lays them out again): a new activity lost
+             what was being typed, also text that is deliberately in no saved state -->
         <activity android:name="helium314.keyboard.settings.SettingsActivity"
                 android:theme="@style/platformActivityTheme"
                 android:icon="@mipmap/ic_launcher"
                 android:windowSoftInputMode="adjustResize"
+                android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
                 android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -112,6 +115,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             android:theme="@style/platformActivityTheme"
             android:icon="@mipmap/ic_launcher"
             android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:exported="true">
             <!-- intent filter for opening .dict files -->
             <intent-filter>

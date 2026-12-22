@@ -230,9 +230,13 @@ class SpelledWordTest {
     }
 
     @Test fun `a slip the owner corrected by hand outweighs a name but not a word`() {
-        for ((typed, meant) in listOf("herausforderndem" to "herausfordernden", "Arbeitgeberrechten" to "Arbeitgeberrechte", "weird" to "wird", "Haut" to "Haus"))
+        for ((typed, meant) in listOf("herausforderndem" to "herausfordernden", "Arbeitgeberrechten" to "Arbeitgeberrechte", "weird" to "wird", "Haut" to "Haus",
+            // stage 125 (review): words that are right by the formation of verbs and adjectives only
+            "nachgebautem" to "nachgebauten", "mitgegründetem" to "mitgegründeten", "ausgekoppeltem" to "ausgekoppelten", "firmenweiten" to "firmenweite"))
             assertTrue(word(typed).protectsFromLearned(meant), typed)
-        for ((typed, meant) in listOf("ser" to "der", "fur" to "für", "Beispeil" to "Beispiel", "Neispiel" to "Beispiel", "hsus" to "Haus"))
+        for ((typed, meant) in listOf("ser" to "der", "fur" to "für", "Beispeil" to "Beispiel", "Neispiel" to "Beispiel", "hsus" to "Haus",
+            // stage 125 (review): only names of another enabled language, with the capital of a noun or of the start of a sentence
+            "Hsus" to "Haus", "Kaun" to "Kaum", "Nuer" to "Neuer", "Uach" to "Auch", "Inem" to "Einem"))
             assertFalse(word(typed).protectsFromLearned(meant), typed)
         for (typed in listOf("Hsus", "hsus")) assertFalse(SpelledWord(typed, spelling("en"), emptyList(), emptyList()).protectsFromLearned("Haus"), typed)
     }

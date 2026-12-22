@@ -116,18 +116,28 @@ class LearningDataTest {
         assertTrue(LearningData.deleteWithSuggestions(app))
     }
 
+    // stage 125 (review): the delete buttons of single entries wrote in the background, where a failure is seen by nobody
+    @Test fun aSingleEntryThatCannotBeDeletedIsReported() {
+        val broken = WithoutWriting(app, null, failing = true)
+        assertFailsWith<IllegalStateException> { FieldCorrectionMemory.delete(broken, FieldCorrectionMemory.Entry("ihc", "ich", true, 1, "de")) }
+        assertFailsWith<IllegalStateException> { ForeignWords.delete(broken, ForeignWords.Entry("de", "ser", "es", true, 1)) }
+        assertFailsWith<IllegalStateException> { TouchModel.deleteScene(broken, 99) }
+        assertFailsWith<IllegalStateException> { Memory.requireSaved(broken) }
+    }
+
     /** The files the stores really write to, seen while everything is deleted; the test cannot miss a new one. */
     private fun learningFiles(): List<String> {
         val seen = LinkedHashSet<String>()
-        LearningData.deleteEverything(WithoutWriting(app, null, seen::add), FakeSource(mutableMapOf()))
+        LearningData.deleteEverything(WithoutWriting(app, null, onWrite = { seen.add(it) }), FakeSource(mutableMapOf()))
         assertEquals(8, seen.size, seen.toString())
         return seen.toList()
     }
 
     /** A device on which the preference file [broken] cannot be written. */
-    private class WithoutWriting(private val base: Context, private val broken: String?, private val onWrite: (String) -> Unit = {}) : ContextWrapper(base) {
+    private class WithoutWriting(private val base: Context, private val broken: String?, private val failing: Boolean = false,
+                                private val onWrite: (String) -> Unit = {}) : ContextWrapper(base) {
         override fun getApplicationContext(): Context = this
-        override fun createDeviceProtectedStorageContext(): Context = WithoutWriting(base.createDeviceProtectedStorageContext(), broken, onWrite)
+        override fun createDeviceProtectedStorageContext(): Context = WithoutWriting(base.createDeviceProtectedStorageContext(), broken, failing, onWrite)
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
             val real = super.getSharedPreferences(name, mode)
             return object : SharedPreferences by real {
@@ -138,8 +148,8 @@ class LearningDataTest {
             override fun clear() = apply { real.clear() }
             override fun remove(key: String?) = apply { real.remove(key) }
             override fun putString(key: String?, value: String?) = apply { real.putString(key, value) }
-            override fun commit(): Boolean { onWrite(name); return name != broken && real.commit() }
-            override fun apply() { onWrite(name); if (name != broken) real.apply() }
+            override fun commit(): Boolean { onWrite(name); return !failing && name != broken && real.commit() }
+            override fun apply() { onWrite(name); if (!failing && name != broken) real.apply() }
         }
     }
 }

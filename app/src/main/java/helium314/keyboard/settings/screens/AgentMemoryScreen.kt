@@ -208,7 +208,7 @@ fun MemorySections() {
             TextButton(onClick = { Memory.pinPhrase(context, phrase.key, !phrase.pinned); bump() }, Modifier.testTag(MEMORY_PIN_TAG + i)) {
                 Text(stringResource(if (phrase.pinned) R.string.agent_memory_unpin else R.string.agent_memory_pin))
             }
-            TextButton(onClick = { Memory.deletePhrase(context, phrase.key); bump() }, Modifier.testTag(MEMORY_PHRASE_DELETE_TAG + i)) {
+            TextButton(onClick = { reportIfLeft(context) { Memory.deletePhrase(context, phrase.key); Memory.requireSaved(context) }; bump() }, Modifier.testTag(MEMORY_PHRASE_DELETE_TAG + i)) {
                 Text(stringResource(R.string.agent_memory_delete))
             }
         }
@@ -221,7 +221,7 @@ fun MemorySections() {
     own.forEachIndexed { i, word ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(word, Modifier.weight(1f))
-            TextButton(onClick = { Memory.removeOwnWord(context, word); bump() }, Modifier.testTag(MEMORY_OWN_TAG + i)) {
+            TextButton(onClick = { reportIfLeft(context) { Memory.removeOwnWord(context, word); Memory.requireSaved(context) }; bump() }, Modifier.testTag(MEMORY_OWN_TAG + i)) {
                 Text(stringResource(R.string.agent_memory_delete))
             }
         }
@@ -239,7 +239,7 @@ fun MemorySections() {
             else TextButton(onClick = { Memory.acceptOffer(context, offer); bump() }, Modifier.testTag(MEMORY_OFFER_TAG + i)) {
                 Text(stringResource(R.string.agent_memory_offer_create))
             }
-            TextButton(onClick = { Memory.removeOffer(context, offer); bump() }) { Text(stringResource(R.string.agent_memory_offer_discard)) }
+            TextButton(onClick = { reportIfLeft(context) { Memory.removeOffer(context, offer); Memory.requireSaved(context) }; bump() }) { Text(stringResource(R.string.agent_memory_offer_discard)) }
         }
     }
     HorizontalDivider()

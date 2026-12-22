@@ -388,10 +388,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val meant = TypoMemory.meantWord(context, typed, previous, typedIsMainWord, language) { word ->
             mDictionaryFacilitator.isValidSuggestionWord(word) || mDictionaryFacilitator.isValidSuggestionWord(word.lowercase(mDictionaryFacilitator.mainLocale))
         } ?: return false
-        // stage 124: the same for a right word that only the spelling lexicon knows ("herausforderndem")
-        if (settings.mKeepValidWords && spelled?.protectsFromLearned(meant) == true) return false
-        if (settings.mRememberRejectedCorrections && RejectedCorrections.contains(context, typed, meant)) return false
         val wanted = capitalize(meant, capsMode, mDictionaryFacilitator.mainLocale)
+        // stage 124: the same for a right word that only the spelling lexicon knows ("herausforderndem")
+        if (settings.mKeepValidWords && spelled?.protectsFromLearned(wanted) == true) return false
+        if (settings.mRememberRejectedCorrections && RejectedCorrections.contains(context, typed, meant)) return false
         if (settings.mContextualAutocorrection && language == "de" &&
             preferredGermanVerb(typed, wanted, suggestions, results, ngramContext, followingText) != null)
             return false

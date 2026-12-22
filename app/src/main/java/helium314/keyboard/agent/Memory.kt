@@ -437,6 +437,9 @@ object Memory {
     fun pinPhrase(context: Context, key: String, pinned: Boolean) =
         locked(context) { phrases!!.pin(key, pinned, today()).also { changed(context, now = true) } }
 
+    /** After a delete button of the page: throws when what is left could not be written, so that the entry would be back after a restart. */
+    fun requireSaved(context: Context) = LearningWrites.requireSaved(prefs(context))
+
     fun ownWords(context: Context): List<String> = locked(context) { ownWords!!.words.reversed() }
 
     fun removeOwnWord(context: Context, word: String) =

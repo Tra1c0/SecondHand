@@ -317,8 +317,9 @@ private fun WorkflowEditDialog(initial: ManualWorkflowDraft, busy: Boolean, erro
     fun modelFor(provider: WorkflowProvider): String =
         runCatching { ModelSettings(context).model(provider) }.getOrDefault(ModelSettings.defaultModel(provider))
     val valid = runCatching { draft.definition() }.getOrNull()
+    // stage 125: only the buttons leave: a touch beside the window or the back key threw everything written away
     AlertDialog(onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = if (proposal) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit), title = { Text(stringResource(if (proposal) R.string.agent_builder_draft_review else R.string.agent_workflow_edit)) }, text = {
+        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false, securePolicy = if (proposal) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit), title = { Text(stringResource(if (proposal) R.string.agent_builder_draft_review else R.string.agent_workflow_edit)) }, text = {
         Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (proposal) Text(stringResource(R.string.agent_builder_save_explanation))
             OutlinedTextField(value = draft.name, onValueChange = { if (it.length <= 64) draft = draft.copy(name = it) },

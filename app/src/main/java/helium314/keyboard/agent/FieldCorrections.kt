@@ -458,6 +458,7 @@ object FieldCorrectionMemory {
             if (learned.containsKey(k)) { learned = LinkedHashMap(learned).apply { remove(k) }; changed = true }
             // the owner deleted it on the page: gone from the file at once, it must not come back after a restart
             if (changed) writer.changed(context, now = true)
+            LearningWrites.requireSaved(prefs(context))
         }
     }
 

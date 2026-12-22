@@ -155,6 +155,9 @@ class Spelling(private val lexicon: SpellingLexicon, val language: String) {
     internal fun isListed(word: String): Boolean =
         lexicon.flags(word.lowercase(locale)) and (SpellingLexicon.LOWER or SpellingLexicon.CAPITAL) != 0
 
+    /** [isListed], or a verb form made of listed parts ("nachgebautem"). */
+    internal fun isWordForm(word: String): Boolean = isListed(word) || language == "de" && isParticleVerb(word.lowercase(locale))
+
     /** Whether [word] is only written with a capital, a noun or a name. */
     internal fun isCapitalWord(word: String): Boolean = lexicon.flags(word.lowercase(locale)).let {
         it and SpellingLexicon.LOWER == 0 && it and (SpellingLexicon.CAPITAL or SpellingLexicon.ANY) != 0

@@ -388,7 +388,10 @@ object ForeignWords {
     }
 
     /** The owner deletes [entry] on the page. */
-    fun delete(context: Context, entry: Entry) = forget(context, entry.language, entry.word)
+    fun delete(context: Context, entry: Entry) {
+        forget(context, entry.language, entry.word)
+        LearningWrites.requireSaved(prefs(context))
+    }
 
     /** Forgets everything ("Gelernte Wörter löschen", "Personalisierte Vorschläge" switched off); checks still waiting are dropped. */
     fun clear(context: Context) {

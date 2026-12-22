@@ -77,6 +77,20 @@ class TimerParserTest {
         assertTimer("20 min 1:30:00", 1200, "1:30:00")
     }
 
+    /** Stage 125: "1 1/2 Stunden" was a timer of one minute, a quarter of an hour none at all. */
+    @Test fun fractionsAndQuartersOfAnHour() {
+        assertTimer("1 1/2 Stunden", 5400)
+        assertTimer("1/2 Stunde Pause", 1800, "Pause")
+        assertTimer("3/4 h Kuchen", 2700, "Kuchen")
+        assertTimer("1½ Stunden", 5400)
+        assertTimer("½ Stunde", 1800)
+        assertTimer("eine Viertelstunde Tee", 900, "Tee")
+        assertTimer("Viertelstunde", 900)
+        assertTimer("eine Dreiviertelstunde Kuchen", 2700, "Kuchen")
+        assertTimer("2 1/2 min Ei", 150, "Ei")
+        assertTimer("10 1/2 Hähnchen", 600, "1/2 Hähnchen") // no unit after it: ten minutes, as before
+    }
+
     @Test fun format() {
         assertEquals("10:00", TimerParser.format(600))
         assertEquals("1:30", TimerParser.format(90))

@@ -47,7 +47,7 @@ fun SavedPlacesSection() {
                     Text(place.address, style = MaterialTheme.typography.bodyMedium)
                 }
                 TextButton(onClick = {
-                    SavedPlaces.delete(context, place.name)
+                    reportIfLeft(context) { check(SavedPlaces.delete(context, place.name)) }
                     places = SavedPlaces.load(context)
                 }) { Text(stringResource(R.string.agent_places_delete, place.name)) }
             }

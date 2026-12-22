@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import dev.agentkeyboard.core.SnippetApps
 import dev.agentkeyboard.core.SnippetTemplate
 import helium314.keyboard.agent.commands.SnipCommand
@@ -97,7 +98,7 @@ fun AgentSnippetsSection(prefix: Char) {
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null
-                    runCatching { store.delete(snippet.name) }
+                    reportIfLeft(context) { store.delete(snippet.name) }
                     helium314.keyboard.agent.commands.SnipCommand.reset() // the commands read the names again
                     snippets = load()
                 }) { Text(stringResource(R.string.agent_snippets_delete)) }
@@ -153,6 +154,8 @@ private fun SnippetEditor(original: Snippet, all: List<Snippet>, store: SnippetS
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        // stage 125: only the buttons leave: a touch beside the window or the back key threw a long text away
+        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false),
         title = { Text(stringResource(if (isNew) R.string.agent_snippets_add else R.string.agent_snippets_edit)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
