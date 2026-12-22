@@ -17,9 +17,12 @@ object SmartFieldDetector {
     /** Stage 121: "Pin" is also a post or a needle on a map ("Describe your Pin"): then such a word stands beside it, or a whole sentence. */
     private val PIN = Regex("(?<![\\p{L}])pin(?![\\p{L}])", RegexOption.IGNORE_CASE)
     private val SECRET_PIN = Regex("(?<![\\p{L}])PIN(?![\\p{L}])")
-    private val OTHER_PIN = Regex("(?<![\\p{L}])(titel|title|name|benenn\\p{L}*|describe|description|beschreib\\p{L}*|comment|kommentar|board|map|karte|story|about)(?![\\p{L}])",
+    private val OTHER_PIN = Regex("(?<![\\p{L}])(titel|title|name|benenn\\p{L}*|describe|description|beschreib\\p{L}*|comment|kommentar|board|map|(?:auf|in) (?:der|die|einer|eine) karte|story|about)(?![\\p{L}])",
         RegexOption.IGNORE_CASE)
     private const val PIN_HINT_WORDS = 5
+    /** Stage 123 (review): a longer sentence that asks for the number ("Please enter your 4 digit pin"). */
+    private val ASKS_TO_TYPE = Regex("(?<![\\p{L}])(enter|type|digits?|code|card|karte|konto|account|eingeben|gib|geben|\\p{L}*stellige?n?|ziffern|introduce|ingresa)(?![\\p{L}])",
+        RegexOption.IGNORE_CASE)
     private val NOT_PASSWORD = Regex("(?<![\\p{L}])(pinwand|pinterest|pinnwand|email|e-mail|benutzername|username)(?![\\p{L}])")
 
     private val EMAIL_AUTOFILL = setOf("emailaddress", "email")
@@ -59,7 +62,8 @@ object SmartFieldDetector {
     }
 
     private fun asksForPin(text: CharSequence) = PIN.containsMatchIn(text) &&
-        (SECRET_PIN.containsMatchIn(text) || !OTHER_PIN.containsMatchIn(text) && text.trim().split(' ').size <= PIN_HINT_WORDS)
+        (SECRET_PIN.containsMatchIn(text) ||
+            !OTHER_PIN.containsMatchIn(text) && (text.trim().split(' ').size <= PIN_HINT_WORDS || ASKS_TO_TYPE.containsMatchIn(text)))
 
     private fun nameWords(fieldName: String) = fieldName.replace(Regex("([a-z])([A-Z])"), "$1 $2").replace('_', ' ')
 

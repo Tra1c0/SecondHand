@@ -168,7 +168,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // fork, stages 107/108: "gibts" -> "gibt's", and a rare dictionary word -> its very common neighbour by the owner's weights
         val nextWords by lazy { getNextWordSuggestions(ngramContext, keyboard, inputStyleIfNotPrediction, settingsValuesForSuggestion) }
         // stage 113: the rules that look for the word a slip was meant to be leave a correctly spelled word alone
-        val mayBeSlip = (spelled == null || !Settings.getValues().mKeepValidWords || !spelled.isCertain) && spelled?.contraction == null
+        val mayBeSlip = (spelled == null || !Settings.getValues().mKeepValidWords || !spelled.isCertain && !spelled.isDeliberate) && spelled?.contraction == null
         val hasAutoCorrection = learnedCorrection
             || applyAccentApostrophe(typedWordString, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyEnglishI(typedWordString, ngramContext, suggestionsContainer, isCorrectionEnabled, wordComposer)
@@ -271,7 +271,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     /** Fork, stage 113: "Richtige Wörter nie ändern" also for words only the spelling lexicon knows; a personal shortcut or whitelist entry is a wish. */
     private fun spellingProtects(spelled: dev.agentkeyboard.core.spelling.SpelledWord?, first: SuggestedWordInfo?): Boolean =
         spelled != null && first != null && Settings.getValues().mKeepValidWords && !first.isKindOf(SuggestedWordInfo.KIND_SHORTCUT)
-            && !first.isKindOf(SuggestedWordInfo.KIND_WHITELIST) && spelled.protectsFrom(first.mWord)
+            // the English list turns "im" into "I'm", but not in a German sentence
+            && (!first.isKindOf(SuggestedWordInfo.KIND_WHITELIST) || spelled.sentenceLanguage != null && first.mSourceDict.mDictType == Dictionary.TYPE_MAIN)
+            && spelled.protectsFrom(first.mWord)
 
     /**
      * Fork, stage 113 (owner: "Arbeitgeberrechte" -> "Arbeitgeber rechte"): the engine cuts a word it does not know into two it
@@ -441,7 +443,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val respelled = spelled.isWithoutSharpS(word)
         return applySlip(typed, capsMode, ngramContext, results, suggestions, isCorrectionEnabled, wordComposer, engineCorrection,
             { own || !settings.mContextualAutocorrection || spelled.isAsClose(it) }, followingText, respelled) { facilitator, known ->
-                if (!respelled && known()) return@applySlip null
+                if (if (respelled) isKeptByOwner(typed, results) else known()) return@applySlip null
                 // correct in both cases: the one the engine offers when it is far more common ("mratin": "Martin", "krrieg": "Krieg"; "leckker": "lecker")
                 val language = facilitator.mainLocale.language
                 val offered = suggestions.map { it.mWord }.filter { it.equals(word, ignoreCase = true) }.maxByOrNull { facilitator.mainFrequency(it, language) }
@@ -1055,7 +1057,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             || wordComposer.isCursorFrontOrMiddleOfComposingWord
             || helium314.keyboard.agent.KeyboardCommands.suppressesCorrection()) return false
         // stage 122: also without the switch for the enhanced ranking, whose text does not name it: "didnt" became "dient" on the German keyboard
-        spelled?.contraction?.takeIf { spelled.isContractionSure }?.let { return putContractionFirst(typed, it, capsMode, suggestions) }
+        spelled?.contraction?.takeIf { spelled.isContractionSure }?.let { return putContractionFirst(typed, it, capsMode, results, suggestions) }
         if (!settings.mEnhancedAutocorrectRanking) return false
         // Fast exit before touching any other-language dictionaries (stage 51)
         if (dev.agentkeyboard.core.ApostropheShortForms.englishContraction(typed, allowAmbiguousWithGerman = true) == null) return false
@@ -1078,16 +1080,27 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         }
         // Do not override a word known in the active keyboard language's main dictionary
         if (results.any { it.mWord.equals(typed, ignoreCase = true) && it.mSourceDict.mDictType == Dictionary.TYPE_MAIN && it.mSourceDict.mLocale?.language == keyboardLang }) return false
-        return putContractionFirst(typed, target, capsMode, suggestions)
+        return putContractionFirst(typed, target, capsMode, results, suggestions)
     }
 
-    private fun putContractionFirst(typed: String, target: String, capsMode: CapsMode, suggestions: ArrayList<SuggestedWordInfo>): Boolean {
+    private fun putContractionFirst(typed: String, target: String, capsMode: CapsMode, results: SuggestionResults, suggestions: ArrayList<SuggestedWordInfo>): Boolean {
         if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
         val context = Settings.getCurrentContext()
-        if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
+        if (helium314.keyboard.agent.Memory.isOwnWord(context, typed) || isKeptByOwner(typed, results)) return false
         if (context != null && RejectedCorrections.contains(context, typed, target)) return false
         putRuleCorrectionFirst(typed, capitalize(target, capsMode, Locale.ENGLISH), suggestions, SHORT_FORM_DICTIONARY)
         return true
+    }
+
+    /**
+     * Stage 123 (review): the contacts, the apps or the owner's own list have [typed] as it is, or it was kept as a word of another language. The
+     * personal dictionary counts only while it does not fill itself: with "Add words to personal dictionary" it keeps slips as well.
+     */
+    private fun isKeptByOwner(typed: String, results: SuggestionResults): Boolean {
+        val settings = Settings.getValues()
+        val types = listOfNotNull(Dictionary.TYPE_CONTACTS, Dictionary.TYPE_APPS, Dictionary.TYPE_USER.takeIf { !settings.mAddToPersonalDictionary })
+        return results.any { it.mWord == typed && it.mSourceDict.mDictType in types } ||
+            ForeignWords.isRemembered(Settings.getCurrentContext(), settings, ForeignWords.languageOf(settings), typed)
     }
 
     /** Block 5: splits common merged typos ("ichbin" -> "ich bin", "nichtmal" -> "nicht mal", "thankyou" -> "thank you"). */
@@ -1106,7 +1119,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val split = dev.agentkeyboard.core.BuiltInBigrams.splitMerged(typed, locale.language) ?: return false
         if (results.any { it.mWord.equals(typed, ignoreCase = true) && it.mSourceDict.mDictType == Dictionary.TYPE_MAIN }) return false
         val context = Settings.getCurrentContext()
-        if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
+        if (helium314.keyboard.agent.Memory.isOwnWord(context, typed) || isKeptByOwner(typed, results)) return false
         if (context != null && RejectedCorrections.contains(context, typed, split)) return false
         putRuleCorrectionFirst(typed, capitalize(split, capsMode, locale), suggestions, BUILTIN_BIGRAM_DICTIONARY)
         return true

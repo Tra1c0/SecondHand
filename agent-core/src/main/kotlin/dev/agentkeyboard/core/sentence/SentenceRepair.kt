@@ -350,7 +350,8 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
     /**
      * Stage 113 (owner: "Danke, dass reicht"): "dass" opens a clause with its verb at the end, so its subject comes first; right before
      * the finite verb only "das" can stand. The finite form of some verbs is their participle too ("dass verkauft wird") or, typed in
-     * lower case, a noun ("dass macht korrumpiert"): those only once the clause is over and has no other finite verb.
+     * lower case, a noun ("dass macht korrumpiert") or an adjective ("dass bestimmte Leute", stage 123): those only once the clause is
+     * over and has no other finite verb. A form of a verb nobody uses is none ("fast" of "fasen").
      */
     private fun das(s: Sentence): Change? {
         val t = s.tokens
@@ -359,10 +360,10 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
             val verb = t[j + 1]
             if (tok.lower != "dass" || !verb.isWord || verb.capitalized || context.isProtected(tok.text)) continue
             if (j > 0 && t[j - 1].isWord && t[j - 1].lower in conjunctionsWithDass) continue
-            val readings = finiteReadings(verb.text, false).filter { it.slot == 3 && verbs.knows(it.lemma) }
+            val readings = finiteReadings(verb.text, false).filter { it.slot == 3 && verbs.knows(it.lemma) && (verbs.isListed(it.lemma) || context.frequency(it.lemma) >= 0) }
             if (readings.isEmpty() || isClosedClass(verb.lower)) continue
             val maybeNoun = readings.none { it.lemma in GermanWords.copulas } && nouns.frequency(matchCase("X", verb.lower)) >= MIN_ARTICLE_NOUN_FREQUENCY
-            if (maybeNoun || readings.any { isParticiple(verb.lower, it.lemma) }) {
+            if (maybeNoun || isAdjective(verb.lower) || readings.any { isParticiple(verb.lower, it.lemma) }) {
                 val end = clauseEnd(t, j + 2)
                 val over = if (end == t.size) s.closed else t[end].kind == Tok.Kind.PUNCT
                 if (!over || t.subList(minOf(j + 2, end), end).any { finiteReadings(it.text, true).isNotEmpty() }) continue
@@ -375,9 +376,16 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
     private fun isClosedClass(w: String) = GermanWords.prepositionCases(w) != 0 || w in GermanWords.prepositionOrConjunction ||
         w in GermanWords.subordinators || w in GermanWords.coordinators
 
-    /** "gehört", "verkauft", "passiert": a weak verb without "ge-" in its participle has the finite form as its participle too. */
-    private fun isParticiple(word: String, lemma: String) = verbs.form(lemma, Mood.PAST, 3) == word + "e" &&
+    /**
+     * "gehört", "verkauft", "passiert": a weak verb without "ge-" in its participle has the finite form as its participle too, and
+     * its past form is the participle before a noun ("dass gebrauchte Autos", stage 123).
+     */
+    private fun isParticiple(word: String, lemma: String) = verbs.form(lemma, Mood.PAST, 3).let { it == word + "e" || it == word && word.endsWith("te") } &&
         (lemma.endsWith("ieren") || inseparablePrefixes.any { lemma.startsWith(it) && lemma.length > it.length + 3 })
+
+    /** "bestimmte", "doppelt", "alte": the dictionary has the word with an ending that only adjectives take. */
+    private fun isAdjective(word: String) = word.replace(ADJECTIVE_ENDING, "").let { stem ->
+        context.frequency(stem + "em") >= 0 && context.frequency(stem + "es") >= 0 }
 
     // ------------------------------------------------------------------ R4: article after a preposition, R4b: by role
 
@@ -455,6 +463,8 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
             if (!tok.isWord || tok.text.length !in 3..5 || known(tok.text) || tok.capitalized && i > 0 && t[i - 1].isWord) continue
             if (!noun.capitalized || nouns.readings(noun.text) == 0 || nouns.frequency(noun.text) < MIN_ARTICLE_NOUN_FREQUENCY) continue
             if (context.isProtected(tok.text) || s.words.any { it !== tok && !known(it.text) }) continue
+            // "unsere wine Liste": the noun has its article already
+            if (i > 0 && t[i - 1].isWord && (GermanWords.determiner(t[i - 1].text) != null || isAdjective(t[i - 1].lower))) continue
             val articles = (NeighborKeys.replacements(tok.lower, "de") + SwappedLetters.swaps(tok.lower)).distinct().filter { word ->
                 (GermanWords.determiner(word) ?: return@filter false).readings and nouns.readings(noun.text) != 0 }
             if (articles.size == 1) out.add(Change(tok.start, tok.end, tok.text, matchCase(tok.text, articles[0]), "R4c"))
@@ -542,6 +552,7 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
     }
 
     companion object {
+        private val ADJECTIVE_ENDING = Regex("e[nrsm]?$")
         /** An article is only changed before a noun the dictionary knows this well (frequency of the form). */
         const val MIN_ARTICLE_NOUN_FREQUENCY = 70
         /** A joined word must be a common noun (main dictionary frequency). */

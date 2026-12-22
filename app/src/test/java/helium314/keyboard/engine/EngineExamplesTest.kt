@@ -5,6 +5,8 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowLocaleManagerCompat
+import helium314.keyboard.agent.AgentStorageContexts
+import helium314.keyboard.agent.ForeignWords
 import helium314.keyboard.latin.LatinIME
 import org.junit.After
 import org.junit.Before
@@ -101,5 +103,36 @@ class EngineExamplesTest {
             assertEquals(meant, typed(slip))
         // stretched words, words of the slang list and correct words with such a neighbour (names the lexicon lacks: SpelledWordTest)
         for (word in listOf("neee", "jaaa", "Kaffee", "Käfer", "Heer", "Beet", "Rase", "Masse", "Weiss", "gross", "muss", "dass", "scheisse", "begrünt")) assertEquals(word, typed(word))
+    }
+
+    // stage 123, the words of the review: right words that the rules of stages 113 and 122 replaced
+    @Test fun `correct words of the review stay`() {
+        for ((before, words) in listOf("Ich " to "kenn spinn konnt durft wüsst unterscheid behalt", "Das ist " to "kontaktlos halblinks dunkelorange berührungslos Lenni Marnie Rogan",
+                "Mit " to "euern Lucke Kiener", "Das ist eine " to "zuckerarme hitzefeste firmenweite freilaufende", "Er will " to "übersteuern einpendeln", "Der " to "Videospieler"))
+            for (word in words.split(' ')) assertEquals("$before$word ", typed(before, "$word "))
+        engine.setUp("en-US")
+        for (word in listOf("cancelled", "travelled", "metre", "fibre", "memorise", "categorise", "yeet", "ddos")) assertEquals("they $word ", typed("they ", "$word "))
+        assertEquals("ich bin im ", typed("ich bin ", "im "))
+        assertEquals("and now I'm ", typed("and now ", "im "))
+    }
+
+    @Test fun `dass stays before an adverb or an adjective`() {
+        for (rest in listOf("fast alle ", "doppelt so viele ", "bestimmte Leute ", "gebrauchte Autos ")) assertEquals("Ich glaube, dass $rest", typed("Ich glaube, dass ", rest))
+    }
+
+    // stage 123: these rules asked neither for the words of another language the owner kept nor for the contacts
+    @Test fun `a word the owner kept stays`() {
+        assertEquals("Die Straße ", typed("Die ", "strasse "))
+        assertEquals("Das ist nicht mal ", typed("Das ist ", "nichtmal "))
+        val words = listOf("strasse", "nichtmal").joinToString(",") { """{"lang":"de","word":"$it","from":"en","seen":1}""" }
+        AgentStorageContexts.keyboard(latinIME).getSharedPreferences(ForeignWords.FILE, android.content.Context.MODE_PRIVATE).edit()
+            .putString("data", """{"candidates":[],"remembered":[$words]}""").commit()
+        ForeignWords.resetForTest()
+        try {
+            assertEquals("Die strasse ", typed("Die ", "strasse "))
+            assertEquals("Das ist nichtmal ", typed("Das ist ", "nichtmal "))
+        } finally {
+            ForeignWords.clear(latinIME)
+        }
     }
 }

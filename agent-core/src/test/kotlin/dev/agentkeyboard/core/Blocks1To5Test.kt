@@ -82,10 +82,11 @@ class Blocks1To5Test {
     // stage 121: "Pin" is also a post of Pinterest or a needle on a map; such a field lost suggestions and text actions
     @Test fun aPinThatIsNoSecretNumberIsNoPasswordField() {
         for (hint in listOf("Tell everyone what your Pin is about", "Describe your Pin", "Beschreibe deinen Pin", "Pin title", "Name this pin",
-            "Add a comment to this Pin", "Pin auf der Karte benennen"))
+            "Add a comment to this Pin", "Pin auf der Karte benennen", "Setze einen Pin auf die Karte", "Search pins or a pin on the map"))
             assertFalse(hint, SmartFieldDetector.looksLikePasswordField(hint, null, null))
         assertFalse(SmartFieldDetector.looksLikePasswordField(null, null, "pin_title_edit_text"))
-        for (hint in listOf("PIN", "Pin", "PIN eingeben", "Enter your pin", "Bitte gib die PIN deiner Karte ein", "Pin (4 Ziffern)", "Pin wiederholen"))
+        for (hint in listOf("PIN", "Pin", "PIN eingeben", "Enter your pin", "Bitte gib die PIN deiner Karte ein", "Pin (4 Ziffern)", "Pin wiederholen",
+            "Pin deiner Karte", "Please enter your 4 digit pin", "Bitte gib hier deine neue Pin ein", "Your card pin", "Pin der Karte bestätigen")) // stage 123: the review
             assertTrue(hint, SmartFieldDetector.looksLikePasswordField(hint, null, null))
         assertTrue(SmartFieldDetector.looksLikePasswordField(null, null, "pin_code_input"))
         assertTrue(SmartFieldDetector.looksLikePasswordField(null, null, "etPin"))

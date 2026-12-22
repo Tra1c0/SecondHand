@@ -2,6 +2,7 @@
 package dev.agentkeyboard.core.spelling
 
 import dev.agentkeyboard.core.ApostropheShortForms
+import dev.agentkeyboard.core.InformalWords
 import dev.agentkeyboard.core.SwappedLetters
 import java.text.Normalizer
 
@@ -37,13 +38,15 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
     val isListed: Boolean get() = verdict != SpellingVerdict.UNKNOWN && verdict != SpellingVerdict.OTHER_CASE
 
     private val english = if (spelling.language == "en") spelling else others.firstOrNull { it.language == "en" }
+    private val isOtherThanEnglish = foreignSentence && spelling.language == "en"
     private val inEnglish = spelling.language == "en" || english != null && leansTo(english)
 
     /**
      * Stage 122: the English contraction that was typed without its apostrophe ("dont": "don't"), on the English layout, in an English sentence on
-     * another one, and as a first word, which may be either language. null in a sentence of the keyboard language: there "isnt" is "ist".
+     * another one, and as a first word, which may be either language. null in a sentence of the keyboard language: there "isnt" is "ist", and
+     * for a word of the other language on the English layout ("ich bin im", stage 123).
      */
-    val contraction: String? = if (english == null || !inEnglish && (previous.isNotEmpty() || verdict.isWord)) null
+    val contraction: String? = if (english == null || isOtherThanEnglish || !inEnglish && (previous.isNotEmpty() || verdict.isWord)) null
         else ApostropheShortForms.englishContraction(typed, allowAmbiguousWithGerman = inEnglish)
 
     /** Whether [contraction] may replace the typed word on its own: the sentence is English, which has no such word ("cant", "lets" and "wont" are). */
@@ -55,27 +58,41 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
         if (contraction != null) return true
         val onlyCase = candidate.equals(typed, ignoreCase = true)
         // "revision" on the Spanish layout is "revisión" without its accent, "fur" is "für", "Betina" is "Bettina": not the word of the other language
-        if (verdict == SpellingVerdict.UNKNOWN && !onlyCase && candidate.length >= typed.length && simplified(candidate) == simplified(typed)) return false
+        if (verdict == SpellingVerdict.UNKNOWN && !onlyCase && !isShortened && candidate.length >= typed.length && simplified(candidate) == simplified(typed)) return false
         if (foreignSentence) return true
-        if (' ' in candidate) return isCorrect // what [joined] has left: a missing space
+        if (' ' in candidate) return isCorrect || isNoSlipOf(candidate.substringBefore(' ')) // what [joined] has left: a missing space
         return when (verdict) {
             SpellingVerdict.CORRECT -> !(onlyCase && candidate[0].isUpperCase() && beforeNoun)
             // the word formation accepts a few slips ("Neispiel" = "Nei" + "spiel"): a common word one letter away is meant
-            SpellingVerdict.FORMED -> !isCommonNeighbour(candidate)
+            SpellingVerdict.FORMED -> !isCommonNeighbour(candidate) || isOtherForm(candidate)
             // "warbein" is "war ein" rather than a "Warbein"
-            SpellingVerdict.FORMED_NEEDS_CAPITAL -> if (onlyCase) typed.length < MIN_SURE && !beforeNoun else !isCommonNeighbour(candidate)
+            SpellingVerdict.FORMED_NEEDS_CAPITAL -> if (onlyCase) typed.length < MIN_SURE && !beforeNoun || mayBeAdjective else !isCommonNeighbour(candidate) || isOtherForm(candidate)
             SpellingVerdict.NEEDS_CAPITAL, SpellingVerdict.OTHER_CASE -> !onlyCase && (isSure || borrowed)
-            SpellingVerdict.UNKNOWN -> borrowed && !onlyCase
+            // "konnt" is "konnte" without its end, not "könnt"
+            SpellingVerdict.UNKNOWN -> (borrowed || isNoSlipOf(candidate) || isShortened && !candidate.startsWith(typed, ignoreCase = true)) && !onlyCase
         }
     }
 
     /** "nichtmal", "istmal": two common words that are no nouns, not a noun made of them. */
     private val isTwoWords by lazy { typed[0].isLowerCase() && (2..typed.length - 2).any { isPlain(typed.substring(0, it)) && isPlain(typed.substring(it)) } }
 
+    /** Stage 123 (review): "zuckerarme", "hitzefest", "firmenweite": the last part is a noun and an adjective that nouns stand before. */
+    private val mayBeAdjective: Boolean get() = spelling.language == "de" && ADJECTIVE_HEAD.containsMatchIn(typed)
+
+    /** Stage 123 (review): another case or number of the same word ("Videospieler", "Videospiele"; "Spannungsfelds"): both are right. */
+    private fun isOtherForm(candidate: String): Boolean = spelling.language == "de" && typed.lowercase().commonPrefixWith(candidate.lowercase()).let { stem ->
+        stem.length >= MIN_SURE_COMMON && listOf(typed, candidate).all { ENDING.matches(it.lowercase().substring(stem.length)) }
+    }
+
     /** The typed noun with the capital it lacks ("der agent" -> "Agent"), when that is certain enough to be corrected, or null. */
-    val capitalized: String? =
-        if (!foreignSentence && (verdict == SpellingVerdict.NEEDS_CAPITAL && (isSure || isShortNoun && onlyNounHere) || verdict == SpellingVerdict.FORMED_NEEDS_CAPITAL && beforeNoun && !isTwoWords))
-            withCapital(typed) else null
+    val capitalized: String? by lazy {
+        withCapital(typed).takeIf {
+            !foreignSentence && (verdict == SpellingVerdict.NEEDS_CAPITAL && (isSure || isShortNoun && onlyNounHere)
+                || verdict == SpellingVerdict.FORMED_NEEDS_CAPITAL && beforeNoun && !isTwoWords && !mayBeAdjective)
+                // "die strasse" is the "Straße"
+                && !("ss" in typed && mended?.let(::isWithoutSharpS) == true)
+        }
+    }
 
     /** The noun with its capital to offer in the strip, also when only the owner can decide ("das leben": "Leben"), or null. */
     val capitalizedOffer: String? = when {
@@ -86,15 +103,34 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
         else -> null
     }
 
+    /** "konnt", "wüsst", "wurd": a verb form without its last "e", as many speak and chat; not "wundr", which nobody can say. */
+    private val isShortened: Boolean by lazy {
+        spelling.language == "de" && typed.length >= MIN_MENDED && !UNSPEAKABLE.containsMatchIn(typed) && spelling.check(typed.lowercase() + "e") == SpellingVerdict.CORRECT
+    }
+
+    /**
+     * Stage 123 (review): an unlisted word that is no slip all the same: its last "e" is left out ("konnt", "wüsst"), its short "es" stands
+     * without the apostrophe ("machts", asked again once the owner has undone "macht's"), or it is stretched ("sooo").
+     */
+    val isDeliberate: Boolean by lazy {
+        val lower = typed.lowercase()
+        isShortened || spelling.language == "de" && (
+            lower.endsWith("ts") && spelling.check(lower.dropLast(1)) == SpellingVerdict.CORRECT && previous.firstOrNull()?.lowercase() != "du") ||
+            InformalWords.isExpressive(lower)
+    }
+
+    /** A capital inside a sentence is a name or a noun: "Kiener" is no slip of "keiner", "Nurda" not "nur da". */
+    private fun isNoSlipOf(word: String) = typed[0].isUpperCase() && previous.isNotEmpty() && spelling.check(word) == SpellingVerdict.CORRECT && !spelling.isNoun(word)
+
     /**
      * The common word an unknown one of [MIN_SWAPPED] letters or more becomes by swapping two neighbouring letters, with its capital
      * ("desing": "Design"), or null when no or more than one swap makes one. Shorter ones: [SwappedLetters.candidate], by frequency,
      * which also comes first for five letters.
      */
     val unswapped: String? by lazy {
-        if (typed.length < MIN_SWAPPED || verdict != SpellingVerdict.UNKNOWN || others.any { it.check(typed).isWord }) null
+        if (typed.length < MIN_SWAPPED || verdict != SpellingVerdict.UNKNOWN || others.any { it.check(typed).isWord } || isDeliberate) null
         else SwappedLetters.swaps(typed.lowercase()).mapNotNull { word ->
-            if (!spelling.isCommon(word)) null else when (spelling.check(word)) {
+            if (!spelling.isCommon(word) || isNoSlipOf(word)) null else when (spelling.check(word)) {
                 // an English word that German texts use too ("title") is no evidence of a slip in a German one
                 SpellingVerdict.CORRECT -> word.takeIf { others.none { it.isOnlyBorrowed(word) } }
                 SpellingVerdict.NEEDS_CAPITAL -> withCapital(word)
@@ -110,12 +146,12 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
      * was typed: only a word that is no name, or "Petersson" would become "Peterson".
      */
     val mended: String? by lazy {
-        if (typed.length < MIN_MENDED || foreignSentence || borrowed || verdict !in NOT_LISTED || !typed.all { it.isLetter() }
+        if (typed.length < MIN_MENDED || foreignSentence || borrowed || !(verdict in NOT_LISTED || isNameInSmallLetters) || isDeliberate || !typed.all { it.isLetter() }
                 || typed.drop(1).any { it.isUpperCase() }) null
         else typed.lowercase().let { redoublings(it) + if (spelling.language == "de") umlauts(it) else emptySet() }
-            .filter { spelling.isCommon(it) }.let { words -> words.singleOrNull() ?: words.singleOrNull(::isWithoutSharpS) }
+            .filter { spelling.isCommon(it) && !isNoSlipOf(it) }.let { words -> words.singleOrNull() ?: words.singleOrNull(::isWithoutSharpS) }
             // "strasse" could be a compound of "Rasse"
-            ?.takeIf { isWithoutSharpS(it) || verdict == SpellingVerdict.UNKNOWN && others.none { other -> other.check(typed).isWord } }?.let { word ->
+            ?.takeIf { isWithoutSharpS(it) || (verdict == SpellingVerdict.UNKNOWN || isNameInSmallLetters) && others.none { other -> other.check(typed).isWord } }?.let { word ->
                 when (spelling.check(word)) {
                     SpellingVerdict.CORRECT -> word
                     SpellingVerdict.NEEDS_CAPITAL -> word.takeIf { typed[0].isLowerCase() || spelling.endsCompounds(it) }?.let { withCapital(it) }
@@ -130,6 +166,9 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
      */
     fun isWithoutSharpS(word: String): Boolean =
         typed[0].isLowerCase() && word.lowercase().replace("ß", "ss") == typed && others.none { it.check(typed) == SpellingVerdict.CORRECT }
+
+    /** "lucke": a name with a capital, else rather "Lücke". */
+    private val isNameInSmallLetters get() = verdict == SpellingVerdict.OTHER_CASE && typed[0].isLowerCase()
 
     /** Whether the engine's own [correction] is as likely as [mended] and [unswapped]: a missing space or another common word one letter away. */
     fun isAsClose(correction: String): Boolean = ' ' in correction || isCommonNeighbour(correction)
@@ -168,8 +207,10 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
             }
             // two nouns never stand side by side as one typed word: "Handy Akku"
             if (parts.all { it.length >= 3 && (spelling.isNoun(it) || spelling.isCapitalWord(it)) }) return null
+            // nor a noun and an adjective: "Insel keltisch"
+            if (parts.size == 2 && spelling.isNoun(parts[0]) && ADJECTIVE.containsMatchIn(parts[1])) return null
         }
-        return candidate.takeIf { verdict == SpellingVerdict.UNKNOWN && parts.size == 2 && isCut(parts[0], parts[1]) }
+        return candidate.takeIf { verdict == SpellingVerdict.UNKNOWN && parts.size == 2 && isCut(parts[0], parts[1]) && !isNoSlipOf(parts[0]) }
     }
 
     /** The typed letters are [first] and [second], with nothing or one letter (instead of the space) between them. */
@@ -183,11 +224,11 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
     /** A common word that is not only a noun. */
     private fun isPlain(word: String) = spelling.isCommon(word) && spelling.check(word.lowercase()) == SpellingVerdict.CORRECT
 
-    /** A word in common use, or one so long that no other word can be meant; a short one is too often a slip ("bor", "alk"). */
     /** Stage 122: "auto", "chat", "bus": the main dictionary has them only in lower case, and in three or four letters they may be a slip elsewhere. */
     private val isShortNoun: Boolean get() = typed.length >= 3 && spelling.isCommon(typed)
     /** A noun must follow, and the word before is no English one as well ("in", "die"). */
     private val onlyNounHere: Boolean get() = beforeNoun && previous.first().lowercase() !in ALSO_ENGLISH
+    /** A word in common use, or one so long that no other word can be meant; a short one is too often a slip ("bor", "alk"). */
     private val isSure: Boolean get() = typed.length >= MIN_SURE_COMMON && spelling.isCommon(typed)
         || typed.length >= MIN_SURE && !typed.endsWith("en") // "debuggen" may be the verb
 
@@ -217,6 +258,12 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
         private const val MIN_MENDED = 4
         private val NOT_LISTED = setOf(SpellingVerdict.UNKNOWN, SpellingVerdict.FORMED, SpellingVerdict.FORMED_NEEDS_CAPITAL)
         private const val MAX_UMLAUTS = 3
+        private val ENDING = Regex("(?:e[nrsm]?|ern|[nrs])?")
+        private val UNSPEAKABLE = Regex("[^aeiouäöühlr][lr]$")
+        private val ADJECTIVE = Regex("(?:isch|lich|ig|haft|sam)(?:e[nrsm]?)?$")
+        /** The adjectives of `adjective_heads` in `tools/build_spelling_lexicon.py` that are forms of a noun as well, and "-haft". */
+        private val ADJECTIVE_HEAD = Regex("(?:arm|breit|dicht|eng|fern|fest|feucht|frei|grün|grau|haft|kalt|krank|los|matt|mal|orange|reich|reif|rot|scheu|schnell|" +
+            "still|süchtig|tief|tot|treu|verantwortlich|verdächtig|warm|weich|weis|weiß|weit|wert)(?:e[nrsm]?)?$")
         private val WITHOUT_DOTS = listOf("ae" to "ä", "oe" to "ö", "ue" to "ü", "a" to "ä", "o" to "ö", "u" to "ü", "ss" to "ß")
         /** Articles, prepositions, forms of "haben" and quantities that no finite verb follows; the declined words are found by their forms. */
         private val BEFORE_NOUN = ("der die das den dem des ein kein mein dein sein ihr unser euer im am zum zur vom beim ins ans aufs in an auf aus bei " +

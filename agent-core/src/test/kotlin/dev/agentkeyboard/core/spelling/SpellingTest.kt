@@ -56,7 +56,8 @@ class SpellingTest {
     @Test fun `capitals and other cases`() {
         de.assertAll(CORRECT, "GmbH DAS HEUTE")
         de.assertAll(OTHER_CASE, "netflix")
-        en.assertAll(OTHER_CASE, "behaviour")
+        en.assertAll(OTHER_CASE, "spotify")
+        en.assertAll(CORRECT, "behaviour behavior metre meter") // stage 123: British spelling is listed too
         de.assertAll(UNKNOWN, "x 123 a1b")
     }
 

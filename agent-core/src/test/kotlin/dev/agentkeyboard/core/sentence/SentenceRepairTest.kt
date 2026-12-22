@@ -91,10 +91,18 @@ class SentenceRepairTest {
             "Gut, dass mehr geht.", "Ich glaube, dass statt dir Tom kommt.", "Ich weiß, dass hier Platz ist.", "Es ist gut, dass erst morgen Schule ist.")
     }
 
+    // stage 123, the words of the review: a past form that is an adjective too, and adverbs that only look like a verb form
+    @Test fun `dass stays before an adjective or an adverb`() = stays(
+        "Ich glaube, dass fast alle da sind.", "Ich glaube, dass fast ", "Ich weiß, dass doppelt so viele kommen.", "Ich weiß, dass doppelt ",
+        "Ich glaube, dass bestimmte Leute ", "Ich denke, dass erhöhte Preise ", "Er sagt, dass gebrauchte Autos ", "Er sagt, dass wiederholt Fehler ",
+        "Ich weiß, dass verkaufte Karten ", "Ich glaube, dass weiß besser aussieht.", "Es heißt, dass veraltete Geräte ", "Gut, dass renommierte Forscher ",
+    )
+
     @Test fun `a mistyped article is found by its noun`() {
         assertEquals("Der Bildschirm ", after("Ser Bildschirm "))
         assertEquals("Wo ist der Bildschirm ", after("Wo ist ser Bildschirm "))
         assertEquals("Ich sehe das Haus ", after("Ich sehe dsa Haus "))
+        stays("Das ist unsere wine Liste ", "Eine alte wine Liste ") // stage 123 (review): the noun has its article or its adjective
         stays("Was heißt ser ", "Was heißt ser auf Deutsch", "the Computer ", "her Name ", "my Handy ", "Ser Pedro ", "Ich mag Mia Wasser ")
     }
 

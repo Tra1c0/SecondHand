@@ -125,6 +125,65 @@ class SpelledWordTest {
         assertNull(word("chat", "yeah we have a").capitalizedOffer)
     }
 
+    // stage 123, the words of the review: right words that the rules of stages 113 and 122 changed
+    @Test fun `an adjective or a verb is no noun without its capital`() {
+        for (typed in listOf("schichtweise", "kontaktlose", "deutschlandweite", "antriebslos", "berührungslos", "bedarfsweise", "proteinreiche", "fünfzehnmal", "halblinks",
+                "dunkelorange", "übersteuern", "einpendeln", "freilaufende", "festangestellte")) for (before in listOf("", "eine"))
+            assertNull(word(typed, before).capitalized, "$before $typed")
+        for (typed in listOf("zuckerarme", "hitzefeste", "firmenweite", "chassidischen", "denkmalpflegerischen", "humoralen")) assertNull(word(typed, "das ist eine").capitalized, typed)
+        assertEquals("Verkehrszentrale", word("verkehrszentrale").capitalized)
+        assertEquals("Pflegebereich", word("pflegebereich").capitalized)
+    }
+
+    @Test fun `short forms and names are no slips`() {
+        for (typed in listOf("kenn", "spinn", "konnt", "durft", "wüsst", "wurd", "beschreib", "unterscheid", "behalt", "omma", "datt", "jepp", "sooooo", "xxxl", "machts", "siehts", "kommts")) {
+            val word = word(typed, "ich")
+            assertNull(word.mended, typed)
+            assertNull(word.unswapped, typed)
+        }
+        for (typed in listOf("Marnie", "Leena", "Rogan", "Kiener", "Lucke")) {
+            val word = word(typed, "ich und")
+            assertNull(word.mended, typed)
+            assertNull(word.unswapped, typed)
+        }
+        assertEquals("machst", word("machts", "du").unswapped)
+        assertEquals("Lücke", word("lucke", "eine").mended)
+    }
+
+    @Test fun `nobody leaves the e of wundre out`() {
+        for (typed in listOf("wundr", "samml", "handl")) assertFalse(word(typed, "ich").isDeliberate, typed)
+        for (typed in listOf("fahr", "wüsst", "konnt")) assertTrue(word(typed, "ich").isDeliberate || word(typed, "ich").isCorrect, typed)
+    }
+
+    @Test fun `a noun and an adjective are one word`() {
+        assertNull(word("Inselkeltisch").joined("Insel keltisch"))
+    }
+
+    @Test fun `a name is not cut`() {
+        for ((name, cut) in listOf("Nurda" to "Nur da", "Brachman" to "Brach man", "Davorin" to "Davor in")) {
+            assertNull(word(name, "ich und").joined(cut), name)
+            assertTrue(word(name, "ich und").protectsFrom(cut), name)
+        }
+        assertEquals("Nur da", word("Nurda").joined("Nur da")) // the first word of a sentence has its capital anyway
+    }
+
+    @Test fun `another ending of a compound is no slip`() {
+        for ((typed, other) in listOf("Videospieler" to "Videospiele", "Spannungsfelds" to "Spannungsfeld", "Fördermittels" to "Fördermittel"))
+            assertTrue(word(typed, "der").protectsFrom(other), typed)
+        assertFalse(word("Neispiel").protectsFrom("Beispiel"))
+    }
+
+    @Test fun `a German word on the English layout is no contraction`() {
+        fun contraction(before: String) = SpelledWord("im", spelling("en"), listOf(spelling("de"), spelling("es")), before.split(' ').reversed()).contraction
+        assertNull(contraction("ich bin"))
+        assertEquals("I'm", contraction("and now"))
+    }
+
+    @Test fun `British spelling is right on the English layout`() {
+        for (typed in listOf("cancelled", "travelled", "metre", "fibre", "memorise", "categorise", "colonise", "yeet", "ddos"))
+            assertTrue(SpelledWord(typed, spelling("en"), listOf(spelling("de"), spelling("es")), emptyList()).isCorrect, typed)
+    }
+
     @Test fun `an English contraction without its apostrophe`() {
         val english = { typed: String, before: String -> SpelledWord(typed, spelling("en"), listOf(spelling("de"), spelling("es")),
             before.split(' ').filter { it.isNotEmpty() }.reversed()) }
