@@ -378,7 +378,7 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   Nomen, „-in/-innen“, trennbare Verben mit Partizip). Schlägt nie selbst ein Wort vor. `C/spelling/SpelledWord.kt`: das
   getippte Wort mit den Wörtern davor und den anderen aktivierten Sprachen: `isCorrect`, `protectsFrom` (darf dieser Kandidat
   es ersetzen?), `protectsFromLearned` (strenger Rest für ein gelerntes Tippfehler-Paar), `capitalized`, `capitalizedOffer`, `cased`, `joined`
-  (nie zwei Stücke eines Worts anbieten), `prefers`, die Vertipper-Regeln aus 122 (`mended`, `unswapped`, `isWithoutSharpS`, `contraction`) und die
+  (nie zwei Stücke eines Worts anbieten), `prefers`, `isFormedNoun` und `isRatherThanCompound` (130, Zusammensetzung oder Vertipper), die Vertipper-Regeln aus 122 (`mended`, `unswapped`, `isWithoutSharpS`, `contraction`) und die
   Ausnahmen aus 123 (`isDeliberate`, `isShortened`, `isNoSlipOf`, `isOtherForm`). `A/SpellingGuard.kt`: lädt je Sprache
   einmal (Vorladen auf einem Hintergrund-Thread), `judge` für `Suggest` und `FieldCorrections`, `loaded` für die Diagnose; eine
   nicht lesbare Datei heißt „keine Meinung“, dann gilt alles wie vor 113. Gebaut von `tools/build_spelling_lexicon.py` aus festen,
@@ -407,9 +407,11 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   `form`, `isListed`), `GermanNouns.kt` (Fälle mit Genus/Numerus als 16-Bit-Maske aus `app/src/main/assets/agent/german_nouns.txt`,
   sortiertes Feld mit Binärsuche, `withPrefix`), `GermanWords.kt` (geschlossene Wortklassen: Pronomen mit Person, Artikel und
   Begleiter mit Lesarten, Präpositionen mit Kasus, Einleiter, Fragewörter), `SentenceText.kt` (Wörter des letzten Satzes vor der
-  Schreibmarke, `Tok`, `Sentence`; nichts mit Code, Link oder Adresse), `SentenceRepair.kt` (104, Regeln R1–R6, `SentenceContext`,
+  Schreibmarke, `Tok`, `Sentence`; nichts mit Code, Link oder Adresse), `SentenceRepair.kt` (104, Regeln R1–R7, `SentenceContext`,
   `SentenceLexicon`, `Change`, Schwellen `MIN_ARTICLE_NOUN_FREQUENCY` 70, `MIN_JOINED_FREQUENCY` 100, `MIN_COMPOUND_FREQUENCY` 40),
-  `AutoPunctuation.kt` (105, P1–P3), `RetroCheck.kt` (104 dann 105 auf demselben Text, eine `Edit` mit Wortpaaren und deren
+  `NounRule.kt` (130, Hauptwort nach Artikel: `before` = Beleg beim Tippen, `isNoun`/`isVerb` = R7/R7b ein Wort später, `compound` = zwei
+  Hauptwörter als ein Wort; beim Tippen gefragt von `A/NounCapitals.kt`, das `Suggest.getSuggestedWordsForNonBatchInput` je Wort aufruft:
+  `sure` geht in `applyNounCapital`, `offers` in `offerWord`), `AutoPunctuation.kt` (105, P1–P3), `RetroCheck.kt` (104 dann 105 auf demselben Text, eine `Edit` mit Wortpaaren und deren
   Stellen). Die beiden Dateien macht `tools/build_german_lexicon.py` aus festgeschriebenen Quellen (UniMorph Deutsch wie die Verbliste
   von 72, german-nouns aus dem deutschen Wiktionary; `docs/BUILD.md`). App: `A/RetroCorrections.kt` (eine je `InputLogic`: `afterKey`
   am Ende von `InputLogic.onCodeInput` im Batch der Taste, Prüfung dort synchron (Lexikon einmal auf dem Vorschlags-Thread geladen, bis
@@ -419,7 +421,7 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   `frequencies`, 512 Wörter, je Facilitator, unbekannte nicht; `cursorMoved` aus `onUpdateSelection` und
   `checkpointFieldCorrectionsBeforeOwnCursorMove` schließt das Rücknahmefenster). Schalter `AgentPreferences.AUTOCORRECT_RETRO_REPAIR`/`AUTO_PUNCTUATION` →
   `SettingsValues.mRetroRepair`/`mAutoPunctuation`, Seite `AgentAreaTypingScreen` (Regeln), Diagnose-Zeilen in `Diagnose.correction`.
-  Tests: `CT/sentence/SentenceRepairTest.kt`, `CT/sentence/AutoPunctuationTest.kt`, `CT/sentence/GermanLexiconTest.kt` (alle mit den
+  Tests: `CT/sentence/NounRuleTest.kt` (130), `CT/sentence/SentenceRepairTest.kt`, `CT/sentence/AutoPunctuationTest.kt`, `CT/sentence/GermanLexiconTest.kt` (alle mit den
   ausgelieferten Dateien und dem deutschen Hauptwörterbuch über `CT/sentence/RealLexicon.kt`), `InputLogicTest` „stage 104 …“/„stage 105 …“,
   Emulator-Szenarien `retro_*` in `tools/devicetest/devicetest.py`.
 - Etappe 110: `A/RuleClassCleanup.kt` entfernt nach einem Update (`markDue` aus `AppUpgrade.onUpgrade`, Zweig `FORK_UPGRADES_ONLY`, nicht bei Neuinstallation; Schlüssel `agent_rule_cleanup_due` in den App-Einstellungen, erledigte Sprachen und Anzahl in `agent_rule_cleanup`) je Tastatursprache einmal die gelernten Wörter, die eine Regelklasse jetzt korrigiert, aus eigenen Wörtern samt gezählten Nutzungen (`Memory`), behaltenen Fremdwörtern (`ForeignWords`), persönlichem Wörterbuch (`UserDictionary`-Anbieter) und Tipp-Verlauf (`DictionaryFacilitatorImpl.removeFromUserHistory`, ohne Sperrliste). Gestartet aus `Suggest.startRuleClassCleanup` (erst wenn ein Hauptwörterbuch geladen und die übrigen aktivierten Sprachen in `OtherLanguageDictionaries` offen sind), eigener Thread. Die Klassenfrage `Suggest.ruleClassTarget`: Kurzform (108), Nachbartaste (101), vertauschte Buchstaben (75), je mit ihrem Schalter und ihren Ausschlüssen, ohne Großanfang, ohne Wort eines Hauptwörterbuchs; Paare mit einer Ablehnung in `RejectedCorrections` bleiben. Diagnose-Zeile `agent_diagnose_corr_rule_cleanup`. Tests: `AutocorrectReportTest` „stage 110 …“.
@@ -7393,7 +7395,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (888 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (891 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7404,7 +7406,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (114): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (115): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, BlockListenBar,
   BlockLooks, CalculatorView, CharacterCommand, ClipVault, ClipVaultSection, ContactCommand,
@@ -7416,15 +7418,15 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   HapticChain, InformalWordsStore, InlineAutofill, InlineEmojiSearch, JournaledModelCall,
   JournaledRun, KeyLatency, KeyboardCommands, KeyboardProfileStore, LastField, LearningData,
   LearningWrites, LoadingDotsView, LockState, ManualWorkflowDraft, Memory, MemoryChips,
-  ModelSettings, MyData, OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors, PlaceCommand,
-  PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture,
-  RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand,
-  SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel, SliderHaptics,
-  SmartPasteChips, SpaceDetents, SpaceGestures, SpellingGuard, SubtypeSwitchLog, SymbolDrawing,
-  SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration,
-  TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete,
-  WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner,
-  WorkflowInputSummary, WorkflowStore
+  ModelSettings, MyData, NounCapitals, OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors,
+  PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip,
+  RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip,
+  SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel,
+  SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures, SpellingGuard, SubtypeSwitchLog,
+  SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher,
+  TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer,
+  WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary,
+  WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7491,7 +7493,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   SmartPaste, TrackingNumbers
 - `C/format/` (5): DecimalHint, EmailCheck, FormatGuard, IbanCheck, PhoneFormat
 - `C/memory/` (4): OwnWords, PhraseMemory, ShortcutOffers, SnippetMatcher
-- `C/sentence/` (7): AutoPunctuation, GermanNouns, GermanVerbs, GermanWords, RetroCheck,
+- `C/sentence/` (8): AutoPunctuation, GermanNouns, GermanVerbs, GermanWords, NounRule, RetroCheck,
   SentenceRepair, SentenceText
 - `C/spelling/` (2): SpelledWord, Spelling
 - `C/suggest/` (2): ContextSuggest, SmartFieldDetector
@@ -7514,7 +7516,8 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   SmartPasteTest
 - `CT/format/` (1): FormatGuardTest
 - `CT/memory/` (2): MemoryRulesTest, PhraseMemoryTest
-- `CT/sentence/` (4): AutoPunctuationTest, GermanLexiconTest, RealLexicon, SentenceRepairTest
+- `CT/sentence/` (5): AutoPunctuationTest, GermanLexiconTest, NounRuleTest, RealLexicon,
+  SentenceRepairTest
 - `CT/spelling/` (2): SpelledWordTest, SpellingTest
 - `CT/suggest/` (1): ContextSuggestTest
 - `K/accessibility/` (2): KeyCodeDescriptionMapper, KeyboardAccessibilityNodeProvider

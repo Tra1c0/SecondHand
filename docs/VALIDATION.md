@@ -1,5 +1,29 @@
 # Prüfnachweise
 
+## Etappe 130: Hauptwort nach dem Artikel, Zusammensetzungen (2026-12-22)
+
+Auftrag des Besitzers: „Leiste wurde hier btw gerade nicht groß geschrieben. Ich verstehe aber den Konflikt bei "ich leiste viel" und schlage vor, dass
+die Abhängigkeit von Artikeln und Satzbau mit in die Korrektur einfließt.“ Dazu „Vorschlägeleiste“, das als „Vorschläge leiste“ angeboten wurde.
+
+- **Echter Text (13 813 deutsche Sätze, 131 598 kleingeschriebene Wörter):** Ein Wort später werden 37 davon groß; beim Durchsehen fast alles
+  Hauptwörter, die im Text falsch klein stehen („das nächste mal“, „das essen ist“). Beim Tippen setzt die Leertaste 50 groß, davon sind etwa 5 echte
+  Fehler (Wortteile vor einem Bindestrich, „lieben“). Umgekehrt: Von 4 802 Hauptwörtern nach einem Artikel, die es auch klein gibt, werden 2 226
+  (46 %) erkannt, vorher keins. Im Zweifel bleibt das Wort, wie es getippt ist.
+- **Zusammensetzungen:** 3 falsche Angebote auf alle kleinen Wörter des Textes; 52 von 18 785 zufälligen Vertippern werden als Zusammensetzung
+  angeboten (nie still eingesetzt); 129 von 1 319 Hauptwörtern, die kein Lexikon kennt, werden richtig zusammengesetzt.
+- **160 Sätze eines unabhängigen Prüfers, mit der echten Tastatur gespielt:** zuerst 28 falsche Großbuchstaben („weil der Halt nie da ist“, „ich find das
+  Extra“), alle behoben; am Ende keiner. Von 120 gewünschten Großbuchstaben fehlen 9 („vom vielen sitzen“, „zwei stunden“, „nichts neues“). Die Liste diente
+  zum Beheben, ist also kein unabhängiger Beleg mehr.
+- **Rückgängig:** Ein zurückgenommener großer Buchstabe kam nach dem nächsten Wort wieder. Behoben, mit der echten Engine geprüft (Rücktaste und
+  Tipp auf das getippte Wort).
+- **18 000-Wörter-Liste mit der echten Engine:** kein richtig geschriebenes Wort ersetzt, kein Vertipper seltener korrigiert als vorher.
+- **Automatische Tests auf dem Endstand:** 615 Fälle der App (`InputLogicTest`, Korrektur, Nachkorrektur, Gedächtnis und alle Klassen mit der
+  echten Vorschlags-Engine), 1 Fehler = bekannter Altfehler `insertLetterIntoWordHangulFails`; alle 886 Fälle von `agent-core`, 0 Fehler.
+- **Prüfer (nur lesend):** drei hohe und fünf mittlere Befunde, alle behoben bis auf einen: „Richtige Wörter nie ändern“ gilt hier nicht, weil die Anleitung
+  das für „Satzbezogene Autokorrektur“ so festlegt. Angenommen: Bei etwa 0,5 % der Vertipper hat eine angebotene Zusammensetzung ein falsches
+  Fugen-s; ein Wort, das das Rechtschreib-Lexikon selbst zusammensetzen kann, wird nur zusammen angeboten, nicht mit Bindestrich.
+- **Nicht geprüft:** auf keinem Telefon.
+
 ## Etappe 129: Die Blase nur bei einer echten Korrektur (2026-12-22)
 
 Auftrag des Besitzers: „Das mittlere Vorschlagswort ist immer in dieser Blase, dadurch denke ich die ganze Zeit, dass jetzt korrigiert wird. Ändere

@@ -59,6 +59,50 @@ class EngineExamplesTest {
         assertEquals("Auf der Reise ", typed("Auf der ", "reise "))
     }
 
+    // stage 130 (owner: "Leiste wurde hier gerade nicht groß geschrieben. Ich verstehe aber den Konflikt bei 'ich leiste viel'")
+    @Test fun `the article and the sentence decide between the noun and the verb`() {
+        for (sentence in listOf("Die ganze Leiste ", "Auf meiner Leiste ", "Beim Schreiben ", "Das nächste Mal ", "Die Leiste ist breit ", "In der Leiste steht was ", "Das Essen war gut "))
+            assertEquals(sentence, typed("", sentence[0] + sentence.drop(1).lowercase()))
+        for (sentence in listOf("Ich leiste viel ", "Das essen wir heute ", "Mit der rede ich nicht ", "Die liebe Frau ", "Kannst du das mal machen "))
+            assertEquals(sentence, typed("", sentence))
+    }
+
+    /** Findings of the review: words that are common in lower case, and a capital that is taken back by the sentence once. */
+    @Test fun `a pronoun is no article`() {
+        for (sentence in listOf("Weil der halt nie da ist ", "Das extra Stück ", "Ich mach das grad noch fertig ", "Den brauch ich nicht mehr ", "Den plan ich morgen ", "Ich glaube die fragen heute nach "))
+            assertEquals(sentence, typed("", sentence))
+    }
+
+    @Test fun `a capital the owner took back stays away in this field`() {
+        assertEquals("Die ganze Leiste ", typed("", "Die ganze leiste "))
+        engine.tapCode(KeyCode.DELETE)
+        assertEquals("Die ganze leiste", ShadowInputMethodService.text.trimEnd(), engine.state())
+        val space = if (ShadowInputMethodService.text.endsWith(" ")) "" else " "
+        (space + "ist breit und die ganze leiste ist ").forEach(engine::tap)
+        assertEquals("Die ganze leiste ist breit und die ganze leiste ist ", ShadowInputMethodService.text, engine.state())
+        // the next field starts anew
+        assertEquals("Die ganze Leiste ", typed("", "Die ganze leiste "))
+    }
+
+    @Test fun `a word picked as it was typed keeps its case`() {
+        typed("", "Die ganze leiste")
+        val words = engine.bar.words
+        latinIME.pickSuggestionManually((0 until words.size()).map { words.getInfo(it) }.first { it.mWord == "leiste" })
+        engine.rig.settle()
+        "ist breit ".forEach(engine::tap)
+        assertEquals("Die ganze leiste ist breit ", ShadowInputMethodService.text, engine.state())
+    }
+
+    @Test fun `a compound no lexicon has is offered as one word and with a hyphen`() {
+        typed("Das ist ", "vorschlägeleiste")
+        assertEquals(listOf("vorschlägeleiste", "Vorschlägeleiste", "Vorschläge-Leiste"), engine.bar.shown(), engine.state())
+        assertEquals("Die Vorschlägeleiste ", typed("Die ", "vorschlägeleiste "))
+        assertEquals("Eine neue Tastenreihe ", typed("Eine neue ", "tastenreihe "))
+        // a word of the lexicon one letter away comes first
+        typed("Das ist die ", "tagente")
+        assertEquals("Tangente", engine.bar.shown()!![1], engine.state())
+    }
+
     @Test fun `slips are corrected`() {
         assertEquals("Der Bildschirm ", typed("", "Ser Bildschirm "))
         assertEquals("Ich habe nicht ", typed("Ich habe ", "nciht "))

@@ -36,6 +36,8 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
     val otherLanguages: List<String> by lazy { if (spelling.isCommon(typed)) emptyList() else others.filter { it.isListed(typed) }.map { it.language } }
     /** The typed word is a word of the keyboard language, not only a name or a word its lexicon knows without its case. */
     val isListed: Boolean get() = verdict != SpellingVerdict.UNKNOWN && verdict != SpellingVerdict.OTHER_CASE
+    /** The typed word is in no lexicon, but formed like a noun and without its capital ("tastenreihe"). */
+    val isFormedNoun: Boolean get() = !foreignSentence && !borrowed && verdict == SpellingVerdict.FORMED_NEEDS_CAPITAL
 
     private val english = if (spelling.language == "en") spelling else others.firstOrNull { it.language == "en" }
     private val isOtherThanEnglish = foreignSentence && spelling.language == "en"
@@ -179,6 +181,13 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
 
     /** Whether the engine's own [correction] is as likely as [mended] and [unswapped]: a missing space or another common word one letter away. */
     fun isAsClose(correction: String): Boolean = ' ' in correction || isCommonNeighbour(correction)
+
+    /**
+     * Stage 130: [suggestion], a word of the lexicon one letter away, is meant rather than a compound of two nouns that no lexicon has
+     * ("tagente": "Tangente", not "Tag" + "Ente"); another form of the same word is not.
+     */
+    fun isRatherThanCompound(suggestion: String): Boolean = ' ' !in suggestion && spelling.isListed(suggestion) && isOneEditAway(typed, suggestion)
+        && !suggestion.startsWith(typed, ignoreCase = true) && !typed.startsWith(suggestion, ignoreCase = true)
 
     /**
      * [suggestion] with the capital its noun has ("design": "Design"): the main dictionary has some 4000 nouns only in lower case. Not

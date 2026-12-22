@@ -1,3 +1,11 @@
+# Neu: Hauptwörter nach dem Artikel groß
+
+- **Artikel und Satzbau zählen**: „die ganze leiste“, „beim schreiben“ und „mein leben“ bekommen beim Leerzeichen den großen Buchstaben. Kann es noch ein Verb werden, entscheidet das nächste Wort: „die Leiste ist“, aber „die leiste ich mir“. „ich leiste viel“ bleibt klein.
+- **Zusammengesetzte Wörter**: Kennt kein Wörterbuch das Wort, bietet die Leiste „Vorschlägeleiste“ an und daneben „Vorschläge-Leiste“, nicht mehr „Vorschläge leiste“.
+- **Du behältst recht**: Nimmst du den großen Buchstaben mit der Rücktaste zurück oder tippst links auf dein kleines Wort, bleibt es in diesem Textfeld klein. Abschalten: Tippen & Korrektur → „Satzbezogene Autokorrektur“ und „Nachkorrektur im Satz“.
+
+Im Zweifel bleibt das Wort klein: In einem Test mit echten Sätzen wurde knapp die Hälfte der schwierigen Fälle erkannt. Mit automatischen Tests und der echten Vorschlags-Engine geprüft, nicht auf deinem Telefon.
+
 # Neu: Die Blase heißt jetzt „wird korrigiert“
 
 - **Mittleres Wort**: Es ist nur noch kräftig geschrieben. Auf einem Stein steht es nur, wenn die Leertaste es statt deines Worts einsetzt; der Stein wächst dann aus der Mitte und geht wieder. Abschalten: Tippen & Korrektur → „Aktive Korrektur hervorheben“.

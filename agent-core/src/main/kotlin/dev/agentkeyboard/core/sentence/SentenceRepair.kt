@@ -25,6 +25,8 @@ interface SentenceContext {
     fun isOwnWord(word: String): Boolean = isProtected(word)
     /** The owner took the change of [old] to [new] back (weights of stage 107, or in this field). */
     fun isRejected(old: String, new: String): Boolean
+    /** [word] is a common noun and real compounds end with it, as the spelling lexicon knows (stage 130); false when it is not loaded. */
+    fun isCompoundPart(word: String): Boolean = false
 }
 
 /** The bundled lexicon of the sentence check. */
@@ -55,6 +57,7 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
         prepositionCase(sentence, out)
         roleCase(sentence, out)
         nounAfterPreposition(sentence, out)
+        nounByArticle(sentence, out)
         joinedWords(sentence, out)
         return accepted(out)
     }
@@ -66,11 +69,11 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
         return out
     }
 
-    /** Most words must be German words (main dictionary, nouns or grammar words), otherwise nothing is judged. */
+    /** Most words must be German words (main dictionary, nouns, compounds of them or grammar words), otherwise nothing is judged. */
     private fun isGerman(s: Sentence): Boolean {
         val words = s.words
         if (words.size < 2) return false
-        val german = words.count { known(it.text) }
+        val german = words.count { known(it.text) || nounRule.compound(it.text) != null }
         return german * 10 >= words.size * 8
     }
 
@@ -505,6 +508,25 @@ class SentenceRepair(private val lexicon: SentenceLexicon, private val context: 
                 if (next == null && !s.closed || next != null && (next.capitalized || next.kind == Tok.Kind.OTHER)) continue
             }
             out.add(Change(tok.start, tok.end, tok.text, upper, "R5"))
+        }
+    }
+
+    // ------------------------------------------------------------------ R7: "die leiste ist" -> "die Leiste ist"
+
+    private val nounRule = NounRule(lexicon, context)
+
+    private fun nounByArticle(s: Sentence, out: MutableList<Change>) {
+        val t = s.tokens
+        for (w in 1 until t.size) {
+            if (!t[w].isWord) continue
+            var start = w
+            while (start > 0 && t[start - 1].let { it.isWord && it.lower !in GermanWords.coordinators || it.kind == Tok.Kind.NUMBER }) {
+                start--
+                if (t[start].lower in GermanWords.subordinators) break
+            }
+            val end = clauseEnd(t, w)
+            if (nounRule.isNoun(t, w, start, end, s.closed)) out.add(Change(t[w].start, t[w].end, t[w].text, t[w].text.replaceFirstChar { it.uppercaseChar() }, "R7"))
+            else if (nounRule.isVerb(t, w, start, end, s.closed)) out.add(Change(t[w].start, t[w].end, t[w].text, t[w].lower, "R7b"))
         }
     }
 

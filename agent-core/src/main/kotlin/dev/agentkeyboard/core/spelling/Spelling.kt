@@ -170,6 +170,9 @@ class Spelling(private val lexicon: SpellingLexicon, val language: String) {
     /** Whether real compounds end with [word]: it is a noun, not only a name. */
     internal fun endsCompounds(word: String): Boolean = lexicon.flags(word.lowercase(locale)) and SpellingLexicon.LAST != 0
 
+    /** Stage 130: [word] is in common use and real compounds end with it ("leiste", "taste"). */
+    fun isCompoundPart(word: String): Boolean = lexicon.flags(word.lowercase(locale)).let { it and SpellingLexicon.LAST != 0 && it and SpellingLexicon.COMMON != 0 }
+
     /** "gute", "keine", "diese": every ending of the declension is a word too, so a noun may follow (not "heute", "habe"). */
     internal fun isDeclined(word: String): Boolean {
         val lower = word.lowercase(locale)

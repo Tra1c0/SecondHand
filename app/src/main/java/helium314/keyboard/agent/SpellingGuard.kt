@@ -29,7 +29,10 @@ object SpellingGuard {
         if (missing.isEmpty()) return
         val app = context.applicationContext
         val loader = Executors.newSingleThreadExecutor()
-        loader.execute { missing.forEach { of(app, it) } }
+        loader.execute {
+            missing.forEach { of(app, it) }
+            if ("de" in missing) RetroCorrections.lexicon(app) // stage 130: asked while a word is typed as well
+        }
         loader.shutdown()
     }
 

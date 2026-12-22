@@ -159,6 +159,7 @@ object RejectedCorrections {
         // stage 46: an undone correction is one use of the typed word as an own word (the memory has its
         // own switch), counted only at the place given (second review)
         if (!typed.equals(correction, ignoreCase = true)) Memory.onCorrectionUndone(context, typed, settings, at)
+        else RetroCorrections.caseUndone(typed, correction) // stage 130: kept for this field only
         // stage 51: a word of another language kept against the correction is remembered (its own rules)
         ForeignWords.onCorrectionUndone(context, typed, correction, settings, at)
         if (RuleCorrections.wasOffered(typed, correction)) {

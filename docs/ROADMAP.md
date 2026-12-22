@@ -32,13 +32,14 @@ allen animationen ohne flackern“. Vorlage: Artefakt „SecondHand: Block“ de
 Owner, gekürzt: „Die vorschlägeleiste ist noch nicht ganz ausgereift und mir fehlen ein paar Animationen. Dahingehend möchte ich,
 dass du auf dem aktuellen design aufbaust und wie in den Einstellungen die übergänge lebendig und verspielt gestaltest.“ Am selben
 Tag: „Können wir bitte nochmal neu beginnen? Ich verliere die Übersicht und kann deine Arbeit nicht sauber verifizieren.“ Daher:
-Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build nur eine Etappe, erst nach seiner Prüfung die nächste.
+Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine Etappe mit kurzer Prüfliste; er prüft in seinem Tempo, ein Fehler geht vor.
 - **128 Gewähltes Wort links** (gebaut): „Bei ‚schreiben‘ steht statt ‚schreiben‘ links einfach der nächste Vorschlag über die ganze leiste.“
 - **129 Mittleres Wort dezent** (gebaut): „Das mittlere Vorschlagswort ist immer in dieser Blase, dadurch denke ich die ganze Zeit, dass
   jetzt korrigiert wird. Ändere das bitte dezent und lasse die aktuelle Markierung für wirkliche Korrekturen im nächsten schritt.“
-- **130 Zusammensetzungen und Großschreibung** (offen): Build 62 bot „Vorschläge leiste“ für „Vorschlägeleiste“ an, und „leiste“ blieb
+- **130 Zusammensetzungen und Großschreibung** (gebaut): Build 62 bot „Vorschläge leiste“ für „Vorschlägeleiste“ an, und „leiste“ blieb
   klein; „Ich verstehe aber den Konflikt bei ‚ich leiste viel‘ und schlage vor, dass die Abhängigkeit von Artikeln und Satzbau mit in
-  die Korrektur einfließt.“ Zuerst mit der echten Engine messen, was 113 und 123 davon schon können, nur den Rest bauen.
+  die Korrektur einfließt.“ Auf Build 63 mit der echten Engine gemessen: „die arbeit“ und „das wort“ gingen schon, „die ganze leiste“, „beim
+  schreiben“, „eine neue tastenreihe“ und „Vorschlägeleiste“ nicht. Nur der Rest ist gebaut (Regel R7, `docs/NACHKORREKTUR-KONZEPT.md`).
 - **131 Leiste lebendig** (offen): Übergänge der Leiste im Stil der Einstellungen, bei Bedarf ganze Flächen neu.
 - **132 Emoji-Seite neu in Block** (offen): „Bei emojis ist die untere leiste meine frühere Idee, die ich verwerfe und dir die Freiheit gebe,
   die komplette Emoji-page neu in Block zu denken, inkl. buttons und verhalten beim neu öffnen. Denk da wie ein Mensch der möglichst wenig

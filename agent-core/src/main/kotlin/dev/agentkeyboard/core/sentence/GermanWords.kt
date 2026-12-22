@@ -96,6 +96,9 @@ object GermanWords {
         return null
     }
 
+    /** Families whose forms stand alone as a pronoun as well ("die", "dieser", "jeder"). */
+    val ownFamilies = setOf("d") + dieserStems
+
     /** All forms of a determiner family with their readings. */
     fun family(family: String): Map<String, Int> = when (family) {
         "d" -> definite

@@ -122,6 +122,12 @@ Zurück geht es mit dem runden Pfeil oben links oder der Zurück-Geste.
 
 Unter **Regeln → Satzbezogene Autokorrektur** kannst du die zusätzliche Prüfung deutscher
 Verbformen abschalten. Die bisherige Autokorrektur ist dann weiter verfügbar.
+Mit ihr setzt die Leertaste auch den großen Anfangsbuchstaben eines Hauptworts, wenn Artikel oder Adjektiv davor kein Verb
+zulassen: „die ganze leiste“ → „die ganze Leiste“, „beim schreiben“ → „beim Schreiben“. Kann es noch ein Verb werden („die leiste
+…“), steht „Leiste“ nur in der Mitte der Leiste; das nächste Wort entscheidet: „die Leiste ist“, aber „die leiste ich mir“. „ich leiste
+viel“ bleibt. Nimmst du den großen Buchstaben mit der Rücktaste zurück oder tippst links auf dein kleines Wort, bleibt es in diesem
+Textfeld klein. Schreibst du zwei Hauptwörter zusammen, die kein Wörterbuch kennt, bietet die Leiste sie als ein Wort an und
+daneben mit Bindestrich („Vorschlägeleiste“, „Vorschläge-Leiste“).
 Mit **Rücktaste macht Autokorrektur rückgängig** holst du direkt nach einer Korrektur mit
 der Rücktaste dein getipptes Wort zurück. Beide Schalter sind anfangs an.
 
@@ -129,7 +135,7 @@ Unter **Regeln → Nachkorrektur im Satz** (anfangs an) korrigiert die Tastatur 
 deutschen Satzes zeigt, dass es falsch ist, auch ein Wort, das für sich richtig ist (dafür gilt „Richtige Wörter nie ändern“
 nicht): „Ich haben das“ → „Ich habe das“, „Mir gehen es gut“ → „Mir geht es gut“, „Er habe mir“ → „Er hat mir“, „Ihr seit
 schon da“ → „Ihr seid schon da“, „Das machen kein Sinn.“ → „Das macht kein Sinn.“, „mit der Hund“ → „mit dem Hund“, „zu hause“ →
-„zu Hause“, „mit der Polen Zeit“ → „mit der Polizei“, „die Haus Tür“ → „die Haustür“, „Ich glaube das er kommt.“ → „… dass er
+„zu Hause“, „mit der Polen Zeit“ → „mit der Polizei“, „die Haus Tür“ → „die Haustür“, „die leiste ist“ → „die Leiste ist“, „Ich glaube das er kommt.“ → „… dass er
 kommt.“. Sie wartet, bis der Satz es zeigt (meist ein Wort mehr oder ein Satzzeichen), und lässt alles stehen, was nicht
 eindeutig ist: Namen, Slang („Digga“, „wallah“), englische und spanische Sätze, deine eigenen Wörter. Nicht gebaut sind
 „einen Gefallen“, „seit gestern“ und „keinen Sinn“ (dafür bräuchte sie Wortpaar-Häufigkeiten, siehe

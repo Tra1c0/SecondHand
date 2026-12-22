@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.agentkeyboard.core.sentence
 
+import dev.agentkeyboard.core.spelling.SpelledWordTest
 import java.io.File
 import kotlin.test.fail
 
@@ -77,5 +78,6 @@ object RealLexicon {
         override fun isProtected(word: String): Boolean = isOwnWord(word) || word.lowercase() in foreign
         override fun isOwnWord(word: String): Boolean = word.lowercase() in protected
         override fun isRejected(old: String, new: String): Boolean = (old.lowercase() to new.lowercase()) in rejected
+        override fun isCompoundPart(word: String): Boolean = SpelledWordTest.spelling("de").isCompoundPart(word)
     }
 }

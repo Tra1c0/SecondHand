@@ -58,6 +58,7 @@ class RetroCorrections(private val logic: InputLogic) {
     /** A new field (or the same one restarted): forget everything of the old one. */
     fun fieldStarted() {
         undo = null
+        caseUndone.clear()
         rejectedHere.clear()
         appliedHere.clear()
     }
@@ -179,6 +180,8 @@ class RetroCorrections(private val logic: InputLogic) {
             CorrectionUndoChip.offer(labelOld, labelNew, CorrectionUndoChip.Kind.RETRO, ime.agentEditorGeneration)
         }
         edit.pairs.forEachIndexed { i, (old, new) ->
+            // stage 130: a capital set here and taken back by the sentence is not set again ("den brauch ich")
+            if (old.equals(new, ignoreCase = true) && appliedHere[fieldStart + edit.pairStarts[i]] == key(new, old)) rejectedHere.add(key(new, old))
             appliedHere[fieldStart + edit.pairStarts[i]] = key(old, new)
             RuleCorrections.offered(old, new) // a rejection is learning data like that of the other rule corrections
         }
@@ -222,7 +225,8 @@ class RetroCorrections(private val logic: InputLogic) {
                 // a personal dictionary that fills itself keeps slips as well (as in [helium314.keyboard.latin.Suggest])
                 (facilitator as? DictionaryFacilitatorImpl)?.isInOwnersLists(word, language, personal = !settings.mAddToPersonalDictionary) == true
         override fun isRejected(old: String, new: String): Boolean =
-            key(old, new) in rejected || RejectedCorrections.contains(context, old, new)
+            key(old, new) in rejected || isCaseUndone(old, new) || RejectedCorrections.contains(context, old, new)
+        override fun isCompoundPart(word: String): Boolean = SpellingGuard.of(context, language)?.isCompoundPart(word) == true
     }
 
     companion object {
@@ -245,7 +249,18 @@ class RetroCorrections(private val logic: InputLogic) {
         @JvmField val stale = AtomicInteger()
         @JvmField val checked = AtomicInteger()
 
-        private fun key(old: String, new: String) = old.lowercase(Locale.ROOT) + '\u0000' + new.lowercase(Locale.ROOT)
+        /** In lower case, unless the pair differs only in that (stage 130: a capital set and a capital taken back are two pairs). */
+        private fun key(old: String, new: String) = if (old.equals(new, ignoreCase = true)) old + '\u0000' + new
+            else old.lowercase(Locale.ROOT) + '\u0000' + new.lowercase(Locale.ROOT)
+
+        /** Stage 130: capitals the owner took back in this field ("Leiste" -> "leiste"); [RejectedCorrections] keeps no pair that differs only in case. */
+        private val caseUndone = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+        /** The owner took [new] back to [old], or picked [old] as it was typed: in this field its case stays. */
+        @JvmStatic fun caseUndone(old: String, new: String) { if (old != new && old.equals(new, ignoreCase = true)) caseUndone.add(key(old, new)) }
+
+        /** Any thread. */
+        @JvmStatic fun isCaseUndone(old: String, new: String) = caseUndone.isNotEmpty() && old.equals(new, ignoreCase = true) && key(old, new) in caseUndone
 
         /** A key that ends a word: space, a mark that ends or divides a sentence, a line break. */
         @JvmStatic fun endsWord(codePoint: Int): Boolean =

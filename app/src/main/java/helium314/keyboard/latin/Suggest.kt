@@ -169,12 +169,15 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val nextWords by lazy { getNextWordSuggestions(ngramContext, keyboard, inputStyleIfNotPrediction, settingsValuesForSuggestion) }
         // stage 113: the rules that look for the word a slip was meant to be leave a correctly spelled word alone
         val mayBeSlip = (spelled == null || !Settings.getValues().mKeepValidWords || !spelled.isCertain && !spelled.isDeliberate) && spelled?.contraction == null
+        // stage 130: whether the word is a noun by its article and its place, and a compound no lexicon has
+        val noun = if (spelled == null) null else helium314.keyboard.agent.NounCapitals.judge(Settings.getCurrentContext(),
+            mDictionaryFacilitator as? DictionaryFacilitatorImpl, typedWordString, spelled, ngramContext)
         val hasAutoCorrection = learnedCorrection
             || applyAccentApostrophe(typedWordString, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyEnglishI(typedWordString, ngramContext, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyShortForm(typedWordString, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || applyEnglishContraction(typedWordString, spelled, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
-            || applyNounCapital(typedWordString, spelled, suggestionsContainer, isCorrectionEnabled, wordComposer)
+            || applyNounCapital(typedWordString, spelled, noun, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || mayBeSlip && applyMergedWordSplit(typedWordString, capsMode, ngramContext, suggestionResults, suggestionsContainer, isCorrectionEnabled, wordComposer)
             || mayBeSlip && applySwappedLetters(typedWordString, capsMode, ngramContext, suggestionResults,
                 suggestionsContainer, isCorrectionEnabled, wordComposer, engineCorrection) { after }
@@ -190,6 +193,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             || guardedAutoCorrection
         // stage 113: the noun is offered also when only the owner can decide ("das leben": "Leben", which the main dictionary lacks)
         (spelled?.capitalizedOffer ?: spelled?.contraction)?.let { offerWord(it, suggestionsContainer, if (hasAutoCorrection) 1 else 0) }
+        noun?.offers?.takeIf { it.isNotEmpty() }?.let { offers ->
+            // "das tagente" is rather the "Tangente" than a "Tag-Ente": a common word one letter away comes first
+            val first = if (hasAutoCorrection || spelled?.isCorrect == false && suggestionsContainer.firstOrNull()?.let { spelled.isRatherThanCompound(it.mWord) } == true) 1 else 0
+            offers.forEachIndexed { i, word -> offerWord(word, suggestionsContainer, first + i) }
+        }
         // Reversible: boost tap-typing suggestions that match next-word predictions when not overriding autocorrection
         if (!resultsArePredictions && !hasAutoCorrection && Settings.getValues().mEnhancedAutocorrectRanking
             && typedWordString.isNotEmpty() && suggestionsContainer.size > 1) {
@@ -312,10 +320,12 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
     /** Fork, stage 113 (owner: "Der agent"): a German noun typed in lower case gets its capital, before any guess of another word. */
     private fun applyNounCapital(
-        typed: String, spelled: dev.agentkeyboard.core.spelling.SpelledWord?, suggestions: ArrayList<SuggestedWordInfo>,
-        isCorrectionEnabled: Boolean, wordComposer: WordComposer,
+        typed: String, spelled: dev.agentkeyboard.core.spelling.SpelledWord?, noun: helium314.keyboard.agent.NounCapitals?,
+        suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
     ): Boolean {
-        val wanted = spelled?.capitalized ?: return false
+        // stage 130: "die ganze leiste"; a compound of two nouns gives way to a common word one letter away
+        val byArticle = spelled?.capitalized == null
+        val wanted = spelled?.capitalized ?: noun?.sure?.takeIf { spelled?.isCorrect == true || suggestions.none { spelled?.isRatherThanCompound(it.mWord) == true } } ?: return false
         if (!ruleMayCorrect(typed, isCorrectionEnabled, wordComposer)) return false
         if (suggestions.firstOrNull()?.let { it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) || it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) } == true) return false
         val context = Settings.getCurrentContext() ?: return false
@@ -323,6 +333,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         if (helium314.keyboard.agent.Memory.isOwnWord(context, typed)) return false
         if (ForeignWords.isRemembered(context, settings, ForeignWords.languageOf(settings), typed)) return false
         if (RejectedCorrections.contains(context, typed, wanted)) return false
+        if (helium314.keyboard.agent.RetroCorrections.isCaseUndone(typed, wanted)) return false
+        // the words the check of the sentence leaves alone as well ([helium314.keyboard.agent.RetroCorrections])
+        if (byArticle && (helium314.keyboard.agent.InformalWordsStore.protects(context, typed, "de")
+                || (mDictionaryFacilitator as? DictionaryFacilitatorImpl)?.isInOwnersLists(typed, "de", personal = !settings.mAddToPersonalDictionary) == true)) return false
         putRuleCorrectionFirst(typed, wanted, suggestions, SPELLING_DICTIONARY)
         return true
     }

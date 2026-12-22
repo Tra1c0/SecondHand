@@ -700,6 +700,9 @@ public final class InputLogic {
                     pickedCursor < suggestion.length() ? -1 : pickedCursor - suggestion.length());
             helium314.keyboard.agent.TypoMemory.forget(mLatinIME, suggestion, undoneCorrection);
         }
+        // fork, stage 130: a word picked as it was typed keeps its case in this field
+        if (typedBeforePick != null && typedBeforePick.equals(suggestion))
+            helium314.keyboard.agent.RetroCorrections.caseUndone(suggestion, StringUtils.capitalizeFirstCodePoint(suggestion, java.util.Locale.GERMAN));
         if (typedBeforePick != null) {
             final NgramContext context = mLastComposedWord.mNgramContext;
             final CharSequence previous = context != null && context.getPrevWordCount() >= 1

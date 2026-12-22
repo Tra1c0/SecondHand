@@ -124,6 +124,22 @@ steht (ein Wort Vorlauf).
   Leerzeichen und Groß/klein) höchstens 1 je 3 Buchstaben, gleicher Anfang (2 Buchstaben), genau ein Kandidat, Artikel
   passt im verlangten Kasus, Kandidat im Hauptwörterbuch mindestens 100. „mit der Polen Zeit“ → „mit der Polizei“,
   „die Haus Tür“ → „die Haustür“.
+- **R7 Hauptwort nach Artikel (Etappe 130, Beispiele des Owners „die ganze leiste“, „ich leiste viel“).** Ein kleines Wort nach Artikel,
+  Artikel + Adjektiv oder „beim/zum/im …“, das auch ein Hauptwort ist und dessen Genus und Fall zum Artikel passen, bekommt den großen
+  Anfangsbuchstaben, wenn keine Lesart als Verb, Adjektiv oder Partikel übrig bleibt. Zwei Zeitpunkte:
+  1. **Beim Tippen** (`Suggest`, wie die Großschreibung aus 113), wenn schon das Davor nur das Hauptwort zulässt: nach einem Adjektiv („die ganze
+     leiste“), nach „beim/zum/im“, nach einem Begleiter, der kein Pronomen sein kann („eine frage“, „mein leben“). Sonst steht das
+     Hauptwort nur zuerst in der Leiste, die Leertaste lässt das Wort klein.
+  2. **Ein Wort später** (`SentenceRepair`), wenn das Davor auch ein Pronomen sein kann: „die leiste ist“ → „Leiste“, aber „die leiste ich mir“,
+     „das essen wir heute“, „mit der rede ich nicht“ bleiben, weil das Subjekt folgt. Ein Adjektiv („die liebe Frau“) bleibt, außer direkt
+     danach steht das Verb des Satzes („die liebe ist schön“).
+  Nie: „die neue“, „der alte“ (Adjektiv ohne sein Hauptwort), Zahlen, „heute“, „mehr“, nach „am besten“ ein Verb, „das mal“ ohne Adjektiv davor.
+  Wörter, die klein viel häufiger gemeint sind („halt“, „grad“, „bar“, „weh“), gelten nur nach einer Präposition mit Artikel oder einem Adjektiv als
+  Hauptwort; „mir“, „extra“, „sowieso“, „rosa“ nie. Beginnt mit „die“ oder „das“ ein Teilsatz ohne Komma („ich glaube die fragen heute nach“,
+  „leute die fragen“), bleibt das Wort klein. Nimmst du einen großen Buchstaben zurück oder tippst links auf dein kleines Wort, bleibt es in
+  diesem Feld klein (`RetroCorrections.caseUndone`, nur im Speicher).
+- **R7b zurück zum Verb.** „die Frage ich mal“, „das Spiel ich nicht“: Folgt auf Artikel + großes Wort ein Pronomen, das nur Subjekt sein kann, und
+  hat der Teilsatz kein anderes Verb, wird das Wort wieder klein; ebenso „den Schlag dir aus dem Kopf“. Das fängt eine Großschreibung der Tastatur auf, die der Satz widerlegt.
 
 **Stand der sieben Beispiele (vor dem Bau, aus den Daten):**
 
