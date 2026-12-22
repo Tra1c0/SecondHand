@@ -470,7 +470,11 @@ public final class RichInputConnection implements PrivateCommandPerformer {
 
     private static String lettersAndDigits(final CharSequence text) {
         final StringBuilder result = new StringBuilder(text.length());
-        text.codePoints().filter(Character::isLetterOrDigit).forEach(result::appendCodePoint);
+        for (int i = 0; i < text.length(); ) { // not text.codePoints(): that needs Android 7
+            final int codePoint = Character.codePointAt(text, i);
+            if (Character.isLetterOrDigit(codePoint)) result.appendCodePoint(codePoint);
+            i += Character.charCount(codePoint);
+        }
         return result.toString().toLowerCase(java.util.Locale.ROOT);
     }
 

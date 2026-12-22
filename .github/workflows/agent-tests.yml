@@ -72,7 +72,9 @@ jobs:
         run: |
           chmod +x gradlew
           case "${{ matrix.check }}" in
-            agent) python3 tools/dev.py core-tests && python3 tools/dev.py agent-tests ;;
+            agent)  # both, so that one red core test does not hide what the app tests say
+              core=0; python3 tools/dev.py core-tests || core=$?
+              python3 tools/dev.py agent-tests && exit $core ;;
             engine) python3 tools/dev.py engine-tests ;;  # with the real suggestion engine and dictionaries
             upstream) python3 tools/dev.py upstream-tests || true ;;  # judged by the summary below
             lint) python3 tools/dev.py lint ;;

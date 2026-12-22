@@ -511,7 +511,8 @@ class RgbOwnPatternTest {
      * different built-in looks already may (P214), and never more than 4 ms.
      */
     @Test fun ownPatternsStayWithinTheBudget() {
-        fun cost(settings: RgbSettings): Double {
+        /** Warms the pattern up; every call of the result then measures one run of 60 frames, in ms per frame. */
+        fun runs(settings: RgbSettings): () -> Double {
             val e = RgbEngine(settings.copy(tapReaction = RgbTapReaction.RIPPLE, glowMs = 5000)).apply { aspect = 0.65f }
             for (i in 0 until RgbEngine.MAX_TAPS) e.tap(i / 8f, 0.5f, i, 0)
             fun frame(t: Long): Int {
@@ -521,21 +522,20 @@ class RgbOwnPatternTest {
                 for (s in 0 until 8) sum += e.light(s / 8f, 0f, -1, t)
                 return sum
             }
-            // A long warm-up (on a busy CI machine the JIT compiles the generator paths late) and the best of nine runs: the budget
+            // A long warm-up (on a busy CI machine the JIT compiles the generator paths late) and the best of many runs: the budget
             // below is unchanged, only the estimate of the cost is steadier. Alone this test shows 1.3 to 1.5 times the cost of ink
             // against the allowed 2; on GitHub it failed in two of four runs of one day with the three-run estimate.
             repeat(400) { frame(it.toLong()) }
-            var best = Double.MAX_VALUE
             var sink = 0
-            repeat(9) {
+            return {
                 val start = System.nanoTime()
                 for (f in 0 until 60) { e.advance(f * 33L); sink += frame(f * 33L % 5000) }
-                best = minOf(best, (System.nanoTime() - start) / 1e6 / 60)
+                val ms = (System.nanoTime() - start) / 1e6 / 60
+                if (sink == 42) println()
+                ms
             }
-            if (sink == 42) println()
-            return best
         }
-        val ink = cost(RgbSettings(enabled = true, pattern = RgbPattern.INK))
+        val inkRuns = runs(RgbSettings(enabled = true, pattern = RgbPattern.INK))
         val heavy = mapOf(
             "4 x noise" to List(4) { RgbPatternLayer(RgbGenerator.NOISE, speed = 1f, blend = RgbBlend.SCREEN, opacity = 60) },
             "4 x contour" to List(4) { RgbPatternLayer(RgbGenerator.CONTOUR, speed = 1f, blend = RgbBlend.ADD, palette = RgbPaletteMode.HUE_CYCLE) },
@@ -543,10 +543,15 @@ class RgbOwnPatternTest {
                 RgbPatternLayer(RgbGenerator.RIPPLE, blend = RgbBlend.ADD), RgbPatternLayer(RgbGenerator.SPOTLIGHT, reaction = RgbLayerReaction.KEY_GLOW)),
             "1 x linear" to listOf(RgbPatternLayer()),
         )
-        val report = StringBuilder("INK (built-in, heaviest): ${"%.2f".format(ink)} ms per frame\n")
+        val report = StringBuilder()
         for ((name, layers) in heavy) {
-            val ms = cost(RgbSettings(enabled = true, own = RgbOwnPattern("p1", name, layers)))
-            report.append("$name: ${"%.2f".format(ms)} ms per frame\n")
+            // Stage 124: ink and the own pattern take turns. Measured one after the other, a runner that was slower during the second
+            // one alone broke the budget (0.533 against 2 x 0.258 ms).
+            val ownRuns = runs(RgbSettings(enabled = true, own = RgbOwnPattern("p1", name, layers)))
+            var ink = Double.MAX_VALUE
+            var ms = Double.MAX_VALUE
+            repeat(15) { ink = minOf(ink, inkRuns()); ms = minOf(ms, ownRuns()) }
+            report.append("$name: ${"%.2f".format(ms)} ms per frame, INK (built-in, heaviest): ${"%.2f".format(ink)}\n")
             assertTrue(ms <= maxOf(2 * ink, 0.5) && ms < 4.0, "$name: $ms ms per frame against ink $ink ms")
         }
         println(report)
