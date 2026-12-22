@@ -1,3 +1,9 @@
+# Neu: Die Blase heißt jetzt „wird korrigiert“
+
+- **Mittleres Wort**: Es ist nur noch kräftig geschrieben. Auf einem Stein steht es nur, wenn die Leertaste es statt deines Worts einsetzt; der Stein wächst dann aus der Mitte und geht wieder. Abschalten: Tippen & Korrektur → „Aktive Korrektur hervorheben“.
+
+Mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Neu: Dein gewähltes Wort bleibt links
 
 - **Links dein Wort, daneben das nächste**: Nach einem Wort, das du aus der Leiste gewählt oder gewischt hast, füllte ein einzelner Vorschlag die ganze Leiste („beim schreiben“ → nur „können“). Jetzt steht links dein Wort. Ein Tipp darauf zeigt seine Alternativen, ein Tipp auf den Vorschlag schreibt ihn mit Leerzeichen dahinter.

@@ -147,6 +147,13 @@ class BlockStripTest {
     private fun words(vararg word: String) = SuggestedWords(ArrayList(word.map { SuggestedWordInfo(it, "", 100, SuggestedWordInfo.KIND_CORRECTION, null, 0, 0) }),
         null, null, false, false, false, SuggestedWords.INPUT_STYLE_PREDICTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER)
 
+    /** The list while a word is typed: the typed word, the best word (which the next space puts in if [correct]) and one more. */
+    private fun correction(typed: String, best: String, other: String, correct: Boolean = true): SuggestedWords {
+        val own = SuggestedWordInfo(typed, "", SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_TYPED, null, 0, 0)
+        val list = arrayListOf(own) + listOf(best, typed, other).map { SuggestedWordInfo(it, "", 100, SuggestedWordInfo.KIND_CORRECTION, null, 0, 0) }
+        return SuggestedWords(ArrayList(list), null, own, false, correct, false, SuggestedWords.INPUT_STYLE_TYPING, SuggestedWords.NOT_A_SEQUENCE_NUMBER)
+    }
+
     private fun dp(value: Float) = value * 3.25f
     private fun unit(value: Float) = BlockStrip.px(latinIME, value)
 
@@ -206,10 +213,57 @@ class BlockStripTest {
         assertEquals(hex(Color.WHITE), hex(at(draw(h), h, mic, mic.width / 2f + unit(2f))))
     }
 
-    @Test fun wordsTakeTheMiddleAndTheMiddleWordStandsOnAStone() {
+    @Test fun theMiddleWordIsStrongWithoutAStoneWhileNothingIsCorrected() {
         val h = build()
         h.strip.setSuggestions(words("hallo", "Hallöchen", "halle"), false)
         val picture = draw(h, "strip-words.png")
+        val shown = wordViews(h).filter { !it.text.isNullOrEmpty() }
+        assertEquals(3, shown.size)
+        // stage 129: no stone under any word, the middle one only strong
+        for (word in shown) assertEquals(hex(palette.ground), hex(at(picture, h, word, -word.width / 2f + unit(8f))), word.text.toString())
+        assertEquals(BlockStyle.strongTypeface(), shown[1].typeface)
+        assertEquals(BlockStyle.textTypeface(), shown[0].typeface)
+        // under the finger it has one
+        shown[1].isPressed = true
+        assertEquals(hex(palette.pressed), hex(at(draw(h), h, shown[1], -shown[1].width / 2f + unit(8f))))
+    }
+
+    @Test fun theStoneOfACorrectionGrowsOutOfTheMiddleAndGoesAgain() {
+        animations(true)
+        val h = build()
+        h.strip.setSuggestions(correction("vieleicht", "vielleicht", "viel", correct = false), false)
+        advance(600)
+        layout(h)
+        val middle = wordViews(h)[1]
+        val stone = middle.background as BlockStrip.Stone
+        assertFalse(stone.open)
+        h.strip.setSuggestions(correction("vieleicht", "vielleicht", "viel"), false)
+        assertTrue(middle === wordViews(h)[1] && middle.background === stone, "the same stone, so that it can move")
+        assertTrue(stone.open)
+        assertEquals(0, Color.alpha(stone.color), "it starts from nothing")
+        advance(60)
+        val alpha = Color.alpha(stone.color)
+        assertTrue(alpha in 1..254, "on its way ($alpha)")
+        advance(400)
+        assertEquals(hex(palette.key), hex(at(draw(h), h, middle, -middle.width / 2f + unit(3f))))
+        h.strip.setSuggestions(correction("vielleicht", "vielleicht", "viel", correct = false), false)
+        assertFalse(stone.open)
+        advance(400)
+        assertEquals(hex(palette.ground), hex(at(draw(h), h, middle, -middle.width / 2f + unit(3f))))
+    }
+
+    @Test fun theStoneFollowsTheSettingOfTheHighlight() {
+        prefs.edit().putBoolean(AgentPreferences.REACTIVE_STRIP_HIGHLIGHT, false).commit()
+        reload()
+        val h = build()
+        h.strip.setSuggestions(correction("vieleicht", "vielleicht", "viel"), false)
+        assertFalse((wordViews(h)[1].background as BlockStrip.Stone).open)
+    }
+
+    @Test fun aComingCorrectionStandsOnAStoneInTheMiddle() {
+        val h = build()
+        h.strip.setSuggestions(correction("hsllo", "Hallöchen", "halle"), false)
+        val picture = draw(h, "strip-correction.png")
         val shown = wordViews(h).filter { !it.text.isNullOrEmpty() }
         assertEquals(3, shown.size)
         val middle = shown[1]

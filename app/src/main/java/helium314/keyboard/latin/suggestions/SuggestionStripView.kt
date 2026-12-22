@@ -483,7 +483,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this
         )
-        if (block != null) BlockStrip.styleWords(wordViews, dividerViews, layoutHelper.centerPositionInStrip, block)
+        if (block != null) BlockStrip.styleWords(wordViews, dividerViews,
+            if (suggestedWords.mWillAutoCorrect && Settings.getValues().mReactiveStripHighlight) layoutHelper.centerPositionInStrip else -1, block)
         isExternalSuggestionVisible = false
         if (fixedBar) {
             // words, and punctuation the user asked for, replace the tools; an empty list gives the tools back

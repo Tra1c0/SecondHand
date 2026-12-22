@@ -2946,8 +2946,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   oder Chips, Pfeil zum Anfang), `FORWARD` (Werkzeuge verdecken Inhalt), 300 ms Feder von der gerade gezeigten Form aus),
   `Stone` (zustandsabhängiges Drawable: Farbe 200 ms CSS-`ease` vormultipliziert gemischt, Breite und Ecke 260 ms Feder;
   `leftStone` (Stein, offen hell und 11 Einheiten rund), `midStone` (nur gedrückt, 46 Einheiten breit), `micStone`
-  (heller Kreis, gedrückt weiß und breit), `wordStone` (mittleres Wort auf dem Stein, 34 Einheiten hoch, gedrückt dunkler,
-  180 ms)), `styleLeftKey`, `unclip` (gedrückte Steine sind breiter als ihre Zelle: `clipChildren` aus bis zur Leiste),
+  (heller Kreis, gedrückt weiß und breit), `wordStone` (34 Einheiten hoch, 180 ms: nur unter der kommenden Korrektur (`Stone.open`) oder gedrückt, wächst aus der
+  Mitte des Platzes, Etappe 129)), `styleLeftKey`, `unclip` (gedrückte Steine sind breiter als ihre Zelle: `clipChildren` aus bis zur Leiste),
   `styleWords`, `flashTap` (Overlay-Drawable mit eigener Kopie des Worts: hell bis 40 %, dann aus, 360 ms; das nächste Wort
   darf den Platz schon haben), `flashCorrection` (Chip der Korrektur: hell und 1,06-fach, zurück bis 55 %, dann zur
   Ruhefarbe, 620 ms; ein noch laufendes Blitzen endet zuerst), `Switch` (Werkzeuge zu Wörtern: Bilder der Werkzeuge im
@@ -2969,11 +2969,13 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   außerhalb des Block-Looks weg), und das Symbol der linken Taste setzt im Block-Look allein `styleLeftKey`.
 - Block-Look heißt überall „Block-Farben und flacher Tastenstil“ (`BlockStyle.paletteOf`, `BlockSettingsLook.current`): Mit
   Block-Farben in einem anderen Stil sind die Tasten keine Steine, dann auch Leiste, Raster und Einstellungen nicht.
-- Grenzen: Die Hervorhebung der Autokorrektur (Rahmen um das Wort) entfällt im Block-Look, das mittlere Wort hat immer
-  seinen Stein; das fett gesetzte Korrekturwort bleibt fett. Beim Wechsel zurück zu den Werkzeugen verschwinden die Wörter
+- Hervorhebung der Autokorrektur (129): Statt des Rahmens um das Wort trägt im Block-Look der Stein die Aussage „die
+  Leertaste setzt dieses Wort ein“: `SuggestionStripView` gibt `styleWords` den mittleren Platz nur, wenn
+  `mWillAutoCorrect` und `mReactiveStripHighlight` gelten, sonst -1. Vorher stand das mittlere Wort immer auf dem Stein.
+- Grenzen: Das fett gesetzte Korrekturwort bleibt fett. Beim Wechsel zurück zu den Werkzeugen verschwinden die Wörter
   sofort (die Leiste leert sie, bevor sie weiß, was kommt).
 - Tests: `BlockStripTest` (echte Leiste mit 1200 px, native Grafik, Choreographer angehalten und Bild für Bild: Steine,
-  Kreis, gedrückter Platz über die Zelle hinaus, mittleres Wort auf dem Stein, langes Wort passt, Kreuz und Raster,
+  Kreis, gedrückter Platz über die Zelle hinaus, Stein nur unter der Korrektur, langes Wort passt, Kreuz und Raster,
   Wechsel Bild für Bild, Verstecken mitten im Wechsel, Aufleuchten von Wort und Chip, ohne Systemanimationen alles
   sofort; Flat unberührt), `InputLogicTest` „correction undo chip lights up once per correction“.
 

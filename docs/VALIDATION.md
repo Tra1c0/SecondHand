@@ -1,5 +1,16 @@
 # Prüfnachweise
 
+## Etappe 129: Die Blase nur bei einer echten Korrektur (2026-12-22)
+
+Auftrag des Besitzers: „Das mittlere Vorschlagswort ist immer in dieser Blase, dadurch denke ich die ganze Zeit, dass jetzt korrigiert wird. Ändere
+das bitte dezent und lasse die aktuelle Markierung für wirkliche Korrekturen im nächsten schritt.“
+
+- **Automatische Tests:** `BlockStripTest` (16 Fälle): ohne anstehende Korrektur kein Stein, nur kräftige Schrift; mit Korrektur wächst der Stein aus
+  der Mitte und geht wieder; bei abgeschalteten Animationen sofort; „Aktive Korrektur hervorheben“ aus = kein Stein. Lauf wie bei Etappe 128.
+- **Prüfer (nur lesend, gemeinsam mit 128):** kein Befund ab mittlerer Schwere. Angenommen: Nach einer Korrektur kann der Stein bis zu etwa 250 ms
+  stehen bleiben, solange die Leiste die alten Wörter hält.
+- **Nicht geprüft:** auf keinem Telefon.
+
 ## Etappe 128: Dein gewähltes Wort bleibt links (2026-12-22)
 
 Auftrag des Besitzers (Screenshot „beim schreiben|“): „Bei "schreiben" steht statt "schreiben" links einfach der nächste Vorschlag über die ganze leiste.“

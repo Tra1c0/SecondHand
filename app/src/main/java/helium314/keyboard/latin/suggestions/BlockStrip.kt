@@ -42,7 +42,8 @@ import kotlin.math.min
  *   shows words or chips ([MorphIcon]). Open, the stone is lit and nearly square.
  * - A pressed slot gets a stone that is wider than it is high ([SlotStone]); the microphone circle at the end is lit and turns
  *   white under the finger.
- * - The middle word stands on a stone ([WordStone]); a tapped word lights up ([flashTap]), the chip of a correction lights up
+ * - The middle word is written strong; only a word that the next space puts in place of the typed one stands on a stone, which
+ *   grows out of the middle ([wordStone], stage 129). A tapped word lights up ([flashTap]), the chip of a correction lights up
  *   when it appears ([flashCorrection]).
  * - When words take the place of the tools, the tools shrink away and the words come up from below ([Switch]); back, the tools
  *   spring in. The words vanish at once then: the strip clears them before it knows what comes next.
@@ -76,6 +77,8 @@ internal object BlockStrip {
     const val WORD_RADIUS = 17f
     /** The word stones of neighbouring slots keep this much room between them. */
     const val WORD_SPACING = 1f
+    /** A word without a stone: how much narrower the stone starts that grows under it. */
+    const val WORD_STONE_START = 36f
     /** How far the words come up and the tools shrink. */
     const val WORD_RISE = 10f
     const val SLOT_SHRINK = 0.55f
@@ -306,9 +309,16 @@ internal object BlockStrip {
         if (pressed) Stone.Look(Color.WHITE, SLOT_PRESSED_WIDTH, SLOT_RADIUS) else Stone.Look(p.lit, SLOT_WIDTH, SLOT_RADIUS)
     })
 
-    /** A word: the middle one on a stone, the others only under the finger; the stone is as wide as its slot. */
-    fun wordStone(context: Context, p: BlockStyle.Palette, stone: Boolean) = Stone(context, { pressed, _ ->
-        Stone.Look(if (pressed) p.pressed else if (stone) p.key else p.key and 0x00FFFFFF, -WORD_SPACING, WORD_RADIUS)
+    /**
+     * A word: on a stone as wide as its slot while it is the coming correction ([Stone.open]), the others only under the finger.
+     * The stone grows out of the middle of the slot and shrinks back into it.
+     */
+    fun wordStone(context: Context, p: BlockStyle.Palette) = Stone(context, { pressed, correction ->
+        when {
+            pressed -> Stone.Look(p.pressed, -WORD_SPACING, WORD_RADIUS)
+            correction -> Stone.Look(p.key, -WORD_SPACING, WORD_RADIUS)
+            else -> Stone.Look(p.key and 0x00FFFFFF, -WORD_STONE_START, WORD_RADIUS)
+        }
     }, WORD_COLOUR, WORD_HEIGHT)
 
     // ---- the left key ----
@@ -342,18 +352,18 @@ internal object BlockStrip {
     // ---- words ----
 
     /**
-     * After the strip laid out its words: the middle one ([centre], if it has a word) on a stone. The faces of the look are set
-     * (and measured) by [SuggestionStripLayoutHelper.setBlockTypefaces]. The stone takes the place of the frame that the
-     * setting "highlight the correction" draws around the word that will be put in: here the middle word always has its stone.
+     * After the strip laid out its words: the one at [correction] (-1: none) on a stone, because the next space puts it in place
+     * of the typed word. Stage 129 (owner, 2026-12-22: "Das mittlere Vorschlagswort ist immer in dieser Blase, dadurch denke ich
+     * die ganze Zeit, dass jetzt korrigiert wird"): before, the middle word always had it. It is the Block look's form of the
+     * frame of the setting "Aktive Korrektur hervorheben". The faces of the look (the middle word strong) are set and measured by
+     * [SuggestionStripLayoutHelper.setBlockTypefaces].
      */
-    fun styleWords(words: List<TextView>, dividers: List<View>, centre: Int, p: BlockStyle.Palette) {
+    fun styleWords(words: List<TextView>, dividers: List<View>, correction: Int, p: BlockStyle.Palette) {
         words.forEachIndexed { i, word ->
-            if (word.parent == null) return@forEachIndexed
-            val stone = i == centre && !word.text.isNullOrEmpty()
-            if (word.background !is Stone || word.getTag(R.id.block_strip_stone) != stone) {
-                word.background = wordStone(word.context, p, stone)
-                word.setTag(R.id.block_strip_stone, stone)
-            }
+            // a word out of the strip loses its stone at once (nobody sees it go), one that stays moves it
+            val stone = word.background as? Stone
+                ?: if (word.parent == null) return@forEachIndexed else wordStone(word.context, p).also { word.background = it }
+            stone.open = i == correction && word.parent != null && !word.text.isNullOrEmpty()
         }
         dividers.forEach { it.alpha = 0f } // the stones need no dividers
     }
