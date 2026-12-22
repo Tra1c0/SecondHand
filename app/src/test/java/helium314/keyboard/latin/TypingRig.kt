@@ -68,6 +68,9 @@ class TypingRig(val ime: LatinIME) {
         ShadowInputMethodService.reset()
         shadowOf(ime.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).setIsDeviceLocked(false)
         LockState.resetForTest()
+        // stage 64d: the learning stores write and "Meine Daten" are read at once, no background thread outlives a test
+        helium314.keyboard.agent.LearningWrites.runInlineForTest()
+        helium314.keyboard.agent.MyDataCache.runInlineForTest()
         ime.prefs().edit().clear().putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, withClipboardPill).commit()
         ClipVault.clear()
         root = switcher.onCreateInputView(ime, true)

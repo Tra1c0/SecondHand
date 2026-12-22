@@ -417,9 +417,9 @@ class RgbFrameRateCardTest {
 
         val thirty = bounds(FRAME_RATE_AREA_TAG + 30)
         val sixty = bounds(FRAME_RATE_AREA_TAG + 60)
-        // Theme(true) below Android 12: the default dark scheme
-        val outline = darkColorScheme().onSurface
-        val cardColor = darkColorScheme().surfaceContainerHigh
+        // AgentRgbScreen wraps the page in AgentSettingsTheme (card sits on AgentSettingsTokens.Card)
+        val outline = AgentSettingsTokens.Text
+        val cardColor = AgentSettingsTokens.Card
         // the chosen area (30 Hz) has the outline 2–5 dp outside, the other one none
         assertClose(outline.toArgb(), image.getPixel(thirty.left.toInt() + (90 * px).toInt(), (thirty.top - 3.5f * px).toInt()), 30)
         assertClose(cardColor.toArgb(), image.getPixel(sixty.left.toInt() + (90 * px).toInt(), (sixty.top - 3.5f * px).toInt()), 12)
@@ -445,13 +445,20 @@ class RgbFrameRateCardTest {
     }
 
     @Test fun theTextOfBothAreasKeepsItsContrastInBothThemes() {
-        // Theme(…) below Android 12: the default schemes; the areas lie on surfaceContainerHigh
-        for ((name, scheme) in listOf("dark" to darkColorScheme(), "light" to lightColorScheme())) {
-            val base = scheme.surfaceContainerHigh.toArgb()
+        // Theme(…) below Android 12 and AgentSettingsTheme: the areas lie on surfaceContainerHigh / AgentSettingsTokens.Card
+        for ((name, baseColor) in listOf(
+            "agent" to AgentSettingsTokens.Card,
+            "dark" to darkColorScheme().surfaceContainerHigh,
+            "light" to lightColorScheme().surfaceContainerHigh,
+        )) {
+            val base = baseColor.toArgb()
             FRAME_RATE_COLOURS.forEachIndexed { i, (from, to) ->
                 for (selected in listOf(true, false)) {
                     val alpha = choiceDim(selected, from, to, Color(base))
-                    if (!selected) assertEquals(CHOICE_DIM_ALPHA, alpha, "$name, ${FRAME_RATES[i]} Hz not chosen: the gradient at 70 %")
+                    if (!selected) {
+                        if (name == "agent") assertTrue(alpha in CHOICE_DIM_ALPHA..0.9f, "$name, ${FRAME_RATES[i]} Hz not chosen: dimmed to $alpha")
+                        else assertEquals(CHOICE_DIM_ALPHA, alpha, "$name, ${FRAME_RATES[i]} Hz not chosen: the gradient at 70 %")
+                    }
                     // the dark text at full opacity over every point of the gradient as drawn over the card
                     val least = (0..20).minOf { contrast(AgentSettingsTokens.OnGradient.toArgb(), blend(mix(from.toArgb(), to.toArgb(), it / 20f), base, alpha)) }
                     println("contrast $name ${FRAME_RATES[i]} Hz ${if (selected) "chosen" else "not chosen"}: %.2f".format(least))

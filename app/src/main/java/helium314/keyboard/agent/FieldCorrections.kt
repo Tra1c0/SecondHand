@@ -311,6 +311,8 @@ object FieldCorrectionMemory {
     @Volatile private var candidates: LinkedHashMap<String, Candidate>? = null
     @Volatile private var learned: LinkedHashMap<String, Learned> = LinkedHashMap()
     private val lock = Any()
+    /** Stage 64d (P11): the file is built and written on the background thread of [LearningWrites], batched. */
+    private val writer = LearningWrites.writer(lock) { context -> if (candidates != null) save(context) }
     @JvmField var clock: () -> Long = System::currentTimeMillis
 
     private const val SEPARATOR = '\u0000'
@@ -371,20 +373,20 @@ object FieldCorrectionMemory {
             val now = clock()
             val known = learned[k]
             if (known != null && known.meant.equals(meant, ignoreCase = true)) {
-                learn(k, known.meant, now); save(context); return true
+                learn(k, known.meant, now); writer.changed(context); return true
             }
             val first = c[k]
             if (first != null && first.meant.equals(meant, ignoreCase = true) && (first.session != session || first.position != position)) {
                 c.remove(k)
                 learn(k, meant, now)
-                save(context)
+                writer.changed(context)
                 return true
             }
             if (first != null && first.meant.equals(meant, ignoreCase = true)) return false // the same place again
             c.remove(k)
             c[k] = Candidate(meant, session, position, now)
             while (c.size > MAX_CANDIDATES) c.remove(c.keys.first())
-            save(context)
+            writer.changed(context)
             return false
         }
     }
@@ -420,7 +422,7 @@ object FieldCorrectionMemory {
             val l = LinkedHashMap(learned)
             if (l.entries.removeAll { typedOf(it.key) == t && it.value.meant.equals(meant, ignoreCase = true) }) { learned = l; changed = true }
             if (c.entries.removeAll { typedOf(it.key) == t && it.value.meant.equals(meant, ignoreCase = true) }) changed = true
-            if (changed) save(context)
+            if (changed) writer.changed(context)
         }
     }
 
@@ -439,7 +441,7 @@ object FieldCorrectionMemory {
             val k = key(entry.language, entry.typed)
             val candidate = c.remove(k) ?: return
             learn(k, candidate.meant, clock())
-            save(context)
+            writer.changed(context, now = true) // the owner's choice on the page: written at once
         }
     }
 
@@ -450,7 +452,8 @@ object FieldCorrectionMemory {
             val k = key(entry.language, entry.typed)
             var changed = c.remove(k) != null
             if (learned.containsKey(k)) { learned = LinkedHashMap(learned).apply { remove(k) }; changed = true }
-            if (changed) save(context)
+            // the owner deleted it on the page: gone from the file at once, it must not come back after a restart
+            if (changed) writer.changed(context, now = true)
         }
     }
 
@@ -459,8 +462,10 @@ object FieldCorrectionMemory {
             check(prefs(context).edit().clear().commit())
             candidates = LinkedHashMap()
             learned = LinkedHashMap()
+            writer.drop()
         }
     }
 
-    internal fun resetForTest() = synchronized(lock) { candidates = null; learned = LinkedHashMap() }
+    /** Tests: as after the keyboard ended ([LearningWrites.flush]) and started again; later writes run at once. */
+    internal fun resetForTest() { LearningWrites.runInlineForTest(); synchronized(lock) { candidates = null; learned = LinkedHashMap() } }
 }

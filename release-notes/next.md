@@ -18,6 +18,20 @@ Nur gebaut, noch nicht auf deinem Telefon geprüft.
 
 Nur mit automatischen Tests geprüft, noch nicht auf deinem Telefon.
 
+# Neu: Korrekturen im Design-Bereich, Live-Vorschauen, vollständige Design-Profile & schnellere Befehlserkennung
+
+- **Startseite „Dein Look“-Karte**: Zeigt jetzt die echten Farben deiner aktiven Tastatur und oben nur dann eine dezente RGB-Linie, wenn RGB eingeschaltet ist.
+- **Bereich Aussehen & eigene Designs**: Kacheln zeigen echte Mini-Tastaturen (bei Tag/Nacht geteilt hell/dunkel). „Bearbeiten“ funktioniert auch bei aktiven Tag/Nacht-Designs sowie eigenen HeliBoard-Farbsätzen. „Tastenabstand“ steht einheitlich in Prozent; Tastaturhöhe (ab 30 %) und Tastenabstand werden ins aktive eigene Design zurückgeschrieben.
+- **Design-Editor**: System-Zurück fragt bei ungespeicherten Änderungen nach; Eckenrundung erscheint nur noch, wenn sie wirkt (`Flat` oder Tastenränder an); Hintergrundbilder werden seitenverhältnistreu zugeschnitten; Rounded-Pillen in der Vorschau stimmen mit der Tastatur überein.
+- **Tastatur & Farbwähler**: Eckenrundung isoliert gezeichnete Hintergründe sauber, rundet die Leertaste mit und lässt Popups sowie „Mehr Vorschläge“ unverändert; interne Designs (`agent_design_*`) bleiben im HeliBoard-Farbwähler verborgen.
+- **RGB- & Muster-Editor**: Live-Vorschau zeigt dein wirklich aktives Design samt Hintergrundbild; alle Schieberegler nutzen `AgentSlider` mit Ticks und Rastpunkten.
+- **Design-Profile**: Sichern und laden zusätzlich Farben (Tag/Nacht), Tag/Nacht-Schalter, Symbolstil, Eckenrundung, Schrift, Tastaturhöhe und Tastenabstand (ältere Profile bleiben kompatibel).
+- **Dunkles Einstellungs-Theme & Navigation**: Design-Übersicht, Design-Editor, RGB-Beleuchtung, Muster-Editor und Tastaturprofile nutzen jetzt einheitlich das dunkle Einstellungs-Design; wiederholte Sprünge auf dieselbe Einstellungsseite reagieren direkt ohne Verzögerung.
+- **Schnellere Befehlserkennung**: Die Vorschlagsleiste erkennt getippte Befehle (`@math`, `@ki` …) je Tastendruck nur noch einmal statt mehrfach und fragt die App dafür höchstens einmal; Befehle setzen ihre Funde nicht mehr bei jeder Taste zurück. Ein fehlerhafter Befehl blockiert weder Feldstart noch Enter noch Chips und erscheint mit Namen auf der Diagnose-Karte „Tippen“. In Passwortfeldern, Inkognito und bei gesperrtem Gerät liest die Befehlserkennung nichts mehr.
+- **Weniger Arbeit beim Tippen**: Gelernte Tippfehler und Korrekturen werden gesammelt im Hintergrund gespeichert statt bei jeder Änderung während des Tippens; das Gedächtnis wird beim Öffnen eines Felds im Hintergrund geladen. „Meine Daten“ werden im Hintergrund entschlüsselt und erscheinen, sobald sie bereit sind; klappt das Lesen nicht, versucht die Tastatur es erst im nächsten Feld wieder statt bei jeder Taste.
+
+Nur mit automatischen und UI-Tests geprüft, noch nicht auf deinem Telefon.
+
 # Neu: Nachkorrektur im Satz und Satzzeichen
 
 - **Nachkorrektur im Satz**: Zeigt der Rest eines deutschen Satzes, dass ein früheres Wort falsch war, korrigiert die Tastatur es von selbst: „Ich haben das“ → „Ich habe das“, „Mir gehen es gut“ → „Mir geht es gut“, „Er habe mir“ → „Er hat mir“, „Ihr seit schon da“ → „Ihr seid schon da“, „zu hause“ → „zu Hause“, „mit der Polen Zeit“ → „mit der Polizei“, „die Haus Tür“ → „die Haustür“. Namen, Slang, Englisch und Spanisch bleiben stehen. Noch nicht: „einen Gefallen“, „seit gestern“, „keinen Sinn“.

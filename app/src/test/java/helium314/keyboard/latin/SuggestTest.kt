@@ -66,6 +66,7 @@ class SuggestTest {
     }
 
     @BeforeTest fun reset() {
+        helium314.keyboard.agent.LearningWrites.runInlineForTest() // stage 64d: writes at once, none waits across a test
         latinIME.prefs().edit { clear() }
         currentTypingLocale = Locale.ENGLISH
         tapTypingSuggestions = suggestionResults(emptyList())

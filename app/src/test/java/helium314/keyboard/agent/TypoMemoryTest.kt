@@ -33,7 +33,7 @@ class TypoMemoryTest {
     }
     private val on = AgentPreferences.AUTOCORRECT_LEARN_TYPOS to true
 
-    @Before fun clear() = TypoMemory.clear(app)
+    @Before fun clear() { LearningWrites.runInlineForTest(); TypoMemory.clear(app) } // stage 64d: writes at once
     @After fun restore() { TypoMemory.clear(app); settings() }
 
     private fun confirm(typed: String, meant: String, previous: String? = null, s: SettingsValues = settings(on)) =

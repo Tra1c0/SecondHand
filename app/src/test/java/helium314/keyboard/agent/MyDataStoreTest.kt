@@ -39,17 +39,33 @@ class MyDataStoreTest {
         phones = listOf("+49 30 1234567"), addresses = listOf("Hauptstraße 5\n10115 Berlin"), ibans = listOf("DE89 3704 0044 0532 0130 00"))
     private val defaultStore = MyDataCache.store
 
+    private val defaultExecutor = MyDataCache.executor
+    private val defaultToMain = MyDataCache.toMain
+
     @Before fun clear() {
         directory.listFiles()?.forEach { assertTrue(it.delete()) }
         app.prefs().edit().clear().commit()
-        MyDataCache.drop()
+        MyDataCache.runInlineForTest() // stage 64d: the read runs at once here; the background tests queue it themselves
         MyDataCache.store = { store }
     }
 
     @After fun tearDown() {
         MyDataCache.store = defaultStore
+        MyDataCache.executor = defaultExecutor
+        MyDataCache.toMain = defaultToMain
+        MyDataCache.onLoaded = null
         MyDataCache.drop()
     }
+
+    /** Stage 64d: the background thread and the main thread as queues the test runs by hand. */
+    private val background = ArrayDeque<Runnable>()
+    private val main = ArrayDeque<Runnable>()
+    private fun queued() {
+        MyDataCache.executor = java.util.concurrent.Executor { background.addLast(it) }
+        MyDataCache.toMain = { main.addLast(it) }
+    }
+    private fun runBackground() { while (background.isNotEmpty()) background.removeFirst().run() }
+    private fun runMain() { while (main.isNotEmpty()) main.removeFirst().run() }
 
     @Test fun startsEmptyAndRoundTripsEncryptedInCredentialProtectedNoBackupStorage() {
         assertTrue(store.read().isEmpty)
@@ -86,7 +102,102 @@ class MyDataStoreTest {
         // and it is not read again while the store refuses
         assertNull(MyDataCache.get(app, locked = false))
         locked = false
+        // stage 64d (P6): the refusal is remembered in this field, the file is not tried again at every key
+        val reads = MyDataCache.reads
+        assertNull(MyDataCache.get(app, locked = false))
+        assertEquals(reads, MyDataCache.reads)
+        // the next field (or a lock, then unlocking) tries again
+        MyDataCache.fieldStarted()
         assertEquals("Erika Musterfrau", MyDataCache.get(app, locked = false)!!.name)
+        assertEquals(reads + 1, MyDataCache.reads)
+    }
+
+    @Test fun theFileIsReadAndDecryptedInTheBackgroundAndKeptOnTheMainThread() {
+        store.save(data)
+        queued()
+        var loaded = 0
+        MyDataCache.onLoaded = { loaded++ }
+        val calls = cryptCalls
+        // the first ask of a field starts the read and answers at once, without the data
+        assertNull(MyDataCache.get(app, false))
+        assertEquals(calls, cryptCalls, "nothing decrypted on the calling thread")
+        assertEquals(1, background.size)
+        // asked again while it runs: no second read
+        assertNull(MyDataCache.get(app, false))
+        assertEquals(1, background.size)
+        assertEquals(1, MyDataCache.reads)
+        runBackground()
+        assertTrue(cryptCalls > calls, "decrypted on the background thread")
+        assertNull(MyDataCache.get(app, false), "kept only on the main thread")
+        assertEquals(0, loaded)
+        runMain()
+        assertEquals(1, loaded, "the keyboard is told once")
+        assertEquals("Erika Musterfrau", MyDataCache.get(app, false)!!.name)
+        assertEquals(1, MyDataCache.reads)
+        assertTrue(background.isEmpty() && main.isEmpty())
+    }
+
+    @Test fun aFailedReadIsRememberedUntilTheNextFieldAndTheKeyboardIsNotTold() {
+        store.save(data)
+        locked = true // the store refuses (the user's storage is still locked), though the caller saw it unlocked
+        queued()
+        var loaded = 0
+        MyDataCache.onLoaded = { loaded++ }
+        assertNull(MyDataCache.get(app, false))
+        runBackground(); runMain()
+        assertEquals(0, loaded)
+        locked = false
+        for (i in 1..5) assertNull(MyDataCache.get(app, false), "key $i")
+        assertTrue(background.isEmpty(), "not tried again at every key")
+        assertEquals(1, MyDataCache.reads)
+        MyDataCache.fieldStarted()
+        assertNull(MyDataCache.get(app, false))
+        runBackground(); runMain()
+        assertEquals(1, loaded)
+        assertEquals("Erika Musterfrau", MyDataCache.get(app, false)!!.name)
+        // a tampered file fails the same way: remembered, not decrypted again until the next field
+        MyDataCache.drop()
+        val file = directory.listFiles()!!.single()
+        file.writeBytes(file.readBytes().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() })
+        assertNull(MyDataCache.get(app, false))
+        runBackground(); runMain()
+        val calls = cryptCalls
+        assertNull(MyDataCache.get(app, false))
+        assertTrue(background.isEmpty())
+        assertEquals(calls, cryptCalls)
+    }
+
+    @Test fun anAnswerThatArrivesAfterTheKeyboardWasHiddenOrLockedIsThrownAway() {
+        store.save(data)
+        queued()
+        var loaded = 0
+        MyDataCache.onLoaded = { loaded++ }
+        // hidden while the read runs (LatinIME.onFinishInputView drops the cache, review of stage 45, B7)
+        assertNull(MyDataCache.get(app, false))
+        runBackground()
+        MyDataCache.drop()
+        runMain()
+        assertEquals(0, loaded)
+        // nothing kept: the next ask reads again
+        assertNull(MyDataCache.get(app, false))
+        assertEquals(2, MyDataCache.reads)
+        // locked while the read runs: the same
+        runBackground()
+        assertNull(MyDataCache.get(app, locked = true))
+        runMain()
+        assertEquals(0, loaded)
+        assertNull(MyDataCache.get(app, locked = true))
+        // saved while the read runs: the older answer is not kept either
+        assertNull(MyDataCache.get(app, false))
+        runBackground()
+        locked = false
+        MyDataCache.executor = java.util.concurrent.Executor { it.run() }
+        store.save(MyData(name = "Max"))
+        runMain()
+        assertEquals(0, loaded)
+        MyDataCache.toMain = { it.run() }
+        assertEquals("Max", MyDataCache.get(app, false)!!.name)
+        assertEquals(1, loaded)
     }
 
     @Test fun saveAndDeleteDropTheCache() {
@@ -121,5 +232,33 @@ class MyDataStoreTest {
         assertEquals(MyData.MAX_ENTRIES, many.emails.size)
         assertFalse(many.toString().contains("example"))
         assertEquals("MyData(empty)", MyData().toString())
+    }
+
+    @Test fun aReadStillUnderWayWhenAnotherFieldStartsDoesNotCountForIt() {
+        store.save(data)
+        queued()
+        locked = true // the read for the old field fails
+        assertNull(MyDataCache.get(app, false))
+        runBackground()
+        MyDataCache.fieldStarted() // the next field starts before the answer arrives
+        runMain()
+        locked = false
+        // the old failure does not count here: the new field reads
+        assertNull(MyDataCache.get(app, false))
+        assertEquals(2, MyDataCache.reads)
+        runBackground(); runMain()
+        assertEquals("Erika Musterfrau", MyDataCache.get(app, false)!!.name)
+    }
+
+    @Test fun emptyDataAreKeptButTheKeyboardIsNotTold() {
+        queued()
+        var loaded = 0
+        MyDataCache.onLoaded = { loaded++ }
+        assertNull(MyDataCache.get(app, false))
+        runBackground(); runMain()
+        assertEquals(0, loaded)
+        assertTrue(MyDataCache.get(app, false)!!.isEmpty)
+        assertTrue(background.isEmpty())
+        assertEquals(1, MyDataCache.reads)
     }
 }

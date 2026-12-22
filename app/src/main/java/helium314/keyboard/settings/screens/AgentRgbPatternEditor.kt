@@ -108,7 +108,7 @@ import kotlin.math.roundToInt
 internal fun RgbPatternEditor(
     pattern: RgbOwnPattern,
     preview: (RgbOwnPattern) -> RgbSettings,
-    design: MyDesigns.Design,
+    design: MyDesigns.Design? = null,
     animate: Boolean,
     onChange: (RgbOwnPattern) -> Unit,
     onRename: (String) -> String?,
@@ -116,6 +116,8 @@ internal fun RgbPatternEditor(
     onExport: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
+    look: PreviewLook? = null,
+    previewImage: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
     // the pattern being dragged: read only by the preview
     val draft = remember(pattern.id) { mutableStateOf<RgbOwnPattern?>(null) }
@@ -148,9 +150,12 @@ internal fun RgbPatternEditor(
     fun dragLayer(edit: (RgbPatternLayer) -> RgbPatternLayer) { draft.value = withLayer(edit) }
     fun finishDrag() { draft.value?.let { commit(it) } }
 
-    SearchSettingsScreen(::back, stringResource(R.string.agent_rgb_pattern_editor_title), emptyList()) {
+    AgentSettingsTheme {
+        SearchSettingsScreen(::back, stringResource(R.string.agent_rgb_pattern_editor_title), emptyList()) {
+        val previewContext = androidx.compose.ui.platform.LocalContext.current
+        val shownLook = look ?: remember(design) { PreviewLook.of(previewContext, requireNotNull(design)) }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            LivePreview(design, { preview(draft.value ?: pattern) }, animate)
+            LivePreview(shownLook, { preview(draft.value ?: pattern) }, animate, previewImage)
             RgbNote(stringResource(R.string.agent_rgb_pattern_preview_label, preview(pattern).fps))
         }
         Column(
@@ -310,30 +315,31 @@ internal fun RgbPatternEditor(
             Spacer(Modifier.size(24.dp))
         }
     }
-    colorToPick?.let { index ->
-        val stops = layer.stops
-        if (index !in stops.indices) {
-            colorToPick = null
-            return
-        }
-        ColorPickerDialog(
-            onDismissRequest = { colorToPick = null },
-            initialColor = stops[index].color,
-            title = stringResource(R.string.agent_rgb_pattern_stop_n, index + 1),
-            showDefault = false,
-            onDefault = {},
-        ) { color -> editLayer { it.copy(stops = stops.toMutableList().also { list -> list[index] = list[index].copy(color = color) }) } }
-    }
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        text = { Text(stringResource(R.string.agent_rgb_pattern_delete_question, pattern.name)) },
-        confirmButton = {
-            TextButton({ confirmDelete = false; onDelete() }, Modifier.testTag("agent_rgb_pattern_delete_confirm")) {
-                Text(stringResource(R.string.agent_rgb_pattern_delete), color = MaterialTheme.colorScheme.error)
+        colorToPick?.let { index ->
+            val stops = layer.stops
+            if (index !in stops.indices) {
+                colorToPick = null
+            } else {
+                ColorPickerDialog(
+                    onDismissRequest = { colorToPick = null },
+                    initialColor = stops[index].color,
+                    title = stringResource(R.string.agent_rgb_pattern_stop_n, index + 1),
+                    showDefault = false,
+                    onDefault = {},
+                ) { color -> editLayer { it.copy(stops = stops.toMutableList().also { list -> list[index] = list[index].copy(color = color) }) } }
             }
-        },
-        dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.agent_rgb_pattern_cancel)) } },
-    )
+        }
+        if (confirmDelete) AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            text = { Text(stringResource(R.string.agent_rgb_pattern_delete_question, pattern.name)) },
+            confirmButton = {
+                TextButton({ confirmDelete = false; onDelete() }, Modifier.testTag("agent_rgb_pattern_delete_confirm")) {
+                    Text(stringResource(R.string.agent_rgb_pattern_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.agent_rgb_pattern_cancel)) } },
+        )
+    }
 }
 
 /**
@@ -342,14 +348,29 @@ internal fun RgbPatternEditor(
  * label with the value as the slider's name.
  */
 @Composable
-private fun DraftSlider(label: @Composable (Float) -> String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String,
-                        onDrag: (Float) -> Unit, onDone: () -> Unit) {
+private fun DraftSlider(
+    label: @Composable (Float) -> String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    tag: String,
+    onDrag: (Float) -> Unit,
+    onDone: () -> Unit,
+    defaultValue: Float? = null,
+) {
     var local by remember(value) { mutableFloatStateOf(value) }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         val text = label(local)
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clearAndSetSemantics {})
-        Slider(local.coerceIn(range), { local = it; onDrag(it) }, valueRange = range, steps = steps, onValueChangeFinished = onDone,
-            modifier = Modifier.semantics { contentDescription = text }.testTag(tag))
+        AgentSlider(
+            value = local.coerceIn(range),
+            onValueChange = { local = it; onDrag(it) },
+            valueRange = range,
+            steps = steps,
+            defaultValue = defaultValue,
+            onValueChangeFinished = onDone,
+            modifier = Modifier.semantics { contentDescription = text }.testTag(tag),
+        )
     }
 }
 

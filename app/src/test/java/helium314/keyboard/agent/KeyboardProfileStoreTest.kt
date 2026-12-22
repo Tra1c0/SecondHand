@@ -145,4 +145,58 @@ class KeyboardProfileStoreTest {
         // a group without a saved profile never matches
         assertFalse(store.matchesCurrent(ProfileGroup.LAYOUT))
     }
+
+    @Test fun designProfileSavesFullLookAndMigratesLegacyProfiles() {
+        prefs.edit()
+            .putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_FLAT)
+            .putString(Settings.PREF_ICON_STYLE, KeyboardTheme.STYLE_ROUNDED)
+            .putBoolean(Settings.PREF_THEME_DAY_NIGHT, true)
+            .putString(Settings.PREF_THEME_COLORS, "MeinTag")
+            .putString(Settings.PREF_THEME_COLORS_NIGHT, "MeinNacht")
+            .putBoolean(Settings.PREF_THEME_KEY_BORDERS, true)
+            .putFloat(DesignLook.PREF_CORNER_RADIUS, 14f)
+            .putString(DesignLook.PREF_FONT, DesignLook.FONT_MEDIUM)
+            .putFloat(MyDesigns.HEIGHT_KEY, 0.35f)
+            .putFloat(MyDesigns.GAP_KEY, 1.6f)
+            .putFloat(Settings.PREF_FONT_SCALE, 1.15f)
+            .commit()
+        store.saveCurrent(ProfileGroup.DESIGN)
+        assertTrue(store.matchesCurrent(ProfileGroup.DESIGN))
+
+        store.reset(ProfileGroup.DESIGN)
+        // sentinels are removed cleanly instead of storing empty string / -1f
+        assertFalse(prefs.contains(Settings.PREF_ICON_STYLE))
+        assertFalse(prefs.contains(DesignLook.PREF_FONT))
+        assertFalse(prefs.contains(DesignLook.PREF_CORNER_RADIUS))
+        assertFalse(store.matchesCurrent(ProfileGroup.DESIGN))
+
+        store.restoreSaved(ProfileGroup.DESIGN)
+        assertEquals(KeyboardTheme.STYLE_ROUNDED, prefs.getString(Settings.PREF_ICON_STYLE, null))
+        assertTrue(prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, false))
+        assertEquals("MeinTag", prefs.getString(Settings.PREF_THEME_COLORS, null))
+        assertEquals("MeinNacht", prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, null))
+        assertEquals(14f, prefs.getFloat(DesignLook.PREF_CORNER_RADIUS, -1f))
+        assertEquals(DesignLook.FONT_MEDIUM, prefs.getString(DesignLook.PREF_FONT, null))
+        assertEquals(0.35f, prefs.getFloat(MyDesigns.HEIGHT_KEY, 0f))
+        assertEquals(1.6f, prefs.getFloat(MyDesigns.GAP_KEY, 0f))
+        assertTrue(store.matchesCurrent(ProfileGroup.DESIGN))
+
+        // legacy 3-key and 4-key DESIGN profiles still import cleanly
+        val legacy3 = """{"formatVersion":2,"group":"DESIGN","values":{"theme_style":"Material","theme_key_borders":false,"font_scale":1.2}}"""
+        store.importSaved(legacy3)
+        store.restoreSaved(ProfileGroup.DESIGN)
+        assertEquals(1.2f, prefs.getFloat(Settings.PREF_FONT_SCALE, 0f))
+        assertTrue(store.matchesCurrent(ProfileGroup.DESIGN))
+
+        val encodedRgb = RgbSettings(enabled = true).encode()
+        val legacy4 = """{"formatVersion":2,"group":"DESIGN","values":{"theme_style":"Rounded","theme_key_borders":true,"font_scale":0.9,"${RgbLighting.PREF}":"$encodedRgb"}}"""
+        store.importSaved(legacy4)
+        store.restoreSaved(ProfileGroup.DESIGN)
+        assertEquals(KeyboardTheme.STYLE_ROUNDED, prefs.getString(Settings.PREF_THEME_STYLE, null))
+        assertTrue(RgbLighting.read(prefs).enabled)
+
+        // unknown key alongside legacy keys is still rejected
+        val invalidLegacy = """{"formatVersion":2,"group":"DESIGN","values":{"theme_style":"Material","theme_key_borders":false,"font_scale":1.2,"extra":true}}"""
+        assertFails { store.importSaved(invalidLegacy) }
+    }
 }

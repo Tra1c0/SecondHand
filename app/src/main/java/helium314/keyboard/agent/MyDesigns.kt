@@ -44,7 +44,7 @@ object MyDesigns {
     val STYLES = listOf(KeyboardTheme.STYLE_MATERIAL, KeyboardTheme.STYLE_ROUNDED, KeyboardTheme.STYLE_FLAT)
     val CORNER_RANGE = 0f..24f
     val GAP_RANGE = 0.5f..2.5f
-    val HEIGHT_RANGE = 0.5f..1.5f
+    val HEIGHT_RANGE = 0.3f..1.5f
 
     /** The colours the editor offers, in the order shown; names are those of HeliBoard's colour sets. */
     val COLOR_NAMES = listOf(
@@ -208,12 +208,42 @@ object MyDesigns {
         }
     }
 
-    /** The design whose colour set the keyboard shows by day (day/night off), or null. */
+    /** The design whose colour set the keyboard shows (day/night off, or both point to the same design), or null. */
     fun selectedId(prefs: SharedPreferences): String? {
-        if (prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)) return null
-        val theme = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) ?: return null
+        val day = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) ?: return null
+        if (prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)) {
+            val night = prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) ?: return null
+            if (day != night) return null
+        }
+        if (!day.startsWith(THEME_PREFIX)) return null
+        return day.removePrefix(THEME_PREFIX).takeIf { id -> list(prefs).any { it.id == id } }
+    }
+
+    /** The own design currently active for the device's current day/night mode, or null. */
+    fun activeId(context: Context): String? {
+        val prefs = context.prefs()
+        val night = prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT) &&
+            helium314.keyboard.latin.utils.ResourceUtils.isNight(context.resources)
+        val key = if (night) Settings.PREF_THEME_COLORS_NIGHT else Settings.PREF_THEME_COLORS
+        val default = if (night) Defaults.PREF_THEME_COLORS_NIGHT else Defaults.PREF_THEME_COLORS
+        val theme = prefs.getString(key, default) ?: return null
         if (!theme.startsWith(THEME_PREFIX)) return null
         return theme.removePrefix(THEME_PREFIX).takeIf { id -> list(prefs).any { it.id == id } }
+    }
+
+    /** Copies changed portrait height and key-gap prefs back onto the active own design. */
+    fun syncSelectedMetrics(prefs: SharedPreferences, designId: String? = selectedId(prefs)) {
+        val id = designId ?: return
+        val existing = list(prefs)
+        val index = existing.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val current = existing[index]
+        val height = prefs.getFloat(HEIGHT_KEY, 1f).coerceIn(HEIGHT_RANGE)
+        val gap = prefs.getFloat(GAP_KEY, 1f).coerceIn(GAP_RANGE)
+        if (current.keyHeight != height || current.keyGap != gap) {
+            val updated = existing.toMutableList().also { it[index] = current.copy(keyHeight = height, keyGap = gap) }
+            prefs.edit { putString(PREF_DESIGNS, json.encodeToString(updated)) }
+        }
     }
 
     /**

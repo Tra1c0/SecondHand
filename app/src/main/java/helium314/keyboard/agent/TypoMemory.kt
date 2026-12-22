@@ -44,6 +44,8 @@ object TypoMemory {
     /** language + typed form ([key]) -> (meant word -> confirmations); insertion order, re-inserted on use. */
     @Volatile private var pairs: LinkedHashMap<String, LinkedHashMap<String, Target>>? = null
     private val lock = Any()
+    /** Stage 64d (P11): the file is built and written on the background thread of [LearningWrites], batched. */
+    private val writer = LearningWrites.writer(lock) { context -> pairs?.let { save(context, it) } }
 
     private fun norm(word: String) = word.lowercase(Locale.ROOT)
     private const val SEPARATOR = '\u0000'
@@ -131,7 +133,7 @@ object TypoMemory {
             }
             data[key] = targets // most recently used last
             while (data.size > MAX_TYPED_FORMS) data.remove(data.keys.first())
-            save(context, data)
+            writer.changed(context)
         }
     }
 
@@ -151,7 +153,7 @@ object TypoMemory {
                 if (targets.isEmpty()) data.remove(k)
                 changed = true
             }
-            if (changed) save(context, data)
+            if (changed) writer.changed(context)
         }
     }
 
@@ -213,8 +215,10 @@ object TypoMemory {
         synchronized(lock) {
             check(prefs(context).edit().clear().commit())
             pairs = LinkedHashMap()
+            writer.drop()
         }
     }
 
-    internal fun resetForTest() = synchronized(lock) { pairs = null }
+    /** Tests: as after the keyboard ended ([LearningWrites.flush]) and started again; later writes run at once. */
+    internal fun resetForTest() { LearningWrites.runInlineForTest(); synchronized(lock) { pairs = null } }
 }

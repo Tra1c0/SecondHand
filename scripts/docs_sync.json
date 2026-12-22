@@ -93,7 +93,7 @@
       "app/src/main/java/helium314/keyboard/latin/common/Constants.kt",
       "app/src/main/java/helium314/keyboard/settings/SearchScreen.kt",
       "app/src/main/java/helium314/keyboard/settings/screens/gesturedata/Share.kt",
-      "app/src/main/java/helium314/keyboard/settings/dialogs/{SliderDialog,ColorPickerDialog}.kt",
+      "app/src/main/java/helium314/keyboard/settings/dialogs/{SliderDialog,ColorPickerDialog,ColorThemePickerDialog}.kt",
       "app/src/main/java/helium314/keyboard/settings/preferences/{BackupRestorePreference,LoadGestureLibPreference}.kt",
       "app/src/main/java/helium314/keyboard/settings/preferences/{SliderPreference,KeyboardScalePreference,CustomFontPreference}.kt",
       "app/src/test/java/helium314/keyboard/{Shadows,KeyboardParserTest}.kt",

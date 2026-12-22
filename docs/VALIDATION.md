@@ -1,5 +1,108 @@
 # Prüfnachweise
 
+## Etappe 64d — Lernspeicher und „Meine Daten“ ohne Hauptthread (2026-12-16)
+
+Behebt P6 und P11 aus `docs/PRUEFBERICHT-2026-11-16.md`; P5 bewusst nicht gebaut (Begründung in `docs/ARCHITECTURE.md` → P511).
+Entwurf und Bau in dieser Sitzung (die Vorgänger-Sitzung hatte nur den Plan in `docs/ROADMAP.md`).
+
+- **Gebaut:** `A/LearningWrites.kt` (gesammeltes Schreiben nach 5 s auf einem Hintergrund-Thread für `TypoMemory`,
+  `RejectedCorrections`, `FieldCorrectionMemory`; Feldende `writeSoon`, Beenden `flush`, Löschen/Übernehmen auf der Seite sofort,
+  `clear` verwirft Wartendes); `Memory.preload` beim Feldstart; `MyDataCache` liest im Hintergrund, merkt Fehlschläge bis zum
+  nächsten Feld oder `drop`, verwirft Antworten nach `drop` oder Feldstart, meldet nicht leere Daten; `AgentEditorController.myDataLoaded`
+  baut die Leiste neu, wenn sie vergeblich gefragt hatte.
+- **Prüfer (unabhängig, nur lesend), Runde 1:** keine Befunde hoch. Mittel 1: ein Hinweis („meine E-Mail ist “) auf einer Leiste mit
+  Wörtern verlor seinen Chip, weil nur eine leere neutrale Leiste neu gebaut wurde → behoben (`ownDataMissed`, sonst einmal
+  `postUpdateSuggestionStrip`). Niedrig: `onLoaded` auch bei leeren Daten → behoben; ein Fehlschlag aus Feld A galt für Feld B →
+  behoben (`fieldStarted` verwirft ein laufendes Lesen); Serialisierung unter der Sperre des Speichers → angenommen, Kommentar
+  angepasst; Test-Determinismus (echte Hintergrund-Threads in anderen Testklassen) → `TypingRig.setUp` und die `@Before` der
+  Lern-Tests schreiben sofort. Geprüft ohne Befund: verlorene Schreibvorgänge, `clear` gegen laufendes Schreiben, Reihenfolge der
+  Sperren, entschlüsselte Daten nur bei sichtbarer Tastatur, kein Protokoll von Inhalten, P5 nicht bauen ist vertretbar.
+- **Prüfer, Runde 2:** niedrig bis mittel: der Neubau nach einer Taste lief auch während einer Komposition oder Geste und doppelt
+  neben einer wartenden Aktualisierung → behoben (`hasActiveComposition`, `hasPendingUpdateSuggestions`). Niedrig: `fieldStarted` auch
+  beim Neustart desselben Felds → angenommen und in P511 beschrieben (konvergiert). Doku: dieser Abschnitt fehlte → ergänzt.
+- **Eigener Fund beim Testen:** `InputLogicTest` „stage 51 learned typo pairs and field corrections stay in their language“ schrieb
+  die Datei von Hand, während ein echtes 5-s-Schreiben wartete; `resetForTest` schrieb es zuerst und überschrieb die Hand-Daten.
+  Behoben in der Test-Einrichtung (`LearningWrites.runInlineForTest()` in `@BeforeTest`), Assertion unverändert.
+- **Tests (JVM/Robolectric, in dieser Sitzung gelaufen):** 25 Klassen, die Lernspeicher, Gedächtnis, „Meine Daten“, Leiste oder
+  `TypingRig` berühren (darunter `InputLogicTest`, `SuggestTest`, `AutocorrectReportTest`, `StripRequestsTest` 28, `MyDataStoreTest` 10,
+  neu `LearningWritesTest` 6): 787 Tests, 1 Fehler = bekannter Altfehler `InputLogicTest.insertLetterIntoWordHangulFails`
+  (`docs/HANDOFF.md` → Offene Punkte). Neu: zwei Änderungen ein Schreiben und keins im Aufrufer-Thread, je Speicher eine Datei,
+  Änderung überlebt Feldende ohne Wartezeit, Beenden schreibt direkt, `clear` verwirft, Löschen/Übernehmen sofort, Gedächtnis beim
+  Feldstart im Hintergrund; „Meine Daten“ im Hintergrund, Fehlschlag gemerkt, Antwort nach Verbergen/Sperren/Speichern/Feldwechsel
+  verworfen, leere Daten ohne Neubau, Leiste kommt für ein leeres Feld und für einen schon getippten Hinweis. Die volle Suite läuft
+  auf GitHub („SecondHand Tests“).
+- **Nicht geprüft:** kein Gerät, keine Messung der Hauptthread-Zeit (Karte „Tippen“ vor/nach); nicht gemessen, wie lange das
+  Entschlüsseln auf einem Telefon dauert; nicht geprüft, wie sich der Neubau der Leiste bei echten Apps mit Gesten anfühlt.
+
+## Etappe 64c — Befehlserkennung einmal je Aktualisierung, Fangnetze je Befehl (2026-12-16)
+
+Behebt P3, P4, P9, S9, K4, Z9 aus `docs/PRUEFBERICHT-2026-11-16.md`. Begonnen von einer anderen Sitzung (WIP-Commit ac1cf81, ein Test rot,
+Docs offen), fertiggestellt und nachgeprüft in dieser Sitzung.
+
+- **Rote Stelle im WIP:** `StripRequestsTest.readCacheSkipsPartialCacheAndNullBeforeCursorReads` ersetzte per Reflection `mIC` in
+  `RichInputConnection` durch einen Proxy; `getTextBeforeCursorAndDetectLaggyConnection` holt die Verbindung aber bei jedem Lesen neu
+  (`mIC = mParent.getCurrentInputConnection()`), der Proxy kam nie zum Zug. Behoben im Test-Shadow (`ShadowInputMethodService.nullTextBeforeCursor`),
+  der Test prüft zusätzlich, dass das Lesen die App erreicht hat (`TypingPerf.appRequestCount`). Keine Assertion abgeschwächt.
+- **Prüfer (unabhängig, nur lesend), Runde 1:** keine Befunde hoch; mittel M1 (Forget-Test lief über den nicht mehr benutzten `updateGuard`),
+  niedrig N1 (Lese-Speicher nicht auf installierte Apps und `dropReadings` geschlüsselt), N2 (Worker-Analyse konnte nach `forget()` Lesungen
+  im Speicher lassen), N3 (`load` nur je Befehl, nicht als Ganzes abgesichert), N4 (Tests schwächer als ihre Namen). Alle behoben:
+  gemeinsames `applyGuard`, Forget-Test über echte Tasten (`TypingRig` → `LatinIME` → `updateForStrip`), `CommandSystem.readingsStamp()`
+  im Schlüssel, `commandsDirty` aus `guardsTextBefore`/`find`, Fangnetz um `load` (Feld startet dann ohne Befehle), Fehlerzähler je Pfad,
+  Test für `VirtualMachineError`, Test für geänderte Lesungen und abgeschaltete Befehle bei gleichem Text.
+- **Prüfer, Runde 2 (Nachprüfung):** M1, N1–N4 korrekt behoben; neu mittel R1 (falsche Vorbedingung im neuen Forget-Test, der Testbefehl
+  schützte sein Argument nicht) – behoben (`protectsArgument = true`) und grün; niedrig R2 (einmal mehr Lesen nach dem Verlassen eines
+  Befehls, weil `forget()` die Lesungen verwirft – gewollt, sicher), R3 (enge Lücke bei Sperre mitten im Feld, dokumentiert in
+  `docs/ARCHITECTURE.md` → P510; dieselbe Lücke besteht für gewöhnlichen Text schon vorher).
+- **Verhaltensänderung (Entscheidung des Leads):** In gesperrten Feldern (Passwort, Inkognito, gesperrt, kein Textfeld) liest und analysiert
+  die Befehlserkennung nichts mehr und schützt Argumentwörter nicht mehr vor der Autokorrektur (vorher las `updateGuard` dort und schützte).
+  Lernen bleibt dort geschützt bzw. aus.
+- **Tests (lokal, Robolectric, JDK 17 + Java 21 für die Tests):**
+  - `./gradlew :agent-core:test`: 819 Tests, 0 Fehler (inkl. `CommandSyntaxTest.precomputedAliasTableMatchesInlineAliases`).
+  - `./gradlew --continue :app:testDebugUnitTest` mit den 38 Klassen, die Befehle, Leiste oder Diagnose berühren (u. a. `StripRequestsTest`,
+    `KeyboardCommandsTest`, `LongCommandTest`, `ContactCommandTest`, `SnipCommandTest`, `CommandSystemTest`, `LanguageCommandTest`,
+    `TranslateCommandTest`, `FormatGuardChipsTest`, `FieldSuggestionChipsTest`, `TypingPerfTest`, `LastFieldTest`, `InputLogicTest`,
+    `SymbolLatencyTest`, `StripCalmLogTest`, `TypingEquivalenceTest`): 916 Tests, 2 Fehler: `InputLogicTest.insertLetterIntoWordHangulFails`
+    (geerbt, Baseline) und der Forget-Test vor der Behebung von R1. Danach `StripRequestsTest` allein: 26/26 grün.
+  - Voller Lauf `agent-tests`/`upstream-tests`: auf GitHub (Workflow `agent-tests.yml` beim Push), Ergebnis siehe unten bzw. `docs/HANDOFF.md`.
+- **Nicht geprüft:** Gerätetest (Karte „Tippen“ vor/nach mit Screenshot, langer Text nach viel Löschen, `@ki` über 519 Zeichen),
+  Messung der Zeit je Taste auf dem Xiaomi 15.
+
+## Etappe 113 — Einheitliches Dark Theme auf Agent-Screens & Event-gesteuerte Settings-Navigation (2026-12-16)
+
+- **UI-/Robolectric-Prüfung (14 Suiten, alle bestanden: 175 Tests, 0 fehlgeschlagen, 0 übersprungen):**
+  `./gradlew :app:testDebugUnitTest --tests helium314.keyboard.agent.{MyDesignsTest,DesignEditorTest,DesignTilesTest,SettingsLookScreenTest,SettingsStartScreenTest,RgbSettingsScreenTest,RgbPatternEditorTest,RgbFrameRateCardTest,RgbLightingRenderTest,KeyboardProfileStoreTest,SettingsSystemAreaTest,SettingsSearchTest,SettingsKitTest,AgentSliderTest}`:
+  - `AgentSliderTest`: 7/7 bestanden
+  - `DesignEditorTest`: 8/8 bestanden
+  - `DesignTilesTest`: 4/4 bestanden
+  - `KeyboardProfileStoreTest`: 10/10 bestanden
+  - `MyDesignsTest`: 16/16 bestanden
+  - `RgbFrameRateCardTest`: 14/14 bestanden (`renderTheCardAndCheckTheChosenArea` prüft nach Einführung von `AgentSettingsTheme` auf `AgentRgbScreen` die Token `AgentSettingsTokens.Text` und `AgentSettingsTokens.Card`, plus `theTextOfBothAreasKeepsItsContrastInBothThemes` ergänzt um `AgentSettingsTokens.Card` bei unveränderten Dark/Light-Assertions)
+  - `RgbLightingRenderTest`: 30/30 bestanden
+  - `RgbPatternEditorTest`: 11/11 bestanden
+  - `RgbSettingsScreenTest`: 14/14 bestanden
+  - `SettingsKitTest`: 6/6 bestanden
+  - `SettingsLookScreenTest`: 24/24 bestanden
+  - `SettingsSearchTest`: 6/6 bestanden
+  - `SettingsStartScreenTest`: 13/13 bestanden (inkl. `theNavigationHostAcceptsConsecutiveSameRouteNavigationsWithoutDelay`)
+  - `SettingsSystemAreaTest`: 12/12 bestanden
+- **Sichtprüfung (generierte Preview-PNGs geöffnet und geprüft):**
+  `app/build/agent-previews/settings-start.png`, `settings-area_look.png`, `rgb-settings-top.png`, `rgb-settings-curve.png`, `rgb-framerate-card.png`, `rgb-pattern-editor.png`, `app/build/reports/design-editor/my-designs.png`, `editor.png`, `app/build/reports/design-tiles/design.png`: alle prüfen `AgentSettingsTheme` (dunkler Hintergrund, Kartenkontrast, klare Umrandungen und lesbare Texte/Regler). `AgentProfilesScreen` nutzt dasselbe `AgentSettingsTheme`-Muster, besitzt aber keinen eigenen Preview-Schnappschuss.
+- **Offen:** Gerätetest auf echtem Telefon.
+
+## Etappe 112 — Design-Bereich: Bugfixes, echte Vorschauen, Haptik-Regler und vollständige Design-Profile (2026-12-16)
+
+Umgesetzt:
+- `DesignLook.kt` & `KeyboardView.java`: `.mutate()` vor Radius-Änderung (keine gemeinsame `ConstantState`-Mutation), `DrawableWrapper` (`InsetDrawable`, z. B. Leertaste) ausgepackt, `PopupKeysKeyboardView` und `MoreSuggestionsView` von der Radius-Mutation ausgenommen (nur Schrift wird geladen).
+- `MyDesigns.kt` & `ColorThemePickerDialog.kt`: `HEIGHT_RANGE` auf `0.3f..1.5f` erweitert; `selectedId(prefs)` unterstützt Tag/Nacht-Gleichheit, neu `activeId(context)` und `syncSelectedMetrics(prefs, designId)`; `visibleUserColors` blendet `agent_design_*` im HeliBoard-Farbwähler aus.
+- `AgentDesignEditor.kt`: `BackHandler` auf `requestClose`, Eckenrundung auf `STYLE_FLAT || keyBorders` begrenzt, `decodePreviewImage` `internal`, `PreviewLook.ofCurrent(context)` + `DesignPreview(look, ...)`, `STYLE_ROUNDED`-Funktionspillen angeglichen, `drawCover` als seitenverhältnistreuem Center-Crop.
+- `AgentAreaLookScreen.kt` & `AgentStartScreen.kt`: `DesignsCard` nutzt `activeId(context)`, öffnet „Bearbeiten“ auch für Tag/Nacht-Designs und eigene HeliBoard-Farbsätze (`Colors`/`ColorsNight`), `MiniLookSwatch` zeigt echte Mini-Tastaturen (auch Tag/Nacht-Split), `ROW_GAP` einheitlich in Prozent (`percent`), `ROW_HEIGHT`/`ROW_GAP` rufen `MyDesigns.syncSelectedMetrics`; `LookCard` nutzt echte Tastaturfarben und zeigt `LOOK_RGB_ACCENT_TAG` nur bei `rgb.enabled`.
+- `AgentRgbScreen.kt` & `AgentRgbPatternEditor.kt`: Live-Vorschau über `PreviewLook.ofCurrent(context)` und aktives Hintergrundbild (`Settings.getCustomBackgroundFile`), `RgbSlider` und `DraftSlider` auf `AgentSlider` mit Standard-Rastpunkten umgestellt.
+- `KeyboardProfileStore.kt`: `ProfileGroup.DESIGN` um `PREF_ICON_STYLE`, `PREF_THEME_DAY_NIGHT`, `PREF_THEME_COLORS`, `PREF_THEME_COLORS_NIGHT`, `DesignLook.PREF_CORNER_RADIUS`, `DesignLook.PREF_FONT`, `MyDesigns.HEIGHT_KEY` und `MyDesigns.GAP_KEY` erweitert (`Binding.scaleRange`, Sentinel-Bereinigung in `apply()`, Legacy-3/4/11-Key-Migration in `decode()`, float-sicheres `matchesCurrent()`).
+
+**Tests (`:app:testDebugUnitTest`, lokal mit JDK 17 / JDK 21 Robolectric-Workern):** 155/155 grün (0 Fehler, 0 übersprungen) über `MyDesignsTest` (16), `DesignEditorTest` (8), `DesignTilesTest` (4), `SettingsLookScreenTest` (24), `SettingsStartScreenTest` (12), `RgbSettingsScreenTest` (14), `RgbPatternEditorTest` (11), `RgbFrameRateCardTest` (14), `RgbLightingRenderTest` (30), `KeyboardProfileStoreTest` (10), `SettingsSystemAreaTest` (12); bestehende `ROW_GAP`-Textprüfungen in `SettingsLookScreenTest` wie im Plan auf „100 %“ / „150 %“ umgestellt.
+
+**Nicht geprüft:** noch kein Gerätetest auf Telefon/Emulator und noch keine Gesamtausführung der Upstream-Suite.
+
 ## Etappen 104 und 105 — Nachkorrektur im Satz und Satzzeichen (Owner, Runde 5, 2026-11-26)
 
 Konzept: `docs/NACHKORREKTUR-KONZEPT.md` (mit Kritik vor dem Bau, Abschnitt 10, und den offenen Beispielen, Abschnitt 12). Kern

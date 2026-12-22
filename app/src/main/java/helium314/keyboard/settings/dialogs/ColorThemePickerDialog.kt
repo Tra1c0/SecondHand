@@ -67,6 +67,25 @@ import kotlinx.serialization.json.Json
 import java.util.EnumMap
 import androidx.core.content.edit
 
+internal fun visibleUserColors(
+    prefs: SharedPreferences,
+    defaultColors: Collection<String>,
+    selectedColor: String,
+): java.util.SortedSet<String> {
+    // prefs.all is null in preview only
+    val userColors = (prefs.all ?: mapOf(Settings.PREF_USER_COLORS_PREFIX + "usercolor" to "")).keys.mapNotNull {
+        when {
+            it.startsWith(Settings.PREF_USER_COLORS_PREFIX) -> it.substringAfter(Settings.PREF_USER_COLORS_PREFIX)
+            it.startsWith(Settings.PREF_USER_ALL_COLORS_PREFIX) -> it.substringAfter(Settings.PREF_USER_ALL_COLORS_PREFIX)
+            it.startsWith(Settings.PREF_USER_MORE_COLORS_PREFIX) -> it.substringAfter(Settings.PREF_USER_MORE_COLORS_PREFIX)
+            else -> null
+        }?.takeUnless { name -> name.startsWith(helium314.keyboard.agent.MyDesigns.THEME_PREFIX) }
+    }.toSortedSet() // we don't want duplicates, and we want a consistent order
+    if (selectedColor !in defaultColors && !selectedColor.startsWith(helium314.keyboard.agent.MyDesigns.THEME_PREFIX))
+        userColors.add(selectedColor) // there are cases where we have no settings for a user theme
+    return userColors
+}
+
 @Composable
 fun ColorThemePickerDialog(
     onDismissRequest: () -> Unit,
@@ -81,19 +100,8 @@ fun ColorThemePickerDialog(
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
 
     val defaultColors = KeyboardTheme.getAvailableDefaultColors(prefs, isNight)
-
-    // prefs.all is null in preview only
-    val userColors = (prefs.all ?: mapOf(Settings.PREF_USER_COLORS_PREFIX + "usercolor" to "") ).keys.mapNotNull {
-        when {
-            it.startsWith(Settings.PREF_USER_COLORS_PREFIX) -> it.substringAfter(Settings.PREF_USER_COLORS_PREFIX)
-            it.startsWith(Settings.PREF_USER_ALL_COLORS_PREFIX) -> it.substringAfter(Settings.PREF_USER_ALL_COLORS_PREFIX)
-            it.startsWith(Settings.PREF_USER_MORE_COLORS_PREFIX) -> it.substringAfter(Settings.PREF_USER_MORE_COLORS_PREFIX)
-            else -> null
-        }
-    }.toSortedSet() // we don't want duplicates, and we want a consistent order
     val selectedColor = prefs.getString(setting.key, default)!!
-    if (selectedColor !in defaultColors)
-        userColors.add(selectedColor) // there are cases where we have no settings for a user theme
+    val userColors = visibleUserColors(prefs, defaultColors, selectedColor)
 
     val colors = listOf("") + userColors + defaultColors
     val state = rememberLazyListState()

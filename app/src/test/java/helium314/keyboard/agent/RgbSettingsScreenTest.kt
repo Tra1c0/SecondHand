@@ -488,6 +488,34 @@ class RgbSettingsScreenTest {
         saveNode("agent_rgb_options", "rgb-settings-top.png")
     }
 
+    @Test fun previewUsesActiveThemeLookAndSlidersUseAgentSlider() {
+        val customBg = android.graphics.Color.rgb(12, 85, 42)
+        val savedDesign = MyDesigns.save(app, MyDesigns.Design(
+            id = "d1",
+            name = "Grün",
+            style = helium314.keyboard.keyboard.KeyboardTheme.STYLE_ROUNDED,
+            colors = mapOf(
+                helium314.keyboard.keyboard.KeyboardTheme.COLOR_BACKGROUND to customBg,
+                helium314.keyboard.keyboard.KeyboardTheme.COLOR_KEYS to android.graphics.Color.rgb(25, 110, 60),
+                helium314.keyboard.keyboard.KeyboardTheme.COLOR_ACCENT to android.graphics.Color.rgb(200, 220, 80),
+            ),
+        ))
+        MyDesigns.select(app, savedDesign)
+        RgbLighting.write(prefs, RgbSettings(enabled = false))
+        stillPage()
+        val bounds = compose.onNodeWithTag("agent_rgb_preview").fetchSemanticsNode().boundsInRoot
+        val full = screenshot()
+        assertEquals(customBg, full.getPixel((bounds.left + bounds.width * 0.5f).roundToInt(), bounds.bottom.roundToInt() - 2))
+
+        // enable RGB and move Brightness slider via Semantics SetProgress (AgentSlider)
+        compose.onNodeWithTag("agent_rgb_enabled").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("agent_rgb_brightness").performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(60f) }
+        compose.waitForIdle()
+        assertEquals(60, saved.brightness)
+    }
+
     private fun previewPicture(): Bitmap {
         val bounds = compose.onNodeWithTag("agent_rgb_preview").fetchSemanticsNode().boundsInRoot
         val full = screenshot()

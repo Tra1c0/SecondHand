@@ -328,6 +328,9 @@ class FieldSuggestionChipsTest {
         var reads = 0
         val store = MyDataStore(latinIME, helium314.keyboard.agent.security.AesGcmSecretCipher { reads++; key }) { true }
         val defaultStore = MyDataCache.store
+        val defaultExecutor = MyDataCache.executor
+        val defaultToMain = MyDataCache.toMain
+        MyDataCache.runInlineForTest() // stage 64d: the background read runs at once here
         MyDataCache.store = { store }
         try {
             store.save(MyData(name = "Erika Musterfrau"))
@@ -342,6 +345,8 @@ class FieldSuggestionChipsTest {
         } finally {
             store.delete()
             MyDataCache.store = defaultStore
+            MyDataCache.executor = defaultExecutor
+            MyDataCache.toMain = defaultToMain
             MyDataCache.drop()
         }
     }

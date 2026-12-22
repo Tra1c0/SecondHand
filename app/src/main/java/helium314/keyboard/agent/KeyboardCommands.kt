@@ -44,6 +44,8 @@ internal typealias FieldKey = helium314.keyboard.agent.updates.UpdateOnOpen.Fiel
 object KeyboardCommands {
     /** A chip in the strip. [onTap] runs on the main thread. */
     class Chip(val label: CharSequence, val description: CharSequence = label, val kind: Kind = Kind.ACTION, val onTap: () -> Unit) {
+        internal var source: String = ""
+
         enum class Kind {
             /** A chip that does what it says. */
             ACTION,
@@ -56,6 +58,11 @@ object KeyboardCommands {
             /** A template of the command ([Template]): outlined; a tap only writes it after the command name. */
             TEMPLATE,
         }
+    }
+
+    private fun tag(chips: List<Chip>, source: String): List<Chip> {
+        for (chip in chips) if (chip.source.isEmpty()) chip.source = source
+        return chips
     }
 
     /**
@@ -234,11 +241,50 @@ object KeyboardCommands {
     @Volatile private var active: Active? = null
     /** True while the text before the cursor is a complete command: its words are not autocorrected. */
     @Volatile private var inCommand = false
+    /** Stage 64c (P4): whether any command held state or claims since the last [forget]. */
+    @Volatile private var commandsDirty = false
+
+    private class ReadCache(
+        val field: FieldKey?,
+        val active: Active?,
+        val registry: List<Command>,
+        val cursor: Int,
+        val reqLen: Int,
+        val cachedText: String,
+        /** Review of 64c: a chain parse also reads the installed apps and what [CommandSystem.dropReadings] drops. */
+        val readingsStamp: helium314.keyboard.agent.commands.CommandSystem.ReadingsStamp,
+        val before: CharSequence?,
+        val rawContext: CommandContext?,
+    )
+    private class ParsedRead(val before: CharSequence?, val reqLen: Int, val rawContext: CommandContext?)
+    @Volatile private var lastRead: ReadCache? = null
+    @Volatile internal var readsFromIme = 0
+        internal set
+    @Volatile internal var parses = 0
+        internal set
+
+    internal fun invalidateReadCache() { lastRead = null }
+
+    private fun recordFailure(name: String, e: Throwable) {
+        if (e is VirtualMachineError) throw e
+        TypingPerf.commandFailed(name, e)
+    }
+
+    private fun commandNamed(current: Active?, name: String): Command? =
+        current?.byName?.get(name) ?: registry.firstOrNull { it.name == name }
 
     private class Active(val prefix: Char, val names: Set<String>, val longNames: Set<String>, val aiNames: Set<String>, val claimers: List<Command>,
                          val aliases: Map<String, String>, val context: Context) {
+        /** Stage 64c (P4): precomputed once at field start instead of rebuilt on every strip update. */
+        val normalizedAliases: Map<String, String> = CommandSyntax.aliasTable(aliases, names)
+        val byName: Map<String, Command> = claimers.associateBy { it.name }
+
         /** Stage 24g: the enabled command that takes an unknown word as its own, or null. */
-        val claim: (String) -> String? = { word -> claimers.firstOrNull { it.claims(word) }?.name }
+        val claim: (String) -> String? = { word ->
+            claimers.firstOrNull { c ->
+                try { c.claims(word) } catch (e: Throwable) { recordFailure(c.name, e); false }
+            }?.name
+        }
 
         /** Stage 52: the enabled areas of the unified command system, in their order; `@?` lists them. */
         val areas: List<String> = helium314.keyboard.agent.commands.CommandSystem.AREAS.keys.filter { it in names }
@@ -253,7 +299,7 @@ object KeyboardCommands {
 
         private fun syntax(before: CharSequence, lookback: Int) = CommandSyntax.parse(before, prefix, names, longNames,
             fuzzyNames = true, claim = claim.takeIf { claimers.isNotEmpty() }, aliases = aliases,
-            help = areas.ifEmpty { null }, aiArguments = aiNames, lookback = lookback)
+            help = areas.ifEmpty { null }, aiArguments = aiNames, lookback = lookback, normalizedAliases = normalizedAliases)
 
         /**
          * Typos of names offer the name to complete (stage 24g); every reader parses the same way.
@@ -321,9 +367,21 @@ object KeyboardCommands {
     @JvmStatic fun load(context: Context) = load(context, FieldKey.of((context as? LatinIME)?.currentInputEditorInfo))
 
     /** [field]: the field of the input view that starts, null when unknown (then a long command in progress is dropped). */
-    internal fun load(context: Context, field: FieldKey?) = TypingPerf.measure(TypingPerf.Hook.FIELD_START) { loadNow(context, field) }
+    internal fun load(context: Context, field: FieldKey?) = TypingPerf.measure(TypingPerf.Hook.FIELD_START) {
+        try {
+            loadNow(context, field)
+        } catch (e: Throwable) {
+            // review of 64c (S9): whatever breaks while the commands load, the field starts without commands
+            recordFailure("load", e)
+            active = null
+            inCommand = false
+            endLong()
+            invalidateReadCache()
+        }
+    }
 
     private fun loadNow(context: Context, field: FieldKey?) {
+        invalidateReadCache()
         lockContext = context.applicationContext ?: context
         val names = registry.map { it.name }.filter { isCommandEnabled(context, it) }.toSet()
         val longNames = registry.filter { it.longArgument && it.name in names }.map { it.name }.toSet()
@@ -333,7 +391,9 @@ object KeyboardCommands {
         // stage 52: the areas read the enabled command names (and the language words) while they load
         active = if (isEnabled(context) && names.isNotEmpty())
             Active(prefix(context), names, longNames, aiNames, enabled, aliases, context.applicationContext ?: context) else null
-        if (isEnabled(context)) enabled.forEach { it.load(context) }
+        if (isEnabled(context)) {
+            for (command in enabled) try { command.load(context) } catch (e: Throwable) { recordFailure(command.name, e) }
+        }
         inCommand = false
         helium314.keyboard.agent.FieldSuggestionChips.fieldStarted()
         // a new input view is another field, unless the app only restarted the same one (stage 59)
@@ -345,9 +405,16 @@ object KeyboardCommands {
 
     /** Lets every command drop what it holds in memory (e.g. contacts found for the typed name). */
     fun forget() {
-        registry.forEach { it.reset() }
-        helium314.keyboard.agent.commands.CommandSystem.dropReadings()
+        commandsDirty = false
+        for (command in registry) try { command.reset() } catch (e: Throwable) { recordFailure(command.name, e) }
+        try {
+            helium314.keyboard.agent.commands.CommandSystem.dropReadings()
+        } catch (e: Throwable) {
+            recordFailure("system", e)
+        }
     }
+
+    private fun forgetIfDirty() { if (commandsDirty) forget() }
 
     /** A typed command word like "@math" (trailing punctuation ignored); never corrected or learned. */
     @JvmStatic fun isCommandWord(word: CharSequence?): Boolean {
@@ -355,7 +422,7 @@ object KeyboardCommands {
         if (word.isNullOrEmpty()) return false
         val trimmed = word.trimEnd { !it.isLetter() }
         return CommandSyntax.isCommandWord(trimmed, current.prefix, current.names, current.claim.takeIf { current.claimers.isNotEmpty() },
-            current.aliases)
+            current.aliases, normalizedAliases = current.normalizedAliases)
     }
 
     /**
@@ -376,7 +443,14 @@ object KeyboardCommands {
         if (before == null) return false
         // second review of stage 52: also called from the engine while typing. Third review: a text that
         // cannot be read is no command (not protected); only a command whose check fails stays protected
-        val context = runCatching { current.parse(before) }.getOrNull()
+        val context = try {
+            current.parse(before)
+        } catch (e: Throwable) {
+            recordFailure("parse", e)
+            null
+        }
+        // review of 64c: this parse (also on the suggestion worker) may cache readings of the command; forget() must run once it is gone
+        if (context != null) commandsDirty = true
         if (context == null) {
             val run = longRun ?: return false
             // a longer window than the short one was read for the long command itself (its argument may have several lines)
@@ -388,9 +462,12 @@ object KeyboardCommands {
     private fun guards(current: Active, context: CommandContext?): Boolean = when (context) {
         null -> false
         is CommandNames -> true
-        is CommandCall -> context.argument.isBlank() || runCatching {
-            registry.firstOrNull { it.name == context.name }?.protects(current.context, context) == true
-        }.getOrDefault(true)
+        is CommandCall -> context.argument.isBlank() || try {
+            commandNamed(current, context.name)?.protects(current.context, context) == true
+        } catch (e: Throwable) {
+            recordFailure(context.name, e)
+            true
+        }
     }
 
     /**
@@ -446,7 +523,10 @@ object KeyboardCommands {
                     else -> maxOf(normal, span + 1 + START_SLACK)
                 }
             }
-        } catch (_: Throwable) { normal }
+        } catch (e: Throwable) {
+            if (e is VirtualMachineError) throw e
+            normal
+        }
     }
 
     private fun hasTwoEmptyLines(argument: CharSequence) = CommandSyntax.endsQuestion(argument)
@@ -507,30 +587,108 @@ object KeyboardCommands {
         }
     }
 
+    private fun readAndParse(ime: LatinIME, position: Int): ParsedRead {
+        if (position < 0) return ParsedRead(null, 0, null)
+        val current = active
+        val currentReg = registry
+        val reqLen = readLength(position)
+        val cached = ime.agentCachedTextBeforeCursor
+        val hit = lastRead
+        if (cached != null && (cached.length >= reqLen || cached.length >= position) && hit != null &&
+            hit.field == currentField && hit.active === current && hit.registry === currentReg &&
+            hit.cursor == position && hit.reqLen == reqLen && hit.cachedText == cached &&
+            hit.readingsStamp == helium314.keyboard.agent.commands.CommandSystem.readingsStamp()) {
+            return ParsedRead(hit.before, reqLen, hit.rawContext)
+        }
+        readsFromIme++
+        // taken before the parse: a parse that reads newer apps or readings is stored under the older stamp and only misses once
+        val stamp = helium314.keyboard.agent.commands.CommandSystem.readingsStamp()
+        val before = ime.getAgentTextBeforeCursor(reqLen)
+        var parseFailed = false
+        val rawFound = if (current == null || before == null) null else try {
+            parses++
+            current.parse(before)
+        } catch (e: Throwable) {
+            parseFailed = true
+            recordFailure("parse", e)
+            null
+        }
+        val postCached = ime.agentCachedTextBeforeCursor
+        if (!parseFailed && before != null && postCached != null &&
+            (postCached.length >= reqLen || postCached.length >= position)) {
+            lastRead = ReadCache(currentField, current, currentReg, position, reqLen, postCached, stamp, before, rawFound)
+        }
+        return ParsedRead(before, reqLen, rawFound)
+    }
+
     /** The command before the plain cursor [position], read with [readLength]; null for none. */
     private fun findAtCursor(ime: LatinIME, position: Int): CommandContext? {
         if (position < 0) return null
-        val before = ime.getAgentTextBeforeCursor(readLength(position))
-        val found = find(before, Settings.getValues(), ime.currentInputEditorInfo)
-        trackLong(found, before, position)
+        val blocked = isBlocked(Settings.getValues(), ime.currentInputEditorInfo)
+        if (blocked) {
+            endLong()
+            return null
+        }
+        val parsed = readAndParse(ime, position)
+        val effective = parsed.rawContext
+        trackLong(effective, parsed.before, position)
         readCursor = -1
-        return found
+        return effective
     }
 
     /**
-     * Called with the text before the cursor whenever the strip is updated, also when no strip is
-     * shown; null while text is selected. Without a command before the cursor, every command drops
-     * what it found, so nothing stays in memory when the chips are never built.
+     * The guard from a given text before the cursor (null while text is selected), for tests. Since 64c the
+     * keyboard calls [updateForStrip], which reads once, checks [isBlocked] first and then runs the same
+     * [applyGuard]: leaving a command lets every command drop what it found, also when no chips are built.
      */
-    @JvmStatic fun updateGuard(before: CharSequence?) = TypingPerf.measure(TypingPerf.Hook.COMMAND) { updateGuardNow(before) }
+    @JvmStatic internal fun updateGuard(before: CharSequence?) = TypingPerf.measure(TypingPerf.Hook.COMMAND) { updateGuardNow(before) }
 
     private fun updateGuardNow(before: CharSequence?) {
         val current = active
-        val found = if (current == null || before == null) null else runCatching { current.parse(before) }.getOrNull()
+        val found = if (current == null || before == null) null else try {
+            parses++
+            current.parse(before)
+        } catch (e: Throwable) {
+            recordFailure("parse", e)
+            null
+        }
+        applyGuard(current, found, before, readCursor)
+    }
+
+    /** The guard, the long command and forget-on-leaving from one parse (shared by [updateGuard] and [updateForStrip]). */
+    private fun applyGuard(current: Active?, found: CommandContext?, before: CharSequence?, cursor: Int) {
         inCommand = current != null && guards(current, found)
-        trackLong(found, before, readCursor)
+        trackLong(found, before, cursor)
         readCursor = -1
-        if (found == null) forget()
+        if (found != null) commandsDirty = true else forgetIfDirty()
+    }
+
+    /**
+     * Stage 64c (P3): updates the command guard and (if [parent] is non-null) builds the strip chips
+     * from ONE read and ONE parse of the text before the cursor.
+     */
+    @JvmStatic fun updateForStrip(ime: LatinIME, parent: ViewGroup?): View? {
+        val position = ime.agentCommandCursor
+        val current = active
+        val blocked = isBlocked(Settings.getValues(), ime.currentInputEditorInfo)
+        var parsed: ParsedRead? = null
+        TypingPerf.measure(TypingPerf.Hook.COMMAND) {
+            if (blocked) {
+                inCommand = false
+                endLong()
+                forgetIfDirty()
+            } else {
+                val read = readAndParse(ime, position)
+                parsed = read
+                applyGuard(current, read.rawContext, read.before, position)
+            }
+        }
+        if (parent == null) return null
+        return TypingPerf.measure(TypingPerf.Hook.STRIP_CHIPS) {
+            val effective = if (blocked) null else parsed?.rawContext
+            if (effective == null) forgetIfDirty()
+            createChipsViewWithContext(ime, parent, position, parsed?.before, parsed?.reqLen ?: 0, effective)
+        }
     }
 
     /** Remembered at field start so that [isBlocked] can ask the live lock state of the device ([LockState]). */
@@ -550,7 +708,12 @@ object KeyboardCommands {
     fun find(before: CharSequence?, settings: SettingsValues?, editorInfo: EditorInfo?): CommandContext? {
         val current = active ?: return null
         if (before == null || isBlocked(settings, editorInfo)) return null
-        return runCatching { current.parse(before) }.getOrNull() // third review: a failure is no command
+        return try {
+            current.parse(before)
+        } catch (e: Throwable) {
+            recordFailure("parse", e)
+            null
+        }.also { if (it != null) commandsDirty = true } // review of 64c: see guardsTextBefore
     }
 
     /**
@@ -558,13 +721,50 @@ object KeyboardCommands {
      * the cursor that the keyboard already holds.
      */
     @JvmStatic fun createChipsView(ime: LatinIME, parent: ViewGroup): View? = TypingPerf.measure(TypingPerf.Hook.STRIP_CHIPS) {
-        createChipsView(ime, parent) { ime.setNeutralSuggestionStrip() }
-            // stage 55: whether the keyboard's chips stood in the strip instead of suggestions, for the diagnose page
-            .also { LastField.onStrip(chips = it != null, insideCommand = suppressesCorrection()) }
+        val position = ime.agentCommandCursor
+        val blocked = isBlocked(Settings.getValues(), ime.currentInputEditorInfo)
+        val parsed = if (blocked) null else readAndParse(ime, position)
+        val effective = if (!blocked) parsed?.rawContext else null
+        if (blocked) endLong() else trackLong(effective, parsed?.before, position)
+        readCursor = -1
+        if (effective != null) commandsDirty = true else forgetIfDirty()
+        createChipsViewWithContext(ime, parent, position, parsed?.before, parsed?.reqLen ?: 0, effective)
     }
+
+    private fun createChipsViewWithContext(
+        ime: LatinIME,
+        parent: ViewGroup,
+        position: Int,
+        prefetchedBefore: CharSequence?,
+        prefetchedReqLen: Int,
+        prefetchedContext: CommandContext?,
+    ): View? = createChipsViewInternal(ime, parent, position, prefetchedBefore, prefetchedReqLen, prefetchedContext) {
+        ime.setNeutralSuggestionStrip()
+    }
+        // stage 55: whether the keyboard's chips stood in the strip instead of suggestions, for the diagnose page
+        .also { LastField.onStrip(chips = it != null, insideCommand = suppressesCorrection()) }
 
     /** [neutral] shows the normal strip again when a rebuilt row would be empty. */
     internal fun createChipsView(ime: LatinIME, parent: ViewGroup, neutral: () -> Unit): View? {
+        val position = ime.agentCommandCursor
+        val blocked = isBlocked(Settings.getValues(), ime.currentInputEditorInfo)
+        val parsed = if (blocked) null else readAndParse(ime, position)
+        val effective = if (!blocked) parsed?.rawContext else null
+        if (blocked) endLong() else trackLong(effective, parsed?.before, position)
+        readCursor = -1
+        if (effective != null) commandsDirty = true else forgetIfDirty()
+        return createChipsViewInternal(ime, parent, position, parsed?.before, parsed?.reqLen ?: 0, effective, neutral)
+    }
+
+    private fun createChipsViewInternal(
+        ime: LatinIME,
+        parent: ViewGroup,
+        position: Int,
+        prefetchedBefore: CharSequence?,
+        prefetchedReqLen: Int,
+        prefetchedContext: CommandContext?,
+        neutral: () -> Unit,
+    ): View? {
         var view: HorizontalScrollView? = null
         // a chip asked to show other chips for the same command: swap the row in place
         fun swap(chips: List<Chip>, onlyIfShown: Boolean): Boolean {
@@ -581,13 +781,31 @@ object KeyboardCommands {
             lastRow?.takeIf { it.view === shown }?.let { lastRow = Built(it.parent, it.colors, signature(chips), shown) }
             return true
         }
-        fun build(): List<Chip>? = buildChips(ime, onRefresh = {
-            val rebuilt = build()
-            // nothing left to show for this text: the normal strip, not the old row
-            if (rebuilt.isNullOrEmpty()) { if (view?.parent != null) neutral() }
-            else swap(rebuilt, onlyIfShown = false)
-        }, onShow = { swap(it, onlyIfShown = true) })
-        val chips = build()
+        fun build(usePrefetch: Boolean): List<Chip>? {
+            var live = !usePrefetch
+            return try {
+                buildChips(
+                    ime = ime,
+                    position = position,
+                    prefetchedBefore = if (usePrefetch) prefetchedBefore else null,
+                    prefetchedReqLen = prefetchedReqLen,
+                    prefetchedParsed = usePrefetch,
+                    prefetchedContext = prefetchedContext,
+                    isLive = { live },
+                    onRefresh = {
+                        invalidateReadCache()
+                        val rebuilt = build(usePrefetch = false)
+                        // nothing left to show for this text: the normal strip, not the old row
+                        if (rebuilt.isNullOrEmpty()) { if (view?.parent != null) neutral() }
+                        else swap(rebuilt, onlyIfShown = false)
+                    },
+                    onShow = { swap(it, onlyIfShown = true) },
+                )
+            } finally {
+                live = true
+            }
+        }
+        val chips = build(usePrefetch = true)
         if (chips.isNullOrEmpty()) return null
         return rowFor(parent, chips).also { view = it }
     }
@@ -625,9 +843,18 @@ object KeyboardCommands {
         return last.view
     }
 
+    private fun safeTap(chip: Chip) {
+        try {
+            LockState.drop()
+            chip.onTap()
+        } catch (e: Throwable) {
+            recordFailure(chip.source.ifEmpty { "chip" }, e)
+        }
+    }
+
     private fun bindTaps(line: LinearLayout, chips: List<Chip>) {
         chips.forEachIndexed { index, chip ->
-            if (chip.kind != Chip.Kind.LOADING) line.getChildAt(index).setOnClickListener { LockState.drop(); chip.onTap() }
+            if (chip.kind != Chip.Kind.LOADING) line.getChildAt(index).setOnClickListener { safeTap(chip) }
         }
     }
 
@@ -640,10 +867,18 @@ object KeyboardCommands {
         val position = ime.agentCommandCursor
         if (position < 0) return false
         val call = findAtCursor(ime, position) as? CommandCall ?: return false
-        val command = registry.firstOrNull { it.name == call.name } ?: return false
+        val command = commandNamed(active, call.name) ?: return false
+        commandsDirty = true
         // the strip is rebuilt by the normal update after the command changed the field
-        if (command.onEnter(host(ime, position, onRefresh = {}, onShow = { false }), call)) return true
-        return holdsEnterForQuestion(ime, call)
+        val handled = try {
+            if (command.onEnter(host(ime, position, onRefresh = {}, onShow = { false }), call)) true
+            else holdsEnterForQuestion(ime, call)
+        } catch (e: Throwable) {
+            recordFailure(command.name, e)
+            false
+        }
+        if (handled) invalidateReadCache()
+        return handled
     }
 
     /** Stage 59 (review): the text of the question, never an editor action; see [holdsEnterForQuestion]. */
@@ -675,35 +910,83 @@ object KeyboardCommands {
         return true
     }
 
-    private fun buildChips(ime: LatinIME, onRefresh: () -> Unit, onShow: (List<Chip>) -> Boolean): List<Chip>? {
-        val position = ime.agentCommandCursor
-        val context = findAtCursor(ime, position)
+    private fun buildChips(
+        ime: LatinIME,
+        position: Int,
+        prefetchedBefore: CharSequence?,
+        prefetchedReqLen: Int,
+        prefetchedParsed: Boolean,
+        prefetchedContext: CommandContext?,
+        isLive: () -> Boolean,
+        onRefresh: () -> Unit,
+        onShow: (List<Chip>) -> Boolean,
+    ): List<Chip>? {
+        val curPos = if (prefetchedParsed) position else ime.agentCommandCursor
+        val context = if (prefetchedParsed) prefetchedContext else findAtCursor(ime, curPos)
         if (context == null) {
-            forget() // nothing a command found stays in memory once the command is gone
-            if (position < 0) return null
+            forgetIfDirty() // nothing a command found stays in memory once the command is gone
+            if (curPos < 0) return null
         }
-        val host = host(ime, position, onRefresh, onShow)
+        val host = host(ime, curPos, onRefresh, onShow, prefetchedBefore, prefetchedReqLen, isLive)
         // stage 52: a command just ran here: "Undo" for a few seconds
-        if (context == null) helium314.keyboard.agent.commands.CommandSystem.undoChips(host).let { if (it.isNotEmpty()) return it }
+        if (context == null) {
+            val undo = try {
+                tag(helium314.keyboard.agent.commands.CommandSystem.undoChips(host), "undo")
+            } catch (e: Throwable) {
+                recordFailure("undo", e)
+                emptyList()
+            }
+            if (undo.isNotEmpty()) return undo
+        }
         // stage 59: the running AI command is longer than its limit: say so instead of letting the chip vanish
-        if (context == null && overflowing) {
+        if (context == null && overflowing && !isBlocked(Settings.getValues(), ime.currentInputEditorInfo)) {
             val text = ime.getString(R.string.agent_command_ai_over_limit, CommandSyntax.MAX_AI_ARGUMENT)
-            return listOf(Chip(text, text, Chip.Kind.MUTED) { android.widget.Toast.makeText(ime, text, android.widget.Toast.LENGTH_LONG).show() })
+            return tag(listOf(Chip(text, text, Chip.Kind.MUTED) { android.widget.Toast.makeText(ime, text, android.widget.Toast.LENGTH_LONG).show() }), "ai_limit")
         }
         // stage 41: no command, but a hint for a field with an unambiguous type (e-mail, phone, IBAN, decimal)
-        if (context == null) TypingPerf.measure(TypingPerf.Hook.FORMAT_CHIPS) { FormatGuardChips.stripChips(host) }.let { if (it.isNotEmpty()) return it }
+        if (context == null) {
+            val format = TypingPerf.measure(TypingPerf.Hook.FORMAT_CHIPS) {
+                try { tag(FormatGuardChips.stripChips(host), "format") } catch (e: Throwable) { recordFailure("format", e); emptyList() }
+            }
+            if (format.isNotEmpty()) return format
+        }
         // stage 45: no command, but the field asks for something or cue words announce a fresh clip or own data
-        if (context == null) TypingPerf.measure(TypingPerf.Hook.FIELD_CHIPS) { FieldSuggestionChips.stripChips(host) }.let { if (it.isNotEmpty()) return it }
+        if (context == null) {
+            val field = TypingPerf.measure(TypingPerf.Hook.FIELD_CHIPS) {
+                try { tag(FieldSuggestionChips.stripChips(host), "field") } catch (e: Throwable) { recordFailure("field", e); emptyList() }
+            }
+            if (field.isNotEmpty()) return field
+        }
         // stage 46: no command, but the memory has a sure rest of a phrase, a fitting snippet or an abbreviation offer
-        if (context == null) TypingPerf.measure(TypingPerf.Hook.MEMORY_CHIPS) { MemoryChips.stripChips(host) }.let { if (it.isNotEmpty()) return it }
+        if (context == null) {
+            val memory = TypingPerf.measure(TypingPerf.Hook.MEMORY_CHIPS) {
+                try { tag(MemoryChips.stripChips(host), "memory") } catch (e: Throwable) { recordFailure("memory", e); emptyList() }
+            }
+            if (memory.isNotEmpty()) return memory
+        }
         // stage 25a: no command, but two typed emojis with a mix
-        if (context == null) return helium314.keyboard.agent.commands.EmojiMixCommand.stripChips(host,
-            ime.getAgentTextBeforeCursor(helium314.keyboard.agent.commands.EmojiMixCommand.LOOKBACK)).ifEmpty { null }
+        if (context == null) {
+            val mixBefore = host.textBeforeCursor(helium314.keyboard.agent.commands.EmojiMixCommand.LOOKBACK)
+            return try {
+                tag(helium314.keyboard.agent.commands.EmojiMixCommand.stripChips(host, mixBefore), "mix")
+            } catch (e: Throwable) {
+                recordFailure("mix", e)
+                emptyList()
+            }.ifEmpty { null }
+        }
         return chipsFor(context, host)
     }
 
     /** The real host for chips built (or the Enter key pressed) at the cursor [position]. */
-    private fun host(ime: LatinIME, position: Int, onRefresh: () -> Unit, onShow: (List<Chip>) -> Boolean): Host =
+    private fun host(
+        ime: LatinIME,
+        position: Int,
+        onRefresh: () -> Unit,
+        onShow: (List<Chip>) -> Boolean,
+        prefetchedBefore: CharSequence? = null,
+        prefetchedReqLen: Int = 0,
+        isLive: () -> Boolean = { true },
+    ): Host =
         object : Host {
             override val context: Context get() = ime
             override val editorInfo: EditorInfo? get() = ime.currentInputEditorInfo
@@ -712,6 +995,7 @@ object KeyboardCommands {
                 replaceOutcome(command, replacement) == ApplyOutcome.SUBMITTED
             override fun replaceOutcome(command: CommandContext, replacement: String): ApplyOutcome {
                 val outcome = ime.replaceCommandText(command.text, replacement, position)
+                invalidateReadCache()
                 if (outcome == ApplyOutcome.REJECTED)
                     android.widget.Toast.makeText(ime, R.string.agent_command_expired, android.widget.Toast.LENGTH_SHORT).show()
                 return outcome
@@ -720,8 +1004,17 @@ object KeyboardCommands {
                 ime.agentEditorController.openCalculator(command.argument, command.text, position)
             override val canOpenCalculator: Boolean get() = ime.agentEditorController.canOpenCalculator
             override val cursor: Int get() = position
-            override fun refresh() = onRefresh()
-            override fun textBeforeCursor(length: Int) = ime.getAgentTextBeforeCursor(length)
+            override fun refresh() { invalidateReadCache(); onRefresh() }
+            override fun textBeforeCursor(length: Int): CharSequence? {
+                if (!isLive() && prefetchedBefore != null && length <= prefetchedReqLen) {
+                    return when {
+                        length <= 0 -> ""
+                        prefetchedBefore.length <= length -> prefetchedBefore
+                        else -> prefetchedBefore.subSequence(prefetchedBefore.length - length, prefetchedBefore.length)
+                    }
+                }
+                return ime.getAgentTextBeforeCursor(length)
+            }
             // these two ask the app directly, not through RichInputConnection: counted here (stage 64)
             override fun editorTextBeforeCursor(length: Int): CharSequence? { TypingPerf.app(); return ime.currentInputConnection?.getTextBeforeCursor(length, 0) }
             override fun textAfterCursor(length: Int): CharSequence? { TypingPerf.app(); return ime.currentInputConnection?.getTextAfterCursor(length, 0) }
@@ -751,6 +1044,7 @@ object KeyboardCommands {
                 if (text.isEmpty() || !ime.canReplaceAgentCommand() || ime.agentCommandCursor != position) return false
                 if (privateText) ime.onPrivateTextInput(text) // never composed or learned (review B4)
                 else ime.onTextInput(text) // the owner's own text, like a paste from the clipboard history
+                invalidateReadCache()
                 return true
             }
             // stage 46: the suggestions InputLogic holds for the strip, picked through the normal path
@@ -775,17 +1069,31 @@ object KeyboardCommands {
         }
 
     /** Name candidates complete the name; a complete command asks the command. */
-    fun chipsFor(context: CommandContext, host: Host): List<Chip> = when (context) {
-        // stage 52: "@?" lists the areas of the unified command system
-        is CommandNames -> if (context.typed == CommandSyntax.HELP) helium314.keyboard.agent.commands.CommandSystem.helpChips(host, context)
-        else context.candidates.map { name ->
-            val word = "${context.prefix}$name"
-            Chip(word, host.context.getString(R.string.agent_command_complete, word)) { host.replace(context, "$word ") }
+    fun chipsFor(context: CommandContext, host: Host): List<Chip> {
+        commandsDirty = true
+        return when (context) {
+            // stage 52: "@?" lists the areas of the unified command system
+            is CommandNames -> if (context.typed == CommandSyntax.HELP) {
+                try {
+                    tag(helium314.keyboard.agent.commands.CommandSystem.helpChips(host, context), "help")
+                } catch (e: Throwable) {
+                    recordFailure("help", e)
+                    emptyList()
+                }
+            } else tag(context.candidates.map { name ->
+                val word = "${context.prefix}$name"
+                Chip(word, host.context.getString(R.string.agent_command_complete, word)) { host.replace(context, "$word ") }
+            }, "complete")
+            is CommandCall -> commandNamed(active, context.name)?.let { command ->
+                val own = try {
+                    tag(command.chips(host, context), command.name)
+                } catch (e: Throwable) {
+                    recordFailure(command.name, e)
+                    emptyList()
+                }
+                if (context.argument.isNotBlank()) own else own + templateChips(command, context, host)
+            }.orEmpty()
         }
-        is CommandCall -> registry.firstOrNull { it.name == context.name }?.let { command ->
-            val own = command.chips(host, context)
-            if (context.argument.isNotBlank()) own else own + templateChips(command, context, host)
-        }.orEmpty()
     }
 
     /**
@@ -795,11 +1103,17 @@ object KeyboardCommands {
     internal fun templateChips(command: Command, call: CommandCall, host: Host): List<Chip> {
         // like the commands themselves: nothing in a protected field (find() already refuses those)
         if (isBlocked(Settings.getValues(), host.editorInfo)) return emptyList()
-        return command.templates(host).map { template ->
+        val templates = try {
+            command.templates(host)
+        } catch (e: Throwable) {
+            recordFailure(command.name, e)
+            emptyList()
+        }
+        return tag(templates.map { template ->
             Chip(template.label, host.context.getString(R.string.agent_command_template, template.label), Chip.Kind.TEMPLATE) {
                 host.replace(call, "${call.prefix}${command.name} ${template.text}")
             }
-        }
+        }, command.name)
     }
 
     /** The background of a chip in the strip (stage 52: the command colours are chosen for it). */
@@ -862,7 +1176,7 @@ object KeyboardCommands {
                     isClickable = true
                     isFocusable = true
                     // stage 64b: what a tap inserts is checked against the lock state asked now, not the cached one
-                    setOnClickListener { LockState.drop(); chip.onTap() }
+                    setOnClickListener { safeTap(chip) }
                 }
             }
             row.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34f)).apply { marginEnd = dp(6f) })

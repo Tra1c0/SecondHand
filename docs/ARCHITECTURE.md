@@ -489,7 +489,10 @@ Engine-Einbindung (nur eng ändern, jede Änderung von einem Prüfer lesen lasse
 - `LatinIME.java`: erzeugt `AgentEditorController`, meldet Editorstart/-ende, abgeschickten Text
   und unterdrückte Lernhistorie. Etappe 59: `tryShowCommandChips` liest die Länge für
   `updateGuard` mit `KeyboardCommands.readLength(cursor)` statt der festen Länge `LOOKBACK + 1`
-  (wirft nie; P244). `switchToSubtypeByCommand` (Sprachbefehle) und die Prüfung
+  (wirft nie; P244). Seit 64c ruft `tryShowCommandChips` nur noch `KeyboardCommands.updateForStrip(this, Leiste oder null)`:
+  ein Lesen und eine Analyse für Schutz und Chips (P3); `getAgentCachedTextBeforeCursor` gibt den Textspeicher von
+  `RichInputConnection` ohne Anfrage an die App. `setSuggestedWords(words, chipsAlreadyChecked)`: `setNeutralSuggestionStrip`
+  übergibt `true`, damit Befehls-, Symbol- und Auswahl-Chips je leerer Leiste nur einmal laufen (P9, P510). `switchToSubtypeByCommand` (Sprachbefehle) und die Prüfung
   `SubtypeChoice.holds` am Anfang von `onStartInputInternal` (P66). Engine-Speicher läuft über `AgentStorageContexts.keyboard`.
   Diagnose (30): je eine Zeile in `onCurrentInputMethodSubtypeChanged` (`SubtypeSwitchLog.onSwitched`
   nach den frühen Rücksprüngen), `switchToSubtype` (`internalSwitch`), `switchToSubtypeByCommand`
@@ -767,7 +770,7 @@ Befehle (Etappe 24a, Details im Abschnitt „Befehle“):
 
 - `LatinIME.java`: `setSuggestedWords` und `setNeutralSuggestionStrip` zeigen zuerst die Chips
   eines getippten Befehls (`tryShowCommandChips`); `getAgentTextBeforeCursor`,
-  `getAgentCommandCursor`, `replaceCommandText` für `KeyboardCommands`;
+  `getAgentCachedTextBeforeCursor` (64c), `getAgentCommandCursor`, `replaceCommandText` für `KeyboardCommands`;
   `onStartInputViewInternal` lädt die Befehlseinstellungen; `onCreate`/`onDestroy` hängen
   `SensitiveClips.attach` an die Zwischenablage (eigener Listener, der Verlauf bleibt unverändert).
   Nachprüfung 44/45: `onPrivateTextInput` (wie `onTextInput`, merkt den Text danach über
@@ -799,9 +802,11 @@ Flacher Stil (jeweils nur ein Aufruf in `FlatStyle`, Details im Abschnitt „Fla
   Symbolseiten stilunabhängig, siehe „Symbolseiten wie Gboard (Etappe 81)“ weiter unten in diesem Abschnitt;
   `LayoutParser.parseLayout` hat den Parameter `nameOverride` aus 23a nicht mehr (wieder wie Upstream).
 - `KeyboardView.java`: Schrift für Beschriftung und Hinweise, rechtsbündige Hinweise,
-  angehobene Kleinbuchstaben, jeweils nur im flachen Stil. Dazu (23f2) ein Aufruf
+  angehobene Kleinbuchstaben, jeweils nur im flachen Stil. Dazu (23f2, 112) ein Aufruf
   `DesignLook.load` nach dem Laden der vier Tastenhintergründe (Rundung und Schrift eines
-  eigenen Designs, für alle Stile); `FlatStyle.typeface` nimmt zuerst die Design-Schrift.
+  eigenen Designs, für alle Stile; mutiert Drawables isoliert und entpackt `DrawableWrapper`
+  für die Leertaste; `PopupKeysKeyboardView` und `MoreSuggestionsView` laden nur die Schrift);
+  `FlatStyle.typeface` nimmt zuerst die Design-Schrift.
 - `MainKeyboardView.java`: Sprachkürzel auf der Leertaste mit Punkt als Trenner und Schrift,
   nur im flachen Stil.
 - `KeyboardIconsSet.kt`: Icon-Satz für den Stil „Flat“ (Material plus `FlatStyle.iconOverrides`).
@@ -1022,7 +1027,10 @@ Speicher, Datenschutz und Identität:
   sonst für verwaist).
 - `SettingsNavHost.kt` und `MainSettingsScreen.kt`: Ziele der Agent-Einstellungsseiten (dazu
   `agent_design`) und seit 38a die sieben Bereichs-Routen `area_*` (`SettingsDestination.Area*`,
-  je ein `composable` aus `SettingsArea.entries`). `MainSettingsScreen(onNavigate, onClickBack)`
+  je ein `composable` aus `SettingsArea.entries`). `SettingsDestination.navigateTo` sendet seit 113
+  über `MutableSharedFlow(extraBufferCapacity = 8)` an ein `LaunchedEffect(navController)` statt
+  `MutableStateFlow` mit `delay`-Poll, sodass auch wiederholte Navigationen auf dasselbe Ziel
+  zuverlässig greifen. `MainSettingsScreen(onNavigate, onClickBack)`
   zeigt für jeden Tastenstil die neue Startseite `AgentStartScreen`; die Upstream-Liste der
   Einträge gibt es nicht mehr, jeder Eintrag steht auf einer Bereichsseite (`SettingsAreas`).
 - `SearchScreen.kt` (23e): optionaler Parameter `largeTitle` vor `content` (Fallstrick P46) und
@@ -1203,6 +1211,9 @@ Schieberegler (Etappe 28, Abschnitt „Einstellungen und Profile“, P85–P87):
 - `ColorPickerDialog.kt`: Deckkraft- und Helligkeitsleiste der Bibliothek (colorpicker-compose)
   bleiben, ihre Berührungen übernimmt `AgentSliderInput` (setzt `setAlpha`/`setBrightness` wie die
   Bibliothek, mit `fromUser = true`); dazu Slider-Semantik für TalkBack (vorher keine).
+- `ColorThemePickerDialog.kt` (112): `visibleUserColors` filtert interne eigene Designs
+  (`MyDesigns.THEME_PREFIX`, `agent_design_*`) aus der Liste benutzerdefinierter Farbsets und aus
+  dem Rückfall des gewählten Namens aus.
 
 Einstellungen System & Daten (38h, Abschnitt „Einstellungen und Profile“):
 
@@ -1238,6 +1249,9 @@ eigenen Designs, alle anderen ihren Standard; die Höhe bleibt. Test: `ForkUpgra
   schreibende Aufrufe (`commitText`, `setComposingText`, `deleteSurroundingText`, `sendKeyEvent`, `setSelection`), das
   `getExtractedText` in `copyText` (sein `getSelectedText` zählt, einmal) und die statischen Ersetzungs-Helfer (Antippen, nicht Tippen).
   Der Zähler wirft nie. `LatinIME.onEvent` zählt jeden Tastenbefehl, auch Dauerfeuer und Pfeile des Touchpads (verzerrt nur die Karte „Tippen“).
+- `RichInputConnection.java` (64c): neue Methode `getCachedTextBeforeCursor()`, nur lesend: gibt den Textspeicher (festgeschriebener
+  Text plus Composing) als `String` zurück, `null` bei unbekannter Schreibmarke oder Auswahl; fragt die App nie und ändert nichts.
+  Nur im Hauptthread (wie die übrigen Zugriffe auf `mCommittedTextBeforeComposingText`). Nutzer: `KeyboardCommands.readAndParse` (P510).
 - `LatinIME.java` (64a): `onEvent` beginnt mit `TypingPerf.keyPress()` (ein Tastendruck beginnt; nur Zahlen).
 - `LatinIME.java` und `MainKeyboardView.java` (104/105): `KeyLatency.eventStarted`/`eventEnded` am Anfang und Ende von `onEvent`,
   `KeyLatency.touch` am Anfang von `onTouchEvent` (Messpunkte, aus ohne Log-Eigenschaft).
@@ -1555,7 +1569,14 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Schlüsselzugriff), manipulierte Datei = `UNAVAILABLE` ohne Löschen, leere Daten löschen die
   Datei. `MyDataCache`: gelesen erst, wenn ein Feld oder Hinweis eigene Daten braucht; bei
   gesperrtem Gerät verworfen, nach Speichern und Löschen verworfen, und in
-  `LatinIME.onFinishInputView` (Bildschirm aus und Sperre blenden die Tastatur vorher aus). `ContextLearning` siehe
+  `LatinIME.onFinishInputView` (Bildschirm aus und Sperre blenden die Tastatur vorher aus).
+  Seit 64d (P6) liest und entschlüsselt `MyDataCache.get` nie im Hauptthread: der erste Aufruf startet
+  höchstens ein Lesen auf `executor` und gibt `null`; die Antwort kommt über `toMain` und gilt nur, wenn
+  kein `drop` und kein Feldstart dazwischen lag (`generation`). Ein Fehlschlag wird bis `fieldStarted`
+  (aus `FieldSuggestionChips.fieldStarted`) oder `drop` gemerkt. Nicht leere Daten melden `onLoaded`;
+  `AgentEditorController.myDataLoaded` baut die Leiste dann neu, aber nur, wenn eine Leiste des Felds
+  vergeblich nach eigenen Daten fragte (`FieldSuggestionChips.takeOwnDataMissed`): leere neutrale Leiste
+  über `setNeutralSuggestionStrip`, sonst einmal wie nach einer Taste (`postUpdateSuggestionStrip`), siehe P511. `ContextLearning` siehe
   „Lerndaten“. `K/settings/screens/AgentMyDataScreen.kt`: Seite „Meine Daten & Vorschläge“ (Route
   `agent_my_data`, auch in `SETTINGS_DESTINATIONS`): Schalter (Tastatur-Einstellungen, keine
   Daten), Karte mit neun Feldern (Name, je zwei E-Mail, Telefon, Adresse, IBAN; IBAN-Hinweis über
@@ -1704,7 +1725,12 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Löschen; ersetzen Wortvorschläge, solange markiert ist; Texte in `agent_selection_strings.xml`, Englisch und Deutsch),
   reversibler Rückgängig-Chip nach Auto-/Nachkorrektur (`A/CorrectionUndoChip.kt`, Schalter `AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP`),
   E-Mail-Domain-Chips bei `@` (`A/EmailDomainChips.kt`, Schalter `AgentPreferences.SMART_FIELD_DETECTION`), Zwischenablage-Pille mit Smart Paste (40), dann der
-  Update-Chip (54, `UpdateChip`), zuletzt Satzzeichen oder leer. In `setSuggestedWords` kommt der Update-Chip nicht vor: Wortvorschläge und
+  Update-Chip (54, `UpdateChip`), dann der Screenshot-Chip (23g, `tryShowScreenshotChip` in `setSuggestedWords`, dort auch zwischen
+  Wörtern vor den Folgewort-Vorschlägen), zuletzt Satzzeichen oder leer. Seit 64c übergibt `setNeutralSuggestionStrip` an
+  `setSuggestedWords` `chipsAlreadyChecked = true`: Befehls-, Symbol- und Auswahl-Chips laufen je leerer Leiste einmal (P9).
+  Autofill-Chips (Inline-Vorschläge, 79) stehen außerhalb dieser Reihenfolge: `showInlineAutofill` setzt sie, sobald die Antwort
+  des Autofill-Dienstes da ist; die Pille weicht ihnen (`isShowingInlineAutofill` in `ClipboardHistoryManager`), die nächste
+  Leistenaktualisierung ersetzt sie. In `setSuggestedWords` kommt der Update-Chip nicht vor: Wortvorschläge und
   Vorhersagen verdeckt er nie (Entscheidung des Leads, P212). Seit 56 findet ihn die Prüfung beim
   Öffnen; `UpdateOnOpen.refresh` ruft dann einmal `setNeutralSuggestionStrip`, aber nur, wenn die
   Tastatur noch im selben Feld steht und die Leiste zuletzt leer war (`LastField.stripNeutral`), sonst
@@ -1722,9 +1748,11 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Wort, die Engine sieht nur `math`. `guardsTextBefore` entscheidet deshalb nach dem Text vor der
   Schreibmarke (Name angefangen oder vollständig ohne Argument, oder Argument eines Befehls mit
   `protectsArgument`). `InputLogic` prüft das beim Lernen direkt; für `Suggest` (Worker-Thread)
-  setzt `updateGuard` bei jeder Leistenaktualisierung ein `@Volatile`-Flag, auch ohne sichtbare
-  Leiste. Steht dabei kein Befehl vor der Schreibmarke (oder ist Text markiert), ruft `updateGuard`
-  `forget()`: Gefundenes bleibt auch ohne Leiste nicht im Speicher. Liefert ein Neuaufbau
+  setzt `updateForStrip` (64c; vorher `updateGuard`) bei jeder Leistenaktualisierung ein `@Volatile`-Flag, auch ohne
+  sichtbare Leiste. Seit 64c ruft es `forget()` nur noch beim Übergang aus einem Befehl (`commandsDirty`: gesetzt bei jedem
+  Fund, auch aus `guardsTextBefore` im Worker, in `chipsFor` und `onEnter`) und `load` immer: Gefundenes bleibt auch ohne
+  Leiste nicht im Speicher, normales Tippen setzt aber nicht mehr je Taste alle Befehle zurück (P4). In gesperrten Feldern
+  (`isBlocked`) liest und analysiert `updateForStrip` nichts, der Schutz ist dort aus (P510). Liefert ein Neuaufbau
   (`Host.refresh`) keine Chips mehr, zeigt die Leiste wieder ihren Normalzustand
   (`setNeutralSuggestionStrip`) statt der alten Zeile.
 - Ersetzen (`RichInputConnection.replaceTextBeforeCursorIfUnchanged`): vorher relativer Text und,
@@ -2265,7 +2293,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Mindestgröße 44 dp, Schalter 52 × 30 mit Knopf 22), `AgentSettingsType` (Schriftstile),
   `SettingsArea` (sieben Bereiche: Route, Nummer, Texte, Verlauf, Punktfarbe, breite Kachel),
   `cssGradient` (CSS-Winkel und -Länge des Verlaufs), `AgentSettingsTheme` (dunkles Schema, auch
-  für die Upstream-Suchtreffer), `AgentLineIcon`/`AgentRoundButton` (Lupe, Zurück, Pfeil als
+  für die Upstream-Suchtreffer sowie seit 113 auf `AgentDesignScreen`, `AgentDesignEditor`,
+  `AgentRgbScreen`, `AgentRgbPatternEditor` und `AgentProfilesScreen`), `AgentLineIcon`/`AgentRoundButton` (Lupe, Zurück, Pfeil als
   Canvas-Linien), `BackHeader`, `AreaHero`, `SectionCard` (Zeilenkarte, 8 dp innen),
   `FeatureCard` (freie Karte, 18 dp innen, Titel optional gesperrt in Großbuchstaben),
   `SettingRow` (Punkt, Titel, Untertitel, Wert, Pfeil; ganze Zeile ein Knopf, „… öffnen“),
@@ -2287,8 +2316,9 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   im Bereichsverlauf wie die @-Befehle), `AreaTile`, `FooterPill`. Schriften: Systemschrift in
   denselben Stärken statt Space Grotesk/Inter (beide OFL, aber keine Schriftdateien im APK;
   Entscheidung des Leads, 38a). `K/settings/screens/AgentStartScreen.kt`: Startseite (Titel,
-  Lupe öffnet die bisherige Suche über `settingsContainer.filter`, Look-Karte mit
-  `lookName` = eigenes Design, „Flacher Look“ oder Tastenstil und Lichtmuster der Tasten,
+  Lupe öffnet die bisherige Suche über `settingsContainer.filter`, Look-Karte mit echten Farben
+  über `KeyboardTheme.getColorsForCurrentTheme`, oberer RGB-Linie `LOOK_RGB_ACCENT_TAG` nur bei
+  `rgb.enabled`, `lookName` = eigenes Design, „Flacher Look“ oder Tastenstil und Lichtmuster der Tasten,
   „Ändern“ → `area_look`; Schnellschalter auf `always_incognito_mode`, `RgbSettings.enabled`
   über `RgbLighting.write`, `vibrate_on`, `agent_symbol_drawing`; Kacheln 01 breit, 02/03, 04/05,
   06 und 07 breit; Pillen Diagnose, „Updates · Build <VERSION_CODE>“, Über).
@@ -2446,14 +2476,17 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Bereichsseite Aussehen (38b, `Aussehen.dc.html`): `K/settings/screens/AgentAreaLookScreen.kt`,
   von `AgentAreaScreen` mit einer Zeile für `SettingsArea.LOOK` aufgerufen. Karte „Designs“: eigene
   Designs zuerst, dann die Kacheln aus `DesignTiles.sections`; zwei Reihen (sechs Kacheln, die
-  gewählte immer dabei), Antippen wählt (`MyDesigns.select` bzw. `DesignTiles.select`), langes
-  Drücken einer eigenen Kachel, „+ Neues Design“ und „Bearbeiten“ (nur bei gewähltem eigenem
-  Design) öffnen `AgentDesignEditor` an Stelle der Seite wie auf der Design-Seite; „Alle <n>
+  gewählte immer dabei; `MiniLookSwatch` zeichnet echte Mini-Tastaturen mit `swatchKeyColor`,
+  Tag/Nacht zweigeteilt), Antippen wählt (`MyDesigns.select` bzw. `DesignTiles.select`), langes
+  Drücken einer eigenen Kachel, „+ Neues Design“ und „Bearbeiten“ (112: aktiv über
+  `MyDesigns.activeId` auch bei Tag/Nacht sowie für eigene HeliBoard-Farbsätze über
+  `Colors`/`ColorsNight`) öffnen `AgentDesignEditor` bzw. den Farbeditor; „Alle <n>
   Designs“ → `agent_design`. RGB-Karte (Streifen 115° über Verlauf 110°, Zusammenfassung Muster
   der Tasten · Bilder/s als Hz · leuchtende Elemente über `targetLabel`, das dafür `internal` ist;
   `GradientSwitch` schreibt nur `enabled` über `RgbLighting.write`), Antippen → `agent_rgb`.
-  Abschnitte: Tastaturhöhe und Tastenabstand (nur mit Tastenrändern, wie die alte Seite) über
-  `KeyboardScalePreference` mit `row`, Ränder,
+  Abschnitte: Tastaturhöhe (0,3–1,5) und Tastenabstand (nur mit Tastenrändern, wie die alte Seite,
+  112: Anzeige einheitlich in Prozent) über `KeyboardScalePreference` mit `row` (beide gleichen über
+  `MyDesigns.syncSelectedMetrics` das aktive eigene Design ab), Ränder,
   Schriftgröße, Emoji und Hintergrundbild als Dialog mit den Upstream-Zeilen aus
   `createAppearanceSettings` (je Zeile ihr eigener Dialog), Geteilte Tastatur mit denselben
   Schaltern wie der Upstream-Dialog plus Teilungsabstand (die Gruppen-Dialoge bekommen die
@@ -2469,15 +2502,19 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `K/settings/screens/AgentDesignScreen.kt` (Raster, Rahmen und Häkchen, TalkBack als
   Radio-Buttons; Kachelfarben neu bei geändertem Stil oder Tastenrahmen, `DesignTiles.look`); erreichbar über Aussehen → „Design“ und die Menü-Pille „Design“
   (`agent_design`). Test `AT/DesignTilesTest.kt` (Bild unter `app/build/reports/design-tiles/`).
-- Eigene Designs (23f2): `A/MyDesigns.kt` (Modell, JSON-Liste `agent_designs`, Speichern,
-  Auswählen, Löschen; ein Design ist ein HeliBoard-Farbsatz `user_colors_agent_design_<id>` plus
-  Werte für vorhandene Einstellungen, `selectionValues()` nennt genau die Schlüssel, die die
-  Auswahl schreibt oder entfernt; eigenes Bild in `agent_designs/` neben HeliBoards
-  Hintergrundbild, siehe `docs/STORAGE.md`), `A/DesignLook.kt` (Eckenrundung und Schrift aus
-  `agent_key_corner_radius`/`agent_key_font`, gelesen je `KeyboardView`; Pillen ab 100 dp Radius
-  bleiben Pillen; vor Android 7 keine Rundung, weil der Radius dort nicht lesbar ist) und
-  `K/settings/screens/AgentDesignEditor.kt` (Editor mit fester Live-Vorschau oben, die
-  `DesignPreview` mit Compose aus demselben `Colors`-Objekt zeichnet, das die Tastatur nutzt;
+- Eigene Designs (23f2, 112): `A/MyDesigns.kt` (Modell, `HEIGHT_RANGE` 0,3..1,5, JSON-Liste
+  `agent_designs`, Speichern, Auswählen, `selectedId` inkl. gleichem Tag/Nacht-Design,
+  `activeId(context)`, `syncSelectedMetrics`, Löschen; ein Design ist ein HeliBoard-Farbsatz
+  `user_colors_agent_design_<id>` plus Werte für vorhandene Einstellungen, `selectionValues()`
+  nennt genau die Schlüssel, die die Auswahl schreibt oder entfernt; eigenes Bild in
+  `agent_designs/` neben HeliBoards Hintergrundbild, siehe `docs/STORAGE.md`), `A/DesignLook.kt`
+  (Eckenrundung und Schrift aus `agent_key_corner_radius`/`agent_key_font`, gelesen je
+  `KeyboardView`; `.mutate()` schützt gemeinsame Drawables, `DrawableWrapper` wird entpackt,
+  Pillen ab 100 dp Radius bleiben Pillen; vor Android 7 keine Rundung, weil der Radius dort
+  nicht lesbar ist) und `K/settings/screens/AgentDesignEditor.kt` (Editor mit `BackHandler`,
+  Eckenrundung auf `STYLE_FLAT || keyBorders` begrenzt, fester Live-Vorschau oben über
+  `PreviewLook` (`of`/`ofCurrent`) und `DesignPreview` inkl. `STYLE_ROUNDED`-Funktionspillen
+  und Center-Crop in `drawCover`; `decodePreviewImage` `internal`;
   Farbwahl über HeliBoards `ColorPickerDialog`; Bild über die System-Dateiauswahl, bis zum
   Speichern in `pending.img`). `AgentDesignScreen.kt` zeigt oben „Meine Designs“ mit Kachel „+“
   (Antippen wählt, langes Drücken oder Stift öffnet den Editor, Löschen im Editor mit Rückfrage);
@@ -2485,20 +2522,23 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Farbsätze aus HeliBoards Farbeditor unter „Farben“ und nimmt beim Wählen einer eingebauten
   Kachel Rundung, Schrift und Designbild zurück (`MyDesigns.leaveDesign`). Texte:
   `agent_design_strings.xml`. Tests `AT/MyDesignsTest.kt` (genau geschriebene und entfernte
-  Schlüssel, Bild, Rundung, Schrift) und `AT/DesignEditorTest.kt` (Kacheln, Editor, Löschen mit
-  Rückfrage, Vorschau-Pixel; Bilder unter `app/build/reports/design-editor/`).
+  Schlüssel, Bild, Rundung, `InsetDrawable`, Schrift, Tag/Nacht/`syncSelectedMetrics`) und
+  `AT/DesignEditorTest.kt` (Kacheln, Editor, Löschen mit Rückfrage, `PreviewLook.ofCurrent`,
+  `drawCover`-Zuschnitt, Vorschau-Pixel; Bilder unter `app/build/reports/design-editor/`).
 
-- RGB-Seite (26, neu gestaltet 29a, Abschnitt „RGB-Beleuchtung“): `K/settings/screens/AgentRgbScreen.kt`
+- RGB-Seite (26, neu gestaltet 29a, 112, Abschnitt „RGB-Beleuchtung“): `K/settings/screens/AgentRgbScreen.kt`
   und `AgentRgbCurveEditor.kt` (alle Optionen, speichert jede Änderung
-  sofort über `RgbLighting.write`, Vorschau oben mit `withFrameNanos` und `RgbFramePacer`,
+  sofort über `RgbLighting.write`, `LivePreview` nutzt `PreviewLook.ofCurrent(context)` samt
+  aktivem Hintergrundbild, Vorschau oben mit `withFrameNanos` und `RgbFramePacer`,
   Tipp auf die Vorschau probiert die Effekte; bei ausgeschalteten Android-Animationen steht sie
   still). Die Vorschau ist `DesignPreview` aus `AgentDesignEditor.kt` mit `PreviewLight` (gleiche
   Engine und Farbregeln wie die Tastatur). Bildwiederholrate als Karte mit zwei Farbflächen (37,
   `AgentRgbFrameRate.kt`). Einträge auf der Design-Seite (`agent_design_rgb`) und
   unter Aussehen. Texte: `agent_rgb_strings.xml`. Tests `AT/RgbSettingsScreenTest.kt`,
   `AT/RgbFrameRateCardTest.kt`. Eigene Lichtmuster (34): Galerie, Knöpfe und Editor
-  `K/settings/screens/AgentRgbPatternEditor.kt` an Stelle der Seite, Texte
-  `agent_rgb_pattern_strings.xml`, Test `AT/RgbPatternEditorTest.kt` (Abschnitt „RGB-Beleuchtung“).
+  `K/settings/screens/AgentRgbPatternEditor.kt` an Stelle der Seite (übernimmt `PreviewLook` und
+  Hintergrundbild), Texte `agent_rgb_pattern_strings.xml`, Test `AT/RgbPatternEditorTest.kt`
+  (Abschnitt „RGB-Beleuchtung“).
 - Schieberegler mit Ticks und Rastpunkten (28, P85–P87): `K/settings/screens/AgentSlider.kt`
   (`AgentSlider`: Material-3-`Slider` über einen eigenen `SliderState`; nur Werte vom Finger
   laufen durch `SliderDrag`, erkannt an `Finger.down` (Initial-Pass bis Final-Pass des Loslassens)
@@ -2520,9 +2560,9 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Wert verlässt oder neben der ein Zug beginnt, fängt erst wieder nach dem doppelten Abstand; ein
   Sprung über eine Rast gibt den Rast-Impuls ohne zu halten. Übernommen in `SliderDialog`
   (alle `SliderPreference`), `KeyboardScalePreference`, `ColorPickerDialog` (siehe „Geänderte
-  Upstream-Dateien“) und im Design-Editor (`SliderRow`). Noch nicht in `AgentRgbScreen.kt`
-  (wird in 29 überarbeitet; dort `Slider` gegen `AgentSlider` tauschen, `defaultValue` aus
-  `RgbSettings`). Texte `agent_slider_strings.xml`. Tests `AT/SliderFeelTest.kt` (rein, eigene
+  Upstream-Dateien“), im Design-Editor (`SliderRow`) sowie seit 112 in `AgentRgbScreen.kt`
+  (`RgbSlider` mit Standard-Rasten aus `rgbSliderDefault`) und `AgentRgbPatternEditor.kt`
+  (`DraftSlider`). Texte `agent_slider_strings.xml`. Tests `AT/SliderFeelTest.kt` (rein, eigene
   Uhr) und `AT/AgentSliderTest.kt` (Compose: Ziehen, Ende, TalkBack, `SliderDialog` mit
   Vibrator-Attrappe, Einstellungen, Stufen der Geräte).
 - Diagnose (30): `K/settings/screens/AgentDiagnoseScreen.kt` (Seite, „Kopieren“ legt
@@ -2582,9 +2622,13 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Erzwingung wirklich einschaltete) und `learning`. `Diagnose.Section` hat `appPackage` und `appForced` für den
   Knopf der Karte. Tests: `CT/ForcedCorrectionTest.kt`, `AT/LastFieldTest.kt`, `AT/DiagnoseScreenTest.kt`,
   `AT/SettingsTypingAreaTest.kt`, `InputLogicTest` (`a forced app …`).
-- `KeyboardProfileStore.kt`: das Designprofil enthält `agent_rgb_lighting` als Text
-  (`Binding.freeText`); beim Lesen feldweise über `RgbSettings.parse` begrenzt, leer (Profile von
-  vor 26) heißt „unverändert lassen“.
+- `KeyboardProfileStore.kt` (26, 112): das Designprofil enthält neben `PREF_THEME_STYLE`,
+  `PREF_THEME_KEY_BORDERS`, `PREF_FONT_SCALE` und `agent_rgb_lighting` (als Text über `Binding.freeText`;
+  beim Lesen feldweise über `RgbSettings.parse` begrenzt, leer = „unverändert lassen“) auch
+  `PREF_ICON_STYLE`, `PREF_THEME_DAY_NIGHT`, `PREF_THEME_COLORS`, `PREF_THEME_COLORS_NIGHT`,
+  `DesignLook.PREF_CORNER_RADIUS`, `DesignLook.PREF_FONT`, `MyDesigns.HEIGHT_KEY` und
+  `MyDesigns.GAP_KEY`. `Binding.scaleRange` prüft je Bindung, `apply` entfernt Sentinels
+  (`""` bzw. `< 0f`), `decode` migriert 3-, 4- und 11-Schlüssel-Profile.
 - Tipp-Leistung (64): `A/TypingPerf.kt` (64a) ist der Zähler ohne Text. `Hook` nennt die gemessenen Stellen mit festen
   Namen (`COMMAND`, `STRIP_CHIPS`, `FORMAT_CHIPS`, `FIELD_CHIPS`, `MEMORY_CHIPS`, `UPDATE_CHIP`, `FIELD_START`,
   `WORD_COMMIT`, `LEARNING`); `measure(hook) { … }` (inline) oder `begin()` / `end(hook, token)` messen einen Lauf mit zwei
@@ -2594,8 +2638,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   500 ein: Zeit des Tastendrucks, Anfragen an App und Android. `snapshot()` rechnet Median, 95. Perzentil (nächster Rang),
   Maximum und Durchschnitt, `reset()` leert alles und setzt „seit“. Es gibt keine Zeichenketten in der Schnittstelle außer
   `commandFailed(name, error)` (64c: Name des eingebauten Befehls und Klasse der Ausnahme, nie die Meldung). Die Zeit kommt
-  aus `nanoSource` (Tests). Gemessene Stellen: `KeyboardCommands` (`updateGuard`, `createChipsView`, die drei
-  Chip-Quellen, `load`), `UpdateChip.createView`, `UpdateOnOpen.onStartInputView`, `TouchModel.load` und
+  aus `nanoSource` (Tests). Gemessene Stellen: `KeyboardCommands` (`updateForStrip` als `COMMAND` und `STRIP_CHIPS`, seit 64c;
+  `updateGuard` und `createChipsView` für Tests und Altaufrufe, die drei Chip-Quellen, `load`), `UpdateChip.createView`, `UpdateOnOpen.onStartInputView`, `TouchModel.load` und
   `learnFromWord`, `Memory.onWordCommitted`, `TypoMemory.confirm`, `FieldCorrectionWatcher.checkpoint`; dort ist der
   Rumpf in eine `…Now`-Funktion gewandert und die öffentliche Funktion ruft sie über `measure`. Karte: `Diagnose.typing`
   (`Part.TYPING`), in `AgentDiagnoseScreen` als eigene Liste `shown` vor „App und Telefon“ eingefügt (`sections`
@@ -3280,7 +3324,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Bestätigungen und 80 % aller Bestätigungen dieser Form; eine Form, die selbst Wort eines
   Hauptwörterbuchs ist, nur über den Kontext. Nicht gezählt: Vervollständigungen (gemeintes Wort
   beginnt mit dem getippten), Formen mit Ziffern, unter zwei Zeichen, nur andere Großschreibung.
-  Tests: `TypoMemoryTest`, Fälle „stage 20b“ in `SuggestTest` und `InputLogicTest`.
+  Geschrieben seit 64d (P11) über `LearningWrites` (wie `RejectedCorrections` und `FieldCorrectionMemory`, siehe P511).
+  Tests: `TypoMemoryTest`, Fälle „stage 20b“ in `SuggestTest` und `InputLogicTest`, `AT/LearningWritesTest.kt`.
 - Getipptes Wort vorne (48): `K/agent/TypedWordFirst.kt` (nur im Speicher, je Feld, höchstens 32
   Korrekturen, kein Lernspeicher), `K/agent/Abbreviations.kt` (feste Listen, keine Lerndaten); `K/agent/CorrectionGuards.kt` (Etappe 91: Veto gegen das stille Ersetzen von Abkürzungen in Großbuchstaben und von Wörtern, deren deutsche Vorsilbe die Korrektur austauschen würde; nach AdaptKey D-404/D-354, aufgerufen in `Suggest.shouldBeAutoCorrected`; Test `AT/CorrectionGuardsTest.kt`);
   Einbindung im Abschnitt „Geänderte Upstream-Dateien“ → Autokorrektur. Tests:
@@ -3455,6 +3500,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   (Nachprüfung 46 N1, gemessen: 2000 Folgen kopieren und kodieren rund 11 ms auf der JVM).
   Beim Verlassen des Felds (`finishEditor` → `onFieldChanged(finishing = true)`) schreibt `saveNow`
   auf dem Aufrufer-Thread und macht ältere wartende Schreibvorgänge ungültig (zweite Nachprüfung 46).
+  Seit 64d (P11) liest `preload` (aus `AgentEditorController.startEditor`) den Speicher bei eingeschaltetem Gedächtnis
+  auf `saver` ein; das erste Wort wartet höchstens auf die Sperre, solange das Lesen noch läuft.
   Rest-Risiko: Beim Tippen liegt bis zu 30 s Gelerntes nur im Speicher; stirbt der Prozess in dieser
   Zeit, ohne dass das Feld verlassen wurde, geht es verloren (vorsichtig: nichts Falsches gespeichert).
   `resetForTest` schreibt sofort, `dropBackgroundWritesForTest` verwirft Schreibvorgänge auf `saver`. Datei `agent_phrase_memory`
@@ -6001,7 +6048,8 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   (dokumentiert, kein Fehler). `guardsTextBefore` (InputLogic, kurzes Fenster) bleibt für Wörter
   eines laufenden langen Befehls `true` (`longRun.guards`), sonst würden sie gelernt und
   korrigiert. `updateGuard` und `readLength` hängen über `readCursor` zusammen (gleicher Thread,
-  unmittelbar nacheinander). Test: `LongCommandTest` zählt die angeforderten Zeichen.
+  unmittelbar nacheinander); seit 64c ruft `readAndParse` `readLength` direkt vor dem Lesen, auch bei einem Treffer im
+  Lese-Speicher, und `applyGuard` setzt `readCursor` danach zurück. Test: `LongCommandTest` zählt die angeforderten Zeichen.
 - **P245** Ausgabetoken und Abschneiden (59): `max_output_tokens`/`max_tokens`/`maxOutputTokens`
   zählen Denk-Token mit; ein fester Wert ließ lange Texte als „abgeschnitten“ enden. Die Grenze
   folgt der Eingabe (`ModelBudget`), mindestens 8192 bei allen drei Anbietern (auch eine kurze Frage
@@ -6966,13 +7014,62 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   das für eine Bewegung des Nutzers (es erwartet nur Schritte vorwärts), setzt die Eingabe zurück und der nächste Buchstabe erscheint
   doppelt (Emulator-Läufe 45794233933 „eein“, 45799645646 „nnicht“). Im Batch der Taste meldet der Editor Taste und Ersetzung als eine
   Änderung. Test: `InputLogicTest` „stage 104 a shortening correction with late editor reports doubles no letter“.
+- **P510** Befehlserkennung einmal je Leiste (64c, `KeyboardCommands.updateForStrip`, `readAndParse`): Schutz (`inCommand`), langer
+  KI-Befehl (`trackLong`) und Chips kommen aus genau einem Lesen und einer Analyse. Der letzte Fund (`ReadCache`) gilt nur, wenn Feld,
+  `active` (jedes `load` baut ein neues), `registry` (beide per Identität), Schreibmarke, Leselänge (`readLength`, wächst mit einem
+  langen Befehl), der ganze Textspeicher von `RichInputConnection` (`getCachedTextBeforeCursor`) und `CommandSystem.readingsStamp()`
+  (Liste der installierten Apps per Identität und Generation von `dropReadings`, denn eine Kette liest beides) gleich sind, UND der
+  Textspeicher die Lesung vollständig deckt (`Länge ≥ Leselänge` oder `≥ Schreibmarke`, dieselbe Bedingung wie
+  `RichInputConnection.getTextBeforeCursor`). Ein unvollständiger Speicher wird nie gemerkt: die App kann dort Text geändert haben, ohne
+  dass sich der Speicher ändert; dann wird jedes Mal (einmal) gelesen. Ein Lesen, das `null` liefert, und eine Analyse, die wirft, werden
+  nie gemerkt. Jedes Ersetzen (`Host.replace…`, `insert`), `Host.refresh`, `onEnter` mit Ergebnis und `load` verwerfen den Speicher
+  (`invalidateReadCache`). `isBlocked` (Passwort, Inkognito, gesperrt, kein Textfeld) wird VOR dem Speicher geprüft: dort wird nichts
+  gelesen und nichts analysiert, und der Schutz vor Korrektur ist aus. Das ist eine Verhaltensänderung gegenüber dem alten
+  `updateGuard`, der auch in gesperrten Feldern las und schützte (Entscheidung des Leads in 64c, weil Befehle dort aus sind; das
+  Lernen schützt `InputLogic` weiter über `guardsTextBefore`, unverändert; Namen schützt `isCommandWord` weiter). Enge Lücke (Nachprüfung
+  64c): wird das Gerät mitten im Feld gesperrt (`LockState` gesperrt, `SettingsValues.mIsLocked` noch falsch), kann das Tippfehler-Lernen
+  in `Suggest` Wörter eines dort getippten Befehlsarguments sehen; dasselbe gilt dort schon vorher für jeden gewöhnlichen Text
+  (`TypoMemory` fragt `LockState` nicht), also kein eigener Weg für Befehle. `forget()` läuft nur beim Übergang aus einem Befehl
+  (`commandsDirty`); wer neuen Zustand in einem Befehl hält, der nicht über `chipsFor`, `onEnter` oder einen Fund entsteht, muss
+  `commandsDirty` selbst setzen, sonst bleibt er bis zum nächsten Feld. Fangnetze (S9, K4): `load` (ganz und je Befehl), `reset`,
+  `claims`, `protects` (Fehler = geschützt), `chips`, `templates`, Chip-Quellen, `onEnter` und jeder Chip-Tipp (`safeTap`) zählen
+  über `TypingPerf.commandFailed(Name, Ausnahme)` nur Name und Klasse; `VirtualMachineError` wird immer weitergeworfen.
+  `updateGuard` ruft der Fork nicht mehr auf (nur Tests); er teilt `applyGuard` mit `updateForStrip`, prüft aber `isBlocked` nicht.
+  Tests: `AT/StripRequestsTest.kt` (Abschnitt „Stage 64c“).
+- **P511** Lernspeicher und „Meine Daten“ ohne Hauptthread (64d). `A/LearningWrites.kt`: `TypoMemory`, `RejectedCorrections` und
+  `FieldCorrectionMemory` rufen nach jeder Änderung `writer.changed(context)` auf, unter ihrer eigenen Sperre und NACH der Änderung;
+  der `Writer` (je Speicher, `pending` unter derselben Sperre) plant ein Schreiben nach `DELAY_MILLIS` (5 s) auf einem
+  Hintergrund-Thread, Änderungen bis dahin gehen in dasselbe Schreiben. Wer einen neuen Lernspeicher anlegt oder einen bestehenden
+  ändert, schreibt nie selbst im Hauptthread, sondern über einen eigenen `LearningWrites.writer(lock) { … }`. `clear()` schreibt
+  weiter sofort (`commit`) und muss `writer.drop()` rufen, sonst schreibt ein wartendes Schreiben den alten Stand nicht zurück, aber
+  den neuen früher. Was der Owner auf einer Seite löscht oder übernimmt (`FieldCorrectionMemory.delete`/`adopt`), schreibt mit
+  `now = true` sofort: es darf nach einem Neustart nicht wiederkommen. `AgentEditorController.finishEditor` gibt Wartendes sofort an
+  den Hintergrund-Thread (`writeSoon`), `destroy` schreibt es auf dem Aufrufer-Thread (`flush`). Rest-Risiko: stirbt der Prozess bei
+  offener Tastatur, fehlen höchstens die Änderungen der letzten 5 s (eine Bestätigung mehr nötig). `resetForTest` der Speicher
+  schreibt Wartendes und stellt auf sofortiges Schreiben um (wie `Memory.resetForTest`); `TypingRig.setUp` tut das auch.
+  `MyDataCache` (`A/MyData.kt`): `get` gibt beim ersten Aufruf eines Felds `null` und liest im Hintergrund; Aufrufer müssen
+  `null` als „noch nicht“ behandeln und dürfen nichts davon merken, was nicht beim nächsten Leistenbau neu gefragt wird.
+  Die Antwort wird verworfen, wenn `drop` (Tastatur verborgen, gesperrt, gespeichert, gelöscht) oder ein Feldstart dazwischen lag;
+  entschlüsselte Daten leben weiter nur, solange die Tastatur sichtbar ist (Nachprüfung 45, B7). Neu gebaut wird die Leiste nur,
+  wenn eine Leiste des Felds vergeblich fragte, die Tastatur sichtbar ist und die Daten nicht leer sind; eine leere neutrale Leiste
+  wie beim Update-Chip (P238), sonst einmal wie nach einer Taste (nicht während ein Wort komponiert wird oder eine Geste läuft und nicht,
+  wenn schon eine Aktualisierung wartet; dann bringt sie die nächste Taste), damit ein schon getippter Hinweis („meine Nummer ist “)
+  seinen Chip bekommt wie vor 64d. Ein Chip, der ohne Taste kam (Befehl, Pille), kann bei diesem Neubau so wechseln wie nach einer Taste.
+  `KeyboardCommands.load` ruft `FieldSuggestionChips.fieldStarted` auch bei einem Neustart desselben Felds und nach einer Änderung
+  der Befehlseinstellungen: ein laufendes Lesen wird dann verworfen und beim nächsten Leistenbau neu gestartet (Nachprüfung 64d,
+  angenommen: es konvergiert, nur später). P5 (300 Zeichen hinter der Schreibmarke je Wort in `FieldCorrectionWatcher.checkpoint`) ist bewusst nicht
+  geändert: Wo der Wächter läuft (nur mit „Tippfehler lernen“ oder „Abgelehnte Korrekturen merken“, beide Standard aus), kann er
+  fast immer etwas lernen (`ForeignWords.onReplaced` hängt an „Personalisierte Vorschläge“). Ein Lesen sparen ginge nur mit der
+  Annahme „Schreibmarke am Feldende, nichts dahinter“; die stimmt nach einer eigenen Bewegung der Tastatur (Leertasten-Wischen,
+  `RichInputConnection.setSelection` ohne Prüfpunkt) nicht, und dann hielte `CorrectionRules.diff` den Rest des Felds für gelöscht.
+  Tests: `AT/LearningWritesTest.kt`, `AT/MyDataStoreTest.kt`, `AT/StripRequestsTest.kt` (Abschnitt „Stage 64d“).
 
 ## Datei-Inventar
 
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (840 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (843 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -6983,7 +7080,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (112): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (113): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, CalculatorView,
   CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning, ConvertCommand,
@@ -6993,8 +7090,8 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView, FlatPanelStyle, FlatPreset,
   ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas, HapticChain, InformalWordsStore,
   InlineAutofill, JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands,
-  KeyboardProfileStore, LastField, LearningData, LoadingDotsView, LockState, ManualWorkflowDraft,
-  Memory, MemoryChips, ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine,
+  KeyboardProfileStore, LastField, LearningData, LearningWrites, LoadingDotsView, LockState,
+  ManualWorkflowDraft, Memory, MemoryChips, ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine,
   OtherLanguageDictionaries, PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter,
   RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections,
   RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher,
@@ -7015,7 +7112,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (136): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (137): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
   BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BundledEmojiDictTest, CalculatorViewTest,
@@ -7031,22 +7128,22 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   HardeningClipHistoryTest, InformalWordsStoreTest, InlineAutofillCardTest,
   InlineAutofillGenerationTest, InlineAutofillResponseTest, InlineAutofillSizingTest,
   InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest, KeyNodePositionTest,
-  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest, LiveLockGateTest,
-  LoadingDotsViewTest, LongTextBudgetTest, ManualWorkflowDraftTest, MemoryScreenTest,
-  MoreCommandsTest, MoreProvidersTest, MyDataScreenTest, MyDataStoreTest, MyDesignsTest,
-  OpenAiProviderTest, PromptStoreTest, PromptsScreenTest, PromptsWindowTest, RgbFrameRateCardTest,
-  RgbLightingRenderTest, RgbPatternEditorTest, RgbSettingsScreenTest, RgbTilesTest,
-  ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest, SelectedTextCommitTest, SettingsAreaAiTest,
-  SettingsAreaGesturesTest, SettingsBarAreaTest, SettingsKeysScreenTest, SettingsKitTest,
-  SettingsLookScreenTest, SettingsSearchTest, SettingsStartScreenTest, SettingsSystemAreaTest,
-  SettingsTypingAreaTest, SkillBindingStoreTest, SkillSettingsTest, SliderFeelTest,
-  SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest, SpaceGesturesTest, StripRequestsTest,
-  SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest, TestRunJournal, ToolRunnerTest,
-  TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest, TypedWordFirstTest, TypingPerfTest,
-  TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest, UpdateCheckTest, UpdateChipTest,
-  UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest, WorkflowBuilderContractTest,
-  WorkflowBuilderSettingsTest, WorkflowCommandTest, WorkflowConditionSummaryTest,
-  WorkflowDraftRunnerTest, WorkflowSettingsTest, WorkflowStoreTest
+  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest,
+  LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
+  ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
+  MyDataStoreTest, MyDesignsTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
+  PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,
+  RgbSettingsScreenTest, RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest,
+  SelectedTextCommitTest, SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest,
+  SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest, SettingsSearchTest,
+  SettingsStartScreenTest, SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest,
+  SkillSettingsTest, SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest,
+  SpaceGesturesTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
+  TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest,
+  TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest,
+  UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,
+  WorkflowBuilderContractTest, WorkflowBuilderSettingsTest, WorkflowCommandTest,
+  WorkflowConditionSummaryTest, WorkflowDraftRunnerTest, WorkflowSettingsTest, WorkflowStoreTest
 - `AT/commands/` (10): ClockCommandsTest, CommandSystemTest, EmojiMixCommandTest,
   LanguageCommandTest, LongCommandTest, QrCommandTest, ScreenReaderServiceTest, SubtypeChoiceTest,
   TranslateCommandTest, UrlCommandTest
@@ -7117,7 +7214,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `K/latin/utils/` (9): AsyncResultHolder, BarTools, CapsModeUtils, DictionaryInfoUtils,
   DictionaryUtils, InlineAutofillUtils, LayoutUtilsCustom, SubtypeUtils, ToolbarUtils
 - `K/settings/` (4): SearchScreen, SettingsActivity, SettingsContainer, SettingsNavHost
-- `K/settings/dialogs/` (2): ColorPickerDialog, SliderDialog
+- `K/settings/dialogs/` (3): ColorPickerDialog, ColorThemePickerDialog, SliderDialog
 - `K/settings/preferences/` (5): BackupRestorePreference, CustomFontPreference,
   KeyboardScalePreference, LoadGestureLibPreference, SliderPreference
 - `K/settings/screens/` (49): AboutScreen, AdvancedScreen, AgentAiScreen, AgentAreaAiScreen,

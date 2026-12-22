@@ -55,6 +55,7 @@ class AutocorrectReportTest {
     private val suggest get() = latinIME.mInputLogic.mSuggest
 
     @BeforeTest fun reset() {
+        helium314.keyboard.agent.LearningWrites.runInlineForTest() // stage 64d: writes at once, none waits across a test
         latinIME.prefs().edit { clear() }
         reportLocale = Locale.GERMAN
         reportResults = SuggestionResults(18, false, false)

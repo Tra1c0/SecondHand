@@ -34,13 +34,13 @@ object DesignLook {
 
     /** Reads both preferences and applies the corner radius to the given key backgrounds. */
     @JvmStatic
-    fun load(context: Context, vararg backgrounds: Drawable) {
+    fun load(context: Context, vararg backgrounds: Drawable?) {
         val prefs = context.prefs()
         font = prefs.getString(PREF_FONT, null)?.takeIf { it in FONTS }
         val radius = prefs.getFloat(PREF_CORNER_RADIUS, -1f)
         if (radius < 0f || !radius.isFinite()) return
         val density = context.resources.displayMetrics.density
-        backgrounds.forEach { setCornerRadius(it, radius * density, PILL_RADIUS_DP * density) }
+        backgrounds.forEach { bg -> bg?.let { setCornerRadius(it, radius * density, PILL_RADIUS_DP * density) } }
     }
 
     /** The chosen label font, or null to keep the style's font. */
@@ -62,11 +62,13 @@ object DesignLook {
      */
     fun setCornerRadius(drawable: Drawable, radius: Float, pillRadius: Float) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
-        when (drawable) {
-            is GradientDrawable -> if (drawable.cornerRadius < pillRadius) drawable.cornerRadius = radius
-            is LayerDrawable -> for (i in 0 until drawable.numberOfLayers) setCornerRadius(drawable.getDrawable(i), radius, pillRadius)
-            is DrawableContainer -> (drawable.constantState as? DrawableContainer.DrawableContainerState)
+        val target = drawable.mutate()
+        when (target) {
+            is GradientDrawable -> if (target.cornerRadius < pillRadius) target.cornerRadius = radius
+            is LayerDrawable -> for (i in 0 until target.numberOfLayers) target.getDrawable(i)?.let { setCornerRadius(it, radius, pillRadius) }
+            is DrawableContainer -> (target.constantState as? DrawableContainer.DrawableContainerState)
                 ?.children?.filterNotNull()?.forEach { setCornerRadius(it, radius, pillRadius) }
+            is android.graphics.drawable.DrawableWrapper -> target.drawable?.let { setCornerRadius(it, radius, pillRadius) }
         }
     }
 }

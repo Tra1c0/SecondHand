@@ -165,7 +165,17 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
         settings = normalized
         RgbLighting.write(prefs, normalized)
     }
-    val design = remember { MyDesigns.newDesign(context, "") }
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val previewLook = remember(config) { PreviewLook.ofCurrent(context) }
+    val isNight = remember(config) {
+        prefs.getBoolean(
+            helium314.keyboard.latin.settings.Settings.PREF_THEME_DAY_NIGHT,
+            helium314.keyboard.latin.settings.Defaults.PREF_THEME_DAY_NIGHT,
+        ) && helium314.keyboard.latin.utils.ResourceUtils.isNight(context.resources)
+    }
+    val previewImage = remember(isNight) {
+        decodePreviewImage(helium314.keyboard.latin.settings.Settings.getCustomBackgroundFile(context, isNight, false))
+    }
     val animationsOn = remember { FlatStyle.animationsEnabled(context) }
     val animate = settings.enabled && animationsOn
     var colorToPick by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -259,7 +269,7 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
         RgbPatternEditor(
             pattern = edited,
             preview = { previewWith(settings, target, it) },
-            design = design,
+            design = null,
             animate = animationsOn,
             onChange = { changeLibrary(library.replace(it)) },
             onRename = { name -> library.rename(edited.id, name)?.takeIf { changeLibrary(it) }?.get(edited.id)?.name },
@@ -270,14 +280,17 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
                 if (changeLibrary(library.remove(edited.id))) editing = null
             },
             onBack = { editing = null },
+            look = previewLook,
+            previewImage = previewImage,
         )
         return
     }
 
-    SearchSettingsScreen(onClickBack, stringResource(R.string.agent_rgb_title), emptyList()) {
+    AgentSettingsTheme {
+        SearchSettingsScreen(onClickBack, stringResource(R.string.agent_rgb_title), emptyList()) {
         // the large live preview, fixed above the options
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            LivePreview(design, { draft.value ?: settings }, animate)
+            LivePreview(previewLook, { draft.value ?: settings }, animate, previewImage)
             Text(
                 stringResource(if (settings.enabled && !animate) R.string.agent_rgb_static_note else R.string.agent_rgb_preview_label),
                 style = MaterialTheme.typography.labelMedium,
@@ -464,19 +477,20 @@ fun AgentRgbScreen(onClickBack: () -> Unit) {
             Spacer(Modifier.size(24.dp))
         }
     }
-    colorToPick?.let { index ->
-        val palette = look.palette
-        if (index !in palette.indices) {
-            colorToPick = null
-            return
+        colorToPick?.let { index ->
+            val palette = look.palette
+            if (index !in palette.indices) {
+                colorToPick = null
+            } else {
+                ColorPickerDialog(
+                    onDismissRequest = { colorToPick = null },
+                    initialColor = palette[index],
+                    title = stringResource(R.string.agent_rgb_color_n, index + 1),
+                    showDefault = false,
+                    onDefault = {},
+                ) { color -> changeLook { it.copy(palette = palette.toMutableList().also { list -> list[index] = color }) } }
+            }
         }
-        ColorPickerDialog(
-            onDismissRequest = { colorToPick = null },
-            initialColor = palette[index],
-            title = stringResource(R.string.agent_rgb_color_n, index + 1),
-            showDefault = false,
-            onDefault = {},
-        ) { color -> changeLook { it.copy(palette = palette.toMutableList().also { list -> list[index] = color }) } }
     }
 }
 
@@ -492,6 +506,18 @@ internal var previewEngines = 0
  */
 @Composable
 internal fun LivePreview(design: MyDesigns.Design, shown: () -> RgbSettings, animate: Boolean) {
+    val context = LocalContext.current
+    val look = remember(design) { PreviewLook.of(context, design) }
+    LivePreview(look, shown, animate, null)
+}
+
+@Composable
+internal fun LivePreview(
+    look: PreviewLook,
+    shown: () -> RgbSettings,
+    animate: Boolean,
+    image: androidx.compose.ui.graphics.ImageBitmap? = null,
+) {
     val settings = shown()
     val previous = remember { arrayOfNulls<RgbEngines>(1) }
     // a changed option goes on where the light was instead of starting over
@@ -530,7 +556,7 @@ internal fun LivePreview(design: MyDesigns.Design, shown: () -> RgbSettings, ani
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
     ) {
-        DesignPreview(design, null,
+        DesignPreview(look, image,
             Modifier.testTag("agent_rgb_preview").pointerInput(engines, animate) {
                 detectTapGestures { offset ->
                     if (!animate) return@detectTapGestures
@@ -725,8 +751,25 @@ internal fun RgbSwitch(label: String, checked: Boolean, tag: String, strong: Boo
 internal fun RgbSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String, onChange: (Float) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
-        Slider(value.coerceIn(range), onChange, valueRange = range, steps = steps, modifier = Modifier.testTag(tag))
+        AgentSlider(
+            value = value.coerceIn(range),
+            onValueChange = onChange,
+            valueRange = range,
+            steps = steps,
+            defaultValue = rgbSliderDefault(tag),
+            modifier = Modifier.testTag(tag),
+        )
     }
+}
+
+private fun rgbSliderDefault(tag: String): Float? = when (tag) {
+    "agent_rgb_steps" -> 4f
+    "agent_rgb_period" -> 4f
+    "agent_rgb_width" -> 1f
+    "agent_rgb_saturation", "agent_rgb_brightness" -> 100f
+    "agent_rgb_mix" -> 70f
+    "agent_rgb_glow" -> 1f
+    else -> null
 }
 
 @Composable

@@ -59,9 +59,9 @@ object CommandSyntax {
               longArguments: Collection<String> = emptySet(), fuzzyNames: Boolean = false,
               claim: ((String) -> String?)? = null, aliases: Map<String, String> = emptyMap(),
               help: List<String>? = null, aiArguments: Collection<String> = emptySet(),
-              lookback: Int = LOOKBACK): CommandContext? {
+              lookback: Int = LOOKBACK, normalizedAliases: Map<String, String>? = null): CommandContext? {
         if (!isAllowedPrefix(prefix) || names.isEmpty()) return null
-        val aliasNames = aliasKeys(aliases, names)
+        val aliasNames = normalizedAliases ?: aliasTable(aliases, names)
         // stage 52: "@?" lists the areas of the unified commands
         if (help != null && help.isNotEmpty() && before.length >= 2 && before[before.length - 1] == '?' &&
             before[before.length - 2] == prefix) {
@@ -99,8 +99,8 @@ object CommandSyntax {
     /** The word "?" of the [CommandNames] that `@?` lists (stage 52). */
     const val HELP = "?"
 
-    /** Normalized alias (also with ae/oe/ue for umlauts) to the enabled command name it stands for. */
-    private fun aliasKeys(aliases: Map<String, String>, names: Collection<String>): Map<String, String> {
+    /** Normalized alias table (also with ae/oe/ue for umlauts) to the enabled command name it stands for (stage 64c, P4). */
+    fun aliasTable(aliases: Map<String, String>, names: Collection<String>): Map<String, String> {
         if (aliases.isEmpty()) return emptyMap()
         val out = HashMap<String, String>()
         for ((alias, name) in aliases) {
@@ -191,13 +191,15 @@ object CommandSyntax {
 
     /** True for a word that is a command name with its prefix, e.g. `@math`; used to keep it from learning and correction. */
     fun isCommandWord(word: CharSequence, prefix: Char, names: Collection<String>,
-                      claim: ((String) -> String?)? = null, aliases: Map<String, String> = emptyMap()): Boolean {
+                      claim: ((String) -> String?)? = null, aliases: Map<String, String> = emptyMap(),
+                      normalizedAliases: Map<String, String>? = null): Boolean {
         if (word.length < 2 || word[0] != prefix || !isAllowedPrefix(prefix)) return false
         val name = word.substring(1).lowercase()
         if (name in names) return true
         // stage 52: a second name of a command (`@sprache`, `@wächter`)
-        if (aliases.isNotEmpty() && name.length <= MAX_NAME && name.all { it.isLetter() } &&
-            LanguageNames.normalize(name) in aliasKeys(aliases, names)) return true
+        val aliasMap = normalizedAliases ?: if (aliases.isEmpty()) emptyMap() else aliasTable(aliases, names)
+        if (aliasMap.isNotEmpty() && name.length <= MAX_NAME && name.all { it.isLetter() } &&
+            LanguageNames.normalize(name) in aliasMap) return true
         // stage 24g: a word a command claims (`@sp`) is no word of the user's either
         return name.length <= MAX_NAME && name.all { it.isLetter() } && claimed(name, names, claim) != null
     }
