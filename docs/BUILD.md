@@ -151,6 +151,9 @@ nutzen einen Debug-Schlüssel, der in jeder neuen Umgebung anders ist; sie sind 
     liest die Pfadliste von `agent-tests.yml`. Dort darf hinter einem Pfad kein Kommentar stehen, kein
     Ausschluss (`!`) vorkommen und jeder Pfad muss auf mindestens eine Datei passen; sonst würde der
     Nachweis diesen Pfad still übergehen.
+  - Downloads: Maven Central antwortet den Rechnern von GitHub zeitweise mit 429 (zu viele Anfragen; Builds 67 bis 69). `gradle.properties` (auch in
+    `tools/devicetest`) lässt Gradle deshalb achtmal mit wachsender Pause versuchen statt dreimal in drei Sekunden. Der Zwischenspeicher von
+    `setup-gradle@v3` hilft nicht: Sein Dienst ist abgeschaltet („Cache service responded with 400“).
   - Der Gradle-Schritt bekommt `-Xmx3g`; `gradle.properties` hat nur 1024m. Die Schlüsseldatei wird
     auch nach einem gescheiterten Build gelöscht (`trap`).
 - Slang-Liste neu erzeugen (71): `python3 -I tools/build_informal_words.py <entpacktes Datenpaket>` schreibt

@@ -43,7 +43,9 @@ und Abnahmefälle E1 bis E7: `docs/EMOJI-KONZEPT.md` → 7.
   Sprung; 10 Sekunden zählten erst ab dem nächsten Feld; Text wurde vor der Sperr-Prüfung gelesen; erste Reihe fehlte beim ersten Öffnen. Vier davon waren
   älter als diese Etappe.
 - **Nicht getestet:** Rechts-nach-links und TalkBack (nur am Code geprüft).
-- **Nicht geprüft:** auf keinem Telefon; wie sich Blättern und Höhe anfühlen, zeigt nur das Gerät. Die gerenderten Bilder nutzen die Emoji-Schrift des Rechners.
+- **Auf dem Telefon des Besitzers (Build 68, Screenshot vom 2026-12-22):** E1 bestätigt: „alles gute zum Geburtstag“ zeigt 🎂 🥳 🎈 🎁 🎉 unter „Passt zum Text“, darunter zwei Reihen
+  „Zuletzt benutzt“; Aufbau und Farben wie in den gerenderten Bildern. „Alter extrem sauber“.
+- **Nicht geprüft:** E2 bis E7 auf dem Telefon; wie sich Blättern und Höhe anfühlen, zeigt nur das Gerät. Die gerenderten Bilder nutzen die Emoji-Schrift des Rechners.
 
 ## Etappe 131: Leiste und Flächen bewegen sich im Block-Stil (2026-12-22)
 
