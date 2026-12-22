@@ -2998,8 +2998,12 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Wörter in Mona Sans, das mittlere kräftig, und in genau dieser Schrift gemessen, damit ein langes Wort gestaucht oder
   gekürzt statt abgeschnitten wird; eine eigene Tastaturschrift und Emojis behalten ihre), `FixedBar` (`styleSlot`:
   `midStone`; `circle`: heller Kreis mit dunklem Icon, `micStone`), `KeyboardCommands` (Chips: Stein-Farbe, Tinte, Mona
-  Sans; `chipFill`), `CorrectionUndoChip` (`flash` einmal je Angebot, `clear` vergisst es), IDs `block_strip_*` in
-  `agent_ids.xml`.
+  Sans; `chipFill`), `CorrectionUndoChip` (`flash` einmal je Angebot; jedes Ende des Angebots läuft über `clear`, sonst
+  bliebe das Wort in `flashed` stehen, auch im Passwortfeld), IDs `block_strip_*` in `agent_ids.xml`.
+- Nach jeder Taste (Etappe 126): Die Wörter behalten ihre Steine (`SuggestionStripLayoutHelper` nimmt den Hintergrund nur
+  außerhalb des Block-Looks weg), und das Symbol der linken Taste setzt im Block-Look allein `styleLeftKey`.
+- Block-Look heißt überall „Block-Farben und flacher Tastenstil“ (`BlockStyle.paletteOf`, `BlockSettingsLook.current`): Mit
+  Block-Farben in einem anderen Stil sind die Tasten keine Steine, dann auch Leiste, Raster und Einstellungen nicht.
 - Grenzen: Die Hervorhebung der Autokorrektur (Rahmen um das Wort) entfällt im Block-Look, das mittlere Wort hat immer
   seinen Stein; das fett gesetzte Korrekturwort bleibt fett. Beim Wechsel zurück zu den Werkzeugen verschwinden die Wörter
   sofort (die Leiste leert sie, bevor sie weiß, was kommt).

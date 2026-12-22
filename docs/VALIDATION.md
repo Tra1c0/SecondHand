@@ -1,5 +1,102 @@
 # Prüfnachweise
 
+## Vollprüfung der ganzen Tastatur, Etappen 113–126 (2026-12-22)
+
+Auftrag des Besitzers: alles prüfen, jeden belegten Fehler beheben. Ergebnis je Funktion, Beispiele des Besitzers, Offenes und nicht Angesehenes:
+`docs/PRUEFUNG-2026-12-22.md`. Diese Etappen haben nichts mit den Etappen 112 und 113 (Design) weiter unten zu tun. Basis `d3107b89`.
+
+- **Vorgehen:** je Fehler nachgestellt oder am Code belegt, Test, der erst fehlschlägt, Behebung, dasselbe Muster im ganzen Code gesucht. Vier
+  Lesedurchgänge durch die Bereiche d bis h (nur lesend), a bis c durch den Lead, danach sieben Prüfer für die Änderungen.
+- **Neu im Testaufbau:** Tests mit der echten Vorschlags-Engine und den mitgelieferten Wörterbüchern (`app/src/test/…/engine/`, Job `engine` in
+  „SecondHand Tests“), eingerichtet wie beim Besitzer; elf neue Emulator-Szenarien, darunter ein WebView- und ein Compose-Feld.
+- **Autokorrektur, Messliste (18 061 Wörter, gleicher Maßstab vorher und nachher):** richtige Wörter ersetzt 792 → 90 von 14 161; zerlegte
+  Zusammensetzungen 5 814 → 3; von 3 900 Vertippern richtig 3 099 → 3 269, falsch 302 → 269, richtiges Wort in der Leiste 3 594 → 3 664.
+  Die 90 sind klein geschriebene Hauptwörter, die im Englischen gleich aussehen (81, sie bekommen den großen Anfangsbuchstaben), 5 kurze Wörter
+  und 4 mit Apostroph. Die harte Grenze des Auftrags („kein richtiges Wort wird ersetzt“) ist damit bis auf diese mehrdeutigen Fälle erreicht.
+- **In den Summen verdeckt:** Drei Gruppen sind je einen bis zwei Fälle schlechter: Nachbartaste (richtig 252 → 251, falsch 18 → 20 von 300, etwa
+  „hätre“ → „Härte“ statt „hätte“), Nachbartaste am Wortanfang (falsch 28 → 29), fehlender Buchstabe spanisch (in der Leiste 111 → 110). Dort greift
+  jetzt eine Korrektur, die vorher ausblieb, oder ein Dreher liegt gleich nah. Alle anderen Gruppen sind gleich oder besser.
+- **Unabhängige Listen (nicht aus den Quellen des Lexikons):** 5 000 zufällige klein geschriebene Wörter aus `main_de`: 113 geändert, fast alle
+  Hauptwörter mit zu Recht großem Anfang, etwa 4 fraglich („sakramentale“, „mutagene“, „hochfeste“, „geldwertes“); 1 500 großgeschriebene: 0;
+  1 500 Namen aus Sprachen, die nicht im Lexikon stecken: 78 ersetzt (rund 5 %, offen).
+- **Offengelegt:** Die Messliste wurde während der Arbeit geändert: 147 Wörter, bei denen auch ein Mensch ohne Satz nicht wissen kann, was gemeint ist
+  („reserve“, „art“), stehen seitdem in eigenen Gruppen „mehrdeutig“ (Erwartung unverändert, sie zählen oben mit), eine Erwartung war falsch
+  („ehrenmann“), 320 Fälle mit fehlendem Leerzeichen kamen dazu. Alle Zahlen oben sind mit der letzten Fassung für beide Stände gemessen. Der zweite Prüfer zeigte, dass die Liste zu nah an den Quellen des Lexikons lag; daher die
+  unabhängigen Listen. In `AutocorrectReportTest` läuft der Fall zu Etappe 92 ohne Lexikon und ohne „Worttrennung“,
+  weil er sonst deren Wirkung mitprüft; beide sind dort mit eigenen Erwartungen ergänzt. Der RGB-Zeittest misst beide Varianten abwechselnd statt nacheinander, die
+  Grenze ist unverändert. Gegen die Basis ist keine Zeile mit einer Assertion entfernt oder geändert, kein Test abgeschaltet. Geändert
+  sind Vorbedingungen und Aufzeichnungen: in drei Fällen von `InputLogicTest` steht der Cursor jetzt zwischen zwei Wörtern (am Wort zeigt die
+  Leiste seit 114 das Wort, das ist der Auftrag), und die aufgezeichneten Leisten-Protokolle (`stage84`, `stage89`) sind in den Leisten-Zeilen neu.
+- **Prüfer 1 (Eingabeweg, `InputLogic`, `RichInputConnection`, nur lesend):** Tippen auf das Wort am Cursor verdoppelte „5-Zimmer“, gruppierende
+  Felder galten als „abgelehnt“, Suche nach einem Doppelpunkt las nur einen Index → behoben (123).
+- **Prüfer 2 (Autokorrektur, eigene Wörter):** richtige Wörter außerhalb der Quellen wurden ersetzt („kontaktlose“, „einpendeln“, britische
+  Schreibung, seltene Namen), „dass“ vor Adjektiven, PIN-Sätze → behoben (123).
+- **Prüfer 3 (Etappen 122 bis 124):** gelernte Vertipper mit großem Anfang galten als Namen anderer Sprachen („Hsus“, „Kaun“), umgekehrt waren
+  Verbformen wie „nachgebautem“ nicht geschützt; vier Löschknöpfe konnten einen Fehlschlag nicht melden → behoben (125). Angenommen: Schlägt beim
+  Ausschalten der personalisierten Vorschläge das Löschen der Verlaufsdatei fehl, steht das nur im Protokoll (niedrig).
+- **Etappe 125 zusätzlich:** Drehen und ein Tipp neben das Fenster warfen Entwürfe in den Einstellungen weg; „nächste Woche Mittwoch“ und
+  „1 1/2 Stunden“ wurden falsch gelesen (gefunden mit rund 170 Eingaben für alle Erkenner).
+- **Build 61 eingemischt (andere Sitzung, `2edd94e1`):** Sie hatte zwei der Fehler aus Etappe 119 ebenfalls behoben (Rückgängig-Chip, E-Mail-Chip); je eine
+  Lösung blieb. Ihre Regel für gelernte Umgangssprache fragt zusätzlich das Lexikon. Beim Auswählen eines Block-Looks lief die Sicherung eines
+  eigenen Designs erst, nachdem es verlassen war → behoben. Lokaler Volllauf danach: 738 Tests, nur der bekannte Altfehler.
+- **Prüfer 4 (Zusammenführung, Etappe 125, Block-Look):** kein hoher Befund. Behoben (126, je Test vorher rot): Löschen auf der Gedächtnis-Seite wurde
+  erst nach der Nachfrage geschrieben; „Planung nächste Woche“ im Titel verschob den Wochentag, „diese Woche Montag“ ergab einen vergangenen Tag;
+  „eine Stunde und eine Viertelstunde“; Umschalten beendete den Rückgängig-Chip einer Satzkorrektur; Block-Look: ersetzte Tastatur blieb im
+  Speicher und eine Kappe konnte stehen bleiben, quer stieg eine Kappe über fast drei Zeilen (285 von 105 px je Zeile), die Lücke der geteilten Tastatur war
+  zugemalt. Dazu vom Lead: „ser“, zweimal stehen gelassen, galt als gemerktes spanisches Wort und wurde nie wieder zu „der“; die Satzregel achtet
+  jetzt nur noch eigene Wörter und zurückgenommene Korrekturen.
+- **Vom Emulator gefunden (126):** Die Emoji-Suche schloss sich beim Öffnen samt Tastatur, wenn der Emulator langsam war (Lauf 51011902210). Sie sah
+  zuerst noch die Tastatur des App-Felds und hielt deren kurzes Verschwinden beim Feldwechsel (64 ms in Lauf 51026356046, unter Last über 200 ms)
+  für „vom Nutzer geschlossen“. Die Dauer im gescheiterten Lauf ist erschlossen, nicht gemessen: Der Endzustand (App vorn, keine Tastatur) passt nur
+  zu diesem Weg. Test `EmojiSearchActivityTest`, vorher rot.
+- **Vom Emulator gefunden (126):** Androids Zurück-Pfeil unter der Tastatur (Gestensteuerung) tat in jedem Feld nichts. Vergleich mit demselben Tipp:
+  Die Google-Tastatur verschwindet (Lauf 51037979724), `LatinIME.onKeyDown` wurde gar nicht aufgerufen (Lauf 51040499308). Ursache im Framework
+  nachgelesen (`KeyButtonView.sendEvent` in Android 16: nur wenn der Kontext eine Eingabemethode ist); der Speicher-Kontext des Forks gab einen anderen.
+  Test `SystemBackButtonTest`, vorher rot.
+- **Vom Emulator gefunden (126):** `autocorrect_works` scheiterte einmal (Lauf 51045303562, davor dreimal bestanden): „nciht“ blieb stehen, die
+  Leiste zeigte noch die Wörter zu „ncih“. Mit einer absichtlich langsamen Engine genau so nachgestellt: Ein Ergebnis nach dem Zeitlimit wurde
+  verworfen. Dass der Emulator an dieser Stelle so lange brauchte, ist erschlossen, nicht gemessen. Test `SlowSuggestionsTest`, drei Fälle vorher rot.
+- **Prüfer 6 (späte Vorschläge, `InputLogic`):** nichts Schweres. Behoben: zweites Warten auch ohne Autokorrektur, späte Wörter verdrängten eine offene
+  Wortliste oder einen Chip, das Ende der Auswahl wurde nicht verglichen, ein Test konnte nicht scheitern (jetzt zwölf Fälle ohne Zeitabhängigkeit,
+  mit absichtlich eingebauten Fehlern gegengeprüft). Runde 2: ein alter Chip blieb über späten Wörtern stehen, ein Wort, zu dem man zurückging,
+  wurde noch korrigiert → behoben, je Test vorher rot. Bewusst: Eine schnelle Leertaste wartet im schlimmsten Fall zweimal 200 ms.
+  Verdacht, nicht bestätigt: Solange ein gelerntes Wörterbuch schreibt, antwortet es nach 100 ms „unbekannt“. Gemessen (Rechner, echte
+  Engine): Neuaufbau des persönlichen Wörterbuchs 20 ms bei 5 000, 75 ms bei 20 000 Wörtern, also unter der Grenze; am Telefon nicht gemessen.
+- **Prüfer 5 (Etappe 126, zwei Runden):** Die „ser“-Behebung überging das ganze Gedächtnis für Fremdwörter, auch Wörter, die der Besitzer gegen
+  eine Korrektur behalten hatte („Kaffee sin Zucker“, „Wo ist dad Handy“) → behalten und nur zweimal stehen geblieben werden jetzt unterschieden
+  (`ForeignWords.isKept`), eine zurückgenommene Satzkorrektur lehrt das Wort, der Artikel muss zur Präposition passen. Älter: Der Satzprüfer fragte
+  Kontakte, Apps und persönliches Wörterbuch nie → behoben. „nächste Woche Zahnarzt am Freitag“ lag eine Woche zu früh, „diese Woche Donnerstag
+  9 Uhr“ am Nachmittag in der Vergangenheit, „eine Viertelstunde 2 Eier“ waren 17 Minuten → behoben. Runde 2 fand zwei Wege, auf denen die neue
+  Regel zu viel lernte (nur der Punkt zurückgenommen; derselbe Vertipper im geleerten Feld) → behoben. Je Punkt ein Test, vorher rot. Geprüft ohne
+  Befund: Emoji-Suche, `getSystemService`, Block-Look, Löschen im Gedächtnis, Rückgängig nach Umschalten.
+- **Letzter Lesedurchgang (126, Lead, ohne eigenen Prüfer):** Erkenner in `clip/` und `format/`, `CommandGrammar`, `ContextSuggest`, RGB-Maler,
+  Zeichen-Kunst-Fenster. Drei Fehler: „Shipping address“/„Mailing address“ waren kein Adressfeld („ip“, „mail“ mitten im Wort), „ZIP code 90210“,
+  „Error code 5012“ und „código postal 28013“ galten als Einmalcode, ein nicht ladbares Bild wurde ohne Meldung übergangen → behoben, je Test
+  vorher rot.
+- **Build 62 eingemischt (andere Sitzung, `b0000a8d`, Etappe 115c):** Block-Look in Leiste, Werkzeugen, Zwischenablage und Einstellungen. Sechs Stellen
+  von Hand zusammengeführt (Größe der Steine nach Reihenhöhe, getipptes Wort neben der Mitte in der Block-Schrift gemessen, Schalter nennen weiter
+  den fehlenden anderen Schalter). Lokal danach 805 Tests, nur der bekannte Altfehler; Messliste unverändert.
+- **Prüfer 7 (Build 62 und Zusammenführung):** nichts Hohes oder Mittleres. Behoben, je Test vorher rot: Der Rückgängig-Chip merkte sich das
+  korrigierte Wort über sein Ende hinaus, auch im Passwortfeld (jeder Look, nie angezeigt oder protokolliert); im Block-Look wurden Symbol und
+  Steine der Leiste nach jeder Taste neu gesetzt; Block-Farben mit einem anderen Tastenstil mischten zwei Looks. Angenommen: In den ersten rund 100 ms
+  eines Wechsels zwischen Werkzeugen und Wörtern antwortet der Rand eines Platzes im Block-Look nicht; nur der Kommentar dazu ist berichtigt.
+- **Ohne Test, der vorher fehlschlug:** zwei Fälle der Etappe 120 in `InputLogicTest` liefen nicht auf dem alten Code; der Fehlerweg des
+  Screenshot-Chips (Kopie leer) hat keinen eigenen Test.
+- **Volle Testläufe auf GitHub („SecondHand Tests“):** `e16b8909` (Lauf 51059336344) agent 2672, engine 54, upstream 2475; mit Build 62 `045590b3`
+  (Lauf 51070658502) agent 2716, engine 54, upstream 2521. Beide Male nur die fünf bekannten Altfehler in upstream, lint und build grün.
+- **Emulator („SecondHand Device Tests“), Endstand mit Build 62 (`045590b3`, Lauf 51070960365): 56 von 56 bestanden**, davon 11 neue Szenarien und 45
+  ältere. Davor ohne Build 62 (`e16b8909`, Lauf 51059336329) ebenfalls 56 von 56. Der Lauf 51070658541 brach vor dem Emulator ab (Maven antwortete 429).
+- **Weg dorthin:** 51011902210 (`3418b56c`) 50 von 55. Drei der fünf Fehlschläge lagen am Szenario: Es wertete die nach vier Sekunden gewollten
+  Werkzeuge als fehlendes Wort (zweimal), und die Schalter des Besitzers waren noch nicht gesetzt; die zwei übrigen waren das nicht gefundene Web-Feld (Szenario) und die
+  Emoji-Suche (echter Fehler, oben). 51022937057 3 von 6, 51026356046 2 von 3 und 51033519060 0 von 1: Szenarien nachgeschärft und derselbe
+  Fehler eingegrenzt. 51035729104, 51037979724 und 51040499308: der Zurück-Pfeil, gesucht und gefunden. 51043133188 (`c892af6f`) 2 von 2. 51045303562
+  abgebrochen nach 33 bestandenen und `autocorrect_works` rot (echter Fehler, oben). 51051506557 nach 31 bestandenen durch einen neueren Push abgebrochen.
+- **Beispiele des Besitzers im letzten Lauf einzeln abgelesen:** „angehangen“ nach 87 ms in der Leiste, in keinem Moment weg, auch nach 0,3, 1 und
+  3 Sekunden; „agent“, „testing“, „arbeitgeberrechte“ (gekürzt gezeichnet, ungetrennt) ebenso bis zu den gewollten Werkzeugen nach vier Sekunden; Emoji-Suche nach „katze“ leer
+  geöffnet; „danke, dass reicht“ → „danke, das reicht“.
+- **Nicht geprüft:** kein Telefon. Im Emulator laufen nur die elf neuen Szenarien mit den Schaltern des Besitzers (nur Deutsch und Englisch), die 45 älteren mit
+  Standardwerten. Sein großer Tipp-Verlauf ist nur nachgebildet. Haptik, Farben, echte KI-Schlüssel und einzelne Apps: siehe Prüfprotokoll.
+
 ## Etappe 64d — Lernspeicher und „Meine Daten“ ohne Hauptthread (2026-12-16)
 
 Behebt P6 und P11 aus `docs/PRUEFBERICHT-2026-11-16.md`; P5 bewusst nicht gebaut (Begründung in `docs/ARCHITECTURE.md` → P511).
