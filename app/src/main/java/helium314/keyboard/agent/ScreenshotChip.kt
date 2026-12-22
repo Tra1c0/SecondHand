@@ -249,6 +249,10 @@ object ScreenshotChip {
 
     fun dismiss(context: Context, shot: Shot) { context.prefs().edit().putLong(DISMISSED, shot.id).apply() }
 
+    /** Stage 119: the app did not take an image (or it could not be read); before, nothing happened and nothing was said. */
+    fun tellNotTaken(context: Context) =
+        android.widget.Toast.makeText(context, R.string.agent_image_not_taken, android.widget.Toast.LENGTH_LONG).show()
+
     /** The chip for the strip; [onDone] removes it after a tap or dismissal, [insert] hands the image to the editor. */
     fun createView(
         ime: LatinIME, parent: ViewGroup, shot: Shot, onDone: () -> Unit,
@@ -273,16 +277,22 @@ object ScreenshotChip {
         text.text = label
         val insert = View.OnClickListener {
             val field = currentField()
+            val dismissedBefore = ime.prefs().getLong(DISMISSED, -1L)
             dismiss(ime, shot)
             onDone()
             // copying a full screenshot can take a moment, so not on the main thread
             worker.execute {
-                val content = copyForEditor(ime, shot) ?: return@execute
+                val content = copyForEditor(ime, shot)
+                if (content == null) { // stage 119: deleted meanwhile or not readable; the chip may come again
+                    ime.prefs().edit().putLong(DISMISSED, dismissedBefore).apply()
+                    main.post { tellNotTaken(ime) }
+                    return@execute
+                }
                 main.post {
                     // only into the field that was tapped in, and only if it still takes the image
                     val now = currentField()
-                    if (isSameField(field, now) && editorAccepts(now, shot.mimeType))
-                        insert(content)
+                    if (isSameField(field, now) && editorAccepts(now, shot.mimeType)) insert(content)
+                    else if (isSameField(field, now)) tellNotTaken(ime)
                 }
             }
         }

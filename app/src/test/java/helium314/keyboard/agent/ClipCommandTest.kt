@@ -79,6 +79,16 @@ class ClipCommandTest {
     private fun call(before: String) = KeyboardCommands.find(before, Settings.getValues(), editor) as CommandCall
     private fun labels(chips: List<KeyboardCommands.Chip>) = chips.map { it.label.toString() }
 
+    /** Stage 119: with a long history the check for secrets of every clip held up the first letter of the command. */
+    @Test fun onlyTheClipsToShowAreCheckedForSecrets() {
+        var checks = 0
+        val many = List(300) { n -> ClipCommand.Clip("Text $n", now - n) { checks++; n == 0 } }
+        assertEquals((1..ClipCommand.NEWEST).map { "Text $it" }, ClipCommand.match("", many).map { it.text })
+        assertEquals(ClipCommand.NEWEST + 1, checks)
+        assertEquals(listOf("Text 299"), ClipCommand.match("299", many).map { it.text })
+        assertEquals(ClipCommand.NEWEST + 2, checks)
+    }
+
     @Test fun isBuiltInAndProtectsItsArgument() {
         assertTrue(ClipCommand in KeyboardCommands.BUILT_IN)
         assertTrue(ClipCommand.protectsArgument)

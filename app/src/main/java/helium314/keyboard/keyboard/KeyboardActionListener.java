@@ -73,8 +73,8 @@ public interface KeyboardActionListener {
      */
     void onTextInput(String text);
 
-    /** Fork (review of stages 44/45): a vault secret or code the user picked; never composed or learned. */
-    default void onPrivateTextInput(String text) { onTextInput(text); }
+    /** Fork (review of stages 44/45): a vault secret or code the user picked; never composed or learned. False: the field did not take it. */
+    default boolean onPrivateTextInput(String text) { onTextInput(text); return true; }
 
     /** sends content (URI and description) */
     void onContent(InputContentInfoCompat content);

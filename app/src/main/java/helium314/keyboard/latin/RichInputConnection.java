@@ -375,6 +375,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         boolean attempted = false;
         boolean accepted = false;
         boolean uncertain = false;
+        final CharSequence cachedBefore = getTextBeforeCursor(UNCHANGED_LOOKBACK, 0);
         try {
             connection.beginBatchEdit();
             // A null answer here means the editor did not respond (frozen app, dead connection,
@@ -398,14 +399,63 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             return ApplyOutcome.UNKNOWN;
         }
         try {
-            final int cursor = position + text.length();
-            if (!resetCachesUponCursorMoveAndReturnSuccess(cursor, cursor, false))
-                uncertain = true;
+            // stage 119: an input filter may drop or cut the text although commitText says true; then the cursor is where the field says
+            final Boolean taken = fieldShowsBeforeCursor(text);
+            if (Boolean.FALSE.equals(taken)) {
+                final CharSequence before = connection.getTextBeforeCursor(UNCHANGED_LOOKBACK, 0);
+                final int actual = TextUtils.equals(cachedBefore, before) ? position : editorCursor(connection);
+                if (actual < 0 || !resetCachesUponCursorMoveAndReturnSuccess(actual, actual, false)) uncertain = true;
+                else if (actual == position) return ApplyOutcome.REJECTED; // nothing of it arrived
+                else mLastInsertWasCut = true;
+            } else {
+                final int cursor = position + text.length();
+                if (!resetCachesUponCursorMoveAndReturnSuccess(cursor, cursor, false)) uncertain = true;
+            }
         } catch (RuntimeException ignored) {
             uncertain = true;
         }
         if (uncertain) clearUncertainGeneratedTextCaches();
         return uncertain ? ApplyOutcome.UNKNOWN : ApplyOutcome.SUBMITTED;
+    }
+
+    private boolean mLastInsertWasCut;
+    /** How much text before the cursor tells that nothing was inserted (stage 119). */
+    private static final int UNCHANGED_LOOKBACK = 64;
+
+    /** Fork, stage 119: whether the field took only a part of the text inserted last, or changed it; asking forgets it. */
+    public boolean takeInsertWasCut() {
+        final boolean cut = mLastInsertWasCut;
+        mLastInsertWasCut = false;
+        return cut;
+    }
+
+    /**
+     * Fork, stage 119: whether the field itself (not the cache) shows [text] right before the cursor, written as it is or all in capital or
+     * small letters (some fields change the case); a line break may have become a space. Null while the field does not answer.
+     */
+    @Nullable
+    public Boolean fieldShowsBeforeCursor(final String text) {
+        final InputConnection connection = mParent.getCurrentInputConnection();
+        if (connection == null) return null;
+        final CharSequence before = connection.getTextBeforeCursor(text.length(), 0);
+        if (before == null) return null;
+        // an editor may answer a long read with less than asked for: then the end of the text has to match
+        final String asked = before.length() == 0 ? text : text.substring(Math.max(0, text.length() - before.length()));
+        return sameButForCase(asked.replace('\n', ' '), before.toString().replace('\n', ' '));
+    }
+
+    /** Fork, stage 119: [shown] is [text], or all of it in capital or in small letters as fields with such a filter show it. */
+    private static boolean sameButForCase(final String text, final String shown) {
+        return shown.equals(text) || shown.equals(text.toUpperCase(java.util.Locale.ROOT)) || shown.equals(text.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** The plain cursor the field reports, or -1 when it does not tell or something is selected. */
+    private static int editorCursor(final InputConnection connection) {
+        final ExtractedTextRequest request = new ExtractedTextRequest();
+        request.hintMaxChars = 1;
+        final ExtractedText extracted = connection.getExtractedText(request, 0);
+        if (extracted == null || extracted.selectionStart != extracted.selectionEnd) return -1;
+        return extracted.selectionStart + extracted.startOffset;
     }
 
     /**
@@ -435,7 +485,8 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             connection.beginBatchEdit();
             // read from the editor, not from the cache: the app may have changed the text meanwhile
             final CharSequence before = connection.getTextBeforeCursor(expected.length(), 0);
-            if (before != null && TextUtils.equals(expected, before.toString())
+            // stage 119: a field that writes everything in capitals shows the same command in another case
+            if (before != null && sameButForCase(expected, before.toString())
                     && editorCursorMatches(connection, position)) {
                 final CharSequence selected = connection.getSelectedText(0);
                 if (selected == null || selected.length() == 0) {
@@ -447,7 +498,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                     if (accepted) {
                         final CharSequence after = connection.getTextBeforeCursor(replacement.length() + 1, 0);
                         final String expectedAfter = hasPrevious ? previous + replacement : replacement;
-                        if (after == null || !TextUtils.equals(expectedAfter, after.toString())
+                        if (after == null || !sameButForCase(expectedAfter, after.toString())
                                 || !editorCursorMatches(connection, start + replacement.length()))
                             uncertain = true;
                     }
@@ -1400,9 +1451,10 @@ public final class RichInputConnection implements PrivateCommandPerformer {
     }
 
     // doesn't work in many apps that support normal clipboard pasting, possibly just because they don't have mime types in editorInfo
-    public void commitContent(InputContentInfoCompat contentInfo, @NonNull EditorInfo editorInfo) {
+    /** Fork, stage 119: returns whether the app took it. */
+    public boolean commitContent(InputContentInfoCompat contentInfo, @NonNull EditorInfo editorInfo) {
         mIC = mParent.getCurrentInputConnection();
-        if (isConnected())
-            InputConnectionCompat.commitContent(mIC, editorInfo, contentInfo, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null);
+        return isConnected()
+                && InputConnectionCompat.commitContent(mIC, editorInfo, contentInfo, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null);
     }
 }

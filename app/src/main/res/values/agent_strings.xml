@@ -513,4 +513,8 @@
     <string name="agent_command_ai_answer_expired">The field changed. Nothing was inserted; send the question again.</string>
     <string name="agent_command_ai_translation_expired">The field changed. Nothing was inserted; send the translation again.</string>
     <string name="agent_command_template">Template: %s</string>
+    <!-- stage 119 -->
+    <string name="agent_insert_cut">The field did not take the whole text. Check it.</string>
+    <string name="agent_image_not_taken">The app did not take the image.</string>
+    <string name="agent_vault_not_taken">The field did not take the text. It is still in the vault.</string>
 </resources>

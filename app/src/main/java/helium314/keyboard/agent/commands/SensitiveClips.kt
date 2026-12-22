@@ -52,15 +52,17 @@ object SensitiveClips {
         val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return {}
         val listener = ClipboardManager.OnPrimaryClipChangedListener {
             helium314.keyboard.agent.ClipVault.clipChanged() // stage 64b: the reused read of the live clip is void, also with the history off
-            runCatching { note(context, manager.primaryClip, isPasswordField(editorInfo())) }
+            runCatching { note(context, manager.primaryClip, inPasswordField(editorInfo())) }
         }
         manager.addPrimaryClipChangedListener(listener)
         // the clip that is current when the keyboard starts
-        runCatching { note(context, manager.primaryClip, isPasswordField(editorInfo())) }
+        runCatching { note(context, manager.primaryClip, inPasswordField(editorInfo())) }
         return { manager.removePrimaryClipChangedListener(listener) }
     }
 
-    private fun isPasswordField(info: EditorInfo?) = info != null && InputTypeUtils.isAnyPasswordInputType(info.inputType)
+    /** Stage 119: only while the keyboard is open in it, as in the history (stage 65): with the keyboard hidden the clip came from elsewhere. */
+    private fun inPasswordField(info: EditorInfo?) = info != null && helium314.keyboard.agent.ClipVault.isPrivateFieldActive() &&
+        InputTypeUtils.isAnyPasswordInputType(info.inputType)
 
     /** Remembers the text of [clip] if it is sensitive; non-text clips are left alone (`@clip` shows text only). */
     fun note(context: Context, clip: ClipData?, inPasswordField: Boolean) {

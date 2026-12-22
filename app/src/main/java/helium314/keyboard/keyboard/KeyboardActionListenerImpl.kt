@@ -257,9 +257,9 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         latinIME.onTextInput(text)
     }
 
-    override fun onPrivateTextInput(text: String?) {
+    override fun onPrivateTextInput(text: String?): Boolean {
         helium314.keyboard.agent.SymbolDrawing.beforeOtherInput()
-        latinIME.onPrivateTextInput(text)
+        return latinIME.onPrivateTextInput(text)
     }
 
     override fun onContent(content: InputContentInfoCompat) {
@@ -269,10 +269,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         val editorInfo = latinIME.currentInputEditorInfo
         val editorMimeTypes = EditorInfoCompat.getContentMimeTypes(editorInfo)
         if (editorMimeTypes.any { content.description.hasMimeType(it) }) {
-            connection.commitContent(content, editorInfo)
+            if (!connection.commitContent(content, editorInfo)) helium314.keyboard.agent.ScreenshotChip.tellNotTaken(latinIME) // stage 119
         } else if (editorMimeTypes.isEmpty()) { // make the fallback optional?
             latinIME.clipboardHistoryManager.pasteWithoutChangingClips(content)
-        }
+        } else helium314.keyboard.agent.ScreenshotChip.tellNotTaken(latinIME) // stage 119: the field takes other types only
     }
 
     // stage 27: with "Symbole malen" the gesture is ink for SymbolInk, never a gesture-typed word;

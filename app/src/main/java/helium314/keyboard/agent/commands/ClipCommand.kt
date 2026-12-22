@@ -31,7 +31,10 @@ object ClipCommand : KeyboardCommands.Command {
     const val MAX_CHIPS = 8
 
     /** A text clip of the history; [sensitive] when it was sensitive when copied. [toString] never shows the text. */
-    class Clip(val text: String, val timestamp: Long, val sensitive: Boolean = false) {
+    class Clip(val text: String, val timestamp: Long, isSensitive: () -> Boolean) {
+        constructor(text: String, timestamp: Long, sensitive: Boolean = false) : this(text, timestamp, { sensitive })
+        /** Stage 119: found out when asked, once. For the whole history at once it held up the first letter of the command. */
+        val sensitive by lazy(LazyThreadSafetyMode.NONE, isSensitive)
         override fun toString() = "Clip(${text.length} chars)"
     }
 
@@ -102,11 +105,13 @@ object ClipCommand : KeyboardCommands.Command {
     fun match(query: String, clips: List<Clip>): List<Clip> {
         val typed = query.trim().lowercase(Locale.ROOT)
         val usable = clips.asSequence()
-            .filter { !it.sensitive && it.text.isNotBlank() }
+            .filter { it.text.isNotBlank() }
             .sortedByDescending { it.timestamp }
+        // the check for secrets last: it costs most and only the clips to show need it
+        return (if (typed.isEmpty()) usable else usable.filter { it.text.lowercase(Locale.ROOT).contains(typed) })
+            .filter { !it.sensitive }
             .distinctBy { it.text }
-        return if (typed.isEmpty()) usable.take(NEWEST).toList()
-            else usable.filter { it.text.lowercase(Locale.ROOT).contains(typed) }.take(MAX_CHIPS).toList()
+            .take(if (typed.isEmpty()) NEWEST else MAX_CHIPS).toList()
     }
 
     /** The keyboard's clipboard history (ClipboardDao); only text clips, within the retention time. */
@@ -126,8 +131,10 @@ object ClipCommand : KeyboardCommands.Command {
                 if (entry.filename != null || text.isNullOrBlank()) return@mapNotNull null
                 if (!entry.isPinned && entry.timeStamp < oldest) return@mapNotNull null
                 // stage 44: what the guard sorts as secret (e.g. pinned before the guard) counts as sensitive
-                val secret = dev.agentkeyboard.core.clip.ClipGuard.classify(text).category == dev.agentkeyboard.core.clip.ClipCategory.SECRET
-                Clip(text, entry.timeStamp, sensitive = secret || text == sensitiveText || wasSensitive(text))
+                Clip(text, entry.timeStamp) {
+                    text == sensitiveText || wasSensitive(text) ||
+                        dev.agentkeyboard.core.clip.ClipGuard.classify(text).category == dev.agentkeyboard.core.clip.ClipCategory.SECRET
+                }
             }
         }
 

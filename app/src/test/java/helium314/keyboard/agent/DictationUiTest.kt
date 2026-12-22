@@ -103,6 +103,32 @@ class DictationUiTest {
         assertEquals(DictationError.FAILED, OnDeviceSpeechEngine.map(SpeechRecognizer.ERROR_NETWORK)) // never "retry online"
     }
 
+    /** Stage 119: after "Fertig" a recognizer that never answers left the panel at "processing" for ever. */
+    @Test @Config(sdk = [36]) fun aRecognizerThatNeverAnswersEndsWithWhatWasHeard() {
+        org.robolectric.shadows.ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        fun run(partial: String?): List<String> {
+            val events = mutableListOf<String>()
+            val engine = OnDeviceSpeechEngine(app)
+            engine.start("de-DE", object : SpeechEngine.Listener {
+                override fun onPartial(text: String) { events += "partial:$text" }
+                override fun onFinal(text: String) { events += "final:$text" }
+                override fun onError(error: DictationError) { events += "error:$error" }
+            })
+            val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            looper.idle()
+            if (partial != null) org.robolectric.Shadows.shadowOf(org.robolectric.shadows.ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+                .triggerOnPartialResults(android.os.Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(partial)) })
+            engine.stop()
+            looper.idleFor(java.time.Duration.ofSeconds(14))
+            events += "waiting"
+            looper.idleFor(java.time.Duration.ofSeconds(2))
+            engine.cancel()
+            return events
+        }
+        assertEquals(listOf("partial:Guten Morgen", "waiting", "final:Guten Morgen"), run("Guten Morgen"))
+        assertEquals(listOf("waiting", "error:FAILED"), run(null))
+    }
+
     @Test fun dictationKeyHasItsOwnCodeAndIsOffByDefault() {
         assertEquals(KeyCode.AGENT_DICTATE, getCodeForToolbarKey(ToolbarKey.DICTATE))
         assertEquals(-12004, KeyCode.AGENT_DICTATE)

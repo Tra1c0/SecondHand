@@ -310,6 +310,8 @@ class ClipVaultTest {
     private class Typed : KeyboardActionListener.Adapter() {
         val texts = mutableListOf<String?>()
         override fun onTextInput(text: String?) { texts += text }
+        var fieldTakes = true
+        override fun onPrivateTextInput(text: String?): Boolean { onTextInput(text); return fieldTakes }
     }
 
     private fun historyView(editor: EditorInfo = textField, listener: Typed = Typed()): ClipboardHistoryView {
@@ -362,6 +364,20 @@ class ClipVaultTest {
         assertNull(view.findViewWithTag<View>(ClipVaultSection.TAG_SECRET_ROW))
         val clip = manager.primaryClip
         assertTrue(clip == null || clip.itemCount == 0 || clip.getItemAt(0).text.isNullOrEmpty())
+    }
+
+    /** Stage 119: a field with a filter or a length limit; the secret was gone from the vault, the clipboard and the field. */
+    @Test fun aSecretTheFieldDidNotTakeIsStillThere() {
+        copy(key)
+        val typed = Typed().apply { fieldTakes = false }
+        val view = historyView(listener = typed)
+        chips(view, ClipVaultSection.TAG_SECRET_ROW).single().performClick()
+        assertEquals(listOf(key), ClipVault.secrets().map { it.text })
+        assertEquals(key, manager.primaryClip?.getItemAt(0)?.text?.toString())
+        typed.fieldTakes = true
+        chips(view, ClipVaultSection.TAG_SECRET_ROW).single().performClick()
+        assertEquals(listOf<String?>(key, key), typed.texts)
+        assertTrue(ClipVault.secrets().isEmpty())
     }
 
     @Test fun anotherClipOnTheSystemClipboardIsLeftAlone() {

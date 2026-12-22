@@ -269,12 +269,13 @@ class ClipboardHistoryView @JvmOverloads constructor(
     /** Stage 40: the tap on an inserting Smart Paste chip of a card, like a tap on a vault chip ([privateText]) or on the card. */
     private fun onSmartInsert(text: String, privateText: Boolean): Boolean {
         keyboardActionListener.onPressKey(KeyCode.NOT_SPECIFIED, 0, 1, HapticEvent.KEY_PRESS)
-        if (privateText) keyboardActionListener.onPrivateTextInput(text) // never composed or learned (P178)
+        var taken = true
+        if (privateText) taken = keyboardActionListener.onPrivateTextInput(text) // never composed or learned (P178)
         else keyboardActionListener.onTextInput(text) // like onKeyUp of a card (review of stage 40, B2)
         keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
         if (Settings.getValues().mAlphaAfterClipHistoryEntry)
             keyboardActionListener.onCodeInput(KeyCode.ALPHA, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
-        return true
+        return taken
     }
 
     /** Shows the vault rows (nothing when locked, incognito or in a password field) and shortens the list by their height. */
@@ -294,8 +295,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
         if (vault.isBlocked(context, Settings.getValues(), editorInfo)) { refreshVault(); return }
         val taken = vault.take(item.id) ?: run { refreshVault(); return }
         keyboardActionListener.onPressKey(KeyCode.NOT_SPECIFIED, 0, 1, HapticEvent.KEY_PRESS)
-        keyboardActionListener.onPrivateTextInput(taken.insertText) // never composed or learned (review B4)
+        val inserted = keyboardActionListener.onPrivateTextInput(taken.insertText) // never composed or learned (review B4)
         keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
+        if (!inserted) { // stage 119: the field did not take it; before, the secret was gone everywhere
+            vault.putBack(taken)
+            android.widget.Toast.makeText(context, R.string.agent_vault_not_taken, android.widget.Toast.LENGTH_LONG).show()
+            refreshVault()
+            return
+        }
         if (taken.kind == dev.agentkeyboard.core.clip.ClipKind.SECRET) vault.clearSystemClip(context, taken)
         refreshVault()
         if (Settings.getValues().mAlphaAfterClipHistoryEntry)
@@ -385,7 +392,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
             val content = helium314.keyboard.agent.ScreenshotChip.copyForEditor(context, chipShot)
             mainHandler.post {
                 // only into the field that was shown when tapped
-                if (content != null && editorInfo != null && helium314.keyboard.agent.ScreenshotChip.isSameField(field, editorInfo))
+                if (content == null) helium314.keyboard.agent.ScreenshotChip.tellNotTaken(context) // stage 119
+                else if (editorInfo != null && helium314.keyboard.agent.ScreenshotChip.isSameField(field, editorInfo))
                     keyboardActionListener.onContent(content)
                 keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
                 if (Settings.getValues().mAlphaAfterClipHistoryEntry)

@@ -124,12 +124,12 @@ object QrCommand : KeyboardCommands.Command {
         return if (ScreenshotChip.editorAccepts(host.editorInfo, MIME_TYPE)) {
             listOf(KeyboardCommands.Chip(context.getString(R.string.agent_command_qr_insert),
                 context.getString(R.string.agent_command_qr_insert_description, text)) {
-                if (used.compareAndSet(false, true)) insert(host, call, text)
+                if (used.compareAndSet(false, true)) insert(host, call, text) { used.set(false) }
             })
         } else {
             listOf(KeyboardCommands.Chip(context.getString(R.string.agent_command_qr_share),
                 context.getString(R.string.agent_command_qr_share_description, text)) {
-                if (used.compareAndSet(false, true)) share(host, call, text)
+                if (used.compareAndSet(false, true)) share(host, call, text) { used.set(false) }
             })
         }
     }
@@ -140,21 +140,28 @@ object QrCommand : KeyboardCommands.Command {
      * on the way (encoding, a different field, the field no longer taking images) the typed command
      * stays as it is. [KeyboardCommands.Host.replace] refuses if the text changed in the meantime.
      */
-    private fun insert(host: KeyboardCommands.Host, call: CommandCall, text: String) {
+    private fun insert(host: KeyboardCommands.Host, call: CommandCall, text: String, onFailed: () -> Unit) {
         val context = host.context
         val field = host.editorInfo
         worker.execute {
             val content = createFile(context, text)?.let { contentFor(context, it) }
             main.post {
                 if (content == null) {
+                    onFailed() // stage 119: the chip answers a second tap
                     Toast.makeText(context, R.string.agent_command_qr_failed, Toast.LENGTH_SHORT).show()
                     return@post
                 }
                 // only into the field that was tapped in, and only if it still takes the image
                 val now = host.editorInfo
-                if (!ScreenshotChip.isSameField(field, now) || blocked(now) || !ScreenshotChip.editorAccepts(now, MIME_TYPE)) return@post
+                if (!ScreenshotChip.isSameField(field, now) || blocked(now) || !ScreenshotChip.editorAccepts(now, MIME_TYPE)) {
+                    onFailed()
+                    return@post
+                }
                 if (sink.insert(context, content)) removeAfterInsert(host, call.text) { host.replace(call, "") }
-                else Toast.makeText(context, R.string.agent_image_not_inserted, Toast.LENGTH_SHORT).show()
+                else {
+                    onFailed()
+                    Toast.makeText(context, R.string.agent_image_not_inserted, Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -163,19 +170,24 @@ object QrCommand : KeyboardCommands.Command {
      * Opens the share sheet; the command text is removed only after the sheet started, like `@such`:
      * a failed start keeps it, and nothing is emptied before the switch (P43).
      */
-    private fun share(host: KeyboardCommands.Host, call: CommandCall, text: String) {
+    private fun share(host: KeyboardCommands.Host, call: CommandCall, text: String, onFailed: () -> Unit) {
         val context = host.context
         val field = host.editorInfo
         worker.execute {
             val uri = createFile(context, text)?.let { uriFor(context, it) }
             main.post {
                 if (uri == null) {
+                    onFailed()
                     Toast.makeText(context, R.string.agent_command_qr_failed, Toast.LENGTH_SHORT).show()
                     return@post
                 }
                 val now = host.editorInfo
-                if (!ScreenshotChip.isSameField(field, now) || blocked(now)) return@post
+                if (!ScreenshotChip.isSameField(field, now) || blocked(now)) {
+                    onFailed()
+                    return@post
+                }
                 if (!launcher.start(context, shareIntent(context, uri))) {
+                    onFailed()
                     Toast.makeText(context, R.string.agent_command_qr_none, Toast.LENGTH_SHORT).show()
                     return@post
                 }

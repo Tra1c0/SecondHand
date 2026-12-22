@@ -206,6 +206,14 @@ object ClipVault {
         return item
     }
 
+    /** Stage 119: [item] was taken, but the field did not take the text: it is in the vault again for the rest of its time. */
+    @Synchronized fun putBack(item: Item) {
+        if (items.any { it.id == item.id }) return
+        items.add(item)
+        used.remove(item.copiedAt)
+        schedule()
+    }
+
     /**
      * For stage 45: the newest clip of [kind] at most [maxAgeMillis] old, never a secret. With the
      * history on from the vault, otherwise only the current primary clip, read and sorted now.

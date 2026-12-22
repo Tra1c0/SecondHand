@@ -512,4 +512,8 @@
     <string name="agent_command_ai_answer_expired">Das Feld hat sich geändert. Es wurde nichts eingefügt; sende die Frage erneut.</string>
     <string name="agent_command_ai_translation_expired">Das Feld hat sich geändert. Es wurde nichts eingefügt; sende die Übersetzung erneut.</string>
     <string name="agent_command_template">Vorlage: %s</string>
+    <!-- stage 119 -->
+    <string name="agent_insert_cut">Das Feld hat den Text nicht ganz übernommen. Prüf ihn bitte.</string>
+    <string name="agent_image_not_taken">Die App hat das Bild nicht angenommen.</string>
+    <string name="agent_vault_not_taken">Das Feld hat den Text nicht angenommen. Er liegt noch im Tresor.</string>
 </resources>

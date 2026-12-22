@@ -157,6 +157,8 @@ class ShadowInputMethodService {
         /** How the editor treats text (stage 61 tests): normally, upper-casing everything it is given, or ignoring composing text. */
         enum class EditorMode { NORMAL, UPPERCASE, IGNORE_COMPOSING }
         var editorMode = EditorMode.NORMAL
+        /** Stage 119: an input filter of the field: what it keeps of a committed text (the commit still answers true, as TextView does). */
+        var inputFilter: ((String) -> String)? = null
         /** The ids of the context menu actions the keyboard asked for (stage 82). */
         val contextMenuActions = mutableListOf<Int>()
         /** Android key codes of the key-down events the keyboard sent to the field (stage 87: DPAD moves of the trackpad). */
@@ -202,6 +204,7 @@ class ShadowInputMethodService {
             currentFieldId = 0
             contentCommit = null
             editorMode = EditorMode.NORMAL
+            inputFilter = null
             contextMenuActions.clear()
             keyDownCodes.clear()
             dpadMovesCursor = false
@@ -302,7 +305,8 @@ class ShadowInputMethodService {
         // as per documentation: "This behaves like calling setComposingText(text, newCursorPosition) then finishComposingText()"
         override fun commitText(p0: CharSequence, p1: Int): Boolean {
             callListener?.invoke("commitText", p0.toString())
-            doSetComposingText(if (editorMode == EditorMode.UPPERCASE) p0.toString().uppercase() else p0, p1)
+            val filtered = inputFilter?.invoke(p0.toString()) ?: p0
+            doSetComposingText(if (editorMode == EditorMode.UPPERCASE) filtered.toString().uppercase() else filtered, p1)
             composingStart = -1
             composingEnd = -1
             return true // whether we added the text

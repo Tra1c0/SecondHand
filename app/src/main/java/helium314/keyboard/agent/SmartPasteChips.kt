@@ -236,9 +236,9 @@ object SmartPasteChips {
             override val editorInfo: EditorInfo? = editorInfo
             override fun insert(text: String, privateText: Boolean): Boolean {
                 if (text.isEmpty() || position < 0 || !ime.canReplaceAgentCommand() || ime.agentCommandCursor != position) return false
-                if (privateText) ime.onPrivateTextInput(text) // never composed or learned (P178)
-                else ime.onTextInput(text) // like the pill: no private-text mark of the field used up (review B2)
-                return true
+                if (privateText) return ime.onPrivateTextInput(text) // never composed or learned (P178)
+                ime.onTextInput(text) // like the pill: no private-text mark of the field used up (review B2)
+                return ime.agentFieldTook(text)
             }
         }
     }

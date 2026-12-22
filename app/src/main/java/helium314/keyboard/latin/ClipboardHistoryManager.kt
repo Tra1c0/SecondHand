@@ -158,6 +158,7 @@ class ClipboardHistoryManager(
     }
 
     override fun onPrimaryClipChanged() {
+        if (isOwnImagePaste()) return // stage 119
         helium314.keyboard.agent.SelectionChips.clipChanged(latinIME) // stage 82: "Einfügen" depends on it
         applyOldHistoryCleanup()
         // Make sure we read clipboard content only if history settings is set
@@ -168,7 +169,41 @@ class ClipboardHistoryManager(
         // without the history. Inside the "if" (as upstream has it) the first tapped or closed pill
         // was the last one until the keyboard restarted, for everyone who keeps the history off.
         dontShowCurrentSuggestion = false
+        renewPill()
     }
+
+    /**
+     * Stage 119: something copied while the keyboard is open (a chat bubble, say) shows its pill at once, and a pill standing there never
+     * offers the clip before it. Only where the neutral strip or a pill is shown: words, chips and the word being typed stay.
+     */
+    private fun renewPill() {
+        if (!latinIME.isInputViewShown || !latinIME.mSettings.current.mSuggestClipboardContent) return
+        if (latinIME.mInputLogic.hasActiveComposition() || latinIME.isShowingInlineAutofill) return
+        val pillShown = clipboardSuggestionView?.let { it.parent != null && !it.isGone } == true
+        if (pillShown || helium314.keyboard.agent.LastField.stripNeutral()) latinIME.setNeutralSuggestionStrip()
+    }
+
+    /** Stage 119: the image the fallback pasting put on the clipboard, and the clip it brings back afterwards. */
+    @Volatile private var pastedImage: Uri? = null
+    @Volatile private var broughtBack: ClipData? = null
+
+    /**
+     * Stage 119: Android reports a new clip later (posted to the main thread), when [tempPrimaryClip] is false again. So the image stood in
+     * the history as a copy, and the clip brought back afterwards counted as just copied. Both are recognised by what they hold.
+     */
+    private fun isOwnImagePaste(): Boolean {
+        if (tempPrimaryClip) return true
+        val clip = clipboardManager.primaryClip ?: return false
+        if (pastedImage != null && holds(clip, pastedImage)) return true
+        val back = broughtBack ?: return false
+        broughtBack = null
+        return sameClip(clip, back)
+    }
+
+    private fun holds(clip: ClipData?, uri: Uri?) = clip != null && clip.itemCount > 0 && clip.getItemAt(0)?.uri == uri
+
+    private fun sameClip(a: ClipData, b: ClipData) = a.itemCount > 0 && b.itemCount > 0 &&
+        a.getItemAt(0)?.uri == b.getItemAt(0)?.uri && a.getItemAt(0)?.text?.toString() == b.getItemAt(0)?.text?.toString()
 
     // todo for later
     //  setting whether to store sensitive clip data?
@@ -238,18 +273,26 @@ class ClipboardHistoryManager(
         val primaryClip = clipboardManager.primaryClip
         val tempClip = ClipData(content.description, ClipData.Item(content.contentUri))
         tempPrimaryClip = true
+        pastedImage = content.contentUri
         clipboardManager.setPrimaryClip(tempClip)
         latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
             Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false))
         tempPrimaryClip = false
-        if (primaryClip == null)
+        if (primaryClip == null) {
+            pastedImage = null
             return
+        }
         // we need to wait a little before switching back to the original primary clip
         // a. it can happen that we switch back before the pasting has started, in that case we only past the primary clip
         // b. if we switch while the clip is pasted, it might crash the app (tested with joplin and logseq)
         // todo: replacing the current primary clip is far from ideal, try finding a different way
         GlobalScope.launch {
             delay(500)
+            // stage 119: something copied meanwhile stays
+            val stillOurs = holds(clipboardManager.primaryClip, pastedImage)
+            pastedImage = null
+            if (!stillOurs) return@launch
+            broughtBack = primaryClip
             try {
                 clipboardManager.setPrimaryClip(primaryClip)
             } catch (e: Exception) {
@@ -485,6 +528,9 @@ class ClipboardHistoryManager(
             binding.root, textView, content.toString(), timeStamp, ClipboardManagerCompat.getClipSensitivity(clipData.description) == true
         ) { removeClipboardSuggestion() }?.let { shownView = it }
         clipboardSuggestionView = shownView
+        // stage 119: the three minutes counted only while the strip was built; a pill standing there offered its clip for ever
+        shownView.postDelayed({ if (clipboardSuggestionView === shownView) hideSuggestionView(shownView) },
+            (timeStamp + RECENT_TIME_MILLIS - System.currentTimeMillis()).coerceIn(0L, RECENT_TIME_MILLIS) + 50L)
         return clipboardSuggestionView
     }
 

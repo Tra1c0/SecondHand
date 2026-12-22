@@ -175,6 +175,12 @@ public class LatinIME extends InputMethodService implements
         if (outcome == ApplyOutcome.UNKNOWN) mAgentEditorController.onUnclearEdit();
         return outcome;
     }
+    /** Stage 119: whether Backspace would take the last correction back now, see InputLogic. */
+    public boolean canTakeCorrectionBack() { return mInputLogic.canTakeCorrectionBack(); }
+    /** Stage 119: false only if the field itself shows something else than text right before the cursor (dropped or cut by a filter). */
+    public boolean agentFieldTook(final String text) {
+        return !Boolean.FALSE.equals(mInputLogic.mConnection.fieldShowsBeforeCursor(text));
+    }
     /** Stage 42 after review: false while replaceCommandText would refuse for now (blocked input, a gesture still being processed). */
     public boolean canReplaceAgentCommand() {
         return !mAgentEditorController.isBlockingInput() && !mInputLogic.hasPendingBatchInput();
@@ -1755,19 +1761,22 @@ public class LatinIME extends InputMethodService implements
      * Fork, review of stages 44/45 (B4): like {@link #onTextInput} for a vault secret, a code or a
      * "Meine Daten" value; the inserted text never becomes the composing word (no recorrection on it)
      * and is not learned, nor are the words right after it ({@link InputLogic#markPrivateText}).
+     * Stage 119: returns false if nothing was inserted or the field shows something else.
      */
-    public void onPrivateTextInput(@Nullable String rawText) {
-        if (mAgentEditorController.isBlockingInput()) return;
-        if (rawText == null) return;
+    public boolean onPrivateTextInput(@Nullable String rawText) {
+        if (mAgentEditorController.isBlockingInput()) return false;
+        if (rawText == null) return false;
         helium314.keyboard.agent.UndoOffer.onTextChange(); // stage 88
         Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
         InputTransaction completeInputTransaction = mInputLogic.onTextInput(mSettings.getCurrent(),
             event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         mInputLogic.markEnteredTextPrivate(); // what was really committed (second review N5)
+        final boolean taken = agentFieldTook(rawText);
         updateStateAfterInputTransaction(completeInputTransaction);
         // refuses the private text and shows the neutral strip
         mInputLogic.restartSuggestionsOnWordTouchedByCursor(mSettings.getCurrent(), mKeyboardSwitcher.getCurrentKeyboardScript());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        return taken;
     }
 
     /** Fork (B4): the value a field suggestion chip just put before the cursor is private, see {@link #onPrivateTextInput}. */

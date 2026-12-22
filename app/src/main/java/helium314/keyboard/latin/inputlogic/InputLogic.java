@@ -292,7 +292,11 @@ public final class InputLogic {
                 && !mConnection.textBeforeCursorLooksLikeURL()
                 && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
         final String toInsert = pendingSpace ? " " + text : text;
-        return applyGenerated(() -> mConnection.insertTextIfCursorUnchanged(toInsert, position), true);
+        final ApplyOutcome outcome = applyGenerated(() -> mConnection.insertTextIfCursorUnchanged(toInsert, position), true);
+        // stage 119: a field with a length limit or a filter took less than the user asked for
+        if (mConnection.takeInsertWasCut() && outcome == ApplyOutcome.SUBMITTED)
+            android.widget.Toast.makeText(mLatinIME, helium314.keyboard.latin.R.string.agent_insert_cut, android.widget.Toast.LENGTH_LONG).show();
+        return outcome;
     }
 
     /**
@@ -2562,6 +2566,19 @@ public final class InputLogic {
         final CharSequence before = mConnection.getTextBeforeCursor(expected.length(), 0);
         if (before == null || before.length() < expected.length()) return true;
         return TextUtils.equals(expected, before.toString());
+    }
+
+    /**
+     * Fork, stage 119: whether Backspace here takes the last correction back (of the word or of the sentence). The undo chip shows and acts
+     * only then: after a cursor move, an emoji or a paste its Backspace deleted a character instead.
+     */
+    public boolean canTakeCorrectionBack() {
+        if (mWordComposer.isComposingWord() || mConnection.hasSelection()) return false;
+        if (mRetroCorrections.canRevertHere()) return true;
+        if (!mLastComposedWord.canRevertCommit()) return false;
+        final String expected = mLastComposedWord.mCommittedWord.toString() + mLastComposedWord.mSeparatorString;
+        final CharSequence before = mConnection.getTextBeforeCursor(expected.length(), 0);
+        return before != null && TextUtils.equals(expected, before.toString());
     }
 
     /**

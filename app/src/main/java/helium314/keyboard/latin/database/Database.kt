@@ -26,6 +26,9 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
         }
     }
 
+    /** Fork, stage 119: a row of the clipboard table of a backup. */
+    private class SavedClip(val timestamp: Long, val pinned: Boolean, val text: String?, val file: String?, val mimeTypes: List<String>?)
+
     companion object {
         private val TAG = Database::class.java.simpleName
         private const val VERSION = 3
@@ -37,6 +40,15 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
             return instance!!
         }
 
+        /**
+         * Fork, stage 119: writes what is still in the write-ahead log into the file, for the backup, which copies only the file. Without
+         * a log (it depends on the device) nothing happens.
+         */
+        fun completeFile(context: Context) {
+            runCatching { getInstance(context).writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+                .onFailure { Log.w(TAG, "could not complete the database file: ${it.javaClass.simpleName}") }
+        }
+
         // needs to be in sync with db version
         fun copyFromDb(file: File, context: Context) {
             if (!file.exists())
@@ -46,33 +58,30 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
             val db = getInstance(context)
 
             try {
-                db.writableDatabase.transaction {
-                    if (clipDao == null) {
-                        Log.e(TAG, "can't transfer clipboard data because ClipboardDao is null")
-                    } else {
-                        otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT, FILE, MIME_TYPE FROM CLIPBOARD", null)
-                            .use {
-                                clipDao.clear()
-                                while (it.moveToNext()) {
-                                    clipDao.insertNewEntry(
-                                        it.getLong(0),
-                                        it.getInt(1) != 0,
-                                        it.getStringOrNull(2),
-                                        it.getStringOrNull(3),
-                                        it.getStringOrNull(4)?.split("§"),
-                                        null
-                                    )
-                                }
-                            }
+                // fork, stage 119: the file is read to its end before anything here is cleared. The roll-back of the transaction does not
+                // reach the clips ClipboardDao holds in memory: a damaged file left them empty or foreign until the keyboard restarted.
+                val clips = otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT, FILE, MIME_TYPE FROM CLIPBOARD", null).use {
+                    buildList {
+                        while (it.moveToNext()) add(SavedClip(it.getLong(0), it.getInt(1) != 0, it.getStringOrNull(2), it.getStringOrNull(3),
+                            it.getStringOrNull(4)?.split("§")))
                     }
-                    db.writableDatabase.execSQL("DELETE FROM GESTURE_DATA")
-                    otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, WORD, EXPORTED, SOURCE_ACTIVE, DATA FROM GESTURE_DATA", null)
-                        .use { c ->
-                            while (c.moveToNext()) {
-                                execSQL("INSERT INTO GESTURE_DATA (TIMESTAMP, WORD, EXPORTED, SOURCE_ACTIVE, DATA) " +
-                                    "VALUES (${c.getLong(0)},?,${c.getInt(2)},${c.getInt(3)},?)", arrayOf(c.getString(1), c.getString(4)))
-                            }
+                }
+                otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, WORD, EXPORTED, SOURCE_ACTIVE, DATA FROM GESTURE_DATA", null).use { c ->
+                    while (c.moveToNext()) { c.getLong(0); c.getString(1); c.getInt(2); c.getInt(3); c.getString(4) }
+                    c.moveToPosition(-1)
+                    db.writableDatabase.transaction {
+                        execSQL("DELETE FROM GESTURE_DATA")
+                        while (c.moveToNext()) {
+                            execSQL("INSERT INTO GESTURE_DATA (TIMESTAMP, WORD, EXPORTED, SOURCE_ACTIVE, DATA) " +
+                                "VALUES (${c.getLong(0)},?,${c.getInt(2)},${c.getInt(3)},?)", arrayOf(c.getString(1), c.getString(4)))
                         }
+                        if (clipDao == null) {
+                            Log.e(TAG, "can't transfer clipboard data because ClipboardDao is null")
+                        } else {
+                            clipDao.clear()
+                            clips.forEach { clipDao.insertNewEntry(it.timestamp, it.pinned, it.text, it.file, it.mimeTypes, null) }
+                        }
+                    }
                 }
             } finally {
                 otherDb.close()

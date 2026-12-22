@@ -13,6 +13,7 @@ import helium314.keyboard.latin.settings.Settings
  */
 object EmailDomainChips {
     @Volatile private var sawAtGeneration = -1L
+    private const val LOOKBACK = 64
 
     @JvmStatic
     fun createChipsView(ime: LatinIME, parent: ViewGroup, conn: helium314.keyboard.latin.RichInputConnection): View? {
@@ -30,16 +31,20 @@ object EmailDomainChips {
         } else if (!Character.isLetterOrDigit(cp) && cp != '.'.code) {
             return null
         }
-        val cached = conn.getTextBeforeCursor(48, 0) ?: return null
+        val cached = conn.getTextBeforeCursor(LOOKBACK, 0) ?: return null
         if (!cached.contains('@')) return null
         val completions = SmartFieldDetector.emailDomainCompletions(cached, limit = 4)
         if (completions.isEmpty()) return null
+        val shownFor = cached.toString().takeLastWhile { !it.isWhitespace() }
         val chips = completions.map { (label, suffix) ->
             KeyboardCommands.Chip(label, label) {
                 if (ime.agentEditorGeneration != generation) return@Chip
                 if (ime.agentEditorController.isBlockingInput || LockState.isLocked(ime)) return@Chip
-                ime.currentInputConnection?.commitText(suffix, 1)
-                ime.setNeutralSuggestionStrip()
+                // stage 119: the word being typed ("max@") ends first and the address is written as a whole. Committed past InputLogic,
+                // the domain replaced it ("gmail.com" was left), and a second tap added the domain again.
+                val token = ime.getAgentTextBeforeCursor(LOOKBACK)?.toString().orEmpty().takeLastWhile { !it.isWhitespace() }
+                if (token != shownFor) return@Chip
+                ime.replaceCommandText(token, token + suffix, ime.agentCommandCursor)
             }
         }
         return KeyboardCommands.rowFor(parent, chips)

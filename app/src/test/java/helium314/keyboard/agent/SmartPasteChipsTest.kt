@@ -502,7 +502,7 @@ class SmartPasteChipsTest {
         val texts = mutableListOf<String?>()
         val private = mutableListOf<String?>()
         override fun onTextInput(text: String?) { texts += text }
-        override fun onPrivateTextInput(text: String?) { private += text }
+        override fun onPrivateTextInput(text: String?): Boolean { private += text; return true }
     }
 
     private val historyManagers = mutableListOf<ClipboardHistoryManager>()

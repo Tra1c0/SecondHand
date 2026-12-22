@@ -139,6 +139,21 @@ class HardeningClipHistoryTest {
         assertEquals(listOf("$text zwei"), historyTexts().filter { it?.startsWith(text) == true })
     }
 
+    /** Stage 119: the same rule for the marks of [SensitiveClips]: with the keyboard hidden the last password field says nothing about a clip. */
+    @Test fun aClipCopiedWhileThePasswordFieldIsNoLongerActiveIsNoSecret() {
+        val sensitive = helium314.keyboard.agent.commands.SensitiveClips
+        sensitive.clear(latinIME)
+        val stop = sensitive.attach(latinIME) { password }
+        try {
+            startField(password)
+            copy("$text im Passwortfeld")
+            assertTrue(sensitive.isSensitive("$text im Passwortfeld"))
+            ClipVault.fieldFinished(null)
+            copy("$text danach")
+            assertFalse(sensitive.isSensitive("$text danach"))
+        } finally { stop(); sensitive.clear(latinIME) }
+    }
+
     /** Review of stage 65: the clip on the clipboard when the service starts was copied in a field the keyboard did not see. */
     @Test fun aClipThatWasAlreadyOnTheClipboardWhenTheServiceStartsIsNotKept() {
         copy("$text vorher") // kept by the listener; now forget the history and let a new service start read the clipboard

@@ -217,6 +217,21 @@ class QrCommandTest {
         assertTrue(events.single().startsWith("insert"))
         assertEquals(latinIME.getString(R.string.agent_image_not_inserted), ShadowToast.getTextOfLatestToast())
 
+        // stage 119: the same chip answers a second tap after a failure, not after a success
+        events.clear()
+        host.editorInfo = images
+        val again = chips("@qr nochmal", images).single()
+        again.onTap()
+        waitFor { events.isNotEmpty() }
+        waitFor(300) { false }
+        sinkAccepts = true
+        again.onTap()
+        waitFor { events.size >= 3 }
+        assertEquals(listOf("insert", "insert", "replace"), events.map { it.substringBefore(' ') })
+        again.onTap()
+        waitFor(300) { false }
+        assertEquals(3, events.size)
+
         // blocked by the time the code is ready (e.g. locked): nothing leaves the keyboard
         events.clear()
         sinkAccepts = true

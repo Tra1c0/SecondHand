@@ -29,6 +29,7 @@ class InsertAtCursorTest {
     private var loseReply = false
     private var unresponsive = false
     private var failReadsAfterCommit = false
+    private var filter: ((CharSequence) -> CharSequence)? = null
 
     @Before fun setup() {
         field = EditText(app).apply { setText("prefix  suffix"); setSelection(7) }
@@ -37,11 +38,13 @@ class InsertAtCursorTest {
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 commitCount++
                 if (reject) return false
-                val result = super.commitText(text, newCursorPosition)
+                val result = super.commitText(filter?.invoke(text!!) ?: text, newCursorPosition)
                 if (failReadsAfterCommit) unresponsive = true
                 if (loseReply) error("lost reply")
                 return result
             }
+            override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int) = if (filter == null) null
+                else android.view.inputmethod.ExtractedText().apply { selectionStart = field.selectionStart; selectionEnd = field.selectionEnd }
             // A frozen app or a dead connection answers every read with null.
             override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? =
                 if (unresponsive) null else super.getTextBeforeCursor(length, flags)
@@ -60,6 +63,23 @@ class InsertAtCursorTest {
         assertEquals(12, rich.expectedSelectionStart)
         assertEquals(12, rich.expectedSelectionEnd)
         assertEquals(1, commitCount)
+    }
+
+    /** Stage 119: an input filter of the field drops, cuts or capitalises the text, and commitText still answers true. */
+    @Test fun theFieldsOwnTextDecidesWhetherItWasInserted() {
+        filter = { it.toString().uppercase() }
+        assertEquals(ApplyOutcome.SUBMITTED, rich.insertTextIfCursorUnchanged("Hallo", 7))
+        assertEquals("prefix HALLO suffix", field.text.toString())
+        assertFalse(rich.takeInsertWasCut())
+        filter = { "" }
+        assertEquals(ApplyOutcome.REJECTED, rich.insertTextIfCursorUnchanged("Welt", 12))
+        assertEquals("prefix HALLO suffix", field.text.toString())
+        assertEquals(12, rich.expectedSelectionStart)
+        filter = { it.take(2) }
+        assertEquals(ApplyOutcome.SUBMITTED, rich.insertTextIfCursorUnchanged("Welt", 12))
+        assertEquals("prefix HALLOWe suffix", field.text.toString())
+        assertEquals(14, rich.expectedSelectionStart)
+        assertTrue(rich.takeInsertWasCut())
     }
 
     @Test fun emptyTextWrongPlaceOrNewSelectionNeverCommits() {

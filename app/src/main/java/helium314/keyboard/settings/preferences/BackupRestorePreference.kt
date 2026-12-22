@@ -142,6 +142,7 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
                     }
                     val dbFile = ctx.getDatabasePath(Database.NAME)
                     if (dbFile.exists()) {
+                        Database.completeFile(ctx) // stage 119: the newest clips may still be in the write-ahead log
                         val fileStream = FileInputStream(dbFile).buffered()
                         zipStream.putNextEntry(ZipEntry(Database.NAME))
                         fileStream.copyTo(zipStream, 1024)

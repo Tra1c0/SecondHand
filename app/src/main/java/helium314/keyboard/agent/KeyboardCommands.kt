@@ -1042,10 +1042,10 @@ object KeyboardCommands {
             // the paste path of the clipboard view (also phone and number fields), only at the cursor the chips were built for
             override fun insertAtCursor(text: String, privateText: Boolean): Boolean {
                 if (text.isEmpty() || !ime.canReplaceAgentCommand() || ime.agentCommandCursor != position) return false
-                if (privateText) ime.onPrivateTextInput(text) // never composed or learned (review B4)
-                else ime.onTextInput(text) // the owner's own text, like a paste from the clipboard history
+                val taken = if (privateText) ime.onPrivateTextInput(text) // never composed or learned (review B4)
+                else { ime.onTextInput(text); ime.agentFieldTook(text) } // the owner's own text, like a paste from the clipboard history
                 invalidateReadCache()
-                return true
+                return taken
             }
             // stage 46: the suggestions InputLogic holds for the strip, picked through the normal path
             override fun predictions(max: Int): List<String> {
