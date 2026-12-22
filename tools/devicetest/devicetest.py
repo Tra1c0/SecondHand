@@ -3133,12 +3133,16 @@ def ink_report():
         raise DeviceError("no ink report: %r" % text[:160])
 
 
-def draw_symbol(d, name, box, strokes, expected, gaps=200, durations=None, control_drop=-1, settle=INK_SETTLE, check=None, way=None):
+def draw_symbol(d, name, box, strokes, expected, gaps=200, durations=None, control_drop=-1, settle=INK_SETTLE, check=None, way=None, tries=3):
     """Draws [strokes] with real touches in the text field (one field per scenario: a fresh test app for every case cost
     too much time) and checks what came after the text that was there: exactly [expected] (or [check] on it), reached in
     one change, not before the last lift. With [way] ("i" at once, "p" after the pause) the keyboard must
     have written it that way (stage 100), at once well before the shortest pause. Logs the timing; returns (keyboard
-    entries, field latency)."""
+    entries, field latency).
+
+    A gesture that Android delivered so late that a gap may have become longer than the keyboard's pause is no measurement: the
+    keyboard then rightly takes the strokes for two drawings (run 51198209627: 178 ms late, 200 + 178 > 318). It is drawn again
+    in a fresh field, at most [tries] times in all; after that the scenario fails."""
     if d.control and strokes:
         drop = control_drop % len(strokes)
         strokes = strokes[:drop] + strokes[drop + 1:]
@@ -3174,6 +3178,15 @@ def draw_symbol(d, name, box, strokes, expected, gaps=200, durations=None, contr
             report.get("completed", -1) - planned if planned > 0 else "?", len(texts), after.get("pauseNow"), after.get("gaps"),
             after.get("decideMed")))
     d.notes.append("%s: %s %s ms" % (name, ",".join("%s%d" % e for e in entries) or "-", first))
+    late = report.get("completed", -1) - planned if planned > 0 else 0
+    gap = max(gaps) if isinstance(gaps, (list, tuple)) and gaps else gaps if not isinstance(gaps, (list, tuple)) else 0
+    wrong = not check(field) if check is not None else field != expected
+    if wrong and not d.control and tries > 1 and len(strokes) > 1 and gap < before.get("pauseNow", 0) <= gap + late:
+        log("INFO symbol %s/%s: no measurement, the gesture came %d ms late (gap %d ms, pause %d ms): drawn again" % (
+            d.name, name, late, gap, before["pauseNow"]))
+        d.notes.append("%s: drawn again, the gesture came %d ms late" % (name, late))
+        _fresh_field(d)
+        return draw_symbol(d, name, box, strokes, expected, gaps, durations, control_drop, settle, check, way, tries - 1)
     if check is not None:
         d.expect_equal("%s: the field (%r)" % (name, field), bool(check(field)), True)
     else:
