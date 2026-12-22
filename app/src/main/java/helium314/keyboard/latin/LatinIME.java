@@ -175,8 +175,6 @@ public class LatinIME extends InputMethodService implements
         if (outcome == ApplyOutcome.UNKNOWN) mAgentEditorController.onUnclearEdit();
         return outcome;
     }
-    /** Stage 119: whether Backspace would take the last correction back now, see InputLogic. */
-    public boolean canTakeCorrectionBack() { return mInputLogic.canTakeCorrectionBack(); }
     /** Stage 119: false only if the field itself shows that text did not arrive as a whole (dropped or cut by a filter). */
     public boolean agentFieldTook(final String text) {
         return !Boolean.FALSE.equals(mInputLogic.mConnection.fieldTook(text));
@@ -239,6 +237,11 @@ public class LatinIME extends InputMethodService implements
         if (chips == null) return false;
         mSuggestionStripView.setExternalSuggestionView(chips, false, true); // selection: the fixed bar keeps a chosen toolbar while it lasts
         return true;
+    }
+
+    /** Fork, review N3: whether a Backspace now takes back that correction ({@link InputLogic#canTakeBackCorrection}). */
+    public boolean canTakeBackCorrection(final boolean sentenceEdit, final String committed) {
+        return mInputLogic.canTakeBackCorrection(sentenceEdit, committed);
     }
 
     /** Reversible one-tap undo chip shown right after an automatic or retroactive correction. */
@@ -1346,6 +1349,8 @@ public class LatinIME extends InputMethodService implements
         final boolean selectionHandled = isInputViewShown()
                 && mInputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd, settingsValues);
+        // review N3: with the keyboard hidden InputLogic sees no move; any change of the field then ends the undo chip
+        if (!isInputViewShown()) helium314.keyboard.agent.CorrectionUndoChip.clear();
         // stage 82: chips of a selection that is gone (InputLogic can return before it rebuilds the strip)
         if (isInputViewShown()) helium314.keyboard.agent.SelectionChips.afterSelectionUpdate(this);
         if (isInputViewShown()) helium314.keyboard.agent.KeyboardCommands.afterSelectionUpdate(this); // stage 120

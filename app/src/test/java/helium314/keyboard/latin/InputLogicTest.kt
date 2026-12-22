@@ -682,6 +682,77 @@ class InputLogicTest {
         assertEquals("hello", text)
     }
 
+    /** The chips of a row that [helium314.keyboard.agent.KeyboardCommands.rowFor] built, or none. */
+    private fun chipsOf(view: android.view.View?): List<android.widget.TextView> {
+        val group = view as? android.view.ViewGroup ?: return emptyList()
+        val row = group.getChildAt(0) as android.view.ViewGroup
+        return (0 until row.childCount).map { row.getChildAt(it) as android.widget.TextView }
+    }
+
+    // review N3: the undo chip takes back only the correction right before the cursor; a cursor move ends it
+    @Test fun `correction undo chip ends with a cursor move and never deletes other text`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        val undo = helium314.keyboard.agent.CorrectionUndoChip
+        undo.clear()
+        fun chip() = chipsOf(undo.createChipView(latinIME, android.widget.FrameLayout(latinIME))).singleOrNull()
+        // control: right after the correction the chip takes it back
+        chainInput("hullo")
+        getAutocorrectedWithSpaceAfter("hello", "hullo")
+        assertEquals("hello ", text)
+        chip()!!.performClick()
+        handleMessages()
+        assertEquals("hullo", text)
+
+        setText("")
+        chainInput("hullo")
+        getAutocorrectedWithSpaceAfter("hello", "hullo")
+        val shown = chip()!!
+        setCursorPosition(2) // the user taps into "hello"
+        assertNull(chip(), "no chip after the cursor moved")
+        shown.performClick() // the chip still on screen
+        handleMessages()
+        assertEquals("hello ", text, "no Backspace at the new cursor")
+        assertEquals(2, getCursorPosition())
+        // an offer that outlived the move (a path that missed it) sends no Backspace either
+        undo.offer("hullo", "hello", helium314.keyboard.agent.CorrectionUndoChip.Kind.AUTOCORRECT, latinIME.agentEditorGeneration)
+        assertNull(chip(), "nothing to take back here")
+        assertEquals("hello ", text)
+        undo.clear()
+    }
+
+    // review N2: an email domain chip completes the domain typed after "@", through the connection's checks
+    @Test fun `email domain chip completes the typed domain`() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        fun chips() = chipsOf(helium314.keyboard.agent.EmailDomainChips.createChipsView(
+            latinIME, android.widget.FrameLayout(latinIME), latinIME.mInputLogic.mConnection))
+        fun gmail() = chips().first { it.text.toString() == "@gmail.com" }
+        chainInput("max@")
+        gmail().performClick()
+        handleMessages()
+        assertEquals("max@gmail.com", text)
+        assertEquals(text.length, getCursorPosition())
+
+        setText("")
+        chainInput("max@")
+        chips()
+        chainInput("gm")
+        gmail().performClick()
+        handleMessages()
+        assertEquals("max@gmail.com", text)
+        assertEquals(text.length, getCursorPosition())
+
+        // a chip built before the last keystroke leaves the text alone
+        setText("")
+        chainInput("max@")
+        chips()
+        input('g')
+        val old = gmail()
+        input('m')
+        old.performClick()
+        handleMessages()
+        assertEquals("max@gm", text)
+    }
+
     // fork, stage 75: a swapped-letters correction is made of the info that Suggest creates when the engine did not offer the word
     @Test fun `revert swapped letters autocorrect on delete`() {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
@@ -9579,6 +9650,40 @@ class InputLogicTest {
         setCursorPosition(text.length)
         retroType("⌫")
         assertEquals("Ich habe das", text)
+    }
+
+    // review N3: the undo chip of a sentence edit takes it back right after, ends with a cursor move or a space bar
+    // swipe, and never sends its Backspace elsewhere
+    @Test @org.robolectric.annotation.Config(shadows = [ShadowWordListDictionaries::class])
+    fun `sentence edit undo chip takes it back only right after`() = withRetro {
+        val undo = helium314.keyboard.agent.CorrectionUndoChip
+        fun chip() = chipsOf(undo.createChipView(latinIME, android.widget.FrameLayout(latinIME))).singleOrNull()
+        assertEquals("Ich habe das ", retroTyped("Ich haben das "))
+        chip()!!.performClick()
+        handleMessages()
+        assertEquals("Ich haben das ", text)
+
+        RejectedCorrections.clear(latinIME)
+        assertEquals("Ich habe das ", retroTyped("Ich haben das "))
+        val shown = chip()!!
+        setCursorPosition(3)
+        assertNull(chip(), "no chip after the cursor moved")
+        shown.performClick()
+        handleMessages()
+        assertEquals("Ich habe das ", text)
+        assertEquals(3, cursor)
+
+        RejectedCorrections.clear(latinIME)
+        assertEquals("Ich habe das ", retroTyped("Ich haben das "))
+        val beforeSwipe = chip()!!
+        spaceSwipe(-2)
+        spaceSwipe(2)
+        assertEquals(text.length, cursor)
+        assertNull(chip(), "no chip after a space bar swipe")
+        beforeSwipe.performClick()
+        handleMessages()
+        assertEquals("Ich habe das ", text)
+        undo.clear()
     }
 
     // re-review of 104/105: the keyboard's own cursor move (space bar swipe) ends it as well

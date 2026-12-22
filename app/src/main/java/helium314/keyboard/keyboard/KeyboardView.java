@@ -100,6 +100,15 @@ public class KeyboardView extends View {
     /** fork: RGB lighting (stage 26), set only by MainKeyboardView while something is lit */
     @Nullable
     protected helium314.keyboard.agent.RgbKeyPainter mRgbPainter;
+    /** fork: stones of the Block look, on the main and popup keyboards while a Block look is chosen */
+    @Nullable
+    private final BlockKeyPainter mBlockPainter;
+
+    /** fork: the painter of the Block look, or null without it */
+    @Nullable
+    public final BlockKeyPainter getBlockPainter() {
+        return mBlockPainter;
+    }
     private final Paint.FontMetrics mFontMetrics = new Paint.FontMetrics();
 
     public KeyboardView(final Context context, final AttributeSet attrs) {
@@ -109,6 +118,7 @@ public class KeyboardView extends View {
     public KeyboardView(final Context context, final AttributeSet attrs, final int defStyle) {
         super(context, attrs, defStyle);
         mColors = Settings.getValues().mColors;
+        mBlockPainter = BlockKeyPainter.forView(this, mColors); // fork
 
         final TypedArray keyboardViewAttr = context.obtainStyledAttributes(attrs,
                 R.styleable.KeyboardView, defStyle, R.style.KeyboardView);
@@ -312,7 +322,8 @@ public class KeyboardView extends View {
         final Drawable background = getBackground();
         if (mRgbPainter != null) mRgbPainter.beginDraw(this); // fork
         // Calculate clip region and set.
-        final boolean drawAllKeys = mInvalidateAllKeys || mInvalidatedKeys.isEmpty();
+        // fork: a Block stone reaches into the joints, outside the area a single key would clear
+        final boolean drawAllKeys = mInvalidateAllKeys || mInvalidatedKeys.isEmpty() || mBlockPainter != null;
         final boolean isHardwareAccelerated = canvas.isHardwareAccelerated();
         // TODO: Confirm if it's really required to draw all keys when hardware acceleration is on.
         if (drawAllKeys || isHardwareAccelerated) {
@@ -350,6 +361,7 @@ public class KeyboardView extends View {
         mInvalidatedKeys.clear();
         mInvalidateAllKeys = false;
         if (mRgbPainter != null) mRgbPainter.endDraw(); // fork
+        if (mBlockPainter != null) mBlockPainter.afterDraw(); // fork: next frame while a Block movement runs
     }
 
     private void onDrawKey(@NonNull final Key key, @NonNull final Canvas canvas,
@@ -364,14 +376,16 @@ public class KeyboardView extends View {
         params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
         if (mRgbPainter != null) mRgbPainter.beginKey(key, keyDrawX, keyDrawY); // fork
 
-        if (!key.isSpacer()) {
+        if (!key.isSpacer() && (mBlockPainter == null || !mBlockPainter.drawStone(key, canvas, getKeyboard()))) { // fork: Block
             final Drawable background = key.selectBackgroundDrawable(
                     mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
             if (mRgbPainter != null) mRgbPainter.tintBackground(background); // fork
             onDrawKeyBackground(key, canvas, background);
             if (mRgbPainter != null) mRgbPainter.restoreBackground(); // fork
         }
+        final int blockSave = mBlockPainter == null ? -1 : mBlockPainter.beginLabel(key, canvas, params); // fork: Block wave and roll-in
         onDrawKeyTopVisuals(key, canvas, paint, params);
+        if (blockSave >= 0) canvas.restoreToCount(blockSave); // fork
 
         canvas.translate(-keyDrawX, -keyDrawY);
     }
@@ -419,7 +433,7 @@ public class KeyboardView extends View {
         float labelBaseline = centerY;
         final String label = key.getLabel();
         if (label != null) {
-            paint.setTypeface(KeyboardTypeface.resolve(label, FlatStyle.typeface(mColors, key.selectTypeface(params))));
+            paint.setTypeface(KeyboardTypeface.resolve(label, FlatStyle.keyTypeface(mColors, label, key.selectTypeface(params))));
             paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier);
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
@@ -466,6 +480,7 @@ public class KeyboardView extends View {
                 else
                     paint.setColor(key.selectTextColor(params));
                 if (mRgbPainter != null && !StringUtilsKt.isEmoji(label)) paint.setColor(mRgbPainter.labelColor(paint.getColor())); // fork
+                if (mBlockPainter != null && !StringUtilsKt.isEmoji(label)) paint.setColor(mBlockPainter.labelColor(key, keyboard, paint.getColor())); // fork
                 // Set a drop shadow for the text if the shadow radius is positive value.
                 if (mKeyTextShadowRadius > 0.0f) {
                     paint.setShadowLayer(mKeyTextShadowRadius, 0.0f, 0.0f, params.mTextShadowColor);
@@ -478,7 +493,8 @@ public class KeyboardView extends View {
                 paint.clearShadowLayer();
             }
             blendAlpha(paint, params.mAnimAlpha);
-            canvas.drawText(label, 0, label.length(), labelX, labelBaseline, paint);
+            if (mBlockPainter == null || !mBlockPainter.takesLabel(key, label, paint, labelX, labelBaseline)) // fork: the Block cap carries it
+                canvas.drawText(label, 0, label.length(), labelX, labelBaseline, paint);
             // Turn off drop shadow and reset x-scale.
             paint.clearShadowLayer();
             paint.setTextScaleX(1.0f);
@@ -488,7 +504,7 @@ public class KeyboardView extends View {
         String hintLabel = key.getHintLabel();
         Drawable hintIcon = (keyboard == null || !mShowsHints || hintLabel != null) ? null
                         : key.getHintIcon(keyboard.mIconsSet, params.mAnimAlpha);
-        if (hintLabel != null && mShowsHints) {
+        if (hintLabel != null && mShowsHints && (mBlockPainter == null || !mBlockPainter.hidesHint(key))) { // fork: Block cap
             paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
             paint.setColor(key.selectHintTextColor(params));
             if (mRgbPainter != null) paint.setColor(mRgbPainter.labelColor(paint.getColor())); // fork
@@ -577,9 +593,12 @@ public class KeyboardView extends View {
                 ? keyHeight - iconHeight
                 : (keyHeight - iconHeight) / 2; // Align vertically center.
             int iconX = (keyWidth - iconWidth) / 2; // Align horizontally center.
+            if (mBlockPainter != null) iconX += Math.round(mBlockPainter.iconShift(key)); // fork: Block delete nudge
             final ColorType iconColor = setKeyIconColor(key, icon, keyboard); // fork: returns the colour type
             if (mRgbPainter != null) mRgbPainter.tintIcon(icon, mColors.get(iconColor)); // fork
+            if (mBlockPainter != null) mBlockPainter.tintIcon(key, keyboard, icon, mColors.get(iconColor)); // fork
             drawIcon(canvas, icon, iconX, iconY, iconWidth, iconHeight);
+            if (mBlockPainter != null) mBlockPainter.restoreIcon(); // fork
             if (mRgbPainter != null) mRgbPainter.restoreIcon(); // fork
         }
     }

@@ -352,6 +352,25 @@ public final class InputLogic {
     }
 
     /**
+     * Fork, review N3: whether a Backspace now takes back the last sentence edit ({@code sentenceEdit}) or the automatic
+     * correction of the last word to {@code committed}, right before the cursor. The undo chip sends its Backspace only then;
+     * anywhere else that Backspace would delete the character before the cursor.
+     */
+    public boolean canTakeBackCorrection(final boolean sentenceEdit, final String committed) {
+        if (!Settings.getValues().mBackspaceRevertsAutocorrect) return false;
+        if (mWordComposer.isComposingWord() || mConnection.hasSelection() || mInputLogicHandler.hasPendingBatchInput()) return false;
+        if (sentenceEdit) return mRetroCorrections.canRevertHere();
+        // a sentence edit still open would be taken back first
+        if (mRetroCorrections.canRevert() || !mLastComposedWord.canRevertCommit()
+                || !TextUtils.equals(committed, mLastComposedWord.mCommittedWord)) return false;
+        // exactly the corrected word and its separator before the cursor; unlike revertTargetIsBeforeCursor, a text
+        // that cannot be read or is too short is no match
+        final String expected = mLastComposedWord.mCommittedWord.toString() + mLastComposedWord.mSeparatorString;
+        final CharSequence before = mConnection.getTextBeforeCursor(expected.length(), 0);
+        return before != null && TextUtils.equals(expected, before);
+    }
+
+    /**
      * Fork, stages 104/105: replaces the text before the cursor from [position - expected.length] for the sentence check, only
      * while the editor still shows [expected] there (RichInputConnection#replaceTextBeforeCursorIfUnchanged). The space state
      * and the last committed word stay as they are; the field watcher of stage 49 does not take the change for the user's.
@@ -801,6 +820,7 @@ public final class InputLogic {
         // fork, stage 96: a cursor that left the word (or a selection) ends the deleting at it
         mWordBeforeDelete.cursorMovedTo(newSelStart != newSelEnd ? -1 : newSelStart);
         mRetroCorrections.cursorMoved(); // fork, stages 104/105: a move of the user ends the chance to take a correction back
+        helium314.keyboard.agent.CorrectionUndoChip.clear(); // fork, review N3: and with it the undo chip
         // fork, stage 49: the user moved the cursor, maybe after changing a word earlier in the field
         // (review M1: not inside a composing word, a half-typed word is no state of the field)
         mFieldCorrections.checkpoint(mLatinIME, mConnection, settingsValues, mDictionaryFacilitator, mAgentHistorySuppressed, false,
@@ -822,6 +842,7 @@ public final class InputLogic {
      */
     public void checkpointFieldCorrectionsBeforeOwnCursorMove(final SettingsValues settingsValues) {
         mRetroCorrections.cursorMoved(); // fork, stages 104/105: the keyboard's own cursor move (space bar) ends the take-back too
+        helium314.keyboard.agent.CorrectionUndoChip.clear(); // fork, review N3: and with it the undo chip
         mFieldCorrections.checkpoint(mLatinIME, mConnection, settingsValues, mDictionaryFacilitator, mAgentHistorySuppressed, false,
                 mWordComposer.isComposingWord(), null, null);
     }
@@ -2581,19 +2602,6 @@ public final class InputLogic {
         final CharSequence before = mConnection.getTextBeforeCursor(expected.length(), 0);
         if (before == null || before.length() < expected.length()) return true;
         return TextUtils.equals(expected, before.toString());
-    }
-
-    /**
-     * Fork, stage 119: whether Backspace here takes the last correction back (of the word or of the sentence). The undo chip shows and acts
-     * only then: after a cursor move, an emoji or a paste its Backspace deleted a character instead.
-     */
-    public boolean canTakeCorrectionBack() {
-        if (mWordComposer.isComposingWord() || mConnection.hasSelection()) return false;
-        if (mRetroCorrections.canRevertHere()) return true;
-        if (!mLastComposedWord.canRevertCommit()) return false;
-        final String expected = mLastComposedWord.mCommittedWord.toString() + mLastComposedWord.mSeparatorString;
-        final CharSequence before = mConnection.getTextBeforeCursor(expected.length(), 0);
-        return before != null && TextUtils.equals(expected, before.toString());
     }
 
     /**

@@ -7876,3 +7876,70 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
 ## Etappe 90a: Diagnose-Karte „Korrektur & Sprache“
 
 - `DiagnoseCorrectionTest` (4 Tests) und `DiagnoseScreenTest` grün (Robolectric): Stufe (eigene/Behutsam/Mutig/Aus), Schalter, Lernen, Zahlen, kein Wort aus gelernten Daten im kopierten Text, nicht lesbar = „unbekannt“, Karte auf der Seite. Nicht auf einem Gerät gesehen.
+
+## Etappe 115a: Block-Look D1 (Steine, Farben, Schrift), 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ (Design-Sitzung, Stand mit den Flacker-Behebungen), Quelltext gelesen (Zellen,
+  Halbsteine, CSS der Steine, Farben in OKLCH).
+- `BlockStyleTest` 8/8 grün (OKLCH gegen Weiß, Schwarz und sRGB-Rot; Helligkeit jeder Palettenfarbe aller vier Looks auf
+  ±0,006; Kontraste: Beschriftung auf Stein ≥ 7:1, Text auf Licht ≥ 7:1, Hinweis auf Stein ≥ 4,5:1; Zellen, Fugen 2,2
+  Einheiten, Halbsteine, Ecken).
+- `BlockStyleRenderTest` 2/2 grün (echte `MainKeyboardView`, 1200 × 793 px, native Grafik): Fuge zwischen q und w ist Grund,
+  daneben Stein; Seitenrand Grund; Zahlenreihe, Umschalten dunkler Stein, Emoji heller Stein; Enter hell mit dunklem Icon;
+  Halbstein von a; Plattenecke bei 1 rund, bei 2 nicht; Umschalten von Hand hell; gedrücktes e heller, gedrücktes Löschen
+  hell und rund. Bilder angesehen (klein-, großgeschrieben, gedrückt).
+- Unverändert grün: `FlatStyleTest` 10, `FlatStyleRenderTest` 6, `DesignTilesTest` 4.
+- Nicht geprüft: auf einem Telefon; ob `Typeface.Builder` die Breitenachse auf dem Xiaomi 15 so setzt wie Chrome im Artefakt.
+
+## Etappe 115b: Block-Look D2 (Tipp-Bewegungen) und Befunde zu 115a, 2026-12-22
+
+- Prüfer zu 115a (read-only) fand: 🔴 dunkles Icon blieb nach dem Loslassen auf dem geteilten Drawable (behoben:
+  Filter nur für einen Zeichenvorgang, `restoreIcon`; Test `releasedFunctionKeyGetsItsLightIconBack`), Block-Farben im
+  Farbwähler auch für Material/Holo (behoben: nicht mehr in `getAvailableDefaultColors`, `forView` verlangt den Flat-Stil),
+  Allokationen je Taste und Bild (behoben: `BlockGeometry` mit Ausgabe-Parametern), Ziffernblock als Zahlenreihe (behoben:
+  mindestens 7 Ziffern; Test), Halbstein ohne Plattenecke (behoben), Zellen-Cache ohne Höhe (behoben), ANLEITUNG fehlte
+  (ergänzt). Offen gelassen: Kontrast Stein zu Grund etwa 1,4:1 (Vorlage des Owners, siehe ARCHITECTURE).
+- Prüfer zu 115b (read-only) fand: Steine auch auf der unteren Reihe von Emoji- und Zwischenablage-Fläche (behoben: nicht
+  bei `bottom_row_keyboard`), Druck ging bei Tastaturwechsel unter gehaltenem Finger verloren (behoben: wandert auf die
+  Taste an derselben Stelle; Test `aHeldLetterKeepsItsCapWhenTheKeyboardChanges`), Schriftgewicht der Kappe sprang
+  (behoben: fünf Stufen 500 bis 600), Fingerpunkt beim Bewegen nur von Pointer 0 (behoben: je Pointer-ID). Geprüft und
+  verworfen: `Drawable.getColorFilter` ist ab API 21 da (`api-versions.xml`, since="21"); `currentAnimationTimeMillis` ist
+  während der Eingabe auf die Vsync-Zeit des Bildes gesperrt, Eingabe und erstes Bild sehen dieselbe Zeit.
+- `BlockStyleTest` 12/12 grün (neu: Ziffernblock, Rundung mit Fortschritt, Feder überschießt 5 % und fällt zurück,
+  Fortschritt). `BlockStyleRenderTest` 10/10 grün (neu: helles Icon nach dem Loslassen, Kappe über e mit dunklem Buchstaben
+  und ohne Buchstaben auf der Taste, ohne Vorschau-Einstellung keine Kappe; Licht vom Finger links vor rechts und wachsend
+  auf der Schattenuhr, zurück nach 100 ms teilweise, nach 500 ms weg und kein weiteres Bild; Kappe fällt 13 Bilder lang, in
+  jedem trägt sie den Buchstaben oder die Taste zeigt ihn; Welle: Y fertig, P noch blass nach 260 ms; Seitenwechsel endet
+  pixelgleich mit einer ohne Bewegung gezeichneten Zeichenseite; Druck bleibt beim Wechsel auf Großbuchstaben; ohne
+  Systemanimationen alles sofort). Bilder angesehen (Kappe, Licht halb, Welle, Seitenwechsel Anfang, Kappe nach Wechsel).
+- Unverändert grün: `FlatStyleTest` 10, `FlatStyleRenderTest` 6, `DesignTilesTest` 4, `UpdatePromptsTest` 8.
+- Ganze Unit-Suite: 2397 Tests, 8 rot: die bekannten 7 (`InputLogicTest.insertLetterIntoWordHangulFails`,
+  `StringUtilsTest.detectEmojisAtEndFails`, `XLinkTest` ×5 ohne Netz) und `UpdatePromptsTest`, weil `release-notes/next.md`
+  während des Laufs geändert wurde; danach allein 8/8 grün.
+- Nicht geprüft: auf einem Telefon oder im Emulator (Flackern, Bildrate, Mehrfinger, Popup des langen Drückens nur am Code
+  und im Bild-Test nicht gezeichnet).
+
+## Befunde N1 bis N3 zum Autokorrektur-Stand (Build 60), mit agy zusammengeführt, 2026-12-22
+
+- Zusammenführung: `agy/autocorrect-ui-overhaul` (fc6e222f, Build 60 und vier CI-Korrekturen) in diesen Branch; Konflikte
+  nur in `docs/ARCHITECTURE.md` (Reihenfolge der Leiste: beide Seiten behalten, Inventar neu erzeugt) und
+  `release-notes/next.md` (beide Abschnitte behalten).
+- N1: `Suggest.applyLearnedSlangTypo` machte aus „nein“ das eigene Wort „nen“. Nachgestellt, vor dem Fix rot (`SuggestTest`
+  „learned slang typo rule leaves known words alone“: „word in the results expected null, but was: nen“), danach grün.
+- N2: Der `@gmail.com`-Chip ließ nach „max@“ nur „gmail.com“ stehen. Nachgestellt, vor dem Fix rot (`InputLogicTest` „email
+  domain chip completes the typed domain“: „expected max@gmail.com but was gmail.com“), danach grün, auch für „max@gm“ und
+  für einen Chip von vor dem letzten Tastendruck (Text bleibt).
+- N3: Der Rückgängig-Chip blieb nach einer Cursorbewegung und hätte dort eine Rücktaste gesendet. Vor dem Fix rot
+  (`InputLogicTest` „correction undo chip ends with a cursor move …“: Chip nach der Bewegung noch da), danach grün; dazu
+  „sentence edit undo chip takes it back only right after“ (Satzprüfung: Tipp direkt danach nimmt zurück, nach Cursor oder
+  Leertasten-Wischen kein Chip und keine Rücktaste).
+- Prüfer (read-only) fand: Gate übernahm die Nachsicht von `revertTargetIsBeforeCursor` bei unlesbarem oder zu kurzem Text
+  (behoben: genauer Vergleich in `canTakeBackCorrection`), Cursorbewegung bei verborgener Tastatur erreichte `InputLogic`
+  nicht (behoben: Chip endet in `LatinIME.onUpdateSelection`), Tests ohne Satzprüfung und Leertasten-Wischen (ergänzt).
+  Offen gelassen, vorher schon so: `replaceCommandText` beendet ein getipptes Wort, bevor die Ersetzung abgelehnt werden
+  kann (Text bleibt gleich); `mainLocalesKnowing` liest ohne Sperre wie bisher auf dem Vorschlags-Thread. Bewusst nicht
+  geschützt: Wörter nur aus dem Tipp-Verlauf (wie `applySmartTypoRecovery`, der Verlauf enthält auch Tippfehler).
+- Gezielt grün: `SuggestTest` und `AutocorrectReportTest` (94 mit den neuen InputLogic-Tests), `InputLogicTest` „stage 104 …“,
+  „revert …“ und die drei neuen (17). Ganze Unit-Suite: 2406 Tests, 7 rot, nur die bekannten
+  (`InputLogicTest.insertLetterIntoWordHangulFails`, `StringUtilsTest.detectEmojisAtEndFails`, `XLinkTest` ×5 ohne Netz).
+- Nicht geprüft: auf einem Telefon.

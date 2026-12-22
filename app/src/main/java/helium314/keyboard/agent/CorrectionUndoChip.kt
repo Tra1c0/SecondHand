@@ -13,8 +13,8 @@ import helium314.keyboard.latin.settings.Settings
  * Reversible one-tap undo chip shown in the suggestion strip right after an automatic correction
  * or retroactive sentence repair (Stages 104/105).
  *
- * Clears automatically as soon as the user types a new character, changes fields, or taps the chip, and shows only
- * where Backspace takes the correction back ([LatinIME.canTakeCorrectionBack], stage 119).
+ * Clears automatically as soon as the user types a new character, moves the cursor, changes fields, or taps the chip;
+ * shown and acted on only while a Backspace takes the correction back (review N3).
  * Never shown in password, incognito, or locked fields, and never logs word content.
  */
 object CorrectionUndoChip {
@@ -64,7 +64,11 @@ object CorrectionUndoChip {
             current = null
             return null
         }
-        if (!ime.canTakeCorrectionBack()) return null // stage 119: the cursor moved, or something was inserted since
+        // review N3: only while its Backspace takes the correction back; a cursor move ends that
+        if (!ime.canTakeBackCorrection(offer.kind == Kind.RETRO, offer.replacement)) {
+            current = null
+            return null
+        }
         val labelText = offer.original.trim().let {
             if (it.length > 22) it.take(21) + "…" else it
         }
@@ -74,12 +78,12 @@ object CorrectionUndoChip {
             kind = KeyboardCommands.Chip.Kind.MUTED,
         ) {
             val active = current ?: return@Chip
-            if (active.generation != ime.agentEditorGeneration) {
+            if (active.generation != ime.agentEditorGeneration
+                || !ime.canTakeBackCorrection(active.kind == Kind.RETRO, active.replacement)) {
                 current = null
                 return@Chip
             }
             current = null
-            if (!ime.canTakeCorrectionBack()) return@Chip
             ime.onEvent(
                 Event.createSoftwareKeypressEvent(
                     KeyCode.DELETE, 0, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false

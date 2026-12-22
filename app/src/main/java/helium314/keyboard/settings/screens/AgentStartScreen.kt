@@ -298,7 +298,10 @@ private fun LookCard(
  */
 internal fun lookName(context: Context, prefs: SharedPreferences): String {
     MyDesigns.selectedId(prefs)?.let { id -> MyDesigns.get(prefs, id)?.name?.takeIf { it.isNotBlank() }?.let { return it } }
-    if (DesignTiles.selectedId(prefs) == DesignTiles.FLAT) return context.getString(R.string.agent_design_flat)
+    val tile = DesignTiles.selectedId(prefs)
+    if (tile == DesignTiles.FLAT) return context.getString(R.string.agent_design_flat)
+    if (tile != null && tile.startsWith(DesignTiles.BLOCK_PREFIX))
+        return tile.removePrefix(DesignTiles.BLOCK_PREFIX).getStringResourceOrName("theme_name_", context)
     val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) ?: Defaults.PREF_THEME_STYLE
     return style.getStringResourceOrName("style_name_", context)
 }

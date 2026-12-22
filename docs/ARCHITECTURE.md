@@ -384,6 +384,19 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   geprüften Quellen (`docs/BUILD.md` → Rechtschreib-Lexikon). Nutzer in `Suggest.kt`: `guardAllows`, `applyNounCapital`,
   `applyMended`, `applySlip`, `applyLearnedCorrection`, `applyEnglishContraction`, `applyMergedWordSplit`, mit `isKeptByOwner` daneben. Tests:
   `CT/spelling/SpelledWordTest.kt`, `CT/spelling/SpellingTest.kt` (mit den ausgelieferten Dateien), `Engine*Test` (unten).
+- Befunde N1 bis N3 (2026-12-22, andere Sitzung, Build 61; mit der Vollprüfung zusammengeführt): `Suggest.applyLearnedSlangTypo` ändert nur ein Wort, das kein Wörterbuch kennt
+  (`typedIsKnownWord`: Haupt-, persönliches, Kontakte- oder Apps-Wörterbuch in den Ergebnissen, oder ein aktives
+  Hauptwörterbuch), gefragt erst, wenn ein eigenes Wort eine Änderung entfernt ist. Der Tipp auf einen `@`-Domain-Chip
+  ersetzt `@` und den getippten Teil der Domain über `AgentEditorController.completeTypedText` und
+  `InputLogic.replaceCommandText` (ein Commit, ein noch getipptes Wort bleibt erst stehen, ein Chip von vor dem letzten
+  Tastendruck tut nichts); vorher ging `commitText` des Rests an `RichInputConnection` vorbei und ersetzte das getippte
+  Wort. `A/CorrectionUndoChip.kt` endet bei jeder Cursorbewegung (`InputLogic.onUpdateSelection` und
+  `checkpointFieldCorrectionsBeforeOwnCursorMove`; bei verborgener Tastatur jede Änderung des Felds in
+  `LatinIME.onUpdateSelection`) und zeigt sich und sendet seine Rücktaste nur, solange
+  `InputLogic.canTakeBackCorrection` gilt (über `LatinIME.canTakeBackCorrection`: genau das korrigierte Wort mit Trenner
+  vor dem Cursor, ein unlesbarer oder zu kurzer Text zählt nicht; Satzprüfung: `RetroCorrections.canRevertHere`). Tests: `SuggestTest` „learned slang typo rule leaves known words alone“,
+  `InputLogicTest` „correction undo chip ends with a cursor move …“, „sentence edit undo chip takes it back only right
+  after“ und „email domain chip completes the typed domain“.
 - `C/InformalWords.kt`, `A/InformalWordsStore.kt` und `app/src/main/assets/agent/informal_words.txt` (Etappe 71, P291–P293; 1.695 Wörter): die eingebaute Liste informeller Wörter, die `Suggest.guardAllows` nicht korrigieren lässt. `InformalWords` (rein): `normalize` (NFC, klein, gerader Apostroph), `parse`, `appliesTo` (nur `de`/`en`), `isExpressive` (gedehnt und Lacher), `protects`. `InformalWordsStore` lädt die Datei einmal aus den Assets (`@Volatile`, Fehler = leere Liste) und fragt mit Tastatursprache und Sprache der Korrektur. Die Liste macht `tools/build_informal_words.py`. Tests `CT/InformalWordsTest.kt` (liest die echte Datei und `agent-core/src/test/resources/informal_cases.tsv`), `AT/InformalWordsStoreTest.kt`, `SuggestTest` „stage 71“.
 - Autokorrektur nach den Fehlfällen des Owners (Etappe 101, Konzept `docs/AUTOKORREKTUR-101-KONZEPT.md`): rein in `C/`: `GermanVerbForms.kt` (regelmäßige Form eines Verbs der Liste), `OtherLanguageWord.kt` (Schutz eines gewöhnlichen Worts einer anderen aktivierten Sprache), `EnglishI.kt` („i“ → „I“), `NeighborKeys.kt` (eine Nachbartaste, QWERTZ/QWERTY), `SentenceLanguage.evidenceOfFrequencies` (Satzbeleg mit Vorsprung 60). `A/OtherLanguageDictionaries.kt`: Hauptwörterbücher der anderen aktivierten Sprachen nur lesend, geöffnet auf `ForeignWords.worker`, geschlossen mit `ForeignWords.closeDictionaries` (nicht mit dessen Leerlauf), `source` in Tests ersetzbar. `A/CorrectionGuards.blocksTarget` (Ziel nur aus Großbuchstaben, fremder Akzent) als Veto in `Suggest.shouldBeAutoCorrected`. In `Suggest.kt`: `isUnknownGermanVerbForm` (in `guardAllows` und `applySwappedLetters`), `isCommonWordOfOtherLanguage` (in `guardAllows` nach `passiveOnlyTarget`), `applyEnglishI` und `applyNeighborKey` (vor bzw. nach `applySwappedLetters`, an `mContextualAutocorrection`), Hilfen `activeLanguages`, `frequencyIn`, `sentenceLean`. Tests: `AutocorrectReportTest` „stage 101 …“, `CT/GermanVerbFormsTest`, `CT/NeighborKeysTest`, `CT/OtherLanguageWordTest`, `CT/EnglishITest`, `CT/SentenceLanguageTest`, `AT/CorrectionGuardsTest`.
 - Etappen 107/108 (Konzept Abschnitte 5 und 6): `C/RareWordWeights.kt` (Formel seltenes Wort → häufiger Nachbar: Häufigkeit ≤ 80, Kandidat ≥ 150, Verlauf ≥ 111 und 20 Punkte Vorsprung, ohne Verlauf Folgewort-Vorsprung 20, Ablehnung = nie), `C/GermanShortForms.kt` („gibts“ → „gibt's“), `NeighborKeys.candidate` mit eigener Schwelle, `A/RuleCorrections.kt` (zuletzt angebotene Regelpaare im Speicher, Zähler behalten/zurückgenommen für die Diagnose), `C/CorrectionWeights.kt` (Paar zurückgehalten, solange bestätigt < 3 × abgelehnt; Halbwertszeit 30 Tage, Ablehnung < 0,25 vergessen); `RejectedCorrections` (in `A/CorrectionMemory.kt`) speichert je Paar bestätigt/abgelehnt/Zeit (Schlüssel `weights`, alte Menge `rejected` wird als eine Ablehnung übernommen), `confirm` aus `Memory.onWordCommitted`, `remember` mit Doppelzählschutz 60 s, Regelpaare auch nur mit „Personalisierte Vorschläge“; `FieldCorrectionWatcher.checkpoint` zählt „Y → drittes Wort“ als Ablehnung von „X → Y“ (107b), `DictionaryFacilitatorImpl.historyFrequency`/`hasHistory` (Tipp-Verlauf nur lesend). In `Suggest.kt`: `applyShortForm` (vor den Buchstabendrehern), `applyRareWord` (nach `applyNeighborKey`, mit den Folgewort-Ergebnissen des Kontexts), Hilfen `ruleMayCorrect`, `sentenceLeansToOtherLanguage`, `putRuleCorrectionFirst`. Diagnose-Zeile `agent_diagnose_corr_rule_corrections`. Tests: `AutocorrectReportTest` „stage 107 …“/„stage 108 …“, `InputLogicTest` „stage 107 …“/„stage 107b …“, `CT/RareWordWeightsTest`, `CT/GermanShortFormsTest`, `CT/CorrectionWeightsTest`.
@@ -2880,6 +2893,76 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Zusammenspiel mit der Leiste), `FlatClipboardTest` (Abtastrate und Cache, Kopfzeile, Karten,
   echte `ClipboardHistoryView`, Chip) und `FlatPanelTest` (IDs, Typen und Callbacks, Positionen,
   Balken). Jeder dieser Tests lädt danach die Standardeinstellungen neu (Fallstrick P32). Bilder unter `app/build/reports/flat-style/`, nicht versioniert.
+
+### Block-Look (Etappe 115a/b: Steine, Farben, Schrift, Tipp-Bewegungen)
+
+> Vier Farblooks „Block · Wein/Tinte/Tanne/Bernstein“ auf der Geometrie des Flat-Stils: die Tasten sind Steine einer Platte,
+> nur schmale Fugen trennen sie, nur die vier Außenecken der Platte sind rund. Vorlage: Artefakt „SecondHand: Block“ der
+> Design-Sitzung vom 2026-12-22 (Bühne 390 Einheiten = Tastaturbreite; 1200-px-Maße mal 0,325).
+
+- `K/keyboard/BlockStyle.kt`: `Look` (Themenname, Farbton, Chroma-Faktor), `palette()` (acht Farben aus OKLCH mit festen
+  Helligkeitsstufen, Umrechnung `oklch()` nach CSS Color 4 mit Chroma-Kürzung außerhalb von sRGB), `colors()` (füllt jede
+  `ColorType` wie `FlatStyle.colors()`, Ergebnis `BlockColors`; Werkzeug-Schalter mit sichtbarem Aus-Zustand), Maße in
+  Einheiten (`GAP` 2,2, `INNER_RADIUS` 6, `OUTER_RADIUS` 22, `PILL_RADIUS` 24, `PRESSED_RADIUS` 22, Seitenrand 6 px und
+  Reihenüberstand 11 px der 1200-px-Vorlage, Halbstein ab 12 Einheiten, 8,5 px Überstand), Schriften (`loadTypefaces`).
+- `K/keyboard/BlockKeyPainter.kt`: `BlockKeyPainter` zeichnet in `KeyboardView.onDrawKey` statt des Hintergrund-Drawables
+  einen Stein (`forView`: die Haupt-`MainKeyboardView` und `PopupKeysKeyboardView`, nur im Flat-Stil mit Block-Farben; die
+  untere Reihe von Emoji- und Zwischenablage-Fläche, ebenfalls `MainKeyboardView` mit `bottom_row_keyboard`, bleibt bis
+  115c beim Drawable); Farbe nach Art
+  (Zeichen, Funktion, Zahlenreihe, Leertaste, Enter, Umschalten an) und Druckzustand; `labelColor`/`tintIcon` geben
+  Beschriftung und Icon auf hellen Steinen die dunkle Farbe. `tintIcon` ersetzt den Farbfilter des geteilten Icons nur für
+  diesen einen Zeichenvorgang, `restoreIcon` setzt ihn danach zurück (wie `RgbKeyPainter`; sonst bliebe ein losgelassenes
+  Icon dunkel). Popup des langen Drückens: Steinreihe in der Druckfarbe auf dem Grund, Enden rund (21 Einheiten), die
+  gewählte Taste hell und rund.
+- `K/keyboard/BlockGeometry.kt` (reine Zahlen, getestet, ohne Allokation im Zeichnen): Zelle bis zur Fugenmitte, Randzellen
+  bis Seitenrand bzw. Reihenüberstand, Abstandhalter ohne Zelle (ihr Platz gehört den Nachbarn), Stein = Zelle minus halbe
+  Fuge, Halbstein für a und l (trägt die Plattenecke), Eckradien mit Fortschritt (Ruhe → Rundung, Feder darf überschießen)
+  und gemeinsamem Schrumpfen wie CSS. Zahlenreihe nur, wenn die oberste Reihe aus mindestens 7 Ziffern besteht (nicht der
+  Ziffernblock).
+- Bewegungen (115b), `K/keyboard/BlockMotion.kt`: Dauern und Kurven der Vorlage (`cubic-bezier(.2,.8,.2,1)`, Licht
+  `(.45,0,.55,1)`, spätes Ausblenden `(.5,0,.9,.5)`, Feder `linear(0,.3 11%,…)` mit 5 % Überschuss). `BlockKeyPainter` merkt
+  sich je gedrückter Taste Zeitpunkt, Fingerpunkt und die Werte beim letzten Wechsel (eine Bewegung kehrt von dort um, wo
+  sie gerade ist) und rechnet jeden Wert aus der Zeit (`AnimationUtils.currentAnimationTimeMillis`, im Bild gesperrt auf die
+  Vsync-Zeit, so dass Eingabe und erstes Bild dieselbe Zeit sehen), ohne Animator. Der Fingerpunkt kommt je Pointer-ID aus
+  `processMotionEvent` (beim Bewegen alle Finger); wechselt die Tastatur unter einem gehaltenen Finger (Umschalten,
+  Großschreibung am Satzanfang), wandert der Druck auf die Taste an derselben Stelle, das Loslassen der alten Taste findet
+  ihn (`moved`):
+  Buchstabe heller Stein (sofort an, 160 ms aus) und Kappe (42 × 46 Einheiten über dem Stein, Ring in Grundfarbe, Buchstabe
+  1,36-fach und 42 Einheiten höher in Dunkel; 50 ms hoch, 160 ms zurück, spät ausgeblendet; der Buchstabe blendet nicht mit
+  aus, sondern geht auf die Taste zurück und nimmt dort die helle Farbe an); Funktionstaste Licht als Kreis vom Fingerpunkt
+  (120 ms an, 220 ms aus), Rundung auf 22 Einheiten mit Feder (140/300 ms), dunkle Schrift (50 ms an, 90 ms aus nach 90 ms);
+  Enter mit weißem Licht; Löschen-Icon stupst 3 Einheiten nach links und schwingt beim Wiederholen; Umschalt-Welle (neue
+  Buchstaben kommen gestaucht und blass, Verzögerung nach Abstand zur Umschalttaste); Seitenwechsel (Zeichen, Zahlen): jeder
+  neue Stein wächst 240 ms aus dem alten Stein mit der größten Überdeckung, Beschriftungen rollen 15 Einheiten von unten ein
+  (Verzögerung nach Abstand zur Wechseltaste). Solange etwas läuft, bittet `afterDraw` per `postOnAnimation` um das nächste
+  Bild (Tastatur und Kappen), danach nicht mehr. Ohne Systemanimationen (`FlatStyle.animationsEnabled`) springt alles.
+- `K/keyboard/BlockCapPreview.kt`: `AbstractDrawingPreview` auf dem `DrawingPreviewPlacerView` (deckt die ganze Eingabeansicht,
+  daher reicht die Kappe der oberen Reihe über die Leiste); ersetzt im Block-Look das Tastenvorschau-Popup. Gegen Flackern:
+  derselbe Zustand entscheidet, ob die Tastatur die Beschriftung weglässt (`takesLabel`) und ob die Kappe sie zeichnet; bei
+  einem Wechsel werden Taste und Kappe im selben Bild ungültig, die Kappe liegt im Fenster über der Tastatur und wird nach
+  ihr gezeichnet.
+- Haken: `KeyboardView` (Feld `mBlockPainter` mit `getBlockPainter()`, Steine statt Drawable, im Software-Pfad immer alle
+  Tasten neu, `beginLabel` um die Beschriftung für Welle und Einrollen, `takesLabel`/`hidesHint` für die Kappe, `iconShift`,
+  Beschriftungs- und Icon-Farbe samt `restoreIcon`, `afterDraw`), `MainKeyboardView` (`BlockCapPreview` anmelden,
+  `onKeyPressed` meldet den Druck und zeigt im Block-Look kein Vorschau-Popup, `onKeyReleased`, `processMotionEvent` meldet
+  den Fingerpunkt, `setKeyboard` meldet den Wechsel vor dem Tausch, `onShowPopupKeysPanel` nimmt die Kappen sofort weg),
+  `Key.isPressedOrLocked()` (Popup), `KeyboardTheme.getThemeColors` (lädt die Schrift; die Block-Themen stehen nicht in
+  `getAvailableDefaultColors`, also nicht im Farbwähler, weil ihre Steine nur auf der Flat-Geometrie passen),
+  `FlatStyle.typeface`/`keyTypeface` (Mona Sans), `FlatPreset(context, theme)`, `DesignTiles.Tile.Block` (Vorlagen),
+  Startseite (`lookName`).
+- Schrift: `assets/fonts/MonaSans-Variable.ttf` (Google-Fonts-Ausgabe, unverändert; SIL OFL 1.1 mit reserviertem Namen „Mona“,
+  daher nicht verkleinert, Lizenz daneben in `MonaSans-OFL.txt`), Breiten- und Gewichtsachse über `Typeface.Builder` ab
+  Android 8; davor `sans-serif-medium`.
+- Grenzen: Leiste und Flächen sehen noch aus wie im Flat-Stil (115c); RGB-Licht färbt die Steine nicht (Beschriftungen ja).
+  Der Bewegungsschalter wird beim Bau der Ansicht gelesen (wie die Farben); eine geänderte Systemanimation wirkt beim
+  nächsten Neuaufbau. Kontrast Stein zu Grund etwa 1,4:1 (geschätzt), so in der Vorlage; die Beschriftungen tragen die
+  Tasten.
+- Tests: `BlockStyleTest` (OKLCH gegen bekannte Werte, Helligkeitsstufen und Kontraste aller Looks, Zellen, Fugen, Halbsteine,
+  Ecken, Ziffernblock ohne Zahlenreihe, Rundung mit Fortschritt, Feder, Fortschritt), `BlockStyleRenderTest` (echte
+  `MainKeyboardView` mit 1200 px: Fugen, Halbstein, Plattenecken, Enter und Umschalten hell, gedrückte Tasten, helles Icon
+  nach dem Loslassen, Kappe, Licht vom Finger Bild für Bild auf der Schattenuhr, Kappe fällt ohne Bild ohne Buchstaben,
+  Umschalt-Welle, Seitenwechsel endet wie ohne Bewegung, ohne Systemanimationen alles sofort). Bilder unter
+  `app/build/reports/block-style/`, nicht versioniert.
 
 - Etappe 70 (A5, A6): `FlatStyle.scrollWhenTooLong` lässt den Lauftext `MARQUEE_REPEATS` = 3 Mal
   laufen (vorher endlos). Der Lade-Puls von `FlatPanelStyle` hält an, sobald das Panel nicht
@@ -7158,7 +7241,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (887 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (889 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7202,24 +7285,24 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (138): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (140): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
-  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BundledEmojiDictTest, CalculatorViewTest,
-  CalendarToolLauncherTest, CharArtWindowTest, ClipCachesTest, ClipCommandTest, ClipVaultTest,
-  CommandReplaceTest, CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest,
+  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockStyleRenderTest, BundledEmojiDictTest,
+  CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest, ClipCachesTest, ClipCommandTest,
+  ClipVaultTest, CommandReplaceTest, CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest,
   CorrectionMemoryTest, CurrentWordShownTest, CursorGestureTrackerTest, CursorTrackDiagTest,
   CursorTrackpadReasonTest, DatePlaceCommandsTest, DebugPrivacyTest, DesignEditorTest,
   DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest, DictationSessionTest,
-  DictationUiTest, EmojiMixPaletteTest, EmojiMixRecentsTest, EncryptedActionRunStoreTest,
-  EncryptedCredentialStoreTest, FieldCorrectionMemoryTest, FieldSuggestionChipsTest, FixedBarTest,
-  FlatClipboardTest, FlatMenuTest, FlatPanelTest, FlatStyleRenderTest, FlatStyleTest,
-  ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest, GridPillsTest, HapticChainTest,
-  HardeningClipHistoryTest, ImagePasteTest, InformalWordsStoreTest, InlineAutofillCardTest,
-  InlineAutofillGenerationTest, InlineAutofillResponseTest, InlineAutofillSizingTest,
-  InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest, KeyNodePositionTest,
-  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest,
-  LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
+  DictationUiTest, EditorDialogsTest, EmojiMixPaletteTest, EmojiMixRecentsTest,
+  EncryptedActionRunStoreTest, EncryptedCredentialStoreTest, FieldCorrectionMemoryTest,
+  FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest, FlatMenuTest, FlatPanelTest,
+  FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest,
+  GridPillsTest, HapticChainTest, HardeningClipHistoryTest, ImagePasteTest, InformalWordsStoreTest,
+  InlineAutofillCardTest, InlineAutofillGenerationTest, InlineAutofillResponseTest,
+  InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest,
+  KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest,
+  LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
   ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
   MyDataStoreTest, MyDesignsTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
   PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,

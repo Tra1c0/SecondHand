@@ -266,6 +266,10 @@
     <string name="agent_dictation_processing">Finishing… The text appears in a moment. Nothing is inserted yet.</string>
     <string name="style_name_Flat" tools:keep="@string/style_name_Flat">Flat</string>
     <string name="theme_name_flat_black" tools:keep="@string/theme_name_flat_black">Flat black</string>
+    <string name="theme_name_block_wein" tools:keep="@string/theme_name_block_wein">Block · Wine</string>
+    <string name="theme_name_block_tinte" tools:keep="@string/theme_name_block_tinte">Block · Ink</string>
+    <string name="theme_name_block_tanne" tools:keep="@string/theme_name_block_tanne">Block · Fir</string>
+    <string name="theme_name_block_bernstein" tools:keep="@string/theme_name_block_bernstein">Block · Amber</string>
     <string name="agent_flat_preset_title">Flat look (preset)</string>
     <string name="agent_flat_preset_description">Black background, flat grey keys, pill-shaped Enter and ?123 keys, number row and symbol hints. Sets style, colors, icons, rows and sizes for portrait in one step. The values from before you first applied it are kept until you restore them.</string>
     <string name="agent_flat_preset_apply">Apply preset</string>

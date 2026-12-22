@@ -160,6 +160,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             // the Flat style only exists with key backgrounds
             val hasBorders = themeStyle == STYLE_FLAT || prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
             val backgroundImage = if (withBackgroundImage) Settings.readUserBackgroundImage(context, isNight) else null
+            BlockStyle.look(themeName)?.let { look -> // fork: see BlockStyle
+                BlockStyle.loadTypefaces(context)
+                return BlockStyle.colors(look, themeStyle, hasBorders, backgroundImage)
+            }
             return when (themeName) {
                 THEME_FLAT_BLACK -> FlatStyle.colors(themeStyle, hasBorders, backgroundImage)
                 THEME_DYNAMIC -> {

@@ -909,6 +909,34 @@ class SuggestTest {
         helium314.keyboard.agent.Memory.resetForTest()
     }
 
+    // review N1 (Block 2): the slang rule recovers typos toward own words, it never replaces a word a dictionary knows
+    @Test fun `learned slang typo rule leaves known words alone`() {
+        enableAutocorrect(confidenceVeryAggressive)
+        helium314.keyboard.agent.Memory.resetForTest()
+        helium314.keyboard.agent.AgentStorageContexts.keyboard(latinIME)
+            .getSharedPreferences(helium314.keyboard.agent.Memory.FILE, android.content.Context.MODE_PRIVATE)
+            .edit { putString(helium314.keyboard.agent.Memory.OWN_WORDS, "v1\no;nen\no;digga") }
+        latinIME.prefs().edit { putBoolean(AgentPreferences.MEMORY, true) }
+        // the memory gives its words only in a text field (the settings of this test have none by default)
+        latinIME.mSettings.loadSettings(latinIME, latinIME.mSettings.current.mLocale, InputAttributes(
+            android.view.inputmethod.EditorInfo().apply { inputType = android.text.InputType.TYPE_CLASS_TEXT }, false, latinIME.packageName))
+        try {
+            // control: an unknown word one edit from an own word is recovered
+            tapTypingSuggestions = suggestionResults(emptyList())
+            assertEquals("digga", getSuggestedWords(false, "diggaa", CapsMode.OFF).correction())
+            // a word of the main dictionary in the results stays as typed
+            tapTypingSuggestions = suggestionResults(listOf(suggestion("nein", 1500000)))
+            assertNull(getSuggestedWords(false, "nein", CapsMode.OFF).correction(), "word in the results")
+            // also when the engine did not list it, but an active main dictionary knows it
+            tapTypingSuggestions = suggestionResults(emptyList())
+            mainLocalesKnowingWord = mapOf("nein" to listOf(currentTypingLocale))
+            assertNull(getSuggestedWords(false, "nein", CapsMode.OFF).correction(), "word of a main dictionary")
+            assertNull(getSuggestedWords(false, "Nein", CapsMode.OFF).correction(), "capitalised at the start")
+        } finally {
+            helium314.keyboard.agent.Memory.resetForTest()
+        }
+    }
+
     // fork, stage 51: the "fur" rule of 20a/49 holds until the owner kept "fur" in German as a word of
     // another language; then it stays, only in German, and a remembered word is offered, never the correction
     @Test fun `stage 51 English fur becomes für until the owner kept it in German`() {

@@ -195,6 +195,7 @@ private fun sectionTitle(section: Section) = when (section) {
 @Composable
 private fun tileLabel(tile: Tile): String = when (tile) {
     is Tile.Flat -> stringResource(R.string.agent_design_flat)
+    is Tile.Block -> tile.look.theme.getStringResourceOrName("theme_name_", LocalContext.current)
     is Tile.System -> stringResource(R.string.agent_design_system)
     is Tile.Colors -> tile.theme.getStringResourceOrName("theme_name_", LocalContext.current)
 }

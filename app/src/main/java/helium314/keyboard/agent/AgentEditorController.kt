@@ -361,6 +361,20 @@ class AgentEditorController @JvmOverloads constructor(
         runCatching { ime.currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE) }
     }
 
+    /**
+     * Review N2: a tapped strip chip completes what the user typed: [expected] right before the cursor at
+     * [position] becomes [replacement], through the same single-commit checks as a typed command (a word still
+     * composed is left as shown first). Returns false when the text or the cursor changed since the chip was built.
+     */
+    fun completeTypedText(expected: String, replacement: String, position: Int): Boolean {
+        if (needsCursorRefresh) return false
+        return when (inputLogic.replaceCommandText(expected, replacement, position)) {
+            ApplyOutcome.SUBMITTED -> { ime.onAgentTextSubmitted(); true }
+            ApplyOutcome.UNKNOWN -> { ime.onAgentTextSubmitted(); onUnclearEdit(); false }
+            ApplyOutcome.REJECTED -> false
+        }
+    }
+
     /** Whether [openCalculator] would open now. */
     val canOpenCalculator: Boolean get() = calculator != null && !needsCursorRefresh
 

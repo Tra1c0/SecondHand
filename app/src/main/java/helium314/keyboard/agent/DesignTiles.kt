@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.core.content.edit
+import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.common.ColorType
@@ -21,6 +22,7 @@ import helium314.keyboard.latin.utils.prefs
 object DesignTiles {
     const val FLAT = "agent_flat_preset"
     const val SYSTEM = "agent_follow_system"
+    const val BLOCK_PREFIX = "agent_block_preset_"
 
     sealed class Tile(val id: String) {
         /** One built-in colour theme for day and night, e.g. [KeyboardTheme.THEME_DARK]. */
@@ -29,6 +31,8 @@ object DesignTiles {
         data object System : Tile(SYSTEM)
         /** The Flat look preset with its backup. */
         data object Flat : Tile(FLAT)
+        /** The Flat preset with the colours of a Block look, which draws the keys as stones. */
+        class Block(val look: BlockStyle.Look) : Tile(BLOCK_PREFIX + look.theme)
     }
 
     enum class Section { STANDARD, TEMPLATES, COLORS }
@@ -50,9 +54,11 @@ object DesignTiles {
             add(Tile.Colors(KeyboardTheme.THEME_LIGHT))
             add(Tile.Colors(KeyboardTheme.THEME_DARK))
         }
+        // the Block colours are not in the list of colour sets: they belong to their templates
         val colors = available.filterNot { it in STANDARD }.map { Tile.Colors(it) } +
             userColorSets(prefs).map { Tile.Colors(it) }
-        return listOf(Section.STANDARD to standard, Section.TEMPLATES to listOf(Tile.Flat), Section.COLORS to colors)
+        val templates = listOf(Tile.Flat) + BlockStyle.Look.entries.map { Tile.Block(it) }
+        return listOf(Section.STANDARD to standard, Section.TEMPLATES to templates, Section.COLORS to colors)
     }
 
     /**
@@ -83,6 +89,8 @@ object DesignTiles {
         val style = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)
         return when {
             style == KeyboardTheme.STYLE_FLAT && showsOnly(prefs, KeyboardTheme.THEME_FLAT_BLACK) -> FLAT
+            style == KeyboardTheme.STYLE_FLAT && BlockStyle.look(dayColors(prefs)) != null && showsOnly(prefs, dayColors(prefs)!!) ->
+                BLOCK_PREFIX + dayColors(prefs)
             dayNight(prefs) && dayColors(prefs) == Defaults.PREF_THEME_COLORS
                 && nightColors(prefs) == Defaults.PREF_THEME_COLORS_NIGHT -> SYSTEM
             else -> dayColors(prefs)?.takeIf { showsOnly(prefs, it) }
@@ -96,11 +104,13 @@ object DesignTiles {
      */
     fun select(context: Context, tile: Tile) {
         val prefs = context.prefs()
-        if (tile is Tile.Flat) return FlatPreset(context).apply() // leaves the design itself, after its backup
+        // these leave the design themselves, after their backup
+        if (tile is Tile.Flat) return FlatPreset(context).apply()
+        if (tile is Tile.Block) return FlatPreset(context, tile.look.theme).apply()
         // a built-in look has the radius and font of its style and no design image
         MyDesigns.leaveDesign(context)
         when (tile) {
-            is Tile.Flat -> return
+            is Tile.Flat, is Tile.Block -> return
             is Tile.System -> prefs.edit {
                 putBoolean(Settings.PREF_THEME_DAY_NIGHT, true)
                 putString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
@@ -130,6 +140,7 @@ object DesignTiles {
         is Tile.Colors -> listOf(swatch(context, tile.theme))
         is Tile.System -> listOf(swatch(context, Defaults.PREF_THEME_COLORS), swatch(context, Defaults.PREF_THEME_COLORS_NIGHT))
         is Tile.Flat -> listOf(swatch(context, KeyboardTheme.THEME_FLAT_BLACK, KeyboardTheme.STYLE_FLAT))
+        is Tile.Block -> listOf(swatch(context, tile.look.theme, KeyboardTheme.STYLE_FLAT))
     }
 
     /** What the tiles of the non-flat themes depend on besides the theme: style and key borders. */

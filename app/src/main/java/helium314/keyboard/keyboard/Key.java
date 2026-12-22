@@ -848,6 +848,11 @@ public class Key implements Comparable<Key> {
         mPressed = false;
     }
 
+    /** fork: the Block look draws pressed and locked keys itself (see BlockKeyPainter) */
+    public final boolean isPressedOrLocked() {
+        return mPressed || mLocked;
+    }
+
     public final boolean isEnabled() {
         return mEnabled;
     }

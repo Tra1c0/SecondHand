@@ -365,7 +365,9 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
 - „Designs“: Kachel antippen verwendet sie (deine eigenen Designs stehen vorne). „+ Neues Design“
   öffnet den Design-Editor mit deinem jetzigen Look, „Bearbeiten“ das gewählte eigene Design
   (oder lange auf eine eigene Kachel drücken). „Alle … Designs“ öffnet die Design-Seite mit allen
-  Kacheln und Farbsätzen.
+  Kacheln und Farbsätzen. Unter „Vorlagen“ stehen neben „Flacher Look“ die vier Block-Looks
+  („Block · Wein“, „Tinte“, „Tanne“, „Bernstein“): Tasten als Steine einer Platte, gedrückte Buchstaben
+  steigen als helle Kappe auf. Die Block-Farben gibt es nur als Vorlage, nicht im Farbwähler.
 - „RGB-Licht“: Schalter rechts schaltet das Licht an oder aus, die Karte antippen öffnet die
   RGB-Seite.
 - Größe & Form, Schrift & Emoji, Hintergrund & Farben: rechts steht der aktuelle Wert; antippen
