@@ -270,7 +270,7 @@ class DiagnoseScreenTest {
         exact("Satzanfänge")
         exact("Deutsch (de)")
         exact("Vorschläge an, Autokorrektur aus, Großschreibung an")
-        exact("Keine Autokorrektur: Die App verlangt sie in diesem Feld nicht, und „Mehr Autokorrektur“ ist aus.")
+        exact("Keine Autokorrektur: Die App verlangt sie in diesem Feld nicht, und „Auch in Feldern, die es nicht verlangen“ ist aus.")
         for (text in fieldTexts) compose.onAllNodes(hasText(text, substring = true)).assertCountEquals(0)
         compose.onNodeWithTag("agent_diagnose_copy").performScrollTo().performClick()
         compose.waitForIdle()
@@ -285,7 +285,7 @@ class DiagnoseScreenTest {
         assertTrue(card[0].startsWith("Urteil: "), card[0])
         assertTrue(card[1].startsWith("Ergebnis: "), card[1])
         for (gone in listOf("Inkognito:", "Gerät gesperrt:", "Sensibles Feld")) assertFalse(gone in copied, gone)
-        assertTrue("„Immer Vorschläge anzeigen“: aus" in copied, copied)
+        assertTrue("„Immer anzeigen“: aus" in copied, copied)
         val clip = (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!
         // meant to be passed on, no field text: not marked, so the clipboard guard does not file it in the vault (lead)
         assertNotEquals(true, clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE"))
@@ -300,7 +300,7 @@ class DiagnoseScreenTest {
         page()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Urteil")).fetchSemanticsNodes().isNotEmpty() }
         exact("Keine Vorschläge: Die Tastatur schaltet sie in Webfeldern von Firefox selbst ab (HeliBoard-Workaround); " +
-            "ändern lässt sich das nur mit „Immer Vorschläge anzeigen“ an und „Nicht immer Vorschläge für Web-Editierfelder anzeigen“ aus.")
+            "ändern lässt sich das nur mit „Immer anzeigen“ auf „Immer“.")
         exact("0x0004c001") // what Firefox sent
         exact("0x000cc0a1") // what the engine uses
         exact("Webfeld in Firefox: HeliBoard ändert den Feldtyp")
@@ -340,7 +340,7 @@ class DiagnoseScreenTest {
         page()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Urteil")).fetchSemanticsNodes().isNotEmpty() }
         exact("mehrzeilig, keine Vorschläge")
-        exact("Keine Vorschläge: Die App verbietet sie in diesem Feld (damit auch keine Autokorrektur); „Immer Vorschläge anzeigen“ setzt sich darüber hinweg.")
+        exact("Keine Vorschläge: Die App verbietet sie in diesem Feld (damit auch keine Autokorrektur); „Immer anzeigen“ setzt sich darüber hinweg.")
         exact("Vorschläge aus, Autokorrektur aus, Großschreibung aus")
     }
 

@@ -41,9 +41,9 @@ Jeder Build erscheint zusätzlich im öffentlichen Repository
 (Einrichtung einmalig: `docs/BUILD.md` → Installierbare APK). Die App braucht dafür kein Konto
 und keinen Token.
 
-1. Einstellungen → „Updates“ (unten auf der Startseite) oder System & Daten → Überschrift der
-   Karte „Updates“. Die Seite zeigt den installierten Build und das Repository. „Jetzt prüfen“
-   gibt es auch direkt auf der Karte in System & Daten.
+1. Einstellungen → „Updates“ (unten auf der Startseite) oder System & Daten → Updates →
+   „Was ist neu“. Die Seite zeigt den installierten Build und das Repository. „Jetzt prüfen“
+   gibt es auch direkt in der Gruppe „Updates“ von System & Daten.
 2. „Jetzt prüfen“: Darunter steht „Aktuell: Build 6“, „Build 7 verfügbar“ oder eine Meldung.
 3. Ist ein neuer Build da, tippe „Build 7 herunterladen und installieren“. Darf die App noch
    keine Apps installieren, zeigt die Seite „Einstellung öffnen“: dort „SecondHand“
@@ -99,28 +99,38 @@ darunter „Dein Look“ mit „Ändern“ (wechselt gleich zum nächsten Look, 
 und wieder Wein; nur die Farben ändern sich),
 die Schnellschalter Inkognito, RGB-Licht,
 Vibration und Symbole malen (ein Tipp schaltet um) und sieben Bereiche. Ganz unten: Diagnose,
-Updates (mit deiner Build-Nummer) und Über. Jeder der sieben Bereiche hat seit Etappe 38 eine eigene
-Seite (die Karte „Seiten“ der Übergangszeit gibt es nicht mehr); die bisherigen Seiten sind dort
-über Zeilen erreichbar. Die Pfade in dieser Anleitung nennen zuerst den Bereich und dann die Zeile oder
-Karte, zum Beispiel „Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen“.
-Die Suche (Lupe) findet jede Seite auch unter ihrem Titel und unter deutschen und englischen
-Stichwörtern (zum Beispiel „openai“, „Beleuchtung“, „Diagnose“, „autocorrect“).
+Updates (mit deiner Build-Nummer) und Über.
 
-| Bereich | Seiten |
+**So sind die Bereiche gebaut (seit Etappe 134).** Jede Seite besteht aus vier bis sechs Gruppen. Unter dem Namen einer
+Gruppe steht, was gerade gilt. Ein Tipp klappt die Gruppe auf der Seite auf; die vorher offene schließt sich, es ist immer nur
+eine offen. In der Gruppe steht oben, was man öfter anfasst. Der Rest liegt hinter „Selten gebraucht“ mit der Anzahl; auch das klappt
+mit einem Tipp auf. Jede Einstellung steht an genau einer Stelle, nur die vier Schnellschalter der Startseite gibt es zusätzlich.
+Ist eine Zeile grau, wirkt sie gerade nicht, und unter ihrem Namen steht der Grund (zum Beispiel „Nur mit Verlauf“). Zeilen mit einem Pfeil
+öffnen ein Werkzeug auf einer eigenen Seite.
+
+Die Pfade in dieser Anleitung nennen den Bereich, die Gruppe und die Zeile, zum Beispiel
+„Einstellungen → Leiste & Befehle → Zwischenablage → Verlauf merken“. Steht „Selten gebraucht“ im Pfad, klappst du diesen Teil der Gruppe
+auch noch auf.
+
+Die Suche (Lupe) findet jede Zeile, auch unter ihrem früheren Namen („Zwischenablage-Verlauf aktivieren“, „Smart Paste“) und unter deutschen und
+englischen Stichwörtern (zum Beispiel „openai“, „Beleuchtung“, „backup“, „autocorrect“). Unter dem Treffer steht, wo er liegt; ein Tipp
+öffnet die Seite mit aufgeklappter Gruppe und zeigt kurz auf die Zeile.
+
+| Bereich | Gruppen |
 | --- | --- |
-| 01 Aussehen | eigene Seite (siehe unten): Farbe, RGB-Licht, Größe & Form, Schrift & Emoji, Weiteres; „Alle Aussehen-Einstellungen“ = bisherige Seite Aussehen |
-| 02 Tippen & Korrektur | eigene Seite (siehe unten); die bisherige Seite Textkorrektur = „Alle Korrektur-Einstellungen“; im Abschnitt „Wörter & Lernen“: Wörterbücher, Persönliches Wörterbuch, Gelernte Wörter, Was ich mir gemerkt habe |
-| 03 Tasten & Sprachen | eigene Seite (siehe unten): Sprachen & Layouts, Sekundäre Layouts, Optionen (über „Weitere Optionen“) |
-| 04 Gesten & Gefühl | eigene Seite (siehe unten): Leertaste, Wischen über die Buchstaben (mit Bibliothek: Zeile „Gestenschreiben“), Symbole malen, Vibration & Ton, Treffen & Wischen |
-| 05 Leiste & Befehle | eigene Seite (siehe unten); Leiste = „Knöpfe wählen und sortieren“, Befehle = „Alle Befehls-Einstellungen“, Screenshots, Meine Daten & Vorschläge |
-| 06 KI & Automationen | eigene Seite (siehe unten): Anbieter und Schlüsselstatus, Skill-Tasten, Texte, Workflows, Diktat & Verlauf |
-| 07 System & Daten | eigene Seite (siehe unten): Updates, Profile, Sichern, Für Fortgeschrittene, Über; dazu Tastaturprofile (über „+ Neues Profil“ oder „Profile exportieren“), Updates, Diagnose (Knopf auf der Karte UPDATES), Erweitert („Alle erweiterten Einstellungen“), Gestendaten-Erfassung (nur in der Sammelphase), Über („Alle Infos und Links“) |
+| 01 Aussehen | oben die vier Farben; RGB-Licht, Größe und Ränder, Schrift und Symbole, Emojis |
+| 02 Tippen & Korrektur | oben die Stärke der Autokorrektur; Was korrigiert wird, Zurücknehmen, Vorschläge, Leerzeichen und Satzanfang, Wörter und Gedächtnis |
+| 03 Tasten & Sprachen | Sprachen, Reihen und Zusatztasten, Halten und Popups, Symbole und Ziffern, Externe Tastatur |
+| 04 Gesten & Gefühl | Leertaste und Löschtaste, Über die Buchstaben wischen, Vibration und Ton, Trefferzonen |
+| 05 Leiste & Befehle | Leiste, Befehle, Zwischenablage, Eigenes |
+| 06 KI & Automationen | Anbieter und Schlüssel, Skill-Tasten, Workflows, Diktat, Auftragsstatus |
+| 07 System & Daten | Updates, Sicherung und Profile, Privat, Diagnose, Für Bastler, Über |
 
 Zurück geht es mit dem runden Pfeil oben links oder der Zurück-Geste.
 
 ### Tippen & Korrektur
 
-Unter **Regeln → Satzbezogene Autokorrektur** kannst du die zusätzliche Prüfung deutscher
+Unter **Was korrigiert wird → Satz mitlesen** kannst du die zusätzliche Prüfung deutscher
 Verbformen abschalten. Die bisherige Autokorrektur ist dann weiter verfügbar.
 Mit ihr setzt die Leertaste auch den großen Anfangsbuchstaben eines Hauptworts, wenn Artikel oder Adjektiv davor kein Verb
 zulassen: „die ganze leiste“ → „die ganze Leiste“, „beim schreiben“ → „beim Schreiben“. Kann es noch ein Verb werden („die leiste
@@ -128,10 +138,10 @@ zulassen: „die ganze leiste“ → „die ganze Leiste“, „beim schreiben�
 viel“ bleibt. Nimmst du den großen Buchstaben mit der Rücktaste zurück oder tippst links auf dein kleines Wort, bleibt es in diesem
 Textfeld klein. Schreibst du zwei Hauptwörter zusammen, die kein Wörterbuch kennt, bietet die Leiste sie als ein Wort an und
 daneben mit Bindestrich („Vorschlägeleiste“, „Vorschläge-Leiste“).
-Mit **Rücktaste macht Autokorrektur rückgängig** holst du direkt nach einer Korrektur mit
+Mit **Zurücknehmen → Rücktaste nimmt zurück** holst du direkt nach einer Korrektur mit
 der Rücktaste dein getipptes Wort zurück. Beide Schalter sind anfangs an.
 
-Unter **Regeln → Nachkorrektur im Satz** (anfangs an) korrigiert die Tastatur ein früheres Wort, sobald der Rest des
+Unter **Was korrigiert wird → Selten gebraucht → Nachkorrektur im Satz** (anfangs an) korrigiert die Tastatur ein früheres Wort, sobald der Rest des
 deutschen Satzes zeigt, dass es falsch ist, auch ein Wort, das für sich richtig ist (dafür gilt „Richtige Wörter nie ändern“
 nicht): „Ich haben das“ → „Ich habe das“, „Mir gehen es gut“ → „Mir geht es gut“, „Er habe mir“ → „Er hat mir“, „Ihr seit
 schon da“ → „Ihr seid schon da“, „Das machen kein Sinn.“ → „Das macht kein Sinn.“, „mit der Hund“ → „mit dem Hund“, „zu hause“ →
@@ -140,12 +150,12 @@ kommt.“. Sie wartet, bis der Satz es zeigt (meist ein Wort mehr oder ein Satzz
 eindeutig ist: Namen, Slang („Digga“, „wallah“), englische und spanische Sätze, deine eigenen Wörter. Nicht gebaut sind
 „einen Gefallen“, „seit gestern“ und „keinen Sinn“ (dafür bräuchte sie Wortpaar-Häufigkeiten, siehe
 `docs/NACHKORREKTUR-KONZEPT.md`). **Zurücknehmen**: direkt danach die Rücktaste oder Rückgängig (Leertaste nach oben, wenn du es
-so belegt hast), dein Text ist wieder da, und diese Änderung kommt in diesem Feld nicht wieder (mit „Rückgängig gemachte
-Korrekturen merken“ oder „Personalisierte Vorschläge“ zählt sie wie jede zurückgenommene Korrektur). Änderst du das Wort
+so belegt hast), dein Text ist wieder da, und diese Änderung kommt in diesem Feld nicht wieder (mit „Zurückgenommenes
+merken“ oder „Persönliche Vorschläge“ zählt sie wie jede zurückgenommene Korrektur). Änderst du das Wort
 später selbst zurück, zählt das genauso. Nie in Passwortfeldern, privaten Feldern, im Inkognito-Modus und bei gesperrtem
 Gerät; alles auf dem Gerät.
 
-Unter **Regeln → Satzzeichen ergänzen** (anfangs an) setzt die Tastatur im Deutschen das Komma vor einem Nebensatz, sobald er
+Unter **Was korrigiert wird → Satzzeichen ergänzen** (anfangs an) setzt die Tastatur im Deutschen das Komma vor einem Nebensatz, sobald er
 mit seinem Verb zu Ende ist („Ich weiß dass er kommt und“ → „Ich weiß, dass er kommt und“; auch „…, auch wenn“, „…, ohne
 dass“) und nach einem vorangestellten („Wenn du kommst bringe ich Kuchen mit“ → „Wenn du kommst, bringe …“). Drückst du in
 einem mehrzeiligen Feld Enter nach einem Satz ohne Satzzeichen, steht direkt am letzten Wort ein Punkt, bei einer klaren
@@ -154,18 +164,18 @@ Nichts in Listen („- Milch“, „1. …“), Überschriften und Grüßen ohne
 nichts doppelt und nie beim Senden aus einem einzeiligen Feld. Zurücknehmen wie oben; ein gelöschtes Zeichen kommt an dieser
 Stelle nicht wieder.
 
-Unter **Regeln → Buchstabendreher** korrigiert die Tastatur sehr häufige kurze Wörter, in denen zwei
+Unter **Was korrigiert wird → Vertauschte Buchstaben** korrigiert die Tastatur sehr häufige kurze Wörter, in denen zwei
 Nachbarbuchstaben vertauscht sind: „idr“ wird „dir“, „teh“ wird „the“. Sie greift nur bei Wörtern mit
 3 bis 5 Buchstaben, die kein Wörterbuch kennt, nur wenn genau ein Tausch ein sehr häufiges Wort der
 Tastatursprache ergibt, und nur, wenn die Tastatur nicht schon eine eigene Korrektur hat. Wörter, die es
 in irgendeiner Schreibweise gibt („Ort“, „Rest“, „Titel“), Wörter mit einem Großbuchstaben mitten im Wort
 („idR“) und Wörter aus deinen eigenen Listen lässt sie stehen; beim Gestentippen greift sie nicht. Sie gilt
 bei jeder Stärke der Autokorrektur, solange die Autokorrektur an ist. Zurücknehmen: direkt nach der
-Korrektur die Rücktaste tippen (sofern „Rücktaste macht Autokorrektur rückgängig“ an ist), das getippte
-Wort ist wieder da. Abschalten: Schalter „Buchstabendreher“ aus, er ist anfangs an. Im Emulator mit den
+Korrektur die Rücktaste tippen (sofern „Rücktaste nimmt zurück“ an ist), das getippte
+Wort ist wieder da. Abschalten: Schalter „Vertauschte Buchstaben“ aus, er ist anfangs an. Im Emulator mit den
 echten Wörterbüchern noch nicht bestätigt, auf einem Telefon nicht ausprobiert.
 
-Mit **Satzbezogene Autokorrektur** (an) gilt außerdem, auch bei „Richtige Wörter nie ändern“:
+Mit **Satz mitlesen** (an) gilt außerdem, auch bei „Richtige Wörter nie ändern“:
 - **Seltene Wörter werden zu sehr häufigen Nachbarn korrigiert**: Ein Wort aus 3 bis 5 Buchstaben, das das
   Wörterbuch kennt, das aber selten ist („mur“, „aif“ als „AIF“), wird zu dem einen sehr häufigen Wort, das eine
   Nachbartaste daneben liegt („nur“, „auf“), wenn du dieses Wort laut deinem Tipp-Verlauf oft benutzt und das getippte
@@ -176,31 +186,30 @@ Mit **Satzbezogene Autokorrektur** (an) gilt außerdem, auch bei „Richtige Wö
   du sie zurücknimmst (Rücktaste direkt danach, oder später im Feld geändert, auch nach Leerzeichen, Satzzeichen oder einem
   angefangenen nächsten Wort). Eine Rücknahme wiegt drei Bestätigungen: Nach einer Rücknahme ohne viele Bestätigungen ist die
   Korrektur nur noch Vorschlag; wählst du sie danach ein paar Mal selbst, kommt sie zurück; nach etwa zwei Monaten ist eine
-  Rücknahme vergessen. Für die seltenen Wörter und Kurzformen gilt das mit „Personalisierte Vorschläge“, für alle anderen
-  Korrekturen mit „Rückgängig gemachte Korrekturen merken“ (vorher galt dort: einmal zurückgenommen = nie wieder). Die
+  Rücknahme vergessen. Für die seltenen Wörter und Kurzformen gilt das mit „Persönliche Vorschläge“, für alle anderen
+  Korrekturen mit „Zurückgenommenes merken“ (vorher galt dort: einmal zurückgenommen = nie wieder). Die
   Zahlen zeigt die Diagnose-Karte „Korrektur & Sprache“.
 
 Oben wählst du die Autokorrektur in einem Tipp:
 
-- **AUS**: nur Vorschläge, nie automatisch (schaltet „Autokorrektur“ aus).
-- **BEHUTSAM**: korrigiert nur Wörter, die es nicht gibt, und lässt Umlaut-Wörter stehen
+- **Aus**: nur Vorschläge, nie automatisch.
+- **Behutsam**: korrigiert nur Wörter, die es nicht gibt, und lässt Umlaut-Wörter stehen
   (Autokorrektur an, „Richtige Wörter nie ändern“ und „Umlaut-Wörter behalten“ an, Stärke „Mäßig“).
-- **MUTIG**: korrigiert auch knappe Fälle (Autokorrektur an, „Richtige Wörter nie ändern“ aus,
+- **Mutig**: korrigiert auch knappe Fälle (Autokorrektur an, „Richtige Wörter nie ändern“ aus,
   Stärke „Sehr stark“).
 
-Hervorgehoben ist die Stufe, die zu deinen Einstellungen passt. Passt keine (zum Beispiel nach dem
-Installieren oder wenn du einen Schalter darunter änderst), steht „Eigene Einstellung“ darunter.
-Darunter schalten Regeln, Vorschläge, Leerzeichen und Lernen direkt um. Ausgegraut heißt: Der
-Schalter wirkt gerade nicht (die Regeln brauchen die Autokorrektur, „Wortvorschläge“ die
-Vorschlagsleiste, „Doppeltipp = Punkt“ eine Leertaste ohne Doppeltipp-Geste). „Kontakte und
-App-Namen“, „Alle Korrektur-Einstellungen“ (Stärke als Regler, personalisierte Vorschläge,
-anstößige Wörter …), „Wörterbücher“, „Persönliches Wörterbuch“ und „Gelernte Wörter“ öffnen die
-bisherigen Seiten, „Was ich mir gemerkt habe“ die Korrekturen, das Gedächtnis und die Wörter aus
-anderen Sprachen (Abschnitte „Autokorrektur“ und „Gedächtnis“ unten). „Lernen pausieren“ behält das Gelernte; Lernen ganz
-ausschalten (und löschen)
-geht unter „Alle Korrektur-Einstellungen“ → „Personalisierte Vorschläge“.
+Hell ist die Stufe, die zu deinen Einstellungen passt. Passt keine (zum Beispiel nach dem
+Installieren oder wenn du „Richtige Wörter nie ändern“, „Umlaut-Wörter behalten“ oder „Vertrauen“ änderst), steht „Eigene Einstellung“ darunter. Die Stärke als Regler heißt
+„Vertrauen“ und liegt mit „Richtige Wörter nie ändern“ unter „Was korrigiert wird → Selten gebraucht“.
 
-Unter „Regeln“ steht auch **Formatwächter** (anfangs an). Er prüft E-Mail-, Telefon- und
+Die Gruppen darunter: **Was korrigiert wird** (alles in diesem Kapitel, dazu Abkürzungen, Apps und Slang), **Zurücknehmen** (Rücktaste, Rückgängig-Chip, was sich die
+Tastatur davon merkt), **Vorschläge** (Wörter, nächstes Wort, Emojis, E-Mail-Domains, Namen aus Kontakten und Apps, persönliche Vorschläge),
+**Leerzeichen und Satzanfang** und **Wörter und Gedächtnis**. In der letzten öffnen „Persönliches Wörterbuch“, „Gelernte Wörter“ und „Wörterbücher“ ihre Seiten,
+„Was ich mir gemerkt habe“ zeigt die Korrekturen, das Gedächtnis und die Wörter aus
+anderen Sprachen (Abschnitte „Autokorrektur“ und „Gedächtnis“ unten). „Lernen pausieren“ behält das Gelernte; Lernen ganz
+ausschalten (und löschen) geht unter Vorschläge → „Persönliche Vorschläge“.
+
+Unter „Was korrigiert wird“ steht auch **Formatwächter** (anfangs an). Er prüft E-Mail-, Telefon- und
 Kommazahl-Felder sowie Textfelder, in denen nur eine IBAN steht, sobald die Schreibmarke am Ende
 steht, und zeigt dann einen Chip in der Leiste, zum Beispiel „gmail.com?“ bei `max@gmial.com`,
 „📞 +49 1512 3456789“ bei `0151 23456789`, „● IBAN gültig · in Viererblöcke“ (grüner Punkt; roter
@@ -210,57 +219,55 @@ im Feld; graue Chips sind nur Hinweise und ändern nichts. Echte Domains anderer
 Land der Tastatursprache, sonst nach dem Land deiner Systemsprache (in Österreich also `0664 …` →
 `+43 664 …`). In Passwortfeldern, in Feldern ohne Lernen, im Inkognito-Modus und bei gesperrtem
 Gerät bleibt er still.
-**04 Gesten & Gefühl** hat seinen eigenen Aufbau, alle Werte sind deine echten Einstellungen:
 
-- Karte „Leertaste“: Das Bild zeigt die Rastpunkte eines seitlichen Wischs (Tick, Tick, am
-  letzten Punkt die Aktion). Darunter die sechs Gesten (← → ↑ ↓ Wischen, Halten, Doppeltipp) mit
-  ihrer Aktion; ein Tipp öffnet dieselbe Liste wie die bisherige Seite „Leertaste“, „Standard“
-  nimmt die eigene Wahl zurück. Doppeltipp ohne Aktion zeigt „Punkt + Leer“, wenn
-  „Doppeltipp = Punkt“ (Tippen & Korrektur → Leerzeichen & Satzzeichen) an ist.
-- „Über die Buchstaben wischen“: **Nichts** (Symbole malen und Gestenschreiben aus),
-  **Symbole malen** oder **Gestenschreiben** (nur mit geladener Gesten-Bibliothek; sonst
-  ausgegraut mit Hinweis auf System & Daten → Für Fortgeschrittene → „Gesten-Bibliothek laden“). Mit Bibliothek führt die Zeile
-  „Gestenschreiben“ darunter zu Spur, Vorschau und Tempo.
-- „Symbole malen“: Eigene Symbole (mit Anzahl) und Kalibrieren öffnen die Seite „Symbole malen“,
-  „Aus Korrekturen lernen“ ist ein Schalter, „Spur anzeigen“ stellt ein, wie lange die Spur bleibt.
-- „Vibration & Ton“: Vibration bei Tastendruck; solange sie an ist, Vibrationsdauer und „Auch bei
-  ‚Bitte nicht stören‘“; Ton bei Tastendruck, solange er an ist mit „Lautstärke“.
-- „Treffen & Wischen“: Trefferzonen anpassen, Trefferzonen kalibrieren (öffnet das Abtippen wie
-  unter „Trefferzonen“), Löschen durch Wischen, Touchpad-Empfindlichkeit; liegt „Touchpad-Modus“
-  bzw. „Sprache wechseln“ auf einem Leertasten-Wisch, auch „Scrollen am Touchpad-Rand“ bzw.
-  „Wischweite für Sprachwechsel“.
-**03 Tasten & Sprachen** ist schon nach dem Entwurf gebaut: Oben steht je eingeschaltete Sprache
-eine farbige Karte mit Layout und Wörterbüchern; die Sprache, die du gerade benutzt, ist hell
-mit weißem Rahmen und „aktiv“. Ein Tipp auf eine Karte öffnet die Seite dieser Sprache (Layout,
-weitere Sprachen, Wörterbücher). „Sprache hinzufügen“ öffnet Sprachen & Layouts. Darunter die
-Schalter und Zeilen der früheren Seite Optionen (Zahlenzeile, Emoji-Taste, Popups, Hinweise …)
-und aus Erweitert Langdruck-Dauer, Währungen, Zeitstempel-Format und „Zurück zu den Buchstaben“
-(ein Tipp klappt die vier Schalter auf). Alles Übrige der alten Seite Optionen steht unter
-„Weitere Optionen“; Vibration und Ton liegen bei Gesten & Gefühl, die Zwischenablage bei
-Leiste & Befehle.
+### Gesten & Gefühl
+
+- **Leertaste und Löschtaste**: „Schiene beim Wischen“ schaltet die ausfahrende Schiene von Leertaste und Löschtaste. „Fächer beim Halten“ zeigt den
+  Fächer, wie er über der Leertaste aufgeht; ein Tipp auf einen Platz öffnet die Liste der Aktionen, „Standard“ nimmt die eigene Wahl zurück.
+  „Doppeltipp“ ist die Aktion beim doppelten Tippen; ohne eigene Aktion steht dort „Punkt und Leerzeichen“, wenn „Doppeltipp macht einen Punkt“
+  (Tippen & Korrektur → Leerzeichen und Satzanfang) an ist. Darunter „Löschen durch Wischen“ und „Halt an Wortgrenzen“. Selten gebraucht: Wörter
+  auf der Schiene; für das Wischen ohne Schiene das Tempo des Touchpads, das Weiterlaufen am Rand und der Weg bis zum Sprachwechsel.
+- **Über die Buchstaben wischen**: „Was Wischen tut“ hat drei Plätze: **Nichts**, **Symbole malen** oder **Schreiben** (ganze Wörter; nur mit geladener
+  Gesten-Bibliothek, sonst grau mit dem Hinweis auf System & Daten → Für Bastler). „Eigene Symbole“ und „Kalibrieren“ öffnen die Seite „Symbole
+  malen“, „Aus Korrekturen lernen“ ist ein Schalter. Mit geladener Bibliothek folgen unter „Beim Schreiben“ Spur, Wort am Finger und Leerzeichen.
+- **Vibration und Ton**: Vibration und ihre Stärke, Ton und seine Lautstärke; selten gebraucht: „Auch bei ‚Nicht stören‘“. Auf Geräten ohne
+  Vibrationsmotor fehlen diese Zeilen.
+- **Trefferzonen**: „Anpassen“ (lernt, wo dein Daumen landet), „Kalibrieren“ (einen kurzen Text abtippen); selten gebraucht: „An Szenen anpassen“ und
+  „Zurücksetzen“ (fragt vorher).
+
+### Tasten & Sprachen
+
+- **Sprachen**: je eingeschaltete Sprache eine Zeile mit Layout; die gerade benutzte ist markiert. Ein Tipp öffnet die Seite dieser Sprache (Layout,
+  weitere Sprachen, Wörterbücher). „Sprache hinzufügen“ öffnet die Liste aller Sprachen. Darunter „Sprache pro App merken“ und die Sprachwechseltaste.
+- **Reihen und Zusatztasten**: Zahlenzeile, Zahlenzeile bei den Symbolen, Emoji-Taste, Steuerkreuz-Taste.
+- **Halten und Popups**: Langdruck-Dauer, Tasten-Hinweise, Popup beim Tippen, Reihenfolge der Popups, Mehr Akzente und fünf seltene.
+- **Symbole und Ziffern**: Währungen, Rückkehr zu den Buchstaben, Ziffernblock; selten gebraucht: „Belegungen ändern“ (die eigenen Layouts), die übrigen Fälle der
+  Rückkehr und das Zeitstempel-Format.
+- **Externe Tastatur**: Unterstützen, nur die Leiste zeigen, Alt öffnet die Emojis.
 
 **Symbolseiten („?123“ und „=\<“)** sehen in jedem Stil aus wie bei Gboard: Seite 1 mit den Ziffern oben, dann
 `@ # € _ & - + ( ) /` und `* " ' : ; ! ?`; Seite 2 mit `~ ` | • √ π ÷ × § ∆`, `£ ¥ $ ¢ ^ ° = { } \` und
 `% © ® ™ ✓ [ ]`. Unten steht auf beiden Seiten die Taste „12/34“ (Ziffernblock); auf Seite 2 sind `<` und `>`
-die Tasten neben der Leertaste. Die Ziffern stehen auf Seite 1 immer, auch wenn „Zahlenreihe“ aus ist; der Schalter
-„Zahlenreihe in Symbolen“ betrifft nur noch eigene Symbol-Layouts (so steht es auch in seiner Zeile). Das Steuerkreuz (vier Pfeile neben der Leertaste)
-ist aus, solange du es nicht unter Tasten & Sprachen → „Steuerkreuz-Taste“ einschaltest; eine Einstellung, die du dort
+die Tasten neben der Leertaste. Die Ziffern stehen auf Seite 1 immer, auch wenn „Zahlenzeile“ aus ist; der Schalter
+„Auch bei den Symbolen“ betrifft nur noch eigene Symbol-Layouts (so steht es auch in seiner Zeile). Das Steuerkreuz (vier Pfeile neben der Leertaste)
+ist aus, solange du es nicht unter Tasten & Sprachen → Reihen und Zusatztasten → „Steuerkreuz-Taste“ einschaltest; eine Einstellung, die du dort
 schon einmal gesetzt hast, bleibt. Die Pfeile erreichst du sonst über eine Leertasten-Geste mit der Aktion „Steuerkreuz“ oder über die Werkzeug-Taste
 „Steuerkreuz“ der Leiste (falls dort eingestellt). Langes Drücken zeigt meist Varianten desselben Zeichens (`<` zeigt `‹ ≤ «`, `%` zeigt `‰ ℅`, `-` die
-Striche), bei ein paar Tasten verwandte Zeichen (`•` zeigt `♪ ♥ ♠ ♦ ♣`, `^` die Pfeile, `*` zeigt `† ‡ ★`, `°` zeigt `′ ″`). Bei eingeschalteter Zahlenreihe hat die Buchstabenseite fünf Reihen und die Symbolseiten vier höhere Reihen, die Gesamthöhe bleibt gleich. Eigene Symbol-Layouts (Tasten & Sprachen → Layouts → Symbole) und das mitgelieferte arabische bleiben unverändert.
+Striche), bei ein paar Tasten verwandte Zeichen (`•` zeigt `♪ ♥ ♠ ♦ ♣`, `^` die Pfeile, `*` zeigt `† ‡ ★`, `°` zeigt `′ ″`). Bei eingeschalteter Zahlenreihe hat die Buchstabenseite fünf Reihen und die Symbolseiten vier höhere Reihen, die Gesamthöhe bleibt gleich. Eigene Symbol-Layouts (Tasten & Sprachen → Symbole und Ziffern → Selten gebraucht → Belegungen ändern → Symbole) und das mitgelieferte arabische bleiben unverändert.
 Zahlenreihe und Shift: Einmaliges Shift zeigt dort `! @ # $ % ^ & * ( )`; mit der Feststelltaste (Shift gesperrt) bleiben die Ziffern.
 
 ### Leiste & Befehle
 
-„Leiste“ heißt hier, was HeliBoard „Symbolleiste“ nannte: die Zeile über den Tasten. Oben wählst
-du in einem Tipp, was sie zeigt:
+„Leiste“ heißt hier, was HeliBoard „Symbolleiste“ nannte: die Zeile über den Tasten. In der Gruppe **Leiste** wählst
+du unter „Zeigen“ in einem Tipp, was sie zeigt:
 
-- **TASTEN + VORSCHLÄGE**: die feste Leiste (siehe „Die Leiste wie Gboard“ unten): Werkzeuge an festen
-  Plätzen, beim Tippen die Vorschläge (HeliBoard: „Leisten-Tasten und Vorschläge“).
-- **NUR VORSCHLÄGE**: nur Vorschläge und angeheftete Knöpfe.
-- **VERSTECKT**: keine Leiste, mehr Platz für Tasten.
+- **Beides**: die feste Leiste (siehe „Die Leiste wie Gboard“ unten): Werkzeuge an festen
+  Plätzen, beim Tippen die Vorschläge.
+- **Nur Wörter**: nur Vorschläge und angeheftete Knöpfe.
+- **Nur Werkzeuge**: deine Werkzeuge, nie Wörter.
+- **Nichts**: keine Leiste, mehr Platz für Tasten.
 
-**Die Leiste beim Schreiben (ab Etappe 89, seit Etappe 99 einheitlich).** In der Voreinstellung „Tasten + Vorschläge“ zeigt die Mitte der Leiste,
+**Die Leiste beim Schreiben (ab Etappe 89, seit Etappe 99 einheitlich).** In der Voreinstellung „Beides“ zeigt die Mitte der Leiste,
 sobald du in einem Feld mit Vorschlägen etwas getippt oder gelöscht hast, Wörter oder nichts, nie die Werkzeuge. Links bleibt der Pfeil, rechts
 der Mikrofon-Kreis (wenn deine Leiste mit dem Mikrofon endet): ein Tipp darauf diktiert auch mitten im Satz. Tippst du 4 Sekunden lang nichts,
 zeigt die Mitte die Werkzeuge; die nächste Taste bringt die Wörter zurück. Die Werkzeuge siehst du außerdem bei einem neuen oder leeren Feld und
@@ -279,63 +286,49 @@ mehr) und lösche es mit zehn einzelnen Tipps auf die Rücktaste. Öffne dann Ei
 - „Leiste – Feldstarts“: Viele *neue Felder* beim Tippen in einem einzigen Feld heißen, dass die App für jedes Zeichen ein neues Feld meldet; das setzt die Sitzung jedes Mal zurück.
 - „Leiste – Verbindung bei der letzten Rücktaste“ und die vier Einstellungen sagen, ob die Tastatur die Verbindung als langsam führt und welche Einstellungen mitspielen.
 
-Steht „Eigene Einstellung“ darunter, ist der vierte Modus „Nur Leisten-Tasten“ gewählt (unter
-„Knöpfe wählen und sortieren“ → „Leisten-Modus“). Die Karte „@-Befehle“ zeigt das Präfix und alle
-Befehle; ein Tipp auf einen Befehl schaltet ihn einzeln an oder aus, der Schalter oben rechts
-schaltet das Erkennen getippter Befehle ganz aus. `@contact` fragt beim Einschalten nach dem
-Zugriff auf Kontakte. Darunter: „Knöpfe wählen und sortieren“ (die bisherige Leisten-Seite mit
-Modus, Tasten, angehefteten Tasten, Schalter „Werkzeugzeile in der Zwischenablage“ (Standard aus: über dem Verlauf steht keine
-Tastenzeile, verlassen wie immer mit „ABC“ unten bzw. mit dem Zurück-Knopf unten; „Zwischenablage leeren“ liegt dann im
-Raster der Leiste) und, nur wenn er an ist, Zwischenablage-Tasten; bei TASTEN + VORSCHLÄGE steht dort statt
-Tasten und angehefteten Tasten „Werkzeuge in der Leiste“, die Liste der festen Leiste), „Automatisch zeigen“ (nur bei TASTEN +
-VORSCHLÄGE), „Wischen blendet aus“, „Skill-Tasten anheften“ (zeigt, wie viele der drei angeheftet
-sind) sowie Zwischenablage-Verlauf, Aufbewahrung (Regler), Bilder und Dateien, Screenshots
-anbieten (fragt nach dem Zugriff auf Bilder), Emoji-Mix in der Leiste und Smart Paste (siehe
-„Smart Paste: Aktionen für Kopiertes“). Präfix, Textbausteine,
-Orte, Bildschirm lesen und den Emoji-Mix-Speicher findest du unter „Alle Befehls-Einstellungen“,
-angeheftete Einträge zuerst und Dateigröße unter „Weitere Zwischenablage-Einstellungen“. „Meine
-Daten & Vorschläge“ schaltet die Feld- und Kontext-Vorschläge und enthält deine eigenen Daten (siehe
-„Vorschläge fürs Feld und Meine Daten“). Der Zwischenablage-Verlauf nimmt nichts auf, solange das
-Gerät gesperrt ist (auch vor dem ersten Entsperren) oder „Immer Inkognito“ an ist, und auch kein
+- **Leiste**, weiter: „Werkzeuge“ öffnet die Liste zum Auswählen und Sortieren (mit fester Leiste „Werkzeuge in der Leiste“ mit Schaltern und Griffen).
+  „Feste Leiste“ schaltet zwischen der festen und der alten Leiste um. „Werkzeuge ausklappen, wenn sie leer ist“ und „Beim Tippen einklappen“ gelten nur ohne feste Leiste.
+  „Nach unten wischen blendet sie aus“ blendet die Tastatur aus. Selten gebraucht: „Lang drücken heftet an“, „Alle Leisten ausblenden“ (auch bei Emojis und
+  Zwischenablage), „Richtung folgt der Sprache“ und „Tastencodes“.
+- **Befehle**: „Befehle“ schaltet das Erkennen getippter Befehle ganz an oder aus, „Zeichen“ wählt `@`, `#`, `!` oder ein anderes. „Welche Befehle“ öffnet die Liste mit einem
+  Schalter je Befehl, „Snippets und Orte“ deine Kürzel, die gespeicherten Orte und die gespeicherten Emoji-Mischungen. „Kontakte“ zeigt, ob `@contact` deine Kontakte
+  lesen darf, und fragt beim Antippen danach.
+- **Zwischenablage**: „Verlauf merken“, „Aufbewahren“ (öffnet einen Regler; erst „OK“ gilt, weil eine kürzere Zeit ältere Einträge löscht), „Auch Bilder und Dateien“, „Screenshots anbieten“ (fragt nach dem Zugriff auf Bilder; fehlt er, steht
+  direkt darunter „Zugriff auf Fotos“), „Kopiertes vorschlagen“, „Beim Einfügen fragen“ (siehe „Smart Paste: Aktionen für Kopiertes“) und „Nach dem Markieren
+  anbieten“. Selten gebraucht: „Höchstgröße für Dateien“, „Angeheftete zuerst“ und „Eigene Leiste“ mit „Werkzeuge im Verlauf“ (Standard aus: über dem Verlauf steht keine
+  Tastenzeile, verlassen wie immer mit „ABC“ unten bzw. mit dem Zurück-Knopf unten; „Zwischenablage leeren“ liegt dann im Raster der Leiste).
+- **Eigenes**: „Meine Daten“ enthält deine eigenen Daten, „In passenden Feldern anbieten“ schaltet die Vorschläge daraus (siehe
+  „Vorschläge fürs Feld und Meine Daten“), „Ablage“ öffnet deine gespeicherten Texte, „Emoji-Mix vorschlagen“ schaltet die Mischung zweier Emojis in der Leiste.
+
+Der Zwischenablage-Verlauf nimmt nichts auf, solange das
+Gerät gesperrt ist (auch vor dem ersten Entsperren) oder „Inkognito“ (System & Daten → Privat) an ist, und auch kein
 Bild oder keine Datei, die das System als vertraulich markiert. Solange die Tastatur gerade in einem
 Passwortfeld, einem Feld ohne Lernen (private Chats) oder im Inkognito-Modus aktiv ist, nimmt er auch
 nichts auf. Beispiel: Du kopierst in einem privaten Chat einen Text, er kommt nicht in den Verlauf.
 Dann blendest du die Tastatur aus, öffnest den Browser und kopierst einen Link: Der kommt in den
 Verlauf. Was nicht aufgenommen wurde, kommt später nicht nachträglich hinein. Ein Clip, der schon in der Zwischenablage lag, als die Tastatur startete (nach einem Neustart oder einem Wechsel der Tastatur), kommt nicht in den Verlauf: Die Tastatur weiß nicht, wo er kopiert wurde.
 
-**06 KI & Automationen** hat seinen eigenen Aufbau, alle Werte sind deine echten Einstellungen.
-Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperrtem Gerät zeigt sie nur
-„Gerät entsperren …“ und eine Karte „Seiten“ zu KI-Anbieter, Skill-Tasten, Workflows und Diktat.
+### KI & Automationen
 
-- „Anbieter“: drei Karten OpenAI, Anthropic, Google Gemini mit dem eingestellten Modell (bei
-  Gemini „Modell-ID selbst eintragen“). Ein Tipp wählt den Anbieter für die KI-Aktionen der
-  Tastatur. Darunter steht, ob für diesen Anbieter ein Schlüssel gespeichert ist (der Schlüssel
-  selbst wird nie angezeigt). „Ändern“ öffnet die Seite „KI-Anbieter“ zum Eintragen oder Löschen
-  des Schlüssels und der Modell-ID.
-- „Skill-Tasten“: drei Kacheln mit Nummer und Namen deiner Skill-Tasten („Nicht belegt“, wenn
-  leer); ein Tipp öffnet die Seite „Skill-Tasten“.
-- „Texte“: Zielsprache für Übersetzungen und Tonfall beim Umformulieren; ein Tipp öffnet die
-  Auswahl.
-- „Workflows“: „Meine Workflows“ (mit Anzahl), „Neuer Workflow“ und „Import & Export“ öffnen die
-  Seite „Workflows“.
-- „Diktat & Verlauf“: „Diktat auf dem Gerät“ zeigt „Bereit“, „Erlauben“ (Mikrofon fehlt) oder
-  „Nicht verfügbar“ (kein On-device-Erkenner, vor Android 12) und öffnet die Seite „Diktat“;
-  „Auftragsstatus“ öffnet die Seite „KI-Anbieter“, wo die Liste unten steht.
+Diese Seite lässt keine Bildschirmfotos zu, ebenso die Seiten für Schlüssel, Skill-Tasten und Workflows. Bei gesperrtem Gerät steht in den Gruppen, die
+Schlüssel oder eigene Texte zeigen würden, nur „Erst das Gerät entsperren“.
+
+- **Anbieter und Schlüssel**: „Anbieter“ wählt OpenAI, Anthropic oder Google Gemini für die KI-Aktionen der Tastatur. „Schlüssel“ zeigt nur, ob einer
+  gespeichert ist (der Schlüssel selbst wird nie angezeigt), und öffnet die Seite zum Eintragen oder Löschen. „Modell“ zeigt das eingestellte Modell; bei Gemini trägst du die
+  Modell-ID dort selbst ein.
+- **Skill-Tasten**: die drei Tasten mit ihrem Namen, „In der Leiste zeigen“, „Übersetzen nach“ und „Tonfall“ beim Umformulieren; selten gebraucht: „Belegung als Datei“.
+- **Workflows**: „Meine Workflows“ (mit Anzahl), „Neuer Workflow“; selten gebraucht: „Import und Export“.
+- **Diktat**: „Auf dem Gerät“ zeigt „Bereit“ oder „Nicht verfügbar“ (kein On-device-Erkenner, vor Android 12) und öffnet die Seite „Diktat“; „Mikrofon“ zeigt, ob der Zugriff
+  erlaubt ist, und fragt beim Antippen danach.
+- **Auftragsstatus**: „Letzte Läufe“ öffnet die Liste der letzten 20 Aufträge.
+
 ### System & Daten
 
-- Karte **UPDATES**: zeigt das letzte Ergebnis („Build 16 ist aktuell“, „Build 17 verfügbar“,
-  „Noch nicht geprüft“, „Prüfung fehlgeschlagen“ oder „Installation fehlgeschlagen“ mit Grund),
-  wann zuletzt geprüft wurde und ob täglich automatisch geprüft wird. „Jetzt prüfen“ fragt
-  GitHub, nur bei diesem Tipp. „Diagnose“ öffnet die Diagnose-Seite. Ein Tipp auf die Überschrift öffnet die Seite „Updates“ (Schalter
-  „Täglich nach Updates suchen“); ist ein neuer Build da, führt „Build 17 installieren“ dorthin
-  zum Laden. Bei gesperrtem Gerät steht dort nur der Hinweis zum Entsperren.
-- Karte **PROFILE**: je gesicherter Bereich (Design, Tastenanordnung, Gesten) eine Karte, dazu
-  „Block“ (Vorlage für Reihen, Leiste und Größen) und „+ Neues Profil“. Ein Tipp auf eine Profilkarte fragt nach und wendet sie mit
-  „Anwenden“ an. Hell mit weißem Rahmen ist eine Karte, solange deine Einstellungen ihr
-  entsprechen. „+ Neues Profil“ öffnet Tastaturprofile (sichern, exportieren, importieren,
-  zurücksetzen, Block-Vorlage zurücknehmen).
-- **Sichern**: „Sichern und Wiederherstellen“ (Tastatureinstellungen und Wörter als Datei, derselbe
-  Dialog wie bisher), „Profile exportieren“ (öffnet Tastaturprofile). Der Dialog sagt genau, was die
+- **Updates**: „Jetzt prüfen“ fragt GitHub, nur bei diesem Tipp, und zeigt darunter das letzte Ergebnis („Build 16 ist aktuell“, „Build 17 verfügbar“,
+  „Prüfung fehlgeschlagen“ mit Grund). „Was ist neu“ öffnet die Seite „Updates“: Neuerungen, Laden und Installieren, Schalter für die tägliche Suche.
+- **Sicherung und Profile**: „Sichern“ und „Wiederherstellen“ (Tastatureinstellungen und Wörter als Datei), „Profile“ (Design, Tastenanordnung und Gesten einzeln sichern, anwenden,
+  zurücksetzen, dazu die Vorlage „Block“; Anwenden und Zurücksetzen fragen vorher; „entspricht den aktuellen Einstellungen“ steht an der Karte, deren Werte gerade gelten), selten gebraucht: „Profil als Datei“. „Wiederherstellen“ fragt vorher
+  und sagt genau, was die
   ZIP-Datei enthält: Tastatureinstellungen (auch Look und RGB-Licht), eigene Layouts, von dir hinzugefügte Wörterbuchdateien, Listen gesperrter Wörter, gelernte Wörter (nur solange „Persönliches
   Wörterbuch des Gerätes verwenden“ aus ist, sonst liegen sie beim System), gesammelte Gestendaten (falls eingeschaltet), Hintergrundbild,
   Schriften, den Zwischenablage-Verlauf und deine Einträge (nur bei entsperrtem Telefon). Nicht enthalten sind Profile, Gedächtnis, Bausteine, Orte,
@@ -348,8 +341,7 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   Wörter, gesammelte Gestendaten, Zwischenablage-Einträge und Ablage-Einträge sind darin lesbar, bewahre sie sicher auf.
   Wiederherstellen überschreibt vorhandene Daten, nur die Einträge nicht, wenn die Datei keine (oder eine leere
   Liste) enthält: Dann bleiben die Einträge auf dem Telefon. Zu den Einträgen siehe „Ablage“ unten.
-- **Sichern**: „Sichern und Wiederherstellen“ (alle Einstellungen als Datei, derselbe Dialog wie
-  bisher), „Profile exportieren“ (öffnet Tastaturprofile). Scheitert das Wiederherstellen,
+  Scheitert das Wiederherstellen,
   holt die App alles zurück, wie es war. Die Meldung sagt „Es wurde nichts geändert“, wenn die
   Einstellungen in der Datei beschädigt sind, wenn sie sich nicht speichern ließen oder wenn das
   Wiederherstellen gar nicht erst starten konnte. Bei jedem anderen Fehler (z. B. eine Datei ohne
@@ -357,19 +349,15 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   wenn sogar das Zurückholen scheitert, sagt die Meldung, dass deine alten Daten in einem Ordner neben
   dem Datenordner liegen (Name endet auf 2): nicht löschen, das Wiederherstellen noch einmal starten.
   Stirbt die App mitten in einem Wiederherstellen, holt erst der nächste Versuch den alten Stand zurück.
-- **Für Fortgeschrittene**: Emoji-Version, URL-Erkennung, Hardware-Tastatur, Gesten-Bibliothek
-  laden, Debug-Einstellungen (nur wenn freigeschaltet), Gestendaten (nur in der Sammelphase) und
-  „Alle erweiterten Einstellungen“ für den Rest der alten Seite Erweitert (Symbole-Taste für den
-  Ziffernblock, Emoji-Taste der Hardware-Tastatur, App-Symbol …).
+- **Privat**: „Inkognito“ lernt nichts und merkt sich nichts, solange es an ist (auch als Schnellschalter auf der Startseite).
+- **Diagnose**: „Diagnose“ öffnet die Diagnose-Seite, „Protokoll speichern“ schreibt eine Datei für Fehlermeldungen.
+- **Für Bastler**: Gesten-Bibliothek laden, App-Symbol anzeigen (bis Android 9), Debug (nur wenn freigeschaltet) und Gesten-Daten sammeln (nur in der Sammelphase).
 - **Über**: SecondHand mit Version und Build (fünfmal tippen schaltet die
-  Debug-Einstellungen frei), Lizenz, Versteckte Funktionen, Protokoll speichern und „Alle Infos und
-  Links“ (SecondHand auf GitHub für Quellcode und Fehlermeldungen, „Basiert auf HeliBoard“ als Dank und
-  Lizenz, Lizenz, Versteckte Funktionen, Protokoll speichern; die Seiten von HeliBoard für Wiki, Community
-  und Fehler gibt es hier nicht mehr).
+  Debug-Einstellungen frei), Versteckte Funktionen, SecondHand auf GitHub (Quellcode und Fehlermeldungen), „Basiert auf HeliBoard“ (Dank) und die Lizenz.
 
-**01 Aussehen** hat seinen eigenen Aufbau, alle Werte sind deine echten Einstellungen:
+### Aussehen
 
-- „Farbe“: die vier Block-Looks „Block · Wein“, „Tinte“, „Tanne“ und „Bernstein“, die einzigen Designs der
+- Oben auf der Seite, **Farbe**: die vier Block-Looks „Block · Wein“, „Tinte“, „Tanne“ und „Bernstein“, die einzigen Designs der
   Tastatur. Antippen wechselt nur die Farben, deine Reihen, Größen und die Leiste bleiben. Dasselbe macht
   „Ändern“ auf der Startseite der Einstellungen (immer der nächste Look, der neue wächst als Kreis über die Seite).
   Hattest du vor dem Update ein anderes Design, zeigt die Tastatur „Block · Wein“ in den Größen des Looks;
@@ -378,24 +366,19 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   Steine: die linke Taste zeigt ein Kreuz, solange das Raster offen ist, und einen Pfeil, solange Wörter stehen;
   ein angetipptes Wort leuchtet kurz auf und gleitet nach links, die nächsten Wörter steigen daneben auf. Auch
   Werkzeug-Raster, Emojis, Zwischenablage und die Seiten über den Tasten steigen auf; du kannst sofort tippen. Das Wort in der Mitte steht nur dann auf einem Stein, wenn die
-  Leertaste es statt deines getippten Worts einsetzt (Schalter: Tippen & Korrektur → „Aktive Korrektur
+  Leertaste es statt deines getippten Worts einsetzt (Schalter: Tippen & Korrektur → Vorschläge → „Korrektur
   hervorheben“); ohne Stein bleibt dein Wort, wie es ist. Werkzeug-Raster und Zwischenablage zeigen ihre Werkzeuge und
   Karten als Steine in zwei Spalten; „Anpassen“ ist ein heller Knopf; was du drückst, füllt sich vom
   Finger aus mit Licht. In der Zwischenablage nehmen die zwei obersten Karten die runden Ecken der
   Platte. Öffnet sich die Tastatur, schließen sich ihre Fugen kurz zu einer Platte und öffnen sich
-  Reihe für Reihe von unten (ohne Systemanimationen nicht). Auch die Startseite der Einstellungen
-  und „Tippen & Korrektur“ tragen Farben und Steine des Looks. Die übrigen Seiten sehen noch aus wie vorher.
-- „RGB-Licht“: Schalter rechts schaltet das Licht an oder aus, die Karte antippen öffnet die
-  RGB-Seite.
-- Größe & Form, Schrift & Emoji, Weiteres: rechts steht der aktuelle Wert; antippen
-  öffnet den bekannten Dialog. Ränder, Schriftgröße und Emoji öffnen eine kleine
-  Liste mit den einzelnen Einstellungen, Geteilte Tastatur die Schalter je Lage. Die
-  Navigationsleiste schaltest du direkt.
-- „Alle Aussehen-Einstellungen“ ganz unten öffnet die bisherige Seite (Symbole anpassen,
-  Leertastentext, Höhe der unteren Reihe).
-
-Wo diese Anleitung „Einstellungen → Aussehen → X“ schreibt und X keine eigene Zeile hat, liegt X
-unter „Alle Aussehen-Einstellungen“.
+  Reihe für Reihe von unten (ohne Systemanimationen nicht). Die Startseite und alle sieben Bereiche der Einstellungen
+  tragen Farben und Steine des Looks.
+- **RGB-Licht**: Schalter, Muster, Tempo, Farben, „Beim Tippen“ und „Bilder pro Sekunde“. „Muster und Farben genau einstellen“ öffnet die
+  RGB-Seite mit Vorschau, eigenen Mustern, Verlauf und Import.
+- **Größe und Ränder**: Tastaturhöhe, Untere Reihe, Rand unten, Rand an den Seiten (rechts steht der Wert; ein Tipp öffnet den Regler, hoch, quer und
+  aufgeklappt getrennt), Geteilte Tastatur (Aus, Nur quer, Nur hochkant, Immer), Breite der Lücke, Navigationsleiste einfärben.
+- **Schrift und Symbole**: Schriftgröße, Größe der Hinweise, Eigene Schrift, Text auf der Leertaste; selten gebraucht: Symbole austauschen.
+- **Emojis**: Hautton, Größe; selten gebraucht: Eigene Emoji-Schrift, „Emoji-Taste wächst mit“, Emoji-Version.
 
 ## Textaktionen (ohne Internet)
 
@@ -414,27 +397,26 @@ Optional: Die Leertaste kann das Rad öffnen, z. B. beim Halten (siehe „Leerta
 
 ## Leertaste
 
-Einstellungen → Gesten & Gefühl → Karte **Leertaste** (die bisherige Seite gibt es weiter unter
-System & Daten → Alle erweiterten Einstellungen → „Leertaste“ und Tastaturprofile → Gesten).
+Einstellungen → Gesten & Gefühl → **Leertaste und Löschtaste**.
 
 ### Wischen im Block-Design: die Schiene (seit Etappe 133)
 
 Wischst du auf der Leertaste oder der Löschtaste, wird ihre Reihe zu einer breiten, hohen Schiene. Dein Finger führt den hellen Stein, die
-Balken sind die Wörter um den Cursor (ohne Text; abschalten: Gesten & Gefühl → Treffen & Wischen → „Wörter auf der Schiene“).
+Balken sind die Wörter um den Cursor (ohne Text; abschalten: Gesten & Gefühl → Leertaste und Löschtaste → Selten gebraucht → „Wörter auf der Schiene“).
 
 - **An den Enden läuft es weiter:** Zieh ganz nach links oder rechts und bleib dort. Der Cursor läuft von selbst und wird schneller; ein
   Stück zurück hält ihn an.
 - **Leertaste:** Jeder Wisch bewegt den Cursor. Nach oben wächst die Schiene mit, und der Cursor wechselt die Zeile (nur in mehrzeiligen Feldern).
 - **Aktionen der Leertaste:** Leertaste halten. Um deinen Finger öffnen sich die Aktionen, die auf den vier Richtungen und dem Halten liegen. Zieh auf eine
-  und lass los. Loslassen in der Mitte tut nichts. Belegen: Gesten & Gefühl → Leertaste; der Pfeil neben „Fächer“ zeigt den Platz. „Cursor bewegen“
+  und lass los. Loslassen in der Mitte tut nichts. Belegen: Gesten & Gefühl → Leertaste und Löschtaste → „Fächer beim Halten“: Ein Tipp auf einen Platz wählt seine Aktion. „Cursor bewegen“
   und „Nichts“ lassen ihren Platz frei. Hat nur das Halten eine Aktion, läuft sie sofort, ohne Fächer.
 - **Löschtaste:** Nach links ziehen markiert Buchstaben, Loslassen löscht das Markierte. **Hochziehen** über die Schiene öffnet die Stufen Wort, Satz und
   Alles davor; auf der Stufe nach links ziehen nimmt mehr, nach rechts gibt zurück. **Nach unten ziehen**, bis dort „Nichts löschen“ steht, bricht ab: Die
   Markierung ist weg, Loslassen löscht nichts. Ohne Absetzen wieder hoch holt sie zurück.
 - In Passwortfeldern gibt es keine Balken und keine Stufen.
-- **Aus:** Gesten & Gefühl → Treffen & Wischen → „Cursor als Trackpad“. Dann wischt es wie früher, ohne Schiene.
+- **Aus:** Gesten & Gefühl → Leertaste und Löschtaste → „Schiene beim Wischen“. Dann wischt es wie früher, ohne Schiene.
 
-Alles Weitere in diesem Abschnitt zu Richtungen und Rastpunkten gilt für andere Designs und ohne „Cursor als Trackpad“; Tempo und Magnetismus gelten auch auf der Schiene.
+Alles Weitere in diesem Abschnitt zu Richtungen und Rastpunkten gilt ohne „Schiene beim Wischen“; Tempo und Magnetismus gelten auch auf der Schiene.
 
 ### Gesten der Leertaste belegen
 
@@ -450,18 +432,18 @@ Für jede Geste wählst du eine Aktion:
   letzte fühlt sich wie Überdehnen an (stärker und länger) und führt erst dann die Aktion aus,
   genau einmal pro Wisch. Lässt du vorher los, passiert nichts. Ziehst du ein Stück zurück und
   wieder vor, tickt der Rastpunkt erneut. Rückgängig ist ein normaler Rückgängig-Schritt wie die
-  Rückgängig-Taste. Die Ticks kommen nur, wenn unter Einstellungen → Gesten & Gefühl → Vibration & Ton „Vibration bei
-  Tastendruck“ an ist, und nicht bei „Bitte nicht stören“ (außer du hast Vibration dort
+  Rückgängig-Taste. Die Ticks kommen nur, wenn unter Einstellungen → Gesten & Gefühl → Vibration und Ton „Vibration“
+  an ist, und nicht bei „Bitte nicht stören“ (außer du hast Vibration dort
   erlaubt); der Android-Schalter für Berührungs-Haptik spielt keine Rolle. Kann dein Telefon die
   Stärke nicht steuern, ist der letzte Rastpunkt ein langer statt eines kurzen Pulses.
-- **Cursor als Trackpad** (Einstellungen → Gesten & Gefühl → Treffen & Wischen → „Cursor als Trackpad“, anfangs an):
+- **Cursor als Trackpad** (Einstellungen → Gesten & Gefühl → Leertaste und Löschtaste → „Schiene beim Wischen“, anfangs an; früher „Cursor als Trackpad“):
   Liegt mindestens eine Wischrichtung der Leertaste (links, rechts, oben oder unten) auf „Cursor bewegen“, steuert ein Wisch, der in einer solchen Richtung beginnt, den Cursor in alle Richtungen (sind andere Richtungen mit Aktionen belegt, läuft die Aktion, wenn der Wisch in ihrer Richtung beginnt; „nichts“ zählt wie Cursor; die Richtung des Starts wird nach 10 dp entschieden: ist die Strecke nach oben/unten dann länger als die seitliche, zählt sie als oben/unten, sonst als seitlich), ohne dass du den Finger absetzt: Setze auf der Leertaste auf und ziehe nach links oder rechts (ein
   Zeichen je Daumenbreite etwa 13 dp, bei langsamer Bewegung zeichengenau), dann ohne Absetzen nach oben oder
   unten (eine Zeile je 26 dp); das Feld scrollt dabei selbst. Nach oben und unten geht es nur in mehrzeiligen Textfeldern und nur bis zur ersten und letzten Zeile: Dort hält die Bewegung an (ein weiterer Pfeil würde den Fokus in ein anderes Feld schicken), und die Tastatur schickt immer nur einen Pfeil und wartet, bis das Feld geantwortet hat. Ein zweiter Finger auf der Leer- oder Löschtaste kann nicht wischen, solange der erste die Spur hat: Er tippt oder hält nur (ein Wisch von ihm wird verworfen, auch das Wiederholen von Löschen; sein Heben beendet den Wisch des ersten Fingers, wie bei HeliBoard). in einzeiligen Feldern (und wo die Tastatur den Feldtyp nicht kennt) zählt nur das Seitwärts-Stück deines Wischs, damit „Pfeil runter“ nicht aus dem Feld springt. Je schneller du ziehst, desto mehr
   Zeichen je Weg, bis zum Vierfachen (senkrecht Doppelten); langsam bleibt es genau. Die Achse wechselt
   erst bei einer klaren Bewegung (etwa 20 dp): Ein leicht schräger Wisch nach links springt nie eine Zeile
   höher. An Wortanfang und Wortende (auch vor und nach Satzzeichen und Leerzeichen) merkst du einen leichten
-  Widerstand und einen stärkeren Tick, wenn du langsam bist: der „Magnetismus“ (Regler darunter, anfangs
+  Widerstand und einen stärkeren Tick, wenn du langsam bist: „Halt an Wortgrenzen“ (Regler in derselben Gruppe, anfangs
   35 %, 0 % schaltet ihn aus). Er hält nichts fest, er verlangt nur ein kleines Stück mehr Weg, um das Wort
   zu verlassen; wer schnell zieht, spürt ihn nicht. Der Cursor bleibt überall frei beweglich. Ehrlich im
   Vergleich zu iOS: Die Tastatur sieht das Textlayout der App nicht und kann den Cursor nicht auf einen
@@ -474,7 +456,7 @@ Für jede Geste wählst du eine Aktion:
 - **Löschen durch Wischen** (Schalter „Löschen durch Wischen“): Ziehe auf der Löschtaste nach links; die Auswahl
   wächst Zeichen für Zeichen und hält an Wortanfängen (gleiche Kurve und Magnetismus wie oben). Ziehst du
   zurück nach rechts, wird sie kleiner, nie über den Startpunkt hinaus. Erst beim Loslassen wird gelöscht,
-  genau das Markierte. Mit „Cursor als Trackpad“ aus wie bisher (10 dp je Zeichen).
+  genau das Markierte. Ist „Schiene beim Wischen“ aus, wie bisher (10 dp je Zeichen).
 - **Halten**: Leertaste lange drücken, z. B. für das Aktionsrad oder „Tastatur auswählen“.
   Bewegst du den Finger dabei deutlich nach links oder rechts, ist das Halten sofort vorbei und
   nur der Wisch zählt; auch ein langsamer Wisch löst das Halten nie aus.
@@ -490,9 +472,9 @@ Für jede Geste wählst du eine Aktion:
   von Hand markierst). Ein Tipp auf einen Chip führt es aus; nach Kopieren bleibt die Markierung
   stehen. Die Chips verschwinden, wenn die Markierung weg ist oder du tippst. Nicht in
   Passwortfeldern, im Inkognito-Modus und bei gesperrtem Gerät. Seit Etappe 85 ersetzen die Chips die Werkzeuge der
-  festen Leiste wie jeden Vorschlag (der Pfeil „<“ links zeigt die Werkzeuge); ist „Werkzeugleiste automatisch zeigen“ an,
+  festen Leiste wie jeden Vorschlag (der Pfeil „<“ links zeigt die Werkzeuge); ist „Werkzeuge ausklappen, wenn sie leer ist“ an,
   erscheint wie vorher die Werkzeugleiste und es gibt keine Chips. Ausschalten: Einstellungen → Leiste & Befehle →
-  Zwischenablage & Bilder → „Aktionen bei markiertem Text“.
+  Zwischenablage → „Nach dem Markieren anbieten“.
 - **Standard** im Auswahlfenster stellt die Geste zurück: Sie macht dann wieder, was sie vor
   dieser Seite gemacht hat.
 - **Rückgängig** und **Wiederholen** auf Halten oder Doppeltippen der Leertaste vibrieren wie ein
@@ -505,8 +487,8 @@ gesperrtes Gerät). Ein einzelner Tipp schreibt immer ein Leerzeichen.
 
 ## KI-Aktionen (mit eigenem Schlüssel)
 
-1. Einstellungen → KI & Automationen → Karte „Anbieter“: OpenAI, Anthropic oder Google Gemini
-   wählen, dann „Ändern“ (öffnet die Seite „KI-Anbieter“).
+1. Einstellungen → KI & Automationen → Anbieter und Schlüssel → „Anbieter“: OpenAI, Anthropic oder Google Gemini
+   wählen, dann „Schlüssel“ (öffnet die Seite „KI-Anbieter“).
 2. Den API-Schlüssel dieses Anbieters eintragen und „Schlüssel speichern“. Der Schlüssel wird
    verschlüsselt auf dem Gerät abgelegt und nie wieder angezeigt.
 3. Modell-ID prüfen. Für OpenAI und Anthropic ist eine voreingestellt. Für Gemini musst du die
@@ -520,16 +502,16 @@ gesperrtes Gerät). Ein einzelner Tipp schreibt immer ein Leerzeichen.
 Jede Anfrage kostet beim Anbieter Geld nach dessen Preisliste. Mit einem echten Schlüssel wurde
 bisher keine einzige Anfrage ausprobiert; die erste ist ein Test.
 
-Unter KI-Anbieter stehen auch die Zielsprache fürs Übersetzen, der Ton fürs Umformulieren und der
-„Auftragsstatus“: eine Liste der letzten Läufe ohne Texte, die du löschen kannst.
+Die Zielsprache fürs Übersetzen und der Tonfall fürs Umformulieren stehen in der Gruppe „Skill-Tasten“. „Auftragsstatus → Letzte Läufe“ ist eine Liste
+der letzten 20 Aufträge ohne Texte, die du löschen kannst.
 
 ## Skill-Tasten und Workflows
 
-- Einstellungen → KI & Automationen → Skill-Tasten (eine Kachel antippen): drei Tasten mit je
+- Einstellungen → KI & Automationen → Skill-Tasten (eine der drei Tasten antippen): drei Tasten mit je
   einer lokalen Aktion, einer KI-Aktion oder einem Workflow belegen. Damit sie in der Tastatur
-  erscheinen, unter Einstellungen → Leiste & Befehle → „Skill-Tasten anheften“ einschalten
-  (oder unter „Knöpfe wählen und sortieren“).
-- Einstellungen → KI & Automationen → Meine Workflows: eigene Abläufe aus bis zu acht Schritten
+  erscheinen, unter Einstellungen → KI & Automationen → Skill-Tasten → „In der Leiste zeigen“ einschalten
+  (oder unter Leiste & Befehle → Leiste → „Werkzeuge“).
+- Einstellungen → KI & Automationen → Workflows → Meine Workflows: eigene Abläufe aus bis zu acht Schritten
   anlegen, z. B. erst Abstände aufräumen, dann korrigieren, dann übersetzen. Jeder KI-Schritt
   nennt Anbieter und Modell. Beim Start zeigt die Tastatur alle Schritte und fragt einmal nach der Freigabe.
 - „Mit KI entwerfen“ (Act Builder): Du beschreibst den Ablauf in Worten, OpenAI schlägt einen
@@ -549,11 +531,11 @@ Im Panel unter „Werkzeuge“:
 
 ## Diktieren
 
-1. Einstellungen → KI & Automationen → „Diktat auf dem Gerät“ → „Mikrofon erlauben“.
+1. Einstellungen → KI & Automationen → Diktat → „Mikrofon“ antippen und erlauben.
 2. Schreibmarke dorthin setzen, wo der Text hin soll. Es darf nichts markiert sein, und ein
    angefangenes Wort muss beendet sein (z. B. mit einem Leerzeichen).
 3. Im Panel „Diktieren (auf diesem Gerät)“ antippen. Wer oft diktiert, schaltet unter
-   Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ die Taste „Diktieren (auf dem Gerät)“ ein.
+   Einstellungen → Leiste & Befehle → Leiste → „Werkzeuge“ die Taste „Diktieren (auf dem Gerät)“ ein.
 4. Sprechen, dann „Fertig – Text anzeigen“.
 5. Text prüfen und „An Schreibmarke einfügen“.
 
@@ -570,8 +552,7 @@ Sprach-Tastatur des Systems, falls eine installiert ist.
 
 ## Screenshot einfügen
 
-1. Einstellungen → Leiste & Befehle → „Screenshots anbieten“ einschalten (oder Einstellungen →
-   Leiste & Befehle → Screenshots → „Neue Screenshots in der Leiste anbieten“) und den
+1. Einstellungen → Leiste & Befehle → Zwischenablage → „Screenshots anbieten“ einschalten und den
    Zugriff auf Bilder erlauben. Wählst du nur „ausgewählte Fotos“, sieht die Tastatur neue
    Screenshots nicht.
 2. Screenshot machen. Ist die Tastatur offen, steht er sofort als Pille in der Leiste, sonst
@@ -592,7 +573,7 @@ bevor die Kopie fertig ist, wird nichts eingefügt.
 
 ### Screenshots in der Zwischenablage (seit Etappe 102)
 
-Voraussetzung: Einstellungen → Leiste & Befehle → Zwischenablage & Bilder → „Zwischenablage-Verlauf“ und „Screenshots
+Voraussetzung: Einstellungen → Leiste & Befehle → Zwischenablage → „Verlauf merken“ und „Screenshots
 anbieten“ an, Zugriff auf Bilder erlaubt. Dann zeigt die Zwischenablage (Zwischenablage-Taste) oben alle Screenshots, die Android
 hat (auch aus `DCIM/Screenshots` und auch die, die entstanden, als die Tastatur nicht lief), vor deinen kopierten Texten. Die
 Tastatur kopiert sie dafür nicht; sie zeigt die Bilder der Galerie. Löschst du einen Screenshot in der Galerie, verschwindet er auch
@@ -643,16 +624,16 @@ Noch auf keinem Telefon ausprobiert; im Emulator mit echten Berührungen geprüf
 
 Solange du nichts antippst, passiert nichts; der Befehl bleibt einfach als Text stehen. In
 Passwortfeldern, im Inkognito-Modus und bei gesperrtem Gerät gibt es keine Befehle. Unter
-Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen schaltest du Befehle ab oder wählst statt `@` ein anderes Zeichen (`#`,
+Einstellungen → Leiste & Befehle → Befehle schaltest du Befehle ab („Welche Befehle“) oder wählst statt `@` ein anderes Zeichen (`#`,
 `$`, `%`, `~`, `§`), etwa wenn du in einer App oft Leute mit `@` erwähnst. Weitere Befehle
 stehen unten. Noch auf keinem Gerät ausprobiert.
 
 ### Weitere Befehle
 
 - `@contact Ann`: Kontakt antippen, dann Nummer, E-Mail oder Adresse. Beim ersten Mal erscheint
-  „Kontakte erlauben“; das öffnet Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen, dort den Zugriff erlauben.
+  „Kontakte erlauben“; das öffnet Einstellungen → Leiste & Befehle → Befehle → Welche Befehle, dort den Zugriff erlauben.
 - `@url heise.de` öffnet die Seite. `@url` allein schlägt Adressen aus Zwischenablage und Feld vor.
-  „Bildschirm lesen“: einmal einschalten unter Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen → „Bildschirm lesen (@url)“ →
+  „Bildschirm lesen“: einmal einschalten unter Einstellungen → Leiste & Befehle → Befehle → Welche Befehle → „Bildschirm lesen (@url)“ →
   „Bedienungshilfen öffnen“. Auf dem Xiaomi vorher: App-Info von „SecondHand“ → ⋮ →
   „Eingeschränkte Einstellungen zulassen“. Der Dienst liest nur, wenn du den Chip antippst, und
   speichert nichts. Er liest auch Apps mit Bildschirmschutz (z. B. Banking-Apps), Passwortfelder
@@ -666,7 +647,7 @@ stehen unten. Noch auf keinem Gerät ausprobiert.
   `@translate` → `spanisch "`, dann den Text und das schließende `"` tippen.
 - `@such Begriff`, `@zeichen pfeil`, `@emoji herz`, `@conv 5 oz` (auch `@conv 5 oz in g` oder
   `@conv oz in g 5`).
-- `@snip name`: Bausteine legst du unter Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen → „Textbausteine“ an. Im Text
+- `@snip name`: Bausteine legst du unter Einstellungen → Leiste & Befehle → Befehle → Snippets und Orte → „Textbausteine“ an. Im Text
   gehen Platzhalter (die Knöpfe unter dem Textfeld fügen sie ein, darunter steht die Vorschau):
   `{datum}`, `{datum+3t}` / `{datum-1t}` (Tage, `w` = Wochen), `{uhrzeit}`, `{wochentag}`,
   `{zwischenablage}`, `{?Name}` und `{cursor}`; `{{` schreibt eine Klammer. Datum und Wochentag
@@ -682,7 +663,7 @@ stehen unten. Noch auf keinem Gerät ausprobiert.
   „Nur in diesen Apps“ wählst du Apps („App wählen“) oder tippst Paketnamen; der Baustein
   erscheint dann nur dort. Bausteine von vor diesem Update werden wörtlich eingefügt, bis du sie
   einmal speicherst.
-- `@clip wort`: braucht Einstellungen → Leiste & Befehle → Zwischenablage & Bilder → Zwischenablage-Verlauf. Einträge, die als
+- `@clip wort`: braucht Einstellungen → Leiste & Befehle → Zwischenablage → Verlauf merken. Einträge, die als
   vertraulich markiert waren oder in einem Passwortfeld kopiert wurden, zeigt er nicht. Ausnahme:
   vor diesem Update kopierte Einträge, die die Tastatur nicht mehr als aktuellen Clip sieht.
 - `@wf name`: Workflow antippen; das Panel sagt „Workflow vorgemerkt“. Panel schließen, Text
@@ -730,7 +711,7 @@ stehen unten. Noch auf keinem Gerät ausprobiert.
   `@qr WIFI:T:WPA;S:Netzname;P:Passwort;;`. „QR-Code einfügen“ (in Chats mit Bildern) oder „QR-Code teilen“.
 - `@datum`, `@datum morgen`; `@termin Samstag halb acht Kino` öffnet einen Kalenderentwurf (gespeichert
   ist er erst in der Kalender-App); `@ort Bahnhofstraße 1 Köln` oder `@ort zuhause` (Orte unter
-  Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen → „Gespeicherte Orte“).
+  Einstellungen → Leiste & Befehle → Befehle → Snippets und Orte → „Gespeicherte Orte“).
   `@termin` versteht Tage (`heute`, `morgen`, `übermorgen`, `+3`, `in 3 Tagen`, Wochentage,
   auch `nächste Woche Mittwoch`, `24.12.`, `24. Dezember`, `2026-12-24`) und Uhrzeiten (`18:30`, `18 Uhr`, `6pm`, `halb acht`,
   `viertel nach acht`, `dreiviertel acht`, `zehn nach acht`, `Mittag`; eine nackte Zahl nur mit
@@ -774,7 +755,7 @@ diese Sprache um.
   du gerade benutzt, bekommt keinen Chip; trifft nur sie, steht da grau „Schon aktiv: Deutsch
   (DE)“, und ein Tipp darauf ändert nichts.
 - Hat eine Sprache mehrere Layouts, gibt es einen Chip je Layout (z. B. „· QWERTY“).
-- Nur Sprachen, die unter Einstellungen → Tasten & Sprachen → „Sprache hinzufügen“ (Sprachen & Layouts) aktiv sind. Ist nur eine aktiv,
+- Nur Sprachen, die unter Einstellungen → Tasten & Sprachen → Sprachen aktiv sind. Ist nur eine aktiv,
   zeigt die Leiste „Nur eine Sprache aktiv“; ein Tipp öffnet die Spracheinstellungen. Schaltest
   du eine Sprache ab, während ihr Chip noch zu sehen ist, meldet ein Tipp „Diese Sprache ist
   nicht mehr aktiv“, und der Text bleibt.
@@ -811,7 +792,7 @@ diese Sprache um.
   Sprache, die das Feld selbst vorgibt) zählt dafür nicht. Achtung WhatsApp und ähnliche
   Messenger: Alle Chats teilen sich dort ein Eingabefeld. Ein Wechsel mit der Sprachtaste gilt
   dann für alle Chats, bis du ein anderes Feld antippst (z. B. die Suche).
-- Abschalten unter Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen → Befehle → `@lang`; dort stehen auch die Kürzel deiner aktiven
+- Abschalten unter Einstellungen → Leiste & Befehle → Befehle → Welche Befehle → `@lang`; dort stehen auch die Kürzel deiner aktiven
   Sprachen.
 
 **Englischer Satz auf der deutschen Tastatur.** Hat die Tastatur Englisch (oder Spanisch) als zweite Sprache, bleiben Wörter, die es in beiden Sprachen gibt („name“, „bank“, „job“, „hand“), in einem Satz, der bisher englisch war, so stehen, wie du sie tippst. Die Tastatur sieht das an den bis zu drei Wörtern davor im selben Satz. Das erste Wort eines Satzes hat noch keinen Beweis: dort gilt weiter die deutsche Korrektur („hand“ → „Hand“); tippe das Wort dann trotzdem so, tippst du auf die getippte Form in der Leiste oder nimmst die Korrektur mit der Löschtaste zurück. Ebenso fehlt der Beweis nach einem Komma (die Wörter davor zählen nicht) und nach einem Wort mit angehängten Anführungszeichen, Klammern oder einem Emoji; ein einziges nur deutsches Wort unter den letzten drei beendet den Schutz; es zählen nur die zweiten Sprachen der Tastatursprache, nicht andere aktivierte Tastatursprachen. Die Regel gilt in beide Richtungen: Eine englische Tastatur mit Deutsch als zweiter Sprache lässt deutsche Wörter in einem deutschen Satz stehen.
@@ -941,7 +922,7 @@ Grenzen: Befehle ändern nur deine eigenen Einstellungen und Daten, nie Werkzeug
 Anbieter oder Berechtigungen. Nichts in Passwortfeldern, im Inkognito-Modus oder bei gesperrtem
 Gerät. Die Farben stehen nur in der Leiste, nicht im Textfeld. Direkt nach dem Start der Tastatur
 kennt sie die App-Namen einen Augenblick lang noch nicht (das Wort ist dann rot). Abschalten
-einzeln unter Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen → Befehle (`@guard`, `@mem`, `@group` sind neu). Noch auf
+einzeln unter Einstellungen → Leiste & Befehle → Befehle → Welche Befehle (`@guard`, `@mem`, `@group` sind neu). Noch auf
 keinem Gerät ausprobiert.
 
 ### Emoji-Mix
@@ -961,7 +942,7 @@ von Google (www.gstatic.com); gesendet werden dabei nur die beiden Emojis, kein 
   bleiben Emojis bzw. Befehl stehen („Das Bild wurde nicht eingefügt“); setzt eine App das Bild
   selbst an die Schreibmarke, bleiben sie ebenfalls stehen („Bild eingefügt …“), dann von Hand
   löschen. Dasselbe gilt für `@qr`. Abschalten: Einstellungen →
-  Leiste & Befehle → „Emoji-Mix in der Leiste“ (der Schalter gilt nur, solange Befehle an sind).
+  Leiste & Befehle → Eigenes → „Emoji-Mix vorschlagen“ (der Schalter gilt nur, solange Befehle an sind).
 - In der Emoji-Ansicht steht der Emoji-Mixer unten rechts neben „Emojis suchen“ (zwei Kreise,
   die sich überschneiden). Er blendet über den Emojis eine schmale Leiste ein („2 Emojis wählen“).
   Tippe zwei Emojis an; sie werden dann nicht geschrieben. Mit dem zweiten lädt die Tastatur
@@ -980,7 +961,7 @@ von Google (www.gstatic.com); gesendet werden dabei nur die beiden Emojis, kein 
   laden“ (z. B. nachdem du die gespeicherten Mischungen gelöscht hast), lädt erst dieser Tipp.
 - Geladene Sticker bleiben auf dem Gerät (höchstens 20 MB, die ältesten gehen zuerst) und
   erscheinen beim nächsten Mal sofort ohne Internet. Löschen: Einstellungen → Leiste & Befehle →
-  Alle Befehls-Einstellungen → „Gespeicherte Mischungen löschen“.
+  Befehle → Welche Befehle → „Gespeicherte Mischungen löschen“.
 - Nicht in Passwortfeldern, im Inkognito-Modus oder bei gesperrtem Gerät; dort bleibt der
   Mixer aus („Der Emoji-Mixer ist in diesem Feld aus“).
 
@@ -991,7 +972,7 @@ Unicode-Stilen wie 𝓢𝓬𝓱𝓻𝓲𝓯𝓽 oder 𝗙𝗲𝘁𝘁. Alles pas
 
 - Öffnen: die Emoji-Taste in der unteren Reihe lange drücken, im Popup auf den Stift „✎“ gleiten
   und loslassen (die Emoji-Taste muss da sein: Einstellungen → Tasten & Sprachen →
-  Zusatztasten → „Emoji-Taste“; der flache Look schaltet sie ein). Ein kurzer Tipp öffnet weiter die Emojis. Das
+  Reihen und Zusatztasten → „Emoji-Taste“; der flache Look schaltet sie ein). Ein kurzer Tipp öffnet weiter die Emojis. Das
   kleine „✎“ oben auf der Emoji-Taste erinnert an den Langdruck (es erscheint mit „Tasten-Hinweise
   anzeigen“, Standard an). Statt der Tasten erscheint das Fenster; das Feld bleibt unverändert.
 - Oben steht der Text aus dem Feld („Text: …“, bis 300 Zeichen um die Schreibmarke, oder was du
@@ -1065,7 +1046,7 @@ Deine eigene Ablage für Texte, die du oft in KI-Chats einfügst. Sie bleibt, bi
 Eintrag löschst, und hat die Reihenfolge, die du wählst. Alles passiert auf dem Telefon, es wird nichts
 gesendet. Stand der Prüfung: nur mit automatischen Tests, auf keinem Gerät ausprobiert.
 
-- **Eintrag anlegen** (Einstellungen): Einstellungen → Leiste & Befehle → „Ablage“ (die Suche
+- **Eintrag anlegen** (Einstellungen): Einstellungen → Leiste & Befehle → Eigenes → „Ablage“ (die Suche
   findet sie auch). „Neuer Eintrag“ öffnet eine Karte mit „Titel (optional)“ und „Text“. Ohne Titel
   zeigt die Liste die erste Zeile des Texts. „Aus Zwischenablage einfügen“ setzt den kopierten Text an die
   Schreibmarke im Feld; die Zwischenablage wird nur auf diesen Tipp gelesen. Unter den Feldern steht, wie
@@ -1134,7 +1115,7 @@ gesendet. Stand der Prüfung: nur mit automatischen Tests, auf keinem Gerät aus
   gibt es nicht mehr.“
 - **Wo die Einträge liegen und wie sie verloren gehen**: In einer Datei im geschützten Speicher der App, nur
   auf dem Telefon und nur nach dem Entsperren lesbar. Sie bleiben über Neustarts und App-Updates erhalten.
-  Sie sind in „Sichern und Wiederherstellen“ (Einstellungen → System & Daten) enthalten, wenn das Telefon beim
+  Sie sind in „Sichern“ (Einstellungen → System & Daten → Sicherung und Profile) enthalten, wenn das Telefon beim
   Sichern entsperrt ist und mindestens ein Eintrag da ist (die Ordner der Einträge gehören dazu; Ordner ohne einen einzigen Eintrag werden
   nicht gesichert, und ein Backup-Eintrag ohne Einträge ersetzt beim Wiederherstellen nie etwas, auch wenn er Ordner enthält; eine Sicherung aus
   der Zeit vor den Ordnern stellt Einträge ohne Ordner her und ersetzt vorhandene Ordner); ohne Sicherung gehen sie verloren, wenn du die App
@@ -1145,7 +1126,7 @@ gesendet. Stand der Prüfung: nur mit automatischen Tests, auf keinem Gerät aus
   übersprungen und eine zweite Meldung erscheint, die übrige Wiederherstellung gilt trotzdem: „… Der Eintrag
   ist beschädigt.“ (die Einträge im Backup sind unbrauchbar oder zu groß), „… Das Gerät ist gesperrt.“ (erst
   entsperren, dann erneut wiederherstellen) und „… Die Ablage auf diesem Telefon ist nicht lesbar.“
-  (erst unter Einstellungen → Leiste & Befehle → Ablage zurücksetzen und das Backup erneut
+  (erst unter Einstellungen → Leiste & Befehle → Eigenes → Ablage zurücksetzen und das Backup erneut
   wiederherstellen). In allen dreien bleiben die Einträge auf dem Telefon unverändert. Die echte
   Wiederherstellung im Dialog ist nicht auf einem Gerät ausprobiert. Grenzen: 200 Einträge, Titel 60, Text 8000 Zeichen, Datei höchstens 2 MiB (bei vielen
   Emojis kann die Datei vor 200 Einträgen voll sein: „Nicht genug Platz …“).
@@ -1155,8 +1136,7 @@ gesendet. Stand der Prüfung: nur mit automatischen Tests, auf keinem Gerät aus
 ## Symbole malen
 
 Statt Wörter zu wischen, malst du Sonderzeichen auf die Tastatur. Einschalten: Einstellungen →
-Gesten & Gefühl → „Über die Buchstaben wischen“ → **Symbole malen** (oder auf der Seite „Symbole
-malen“ der Schalter „Symbole malen (statt Gestenschreiben)“). Gestenschreiben ist dann aus; Tippen,
+Gesten & Gefühl → Über die Buchstaben wischen → **Symbole malen** (oder der Schnellschalter auf der Startseite). Gestenschreiben ist dann aus; Tippen,
 langes Drücken für Sonderzeichen und das Wischen auf Leer- und Löschtaste bleiben wie vorher.
 
 - Male mit einem Finger auf den Buchstabentasten, zügig wie beim Wischen. Die Spur bleibt kurz
@@ -1223,15 +1203,15 @@ langes Drücken für Sonderzeichen und das Wischen auf Leer- und Löschtaste ble
   danach. Ersetzt der Vorschlag das Wort, das du vor dem Malen getippt hast, bleibt das Symbol
   dahinter.
 - Die Leiste zeigt danach bis zu drei andere Symbole; ein Tipp tauscht das geschriebene aus.
-- Persönliche Vorlagen: Einstellungen → Gesten & Gefühl → Symbole malen → „Aus Korrekturen lernen“
+- Persönliche Vorlagen: Einstellungen → Gesten & Gefühl → Über die Buchstaben wischen → „Aus Korrekturen lernen“
   (anfangs aus). Ist es an und wählst du in der Leiste ein anderes Symbol (beim Malen oder
   danach), merkt sich die Tastatur deine Zeichnung für dieses Symbol, bis zu drei je Symbol, die
   neuesten bleiben. Wählst du danach noch einmal um, wandert die Zeichnung mit; wählst du das
   zuerst erkannte Symbol zurück, ist alles wie vorher. Eine Zeichnung mit einem Punkt merkt sie sich
-  nur für ein Symbol mit Punkten (÷). Nur, wenn auch „Personalisierte Vorschläge“ an ist (Einstellungen
-  → Tippen & Korrektur → Alle Korrektur-Einstellungen); nicht im Inkognito-Modus, bei „Lernen pausieren“ oder gesperrtem Telefon. „Gelernte Wörter löschen“ (Einstellungen → Tippen & Korrektur → Wörter & Lernen → Gelernte Wörter, dort steht auch
-  ihre Zahl) und das Ausschalten von „Personalisierte Vorschläge“ löschen sie mit.
-- „Kalibrieren“ (dieselbe Seite): Die Seite zeigt nacheinander jedes eingebaute Symbol; male es
+  nur für ein Symbol mit Punkten (÷). Nur, wenn auch „Persönliche Vorschläge“ an ist (Einstellungen
+  → Tippen & Korrektur → Vorschläge); nicht im Inkognito-Modus, bei „Lernen pausieren“ oder gesperrtem Telefon. „Gelernte Wörter löschen“ (Einstellungen → Tippen & Korrektur → Wörter und Gedächtnis → Gelernte Wörter, dort steht auch
+  ihre Zahl) und das Ausschalten von „Persönliche Vorschläge“ löschen sie mit.
+- „Kalibrieren“ (dieselbe Gruppe): Die Seite zeigt nacheinander jedes eingebaute Symbol; male es
   zweimal in das Feld, je „Weiter“. „Überspringen“ geht zum nächsten Symbol, „Fertig“ hört auf;
   was du schon gemalt hast, bleibt gespeichert. Unter „Persönliche Vorlagen“ stehen alle
   gemerkten Zeichnungen mit Anzahl; „Löschen“ entfernt ein Symbol, „Alle persönlichen Vorlagen
@@ -1241,8 +1221,7 @@ langes Drücken für Sonderzeichen und das Wischen auf Leer- und Löschtaste ble
 - Ein zweiter Finger während eines Strichs (nicht eines Tipps) verwirft die Zeichnung; ihre Spur
   malt dann nicht weiter. In Passwortfeldern geht Malen nicht, ebenso wenig ohne Hauptwörterbuch für die Sprache
   (wie beim Gestenschreiben). Ob beides passt, zeigt Einstellungen → Diagnose.
-- Unter Einstellungen → Gesten & Gefühl → Gestenschreiben (nur mit Gesten-Bibliothek) ist der Schalter „Gestenschreiben“ ausgegraut, solange
-  Symbole malen an ist („Aus, solange „Symbole malen“ an ist“); dein Wert bleibt gespeichert.
+- Schreiben und Malen schließen sich aus: Unter Einstellungen → Gesten & Gefühl → Über die Buchstaben wischen → „Was Wischen tut“ ist immer genau eins gewählt.
 
 Eingebaute Symbole (Reihenfolge und Richtung der Striche sind egal; die Form jedes Strichs zählt,
 eine Pfeilspitze darf ein Haken oder zwei einzelne Striche sein):
@@ -1290,23 +1269,23 @@ alles; mehr als 12 Striche oder sehr langes Malen: „Bitte neu malen“, „Wei
 
 ## Schieberegler
 
-Alle Schieberegler der Einstellungen (z. B. Aussehen → Größe & Form → Tastaturhöhe, Schriftgröße; Vibrationsdauer,
+Alle Schieberegler der Einstellungen (z. B. Aussehen → Größe und Ränder → Tastaturhöhe, Schriftgröße; Vibrationsdauer,
 Lautstärke; Deckkraft und Helligkeit im Farbwähler des Muster-Editors) ticken beim Ziehen leicht. Am Standardwert, an den Enden und an runden Werten
 (z. B. 50 %, 100 %, 150 %, Zehner bei Prozent und Millisekunden) rastet der Regler mit einem etwas
 stärkeren Impuls ein; ziehst du weiter, löst er sich wieder. Einen Wert direkt neben einer Rast
 (z. B. 49 %) erreichst du so: etwas über die Rast hinausziehen und langsam zurück, dann rastet sie
 nicht sofort wieder ein. Mit TalkBack stellst du jeden Wert genau ein. Gespürt wird das nur, wenn
-Einstellungen → Gesten & Gefühl → Vibration & Ton → „Vibration bei Tastendruck“ an ist; bei „Bitte nicht stören“ nur, wenn
+Einstellungen → Gesten & Gefühl → Vibration und Ton → „Vibration“ an ist; bei „Bitte nicht stören“ nur, wenn
 Vibrieren dort erlaubt ist. Die RGB-Seite rastet noch nicht.
 
 ## Design auswählen
 
-Es gibt vier Looks, alle im Block-Design: Einstellungen → Aussehen → Karte „Farbe“ (Kachel antippen), oder
+Es gibt vier Looks, alle im Block-Design: Einstellungen → Aussehen, ganz oben (Farbe antippen), oder
 „Ändern“ auf der Startseite der Einstellungen. Das Werkzeug „Design“ im Raster öffnet „Aussehen“.
 
 ## RGB-Beleuchtung
 
-Einstellungen → Aussehen → Karte „RGB-Licht“ antippen. Oben läuft eine
+Einstellungen → Aussehen → RGB-Licht: Schalter, Muster, Tempo und Farben; für alles Weitere „Muster und Farben genau einstellen“ antippen. Oben läuft eine
 große Vorschau; tippe darauf, um die Effekte beim Tippen auszuprobieren. Darunter liegen die
 Einstellungen in Karten:
 
@@ -1380,7 +1359,7 @@ Beim Ziehen eines Kurvenpunkts folgt nur die große Vorschau, gespeichert wird b
 Mustergalerie zeigen Muster und Farben, nicht deine Kurve oder dein Tempo.
 Leistenknöpfe: Nur eingeschaltete Werkzeuge leuchten, ausgeschaltete behalten ihre graue Farbe;
 der runde Knopf leuchtet nicht. Die Einstellung steht im
-Designprofil (System & Daten → „+ Neues Profil“ → Tastaturprofile → Design).
+Designprofil (System & Daten → Sicherung und Profile → Profile → Design).
 
 ## Eigene Lichtmuster
 
@@ -1441,7 +1420,7 @@ Inkognito-Modus.
 
 ## Die Leiste wie Gboard
 
-Im Leistenmodus „Tasten + Vorschläge“ (so ist die Tastatur anfangs eingestellt) sieht die Leiste in jedem Stil gleich
+Zeigt die Leiste „Beides“ (so ist die Tastatur anfangs eingestellt) sieht die Leiste in jedem Stil gleich
 aufgebaut aus, wie in Gboard: links der **Raster-Knopf**, dann deine **Werkzeuge** in festen, gleichmäßig verteilten
 Plätzen, ganz rechts das **Mikrofon** im Kreis (die Sprach- oder die Diktat-Taste, je nachdem, was in der Leiste liegt).
 Nichts scrollt, es gibt keinen Pfeil zum Ein- und Ausblenden. Ein Werkzeug sitzt immer am selben Platz; die Plätze hängen nur
@@ -1482,15 +1461,15 @@ Symbolen, mehr als 8 passen nicht, die übrigen stehen im Raster). Jedes Symbol 
 - **Passwortfelder und Inkognito:** Werkzeuge, die dort nicht erlaubt sind (Textaktionen, Diktat, Skill-Tasten, Ablage, Zeichen-Kunst),
   bleiben an ihrem Platz, sind aber abgedunkelt und reagieren nicht; im Raster ebenso. Beim gesperrten Telefon gibt es die Leiste nicht.
   Ist Inkognito an, zeigt der Knopf links wie bisher das Inkognito-Symbol; er tut dasselbe wie sonst.
-- **Die Leiste anpassen:** Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ → „Werkzeuge in der Leiste“ (Schalter und
+- **Die Leiste anpassen:** Einstellungen → Leiste & Befehle → Leiste → „Werkzeuge“ (Schalter und
   Reihenfolge; höchstens 8 schalten sich ein, die ersten 8 gelten). „Standard“ im Dialog stellt wieder die Reihenfolge von vorher her.
-  Genauso, bequemer, direkt in der Tastatur: siehe nächster Abschnitt. Auch die Skill-Tasten-Schalter („Skill-Tasten anheften“) legen
+  Genauso, bequemer, direkt in der Tastatur: siehe nächster Abschnitt. Auch die Skill-Tasten-Schalter (KI & Automationen → Skill-Tasten → „In der Leiste zeigen“) legen
   die Taste in die Leiste (auf den ersten freien Platz; ist die Leiste voll, passiert nichts).
-- **Zurück zur alten Leiste:** Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ → Schalter „Feste Leiste wie Gboard“ aus
-  (nur bei „Tasten + Vorschläge“ sichtbar). Dann gilt wieder die ausklappbare Leiste mit Pfeil, scrollbaren Werkzeugen, angehefteten Knöpfen und,
-  dem kleinen Menü hinter dem Raster-Symbol; die Liste „Werkzeuge in der Leiste“ ist dann nicht in Gebrauch. Der Schalter ist
+- **Zurück zur alten Leiste:** Einstellungen → Leiste & Befehle → Leiste → „Feste Leiste“ aus
+  (grau, solange die Leiste nicht Werkzeuge und Wörter zeigt). Dann gilt wieder die ausklappbare Leiste mit Pfeil, scrollbaren Werkzeugen, angehefteten Knöpfen und,
+  dem kleinen Menü hinter dem Raster-Symbol; die Liste der festen Leiste ist dann nicht in Gebrauch. Der Schalter ist
   der Rückweg, falls die feste Leiste auf deinem Telefon nicht gefällt (sie wurde noch nicht auf einem Gerät gesehen).
-- Die anderen Modi sehen aus wie bisher: „Nur Vorschläge“ (nur Wortvorschläge und angeheftete Knöpfe), „Versteckt“, „Nur Leisten-Tasten“.
+- Die anderen Modi sehen aus wie bisher: „Nur Wörter“ (nur Wortvorschläge und angeheftete Knöpfe), „Nur Werkzeuge“ und „Nichts“.
 
 ### In der Tastatur anpassen (halten und ziehen)
 
@@ -1509,34 +1488,33 @@ Symbolen, mehr als 8 passen nicht, die übrigen stehen im Raster). Jedes Symbol 
 5. Voll ist die Leiste bei 8 Werkzeugen: eine neunte Pille wird abgelehnt, die Zeile oben im Raster sagt es. Nimm zuerst eines heraus.
 6. Das **Häkchen** links beendet das Anpassen und schließt das Raster. Das Anpassen geht auch in Passwortfeldern (es liest und schreibt
    nichts im Feld); abgedunkelte Werkzeuge lassen sich ebenso verschieben und herausnehmen.
-7. **Zurück zu deiner alten Reihenfolge:** Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ → „Werkzeuge in der
-   Leiste“ → „Standard“.
+7. **Zurück zu deiner alten Reihenfolge:** Einstellungen → Leiste & Befehle → Leiste → „Werkzeuge“ → „Standard“.
 
 ## Aussehen: Block-Vorlage
 
-Einstellungen → System & Daten → Karte „Profile“ → „+ Neues Profil“ (öffnet Tastaturprofile) →
-„Block (Vorlage)“ → „Vorlage anwenden“ (oder auf der Karte „Block“ antippen und „Anwenden“). Das stellt
+Einstellungen → System & Daten → Sicherung und Profile → Profile →
+„Block (Vorlage)“ → „Vorlage anwenden“. Das stellt
 Icons, Zahlenreihe, Symbolhinweise, Leiste, untere Reihe und die Größen für das Hochformat in einem
 Schritt so ein, wie der Look gezeichnet ist. „Vorherige Reihen, Leiste und Größen wiederherstellen“ setzt sie auf den Stand
 vor dem ersten Anwenden zurück, nicht das Design von damals; was du zwischen zwei Anwendungen von Hand
 geändert hast, wird dabei nicht gesichert.
 
 - Die Tastenhöhe wird aus der Bildschirmbreite berechnet (Tastatur ohne Leiste = 66 % der Breite).
-  Feinjustieren: Einstellungen → Aussehen → Größe & Form → Tastaturhöhe.
-- „DE • EN • ES“ auf der Leertaste erscheint, wenn du unter Tasten & Sprachen → „Sprache hinzufügen“ (Sprachen & Layouts) bei Deutsch
+  Feinjustieren: Einstellungen → Aussehen → Größe und Ränder → Tastaturhöhe.
+- „DE • EN • ES“ auf der Leertaste erscheint, wenn du unter Tasten & Sprachen → Sprachen → Deutsch
   „Mehrsprachiges Tippen“ mit Englisch und Spanisch einschaltest.
 - Die Schrift ist Mona Sans (ab Android 8, sonst die Systemschrift). Eine eigene Schriftdatei lässt sich unter
-  Aussehen → „Benutzerdefinierte Schriftart aus Datei festlegen“ laden.
+  Aussehen → Schrift und Symbole → „Eigene Schrift“ laden.
 - Leiste über den Tasten, von links: Raster-Knopf, Zwischenablage, Emoji, Aktionen (Stift,
   öffnet das Aktionspanel) und im Kreis das Diktat. Beim Tippen stehen an ihrer Stelle die
   Wortvorschläge. Welche Werkzeuge dort liegen und wie du sie anpasst, steht oben unter „Die Leiste wie Gboard“
-  (Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ oder halten und ziehen in der Tastatur).
+  (Einstellungen → Leiste & Befehle → Leiste → „Werkzeuge“ oder halten und ziehen in der Tastatur).
 - Raster-Knopf: öffnet das Raster aller Werkzeuge (siehe „Die Leiste wie Gboard“), darunter Design (öffnet die Einstellungen zum
   Aussehen), Rückgängig, Einhandmodus, Emoji, Inkognito und die frei verschiebbare Tastatur. Das X schließt das Raster. Das
-  kleine Menü mit sechs Pillen und dem Stift-Knopf gibt es nur noch, wenn du „Feste Leiste wie Gboard“ ausgeschaltet hast.
+  kleine Menü mit sechs Pillen und dem Stift-Knopf gibt es nur noch, wenn du „Feste Leiste“ ausgeschaltet hast.
 - Die Zwischenablage-Taste fügt den aktuellen Inhalt der Zwischenablage an der Schreibmarke
   ein, solange der Zwischenablageverlauf aus ist (so ist er anfangs). Erst mit eingeschaltetem
-  Verlauf (Einstellungen → Leiste & Befehle → Zwischenablage & Bilder → „Zwischenablage-Verlauf“) öffnet sie die
+  Verlauf (Einstellungen → Leiste & Befehle → Zwischenablage → „Verlauf merken“) öffnet sie die
   Zwischenablage-Ansicht. In der Ansicht: Karte antippen fügt ein, lange drücken heftet an, zur Seite wischen entfernt. Oben
   links geht es zurück zu den Tasten, oben rechts leerst du den Verlauf.
 - Tresor (nur mit eingeschaltetem Verlauf): Kopierst du ein Geheimnis (Passwort aus dem
@@ -1550,13 +1528,13 @@ geändert hast, wird dabei nicht gesichert.
   Geheimnisse und Codes lernt die Tastatur nicht. IBAN, Telefonnummer, E-Mail und Adresse stehen normal im Verlauf, mit
   einer kleinen Beschriftung darüber. Kein Tresor in Passwortfeldern, im Inkognito-Modus und bei
   gesperrtem Gerät. Geheimnisse erscheinen nie als Pille in der Leiste. Am Ende der Tresor-Reihen öffnet
-  „Meine Daten“ die Seite „Meine Daten & Vorschläge“.
+  „Meine Daten“ die Seite „Meine Daten“.
 - Die Pille mit kopiertem Text oder Bild in der Leiste erscheint nur, wenn
-  „Zwischenablagen-Inhalt vorschlagen“ (Einstellungen → Tippen & Korrektur → Alle Korrektur-Einstellungen) an ist. Antippen fügt ein, lange
+  „Kopiertes vorschlagen“ (Einstellungen → Leiste & Befehle → Zwischenablage) an ist. Antippen fügt ein, lange
   drücken blendet sie aus. Hinter der Pille und auf den Karten stehen bei erkanntem Inhalt die Chips
   von Smart Paste (nächster Abschnitt).
 - Das Aktionsrad erreichst du über eine Leertasten-Geste, z. B. Halten
-  (Einstellungen → Gesten & Gefühl → Leertaste), die Stift-Taste öffnet das Panel.
+  (Einstellungen → Gesten & Gefühl → Leertaste und Löschtaste), die Stift-Taste öffnet das Panel.
 
 ## Vorschläge fürs Feld und Meine Daten
 
@@ -1578,14 +1556,13 @@ eingefügt: erst dein Tipp auf den Chip fügt ein, genau einmal.
 - Nie in Passwortfeldern, im Inkognito-Modus, in Feldern, die Lernen verbieten, und bei gesperrtem
   Gerät; nie Geheimnisse aus dem Tresor. Eingefügte Werte lernt die Tastatur nicht, und was du auf
   der Seite „Meine Daten“ eintippst, auch nicht.
-- Einstellungen → Leiste & Befehle → „Meine Daten & Vorschläge“ (auch über den Chip „Meine Daten“
-  im Tresor der Zwischenablage-Ansicht): Schalter „Feld- und Kontext-Vorschläge“ und die Karte
-  „Meine Daten“ mit Name, je zwei E-Mails, Telefonnummern, Adressen und IBANs. Freiwillig, anfangs
+- Einstellungen → Leiste & Befehle → Eigenes: Der Schalter „In passenden Feldern anbieten“ und die Seite
+  „Meine Daten“ (auch über den Chip „Meine Daten“ im Tresor der Zwischenablage-Ansicht) mit Name, je zwei E-Mails, Telefonnummern, Adressen und IBANs. Freiwillig, anfangs
   leer, „Speichern“ legt sie verschlüsselt nur auf diesem Gerät ab (nicht in Sicherungen), „Alles
   löschen“ entfernt sie. Bei gesperrtem Gerät zeigt die Karte nur einen Hinweis. Keine Passwörter
   eintragen.
-- Ist das Lernen an („Personalisierte Vorschläge“ unter Tippen & Korrektur → „Alle
-  Korrektur-Einstellungen“, nicht pausiert), merkt sich die Tastatur, welche Vorschläge du antippst oder übergehst, nur als kleine
+- Ist das Lernen an („Persönliche Vorschläge“ unter Tippen & Korrektur → Vorschläge,
+  nicht pausiert), merkt sich die Tastatur, welche Vorschläge du antippst oder übergehst, nur als kleine
   Zahlen ohne Text; „Gelernte Wörter löschen“ entfernt sie.
 
 ## Smart Paste: Aktionen für Kopiertes
@@ -1596,13 +1573,13 @@ deinen Tipp und genau einmal. Tat ein Tipp nichts (Schreibmarke inzwischen versc
 gesperrt, keine passende App), bleibt der Chip nutzbar; beim Einfügen sagt ein Hinweis „Gerade nicht
 einfügbar“. Die Pille selbst und ein Tipp auf eine Karte fügen weiter den Clip so ein, wie er ist.
 
-- Wo: in der Leiste hinter der Zwischenablage-Pille (nur wenn „Zwischenablagen-Inhalt vorschlagen“
-  unter Einstellungen → Tippen & Korrektur → Alle Korrektur-Einstellungen an ist, in den ersten 3 Minuten nach dem Kopieren) und als
+- Wo: in der Leiste hinter der Zwischenablage-Pille (nur wenn „Kopiertes vorschlagen“
+  unter Einstellungen → Leiste & Befehle → Zwischenablage an ist, in den ersten 3 Minuten nach dem Kopieren) und als
   kleine Chips unten auf den Karten der Zwischenablage-Ansicht (höchstens zwei je Karte).
 - Adresse: „📍 In Karten öffnen“ öffnet deine Karten-App mit der Suche nach Straße und Hausnummer,
   PLZ und Ort; ein Name, „Lieferadresse:“, Telefon- und Mail-Zeilen kommen nicht mit. „💾 Als Ort
   speichern“ legt sie als Ort für `@ort` an, benannt nach Straße und Hausnummer (z. B. `@ort
-  musterstraße 12`); umbenennen unter Einstellungen → Leiste & Befehle → „Alle Befehls-Einstellungen“
+  musterstraße 12`); umbenennen unter Einstellungen → Leiste & Befehle → Befehle → Snippets und Orte
   → „Gespeicherte Orte“. Dieselbe Adresse wird nur einmal gespeichert, höchstens 10 Orte. Steht die Adresse mitten
   in einem Satz („Treffen am Marktplatz 5, 10115 Berlin“), gibt es nur „In Karten öffnen“.
 - Telefonnummer: „📞 Anrufen“ öffnet die Telefon-App mit der Nummer; angerufen wird erst, wenn du
@@ -1640,7 +1617,7 @@ einfügbar“. Die Pille selbst und ein Tipp auf eine Karte fügen weiter den Cl
   Codes und IBANs fügt die Tastatur als privaten Text ein (nie gelernt, nie in der Leiste gezeigt),
   einen bereinigten Link wie die Pille. Die Erkennung läuft lokal, die Tastatur selbst sendet
   nichts; nur „Sendung verfolgen“ öffnet eine Seite im Netz. Keine neue Berechtigung.
-- Ausschalten: Einstellungen → Leiste & Befehle → Zwischenablage & Bilder → „Smart Paste“.
+- Ausschalten: Einstellungen → Leiste & Befehle → Zwischenablage → „Beim Einfügen fragen“ (früher „Smart Paste“).
 
 ## Die Emoji-Seite
 
@@ -1664,10 +1641,10 @@ Bedienung:
 ## Emoji-Vorschläge
 
 Für Deutsch, Englisch und Spanisch ist das Emoji-Wörterbuch eingebaut; du musst nichts
-herunterladen. „Emojis vorschlagen“, „Inline-Emoji-Suche“ (Emoji nach `:`, z. B. `:herz`) und die
+herunterladen. „Emojis“, „Emoji-Suche mit ‚:‘“ (Emoji nach `:`, z. B. `:herz`) und die
 Emoji-Beschreibungen sind in HeliBoard standardmäßig an und wirken damit sofort. Abschalten unter
-Einstellungen → Tippen & Korrektur → Vorschläge → „Emoji-Vorschläge“ (die Inline-Emoji-Suche unter „Alle
-Korrektur-Einstellungen“). Für andere Sprachen gilt weiter der Hinweis mit dem Download-Link.
+Einstellungen → Tippen & Korrektur → Vorschläge → „Emojis“ (die Suche mit „:“ dort unter „Selten
+gebraucht“). Für andere Sprachen gilt weiter der Hinweis mit dem Download-Link.
 
 Die Emojis in der Leiste sind tolerant: „Katzen“, „KATZE“, „Katz“ und „Kaze“ zeigen 🐈, „Kaese“
 zeigt 🧀, „party“ beim deutschen Tippen 🎉, „geil“ 🔥. Wortanfänge und Tippfehler zählen erst ab
@@ -1676,7 +1653,7 @@ Englische Wörter zeigen ihr Emoji auch auf dem deutschen Layout und umgekehrt (
 Wort nicht vor allem ein deutsches ist („Tag“ zeigt beim deutschen Tippen kein Preisschild). Das Emoji bleibt stehen, solange
 das Wort beim Weitertippen noch passt; ein Tipp ersetzt genau das Wort. Wörter wie „und“, „die“, „ich“ oder „alles“ bekommen nie ein Emoji. Es stehen höchstens zwei Emojis in der
 Leiste, rechts neben den Wortvorschlägen (das zweite oft erst unter dem Pfeil für weitere Vorschläge). Ein
-Emoji kommt nur durch deinen Tipp ins Feld. Aus mit „Emojis vorschlagen“; in Passwortfeldern,
+Emoji kommt nur durch deinen Tipp ins Feld. Aus mit „Emojis“ (Tippen & Korrektur → Vorschläge); in Passwortfeldern,
 bei Inkognito und bei gesperrtem Gerät ohnehin nicht.
 
 Emoji-Suche im Textfeld: Tippst du einen Doppelpunkt und direkt dahinter ein Wort ab zwei Buchstaben, das ein Emoji findet
@@ -1692,17 +1669,17 @@ Englisch im deutschen Satz. Fehlt einem Nomen nur der Großbuchstabe und ist das
 die Tastatur ihn; sonst steht die großgeschriebene Form in der Leiste. Grenze: seltene ausländische Namen und neue Wörter
 kann das Lexikon nicht kennen. Hol sie einmal mit der Löschtaste zurück, dann bleiben sie.
 
-Einstellungen → Tippen & Korrektur → Wörter & Lernen → Gelernte Wörter → Abschnitt „Autokorrektur“ (drei
-der Schalter stehen auch direkt unter „Regeln“ auf der Seite Tippen & Korrektur):
+Diese vier Schalter stehen unter Einstellungen → Tippen & Korrektur; das Gemerkte löschst du unter Wörter und Gedächtnis → Gelernte
+Wörter → Abschnitt „Autokorrektur“:
 
-- „Umlaut-Wörter behalten“ (an): Aus „mochte“ wird nicht mehr automatisch „möchte“, wenn beide
+- „Umlaut-Wörter behalten“ (an, Was korrigiert wird): Aus „mochte“ wird nicht mehr automatisch „möchte“, wenn beide
   Wörter existieren. „möchte“ steht dann als Vorschlag in der Leiste.
-- „Richtige Wörter nie ändern“ (aus): Automatisch korrigiert werden nur noch Wörter, die nicht im
+- „Richtige Wörter nie ändern“ (aus, Was korrigiert wird → Selten gebraucht): Automatisch korrigiert werden nur noch Wörter, die nicht im
   Wörterbuch stehen.
-- „Rückgängig gemachte Korrekturen merken“ (aus): Korrigiert die Tastatur ein Wort falsch und du
+- „Zurückgenommenes merken“ (aus, Zurücknehmen): Korrigiert die Tastatur ein Wort falsch und du
   drückst sofort die Löschtaste, kommt dein Wort zurück, und dieses Paar wird nie wieder
   automatisch angewendet. „Gemerkte Paare vergessen“ löscht alle.
-- „Meine Tippfehler lernen“ (aus): Wenn du nach einem Tippfehler das richtige Wort in der
+- „Meine Tippfehler lernen“ (aus, Zurücknehmen): Wenn du nach einem Tippfehler das richtige Wort in der
   Vorschlagsleiste antippst, merkt sich die Tastatur das. Nach dem dritten Mal korrigiert sie
   diesen Tippfehler selbst. Gibt es das getippte Wort wirklich (mochte), lernt sie es nur für
   das Wort davor (ich möchte). „Gelernte Tippfehler vergessen“ löscht alles.
@@ -1718,18 +1695,18 @@ der Schalter stehen auch direkt unter „Regeln“ auf der Seite Tippen & Korrek
   das trotzdem als deine Korrektur zählen. Ein per Gestenschreiben ersetztes Wort zählt nur, wenn
   du danach direkt am Wort eine Taste drückst (etwa das Leerzeichen). Beim ersten Mal ist es ein Kandidat, beim zweiten Mal an anderer Stelle gelernt;
   leert ein Messenger das Feld nach dem Senden, zählt die nächste Nachricht als andere Stelle.
-  Einstellungen → Tippen & Korrektur → Wörter & Lernen → „Was ich mir gemerkt habe“ zeigt beides: „Übernehmen“
+  Einstellungen → Tippen & Korrektur → Wörter und Gedächtnis → „Was ich mir gemerkt habe“ zeigt beides: „Übernehmen“
   lernt einen Kandidaten sofort, „Löschen“ entfernt einen Eintrag. „Gelernte Wörter löschen“
   leert die Seite mit. Machst du eine Autokorrektur später im Feld rückgängig, gilt mit
-  „Rückgängig gemachte Korrekturen merken“ dasselbe wie die Löschtaste direkt danach.
+  „Zurückgenommenes merken“ dasselbe wie die Löschtaste direkt danach.
 
 Gelernte Tippfehler und später im Feld gelernte Korrekturen gelten nur in der Tastatursprache, in
 der sie gelernt wurden: Was du auf Deutsch gelernt hast, ändert nichts beim Schreiben auf Spanisch
 und umgekehrt. Ältere Einträge (vor dieser Version) gelten nur dort, wo das Wörterbuch der Sprache
 das gemeinte Wort kennt. Gemerkte rückgängig gemachte Korrekturen gelten in allen Sprachen.
 
-Wörter aus anderen Sprachen (mit „Personalisierte Vorschläge“ an, unter „Alle
-Korrektur-Einstellungen“): Schreibst du ein Wort einer deiner anderen aktiven Sprachen, etwa „hola“
+Wörter aus anderen Sprachen (mit „Persönliche Vorschläge“ an, unter
+Tippen & Korrektur → Vorschläge): Schreibst du ein Wort einer deiner anderen aktiven Sprachen, etwa „hola“
 in einer deutschen Nachricht, und die Autokorrektur macht daraus etwas anderes, drück einmal die
 Löschtaste (oder tippe das getippte Wort in der Leiste an). Ab dann bleibt „hola“ auf Deutsch so
 stehen und wird beim Tippen von „ho…“ vorgeschlagen, hinter der Korrektur, nie als Korrektur. Kam
@@ -1749,7 +1726,7 @@ oder einer späteren Änderung im Feld braucht es ein weiteres Wort). Schickst d
 direkt danach ab, merkt sich die Tastatur das Wort diesmal nicht. Nichts davon in Inkognito,
 Passwortfeldern, „Meine Daten“, bei Lernpause oder gesperrtem Gerät.
 „Was ich mir gemerkt habe“ → „Wörter aus anderen Sprachen“ zeigt die Wörter mit „Löschen“;
-„Gelernte Wörter löschen“ und das Ausschalten von „Personalisierte Vorschläge“ löschen alle. Unter
+„Gelernte Wörter löschen“ und das Ausschalten von „Persönliche Vorschläge“ löschen alle. Unter
 „Korrekturen“ steht bei jeder Korrektur die Sprache, in der sie gilt (ältere ohne Sprache gelten
 überall, wo das Wörterbuch das gemeinte Wort kennt).
 
@@ -1764,7 +1741,7 @@ Wort, wie es ist. Nach vier Sekunden ohne Taste kommen die Werkzeuge; die nächs
 
 Rückgängig-Chip: Direkt nach einer Korrektur steht „↩“ mit deinem getippten Wort in der Leiste. Ein Tipp nimmt die Korrektur
 zurück wie die Löschtaste. Solange er da ist, fehlen die Vorschläge für das nächste Wort. Abschalten: Einstellungen → Tippen &
-Korrektur → Regeln → „Rückgängig-Chip nach Korrektur“.
+Korrektur → Zurücknehmen → „Rückgängig-Chip“.
 
 Gewähltes Wort: Hast du ein Wort aus der Leiste gewählt oder gewischt, steht es links, daneben die Vorschläge für das nächste
 Wort. Ein Tipp auf dein Wort zeigt seine Alternativen, ein Tipp auf einen Vorschlag schreibt ihn mit Leerzeichen dahinter.
@@ -1777,28 +1754,28 @@ anderes Wort setzt, gibt es nichts mehr zurückzuholen.
 
 ## Trefferzonen
 
-Einstellungen → Tippen & Korrektur → Wörter & Lernen → Gelernte Wörter → Abschnitt „Trefferzonen“
-(Schalter und Kalibrieren auch unter Gesten & Gefühl → „Treffen & Wischen“):
+Einstellungen → Gesten & Gefühl → Trefferzonen (was gelernt wurde, die Szenen und der Schritt zurück stehen unter
+Tippen & Korrektur → Wörter und Gedächtnis → Gelernte Wörter → Abschnitt „Trefferzonen“):
 
-1. „Trefferzonen an mich anpassen“ einschalten.
+1. „Anpassen“ einschalten.
 2. „Kalibrieren“ antippen und den angezeigten Text so abtippen, wie du sonst tippst. Tippfehler
    sind egal, die Tastatur gleicht sie ab.
 3. „Auswerten“: Du siehst pro Taste, wohin du daneben triffst. „Übernehmen“ speichert es.
 
 Danach lernt die Tastatur beim normalen Tippen weiter: aus getippten (nicht gewischten) Wörtern,
 auch wenn du einen Vertipper über die Vorschlagsleiste korrigierst. Gespeichert wird alle zehn
-Wörter; wird die Tastatur vorher beendet, gehen bis zu neun Wörter verloren. „Trefferzonen zurücksetzen“ löscht alles. Umlaute werden nur vermessen,
+Wörter; wird die Tastatur vorher beendet, gehen bis zu neun Wörter verloren. „Zurücksetzen“ löscht alles. Umlaute werden nur vermessen,
 wenn sie eigene Tasten haben (Layout QWERTZ+); ß hat keine eigene Taste.
 
-„Auf vorherige Kalibrierung zurücksetzen“ erscheint unter den Knöpfen, sobald es einen Schritt
+„Auf vorherige Kalibrierung zurücksetzen“ erscheint auf der Seite „Gelernte Wörter“, sobald es einen Schritt
 zurück gibt (nach einer Kalibrierung oder einer automatischen Anpassung, siehe unten), auch ohne
-„Dynamisch anpassen“. Es nimmt genau den letzten Schritt zurück; danach verschwindet der Knopf,
+„An Szenen anpassen“. Es nimmt genau den letzten Schritt zurück; danach verschwindet der Knopf,
 bis du wieder kalibrierst.
 
-### Dynamisch anpassen (Szenen)
+### An Szenen anpassen
 
-Im selben Abschnitt, unter den Knöpfen: „Dynamisch anpassen (Szenen)“ einschalten (geht nur,
-wenn „Trefferzonen an mich anpassen“ an ist; anfangs aus).
+In derselben Gruppe unter „Selten gebraucht“: „An Szenen anpassen“ einschalten (geht nur,
+wenn „Anpassen“ an ist; anfangs aus).
 
 - Die Zonen folgen dann innerhalb weniger Dutzend Buchstaben, wie du gerade tippst, und vergessen
   das nach fünf Minuten Pause oder in einer anderen App. Ein anderes Feld derselben App halbiert
@@ -1820,19 +1797,19 @@ wenn „Trefferzonen an mich anpassen“ an ist; anfangs aus).
   Kalibrierung oder die letzte automatische Anpassung. Die Szenen bleiben und werden mit den Zonen
   zurückgerechnet (wie auch nach einer neuen Kalibrierung); die gesammelten Hinweise für die
   nächste automatische Anpassung beginnen neu.
-- Schaltest du „Dynamisch anpassen“ oder „Trefferzonen an mich anpassen“ aus, wird die laufende
+- Schaltest du „An Szenen anpassen“ oder „Anpassen“ aus, wird die laufende
   Sitzung beim nächsten Feld verworfen: keine Szene, keine Anpassung der Zonen.
-- „Trefferzonen zurücksetzen“ und „Gelernte Wörter löschen“ löschen auch die Szenen.
+- „Zurücksetzen“ und „Gelernte Wörter löschen“ löschen auch die Szenen.
 - Nichts davon in Passwortfeldern, im Inkognito-Modus, in Feldern, die kein Lernen erlauben, bei
   pausiertem Lernen oder bei gesperrtem Gerät.
 
 ## Gedächtnis
 
-Einstellungen → Tippen & Korrektur → Wörter & Lernen → „Was ich mir gemerkt habe“, Abschnitt
+Einstellungen → Tippen & Korrektur → Wörter und Gedächtnis → „Was ich mir gemerkt habe“, Abschnitt
 „Gedächtnis“ unter den Korrekturen. Alles lokal, nur auf dem Gerät, nichts davon geht ins Internet.
 
 - „Merken, wie ich schreibe“ (anfangs aus) schaltet das Lernen ein; gelernt wird nur, wenn auch
-  „Personalisierte Vorschläge“ an ist (Alle Korrektur-Einstellungen). Danach merkt sich die
+  „Persönliche Vorschläge“ an ist (Tippen & Korrektur → Vorschläge). Danach merkt sich die
   Tastatur Wortfolgen aus deinen eigenen, getippten Sätzen. Hast du eine Folge oft genug
   geschrieben, erscheint nach dem Leerzeichen hinter den ersten zwei, drei Wörtern ein Chip mit
   dem ganzen Rest, z. B. nach „Ich melde mich “ der Chip „… sobald ich mehr weiß“. Erst dein Tipp
@@ -1876,10 +1853,10 @@ Einstellungen → Tippen & Korrektur → Wörter & Lernen → „Was ich mir gem
 ## Gelernte Wörter
 
 Lernen aus dem Tippen ist anfangs aus. Einschalten: Einstellungen → Tippen & Korrektur →
-Alle Korrektur-Einstellungen → „Personalisierte Vorschläge“. Unter Einstellungen → Tippen & Korrektur →
-Wörter & Lernen → Gelernte Wörter kannst du das Lernen
+Vorschläge → „Persönliche Vorschläge“. Unter Einstellungen → Tippen & Korrektur →
+Wörter und Gedächtnis → Gelernte Wörter kannst du das Lernen
 pausieren (das Gelernte bleibt), die gelernten Wörter je Sprache zählen, als Datei exportieren
-oder löschen. Wer „Personalisierte Vorschläge“ ausschaltet, löscht dabei alles Gelernte.
+oder löschen. Wer „Persönliche Vorschläge“ ausschaltet, löscht dabei alles Gelernte.
 
 ## Begleit-App „Spike“ (Test des KI-Chips, nur als Datei)
 
@@ -1949,8 +1926,8 @@ nicht.
 
 ## Wenn etwas nicht klappt
 
-Einstellungen → „Diagnose“ (unten auf der Startseite, oder der Knopf „Diagnose“ auf der Karte UPDATES in
-System & Daten) zeigt, was dein Telefon wirklich macht, ohne Texte,
+Einstellungen → „Diagnose“ (unten auf der Startseite, oder System & Daten →
+Diagnose) zeigt, was dein Telefon wirklich macht, ohne Texte,
 Schlüssel oder Kennungen: welche Haptik die Rastpunkte der Leertaste spielen, der leichte Tick und der letzte Punkt (Knopf
 „Test“ spielt den letzten Punkt),
 ob Symbole malen laufen kann, warum die Sprache zuletzt gewechselt hat (z. B. „Sprach-Hinweis der
@@ -1972,7 +1949,7 @@ mit.
 
 **Kommen die Passwortmanager-Vorschläge nicht?** Öffne das Feld, warte kurz (das Feld mit dem Kreuz erscheint erst, wenn der erste Chip da ist), öffne dann Einstellungen → Diagnose und schick einen Screenshot der Karte „Autofill-Vorschläge“. „0 angekommen, 3 angefragt“ heißt: Die Tastatur hat Vorschläge bekommen, das System hat die Chips aber nicht geliefert; „3 angekommen“ bei nicht sichtbarem Kasten wäre ein Fehler der Tastatur. Es sind nur Zahlen, nie Titel oder Texte.
 
-**Tut der Cursor-Trackpad auf der Leertaste oder der Löschtaste nichts?** Schau zuerst unter Einstellungen → Gesten & Gefühl → Treffen & Wischen, direkt unter „Cursor als Trackpad“: Dort steht „Leertaste: aktiv – …“ und sagt, welche Startrichtung den Cursor frei bewegt und welche ihre eigene Aktion auslöst (zum Beispiel „Start nach ← oder → bewegt den Cursor frei; Start nach ↑ löst „Rückgängig“ aus, nach ↓ „Wiederholen““), oder „nicht aktiv – …“ mit dem Grund und, wo es etwas zu tun gibt, was (zum Beispiel unter „Leertaste“ eine Richtung auf „Cursor bewegen“ legen); der Erklärtext des Schalters darüber ist immer derselbe. Genauso für die Löschtaste. Steht dort „aktiv“ und es geht trotzdem nicht: Wische einmal auf der Leertaste nach links oder rechts und einmal auf der Löschtaste (in einem Textfeld), öffne dann Einstellungen → Diagnose, tippe „Kopieren“ oder mach einen Screenshot der Karte „Cursor-Trackpad“ (zwischen „Tippen“ und „Autofill-Vorschläge“) und schick ihn mit. Die Karte sagt, ob die Tastatur den Wisch überhaupt gesehen hat („Wische seit dem Start der Tastatur“; bloße Tipps zählen nicht), ob sie ihn als Trackpad übernommen hat, ob die Startrichtung eine eigene Aktion auslöste (das ist so eingestellt, kein Fehler) und was der letzte Wisch war. Steht der Schalter „Cursor als Trackpad“ auf aus, steht dort eine Zeile für beide Tasten: „Aus: Leertaste und Löschtaste arbeiten wie bisher (ohne Trackpad).“ ↑ und ↓ wirken nur in mehrzeiligen Feldern. In Passwort-, Inkognito- und gesperrten Feldern zählt die Karte nur, dass ein Wisch stattfand und wie entschieden wurde (keine Schritte, Pfeile, Rasten oder Markierungslängen); dort steht „Bewegung nicht erfasst (geschütztes Feld)“. Es sind nur Zahlen und Namen, nie ein Text und nie der Name einer App.
+**Tut der Cursor-Trackpad auf der Leertaste oder der Löschtaste nichts?** Schau zuerst unter Einstellungen → Gesten & Gefühl → Leertaste und Löschtaste, direkt unter „Schiene beim Wischen“: Dort steht „Leertaste: aktiv – …“ und sagt, welche Startrichtung den Cursor frei bewegt und welche ihre eigene Aktion auslöst (zum Beispiel „Start nach ← oder → bewegt den Cursor frei; Start nach ↑ löst „Rückgängig“ aus, nach ↓ „Wiederholen““), oder „nicht aktiv – …“ mit dem Grund und, wo es etwas zu tun gibt, was (zum Beispiel unter „Leertaste“ eine Richtung auf „Cursor bewegen“ legen); der Erklärtext des Schalters darüber ist immer derselbe. Genauso für die Löschtaste. Steht dort „aktiv“ und es geht trotzdem nicht: Wische einmal auf der Leertaste nach links oder rechts und einmal auf der Löschtaste (in einem Textfeld), öffne dann Einstellungen → Diagnose, tippe „Kopieren“ oder mach einen Screenshot der Karte „Cursor-Trackpad“ (zwischen „Tippen“ und „Autofill-Vorschläge“) und schick ihn mit. Die Karte sagt, ob die Tastatur den Wisch überhaupt gesehen hat („Wische seit dem Start der Tastatur“; bloße Tipps zählen nicht), ob sie ihn als Trackpad übernommen hat, ob die Startrichtung eine eigene Aktion auslöste (das ist so eingestellt, kein Fehler) und was der letzte Wisch war. Steht der Schalter „Cursor als Trackpad“ auf aus, steht dort eine Zeile für beide Tasten: „Aus: Leertaste und Löschtaste arbeiten wie bisher (ohne Trackpad).“ ↑ und ↓ wirken nur in mehrzeiligen Feldern. In Passwort-, Inkognito- und gesperrten Feldern zählt die Karte nur, dass ein Wisch stattfand und wie entschieden wurde (keine Schritte, Pfeile, Rasten oder Markierungslängen); dort steht „Bewegung nicht erfasst (geschütztes Feld)“. Es sind nur Zahlen und Namen, nie ein Text und nie der Name einer App.
 
 **Korrigiert die Tastatur etwas falsch (Sprache, Apostroph, „i“, ein Wort, das es nicht gibt)?** Öffne Einstellungen → Diagnose und schicke die Karte „Korrektur & Sprache“ (Knopf „Kopieren“ oben, die Karte steht gleich unter „Letztes Feld“). Sie zeigt die Korrekturstufe, die zweiten Sprachen jeder Sprache, was die Tastatur lernen darf und wie viel sie gelernt hat (nur Zahlen, nie Wörter). Dazu ein Screenshot der Leiste vor der Leertaste und die App.
 
@@ -1980,7 +1957,7 @@ mit.
 passiert, offen, wechsle direkt zu Einstellungen → Diagnose (ohne vorher in einer anderen App in ein
 Textfeld zu tippen; die Suche der Einstellungen zählt nicht) und mach einen Screenshot der ersten
 Karte „Letztes Feld“. Ganz oben steht das Urteil in einem Satz, z. B. „Keine Autokorrektur: Die App
-verlangt sie in diesem Feld nicht, und „Mehr Autokorrektur“ ist aus.“ oder „Keine Vorschläge: Die
+verlangt sie in diesem Feld nicht, und „Auch in Feldern, die es nicht verlangen“ ist aus.“ oder „Keine Vorschläge: Die
 Tastatur schaltet sie in Webfeldern von Firefox selbst ab …“, darunter das Ergebnis (Vorschläge,
 Autokorrektur, Großschreibung an oder aus, und ob zuletzt etwas die Leiste verdeckte). Danach folgen
 für das letzte Feld, in dem die Tastatur offen war: die App, der Feldtyp (z. B. „Suche“, „Adresse
@@ -2007,7 +1984,7 @@ dadurch nie eingeschaltet. Instagram steht anfangs in der Liste. So änderst du 
 - Auf der Karte „Letztes Feld“ (Einstellungen → Diagnose) steht unter den Werten der Knopf „In dieser
   App erzwingen“ oder „Nicht mehr erzwingen“, sobald die Karte die App kennt (nicht in Feldern ohne
   Lernen). Er speichert sofort und sagt „Gilt ab dem nächsten Feld.“
-- Einstellungen → Tippen & Korrektur → Regeln → „Korrektur in Apps erzwingen“: die Liste der Apps
+- Einstellungen → Tippen & Korrektur → Was korrigiert wird → „In Apps erzwingen“: die Liste der Apps
   (Name, wenn Android ihn verrät, sonst der Paketname), „Entfernen“ und „App hinzufügen“ aus den
   installierten Apps.
 
@@ -2020,7 +1997,7 @@ und im Urteil, dass der Text stehen bleibt, es aber für das Wort keine Vorschl�
 Text, den die Tastatur beim Tippen setzt (z. B. nur Großbuchstaben), oder übernimmt ihn verspätet; dann liegt es an der App, nicht an
 der Liste. Nimmt eine App diesen Text gar nicht an, können beim Erzwingen Buchstaben fehlen (so eine App ist nicht bekannt, auf einem
 Telefon ist das nicht geprüft). Verhält sich das Tippen in einer App seltsam oder fehlen Buchstaben, nimm sie unter Einstellungen →
-Tippen & Korrektur → Regeln → „Korrektur in Apps erzwingen“ aus der Liste und schick den Screenshot der Karte. „nicht gefunden“ in der Liste heißt: Die App sieht dieses Paket
+Tippen & Korrektur → Was korrigiert wird → „In Apps erzwingen“ aus der Liste und schick den Screenshot der Karte. „nicht gefunden“ in der Liste heißt: Die App sieht dieses Paket
 nicht (nicht installiert oder für sie unsichtbar). Ist die Liste voll (50 Apps), sagt der Knopf „Liste voll“ und ändert nichts.
 
 Schreib dazu auf, was hilft, den Fehler zu finden:

@@ -30,7 +30,6 @@ import helium314.keyboard.agent.ForcedApps
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.prefs
 
-const val FORCED_APPS_ROW_TAG = "agent_forced_apps_row"
 const val FORCED_APPS_DIALOG_TAG = "agent_forced_apps_dialog"
 const val FORCED_APPS_ADD_TAG = "agent_forced_apps_add"
 const val FORCED_APPS_REMOVE_TAG = "agent_forced_apps_remove_"

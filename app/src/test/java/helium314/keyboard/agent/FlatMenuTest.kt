@@ -148,7 +148,7 @@ class FlatMenuTest {
             R.id.agent_menu_emoji to FlatMenuView.Action.Code(KeyCode.EMOJI),
             R.id.agent_menu_incognito to FlatMenuView.Action.Code(KeyCode.TOGGLE_INCOGNITO_MODE),
             R.id.agent_menu_floating to FlatMenuView.Action.Code(KeyCode.TOGGLE_FLOATING_WINDOW),
-            R.id.agent_menu_edit to FlatMenuView.Action.OpenSettings(SettingsDestination.Toolbar),
+            R.id.agent_menu_edit to FlatMenuView.Action.OpenSettings(AgentPreferences.BAR_DESTINATION),
         )
         expected.forEach { (id, _) ->
             menu.open(STRIP)
@@ -239,7 +239,7 @@ class FlatMenuTest {
         menu.findViewById<View>(R.id.agent_menu_edit).performClick()
         val intent = shadowOf(latinIME.application).nextStartedActivity
         assertEquals(SettingsActivity::class.java.name, intent.component?.className)
-        assertEquals(SettingsDestination.Toolbar, intent.getStringExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION))
+        assertEquals(AgentPreferences.BAR_DESTINATION, intent.getStringExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION))
         assertTrue(intent.flags and android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
     }
 

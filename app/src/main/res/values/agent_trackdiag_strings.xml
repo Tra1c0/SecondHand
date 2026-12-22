@@ -3,7 +3,7 @@
 <!-- Stage 87b: the card "Cursor-Trackpad" of the diagnose page and the status lines of the gestures page. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="agent_trackdiag_title">Cursor trackpad (numbers and names, no text)</string>
-    <string name="agent_trackdiag_row_switch">Trackpad – switch “Cursor as a trackpad”</string>
+    <string name="agent_trackdiag_row_switch">Trackpad – switch “Rail while swiping”</string>
     <string name="agent_trackdiag_row_horizontal">Trackpad – space bar ← and →</string>
     <string name="agent_trackdiag_row_vertical">Trackpad – space bar ↑ and ↓</string>
     <string name="agent_trackdiag_row_space_now">Trackpad – space bar now</string>
@@ -43,14 +43,12 @@
     <string name="agent_trackdiag_off_blocked">input was blocked (a panel is open)</string>
     <string name="agent_trackdiag_last_refused">refused because another finger was moving the cursor</string>
     <string name="agent_trackdiag_last_never">finger lifted before the swipe distance was reached; the trackpad never took over</string>
-    <string name="agent_trackdiag_line_delete_active">Delete key: active</string>
-    <string name="agent_trackdiag_line_delete_swipe">Delete key: not active – “Delete by swiping” is off</string>
     <string name="agent_trackdiag_or">" or "</string>
     <string name="agent_trackdiag_start_decides">a swipe starting %1$s moves the cursor freely%2$s</string>
     <string name="agent_trackdiag_start_first">; one starting %1$s runs “%2$s”</string>
     <string name="agent_trackdiag_start_next">, %1$s “%2$s”</string>
     <string name="agent_trackdiag_detail_all">every swipe moves the cursor freely (↑ or ↓ only in multi-line fields)</string>
-    <string name="agent_trackdiag_detail_none">no direction is set to “Move cursor”; under “Space bar” set one direction (for instance left) to it</string>
+    <string name="agent_trackdiag_detail_none">no direction is set to “Move cursor”; under “Space bar and delete key” set one direction (for instance left) to it</string>
     <string name="agent_trackdiag_line_space_active">Space bar: active – %1$s</string>
     <string name="agent_trackdiag_line_space_inactive">Space bar: not active – %1$s</string>
     <string name="agent_trackdiag_now_active_detail">trackpad active – %1$s</string>

@@ -11,8 +11,15 @@ object AgentPreferences {
     const val COMMANDS_DESTINATION = "agent_commands"
     /** The Updates page (SettingsDestination.AgentUpdates), opened by the update notification. */
     const val UPDATES_DESTINATION = "agent_updates"
-    val SETTINGS_DESTINATIONS = setOf("appearance", "toolbar", "area_look", COMMANDS_DESTINATION,
-        "preferences", "agent_workflows", // stage 24f: clipboard history setting, workflows
+    /** Own shortcuts and places (SettingsDestination.AgentSnippets). */
+    const val SNIPPETS_DESTINATION = "agent_snippets"
+    /** Groups of the settings page of the bar (stage 134). */
+    const val BAR_DESTINATION = "area_bar/bar"
+    const val CLIPBOARD_DESTINATION = "area_bar/clipboard"
+    /** The AI provider and its key on the page of the AI. */
+    const val PROVIDER_DESTINATION = "area_ai/provider"
+    val SETTINGS_DESTINATIONS = setOf(BAR_DESTINATION, CLIPBOARD_DESTINATION, "area_look", COMMANDS_DESTINATION, SNIPPETS_DESTINATION,
+        "agent_workflows", // stage 24f
         UPDATES_DESTINATION,
         "languages", // stage 24g: @lang with only one enabled language
         "agent_symbols", // stage 27: "Nicht erkannt" opens the own drawn symbols

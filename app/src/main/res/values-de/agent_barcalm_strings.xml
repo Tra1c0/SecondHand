@@ -15,8 +15,8 @@
     <string name="agent_barcalm_slow_yes">langsam</string>
     <string name="agent_barcalm_slow_no">normal</string>
     <string name="agent_barcalm_row_dropped">Leiste – verworfene Tipps auf veraltete Wörter</string>
-    <string name="agent_barcalm_row_auto_show">Leiste – Einstellung „Leiste automatisch anzeigen“</string>
-    <string name="agent_barcalm_row_auto_hide">Leiste – Einstellung „Leiste automatisch ausblenden“</string>
-    <string name="agent_barcalm_row_bigram">Leiste – Einstellung Folgewort-Vorschläge</string>
-    <string name="agent_barcalm_row_personalized">Leiste – Einstellung persönliche Vorschläge</string>
+    <string name="agent_barcalm_row_auto_show">Leiste – Einstellung „Werkzeuge ausklappen, wenn sie leer ist“</string>
+    <string name="agent_barcalm_row_auto_hide">Leiste – Einstellung „Beim Tippen einklappen“</string>
+    <string name="agent_barcalm_row_bigram">Leiste – Einstellung „Nächstes Wort“</string>
+    <string name="agent_barcalm_row_personalized">Leiste – Einstellung „Persönliche Vorschläge“</string>
 </resources>

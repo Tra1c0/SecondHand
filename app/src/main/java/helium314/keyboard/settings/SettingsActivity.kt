@@ -97,7 +97,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
         setContentView(cv)
         cv.setContent {
             Theme {
-                Surface {
+                helium314.keyboard.settings.screens.BlockSettingsTheme { Surface { // fork (stage 134): the look of the keyboard on every page
                     val dictUri by dictUriFlow.collectAsState()
                     val crashReports by crashReportFiles.collectAsState()
                     val crashFilePicker = filePicker { saveCrashReports(it) }
@@ -124,7 +124,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                     else {
                         SettingsNavHost(onClickBack = { this.finish() }, startDestination =
                             if (intent.getBooleanExtra(helium314.keyboard.agent.AgentPreferences.OPEN_AI_SETTINGS, false))
-                                SettingsDestination.AgentAi
+                                helium314.keyboard.agent.AgentPreferences.PROVIDER_DESTINATION
                             else intent.getStringExtra(helium314.keyboard.agent.AgentPreferences.OPEN_SETTINGS_DESTINATION)
                                 ?.takeIf { it in helium314.keyboard.agent.AgentPreferences.SETTINGS_DESTINATIONS })
                         if (showWelcomeWizard) {
@@ -159,7 +159,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                             mainLocale = null
                         )
                     }
-                }
+                } }
             }
         }
 
@@ -193,7 +193,8 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
             intent = null
         }
 
-        enableEdgeToEdge()
+        // fork (stage 134): the look is dark whatever the system shows, so are the icons on it light
+        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(0), androidx.activity.SystemBarStyle.dark(0))
     }
 
     override fun onStart() {

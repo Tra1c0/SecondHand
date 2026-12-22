@@ -7,14 +7,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -78,7 +73,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
 import kotlinx.coroutines.launch
@@ -89,17 +83,6 @@ import kotlinx.coroutines.launch
  */
 
 // ---- Area pages ----
-
-/** Round back stone with the name of the page above it. */
-@Composable
-internal fun BlockBackHeader(look: BlockSettingsLook, onBack: () -> Unit, label: String, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.agent_settings_back)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        BlockRoundButton(look, R.drawable.block_ic_back, description, onBack, Modifier.testTag(BACK_TAG))
-        Spacer(Modifier.width(8.u))
-        Text(label, style = blockText(15f, 500), color = look.dim)
-    }
-}
 
 /** A round stone of 48 units with an icon (search, back), at least 48 dp to touch. */
 @Composable
@@ -125,135 +108,6 @@ internal fun BlockHero(look: BlockSettingsLook, area: SettingsArea, modifier: Mo
     ) {
         Text(stringResource(area.title), style = blockText(29f, 750, 112, spacing = -0.015f), color = text)
         Text(stringResource(area.subtitle), style = blockText(14f, 550, 92), color = text)
-    }
-}
-
-/**
- * A section: a darker head stone with its title, then its rows as stones with joints between them. Only the four outer
- * corners of the section are round; the rows draw their inner corners.
- */
-@Composable
-internal fun BlockSection(look: BlockSettingsLook, title: String?, modifier: Modifier = Modifier, note: String? = null,
-                          noteTag: String = "", content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(BlockSizes.OUTER.u)), verticalArrangement = Arrangement.spacedBy(BlockSizes.JOINT.u)) {
-        if (title != null) Column(
-            Modifier.fillMaxWidth().heightIn(min = 49.4f.u).clip(RoundedCornerShape(BlockSizes.INNER.u))
-                .drawWithContent { drawRect(look.head); drawContent() }.padding(horizontal = 20.u, vertical = 10.u),
-            verticalArrangement = Arrangement.spacedBy(3.u, Alignment.CenterVertically),
-        ) {
-            Text(title, style = blockText(19f, 750, 108), color = look.ink, modifier = Modifier.semantics { heading() })
-            // below the title: a sentence beside it left the title no width (one letter per line)
-            if (note != null) Text(note, style = blockText(13.5f, 500, 88), color = look.dim, modifier = Modifier.testTag(noteTag))
-        }
-        content()
-    }
-}
-
-/** Icon, title and summary of a row: the icon 13 units from the start, the text 44. */
-@Composable
-private fun BlockRowText(look: BlockSettingsLook, @DrawableRes icon: Int?, iconColor: Color, title: String, summary: String?, modifier: Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) BlockIcon(icon, iconColor, 20f) else Spacer(Modifier.width(20.u))
-        Spacer(Modifier.width(11.u))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.u)) {
-            Text(title, style = blockText(15.5f, 650, 96, lineHeight = 1.18f), color = look.ink)
-            if (!summary.isNullOrEmpty()) Text(summary, style = blockText(12.8f, 470, 86, lineHeight = 1.17f), color = look.dim)
-        }
-    }
-}
-
-/** A row with a switch; the whole stone is the switch (Role.Switch). Rows not [enabled] are at 45 % and show [summary] as their reason. */
-@Composable
-internal fun BlockSwitchRow(
-    look: BlockSettingsLook, @DrawableRes icon: Int?, title: String, summary: String?, checked: Boolean, enabled: Boolean,
-    modifier: Modifier = Modifier, onChange: (Boolean) -> Unit,
-) {
-    BlockStone(
-        look, Corners(BlockSizes.INNER), modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f), shine = false,
-        action = { source -> Modifier.toggleable(checked, source, null, enabled, Role.Switch, onChange) },
-    ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = maxOf(55.8f.u, AgentSettingsTokens.MinTouch))
-            .padding(start = 13.u, end = 20.u, top = 10.u, bottom = 10.u), verticalAlignment = Alignment.CenterVertically) {
-            BlockRowText(look, icon, ruleIconColor(checked, look), title, summary, Modifier.weight(1f))
-            Spacer(Modifier.width(8.u))
-            BlockSwitch(checked, look)
-        }
-    }
-}
-
-/** A row that opens something: icon, title, summary, then [value] and a caret. One button for TalkBack ("<title> öffnen"). */
-@Composable
-internal fun BlockLinkRow(
-    look: BlockSettingsLook, @DrawableRes icon: Int?, title: String, summary: String?, value: String?, enabled: Boolean,
-    modifier: Modifier = Modifier, onClick: () -> Unit,
-) {
-    val label = stringResource(R.string.agent_settings_open, title)
-    BlockStone(
-        look, Corners(BlockSizes.INNER), modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ROW_ALPHA), shine = false,
-        action = { source -> Modifier.clickable(source, null, enabled, onClickLabel = label, role = Role.Button, onClick = onClick) },
-    ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = maxOf(55.8f.u, AgentSettingsTokens.MinTouch))
-            .padding(start = 13.u, end = 16.u, top = 10.u, bottom = 10.u), verticalAlignment = Alignment.CenterVertically) {
-            BlockRowText(look, icon, look.dim, title, summary, Modifier.weight(1f))
-            Spacer(Modifier.width(8.u))
-            if (!value.isNullOrEmpty()) {
-                Text(value, style = blockText(14f, 600), color = look.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 120.u))
-                Spacer(Modifier.width(4.u))
-            }
-            BlockIcon(R.drawable.block_ic_forward, look.dim, 16f)
-        }
-    }
-}
-
-/** The light of the stones of one choice, kept across recompositions so the old choice can hand its light to the new one. */
-@Stable
-private class LevelLights(count: Int, selected: Int) {
-    val lights = List(count) { StoneLight(it == selected, it == selected) }
-}
-
-/**
- * The levels of a choice (the autocorrect levels): a head stone, then one stone per choice with a radio. The chosen stone is
- * lit and round; choosing another one lights it from the finger while the light of the old one runs out toward it.
- * TalkBack: radio buttons in one group.
- */
-@Composable
-internal fun BlockLevels(
-    look: BlockSettingsLook, title: String, choices: List<Choice>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
-    note: String? = null,
-    noteTag: String = "",
-) {
-    val state = remember(choices.size) { LevelLights(choices.size, selected) }
-    BlockSection(look, title, modifier, note, noteTag) {
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(BlockSizes.JOINT.u)) {
-            choices.forEachIndexed { i, choice ->
-                val light = state.lights[i]
-                val chosen = i == selected
-                BlockStone(
-                    look, Corners(BlockSizes.INNER), Modifier.fillMaxWidth().alpha(if (choice.enabled) 1f else CHOICE_DISABLED_ALPHA)
-                        .testTag(CHOICE_TAG + choice.tag),
-                    light = light, lit = chosen, roundTo = BlockSizes.OUTER,
-                    action = { source -> Modifier.selectable(chosen, source, null, choice.enabled, Role.RadioButton) {
-                        if (selected in state.lights.indices && selected != i) {
-                            // the old light runs out toward the new choice: from the middle of the edge that faces it
-                            val old = state.lights[selected]
-                            old.origin = Offset(old.size.width / 2f, if (i > selected) old.size.height else 0f)
-                        }
-                        onSelect(i)
-                    } },
-                ) { text ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.u, vertical = 22.u), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.u)) {
-                            Text(choice.label, style = blockText(19f, 700), color = text)
-                            Text(choice.hint, style = blockText(13.5f, 500, 88),
-                                color = when { light.pressed -> text; chosen -> look.hintOnLit; else -> look.dim })
-                        }
-                        Spacer(Modifier.width(12.u))
-                        BlockRadio(chosen, look)
-                    }
-                }
-            }
-        }
     }
 }
 

@@ -19,7 +19,6 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.settings.SettingsDestination
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -131,8 +130,8 @@ class ClipCommandTest {
         assertEquals(0, reads)
         KeyboardCommands.chipsFor(call("@clip"), host).single().onTap()
         val intent = shadowOf(latinIME.application).nextStartedActivity
-        assertEquals(SettingsDestination.Preferences, intent.getStringExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION))
-        assertTrue(SettingsDestination.Preferences in AgentPreferences.SETTINGS_DESTINATIONS)
+        assertEquals(AgentPreferences.CLIPBOARD_DESTINATION, intent.getStringExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION))
+        assertTrue(AgentPreferences.CLIPBOARD_DESTINATION in AgentPreferences.SETTINGS_DESTINATIONS)
         assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TASK, intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
         assertTrue(replaced.isEmpty())
     }

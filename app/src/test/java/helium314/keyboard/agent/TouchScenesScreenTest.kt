@@ -21,7 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Stage 50: the section "Trefferzonen" with the switch for dynamic zones, the scenes and the step back. */
+/** Stage 50: the section "Trefferzonen" with the scenes and the step back; its switches stand on the page "Gesten & Gefühl" since stage 134 (SettingsAreaGesturesTest). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "de-w411dp-h1000dp")
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -54,24 +54,24 @@ class TouchScenesScreenTest {
             IntArray(9) { 10 }, 0f, 0.2f, 0.2f, Float.NaN, Float.NaN)
     }
 
-    @Test fun dynamicSwitchIsOffByDefaultAndNeedsTheMainSwitch() {
+    @Test fun theScenesAreNamedOnlyWhileTheyAreOn() {
         page()
         // nothing calibrated yet: no step back
         compose.onNode(hasText("Auf vorherige Kalibrierung zurücksetzen") and hasClickAction()).assertDoesNotExist()
-        compose.onNode(hasText("Dynamisch anpassen (Szenen)")).performScrollTo().assertExists()
-        val dynamic = hasTestTag("agent_touch_dynamic")
-        compose.onNode(dynamic).performScrollTo().assertIsOff().assertIsNotEnabled()
-        compose.onNodeWithTag("agent_touch_adapt").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNode(dynamic).performScrollTo().assertIsEnabled().performClick()
-        compose.waitForIdle()
-        assertTrue(app.prefs().getBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, false))
-        assertTrue(TouchModel.dynamic)
+        compose.onAllNodes(isToggleable()).filter(hasText("Szenen", substring = true)).assertCountEquals(0)
+        compose.onNode(hasText("Noch keine Szenen.")).assertDoesNotExist()
+    }
+
+    @Test fun withoutAnySceneThePageSaysSo() {
+        app.prefs().edit().putBoolean(AgentPreferences.ADAPT_TOUCH, true).putBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, true).commit()
+        page()
         compose.onNode(hasText("Noch keine Szenen.")).performScrollTo().assertExists()
-        // the main switch off: the dynamic zones are off too
-        compose.onNodeWithTag("agent_touch_adapt").performScrollTo().performClick()
-        compose.waitForIdle()
-        assertFalse(TouchModel.dynamic)
+    }
+
+    @Test fun withTheMainSwitchOffNoScenesAreNamed() {
+        app.prefs().edit().putBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, true).commit()
+        page()
+        compose.onNode(hasText("Noch keine Szenen.")).assertDoesNotExist()
     }
 
     @Test fun scenesAreShownInWordsAndCanBeDeleted() {

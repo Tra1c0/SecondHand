@@ -11,8 +11,8 @@ gehören nach `docs/ARCHITECTURE.md`, nicht hierher.
 ### Stand 2026-12-22, Neuanfang des Owners auf Build 63: Zweig `claude/admiring-carson-zs66kv`
 
 Der Zweig ist Build 63 (`3e3952c6`, Spitze von `claude/pensive-goldberg-ak19pl`) plus je ein Commit für 127 (nur noch Block), 128
-(gewähltes Wort links), 129 (Stein nur bei einer Korrektur) = Build 64, 130 (Hauptwort nach dem Artikel) = Build 66 (Nummer 65 abgebrochen), 131 (Bewegung) = Build 67, 132 (Emoji-Seite) = Build 68 und 133 (Schiene beim Wischen) = Build 69.
-**Nächster Schritt:** je Build eine Etappe mit kurzer Prüfliste. Offen: 134 (Einstellungen): Vorschlag und Entwurf liegen vor (`docs/EINSTELLUNGEN-KONZEPT.md`), gebaut wird erst nach seiner Wahl. Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
+(gewähltes Wort links), 129 (Stein nur bei einer Korrektur) = Build 64, 130 (Hauptwort nach dem Artikel) = Build 66 (Nummer 65 abgebrochen), 131 (Bewegung) = Build 67, 132 (Emoji-Seite) = Build 68, 133 (Schiene beim Wischen) = Build 69 und 134 (Einstellungen zum Aufklappen) = Build 70.
+**Nächster Schritt:** je Build eine Etappe mit kurzer Prüfliste; die Reihe 130–134 ist gebaut. Danach: seine Befunde, dann die offenen Punkte in `docs/ROADMAP.md`. Jede Einstellung steht seit 134 genau einmal im Plan (`SettingsPlan`), neue bekommen dort eine Zeile. Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
 
 - Vor jedem Build `git fetch` und prüfen, welcher Commit den höchsten Build trägt (`gh api repos/Tra1c0/SecondHand/releases`): 127 war zuerst auf
   Build 62 gebaut, während Build 63 schon beim Owner lag.
@@ -459,6 +459,7 @@ Leseoffset nutzen) und die Zusammenfassung des Docs-Checks. Er blockiert nie ein
   Projekt-Repositories). Einem Agenten wurde das Anlegen verweigert; der Owner hat es dem Lead am 2026-11-19 erlaubt.
 
 ## Build-Log (eine Zeile pro Build, neueste zuerst)
+- Build 67 (Test, `claude/admiring-carson-zs66kv` 17eff201, nicht auf `main`): 131. Grün: „SecondHand Tests“ 51137995292 (Versuch 2; im ersten lieferte Maven Central dem Lint-Job 429 „Too Many Requests“), Gerätetests 51137995998, APK-Lauf 51148012903; Zertifikat des Owners. Nicht auf einem Telefon.
 - Build 66 (Test, `claude/admiring-carson-zs66kv` 4f0f59cf, nicht auf `main`): 130. Grün: „SecondHand Tests“ 51112285808, APK-Lauf 51136112352; Zertifikat des Owners. Gerätetests 51112286033: in beiden Versuchen 55 von 56, jedes Mal scheiterte ein anderes Szenario mit Zeitgrenze (`symbol_draw_latency`, dann `web_field`); jedes Szenario war mindestens einmal grün. Wiederholung dieser beiden (51132238131) grün, dabei ein Emulator im ersten Anlauf ohne Ergebnis. Nummer 65 abgebrochen. Nicht auf einem Telefon.
 - Build 64 (Test, `claude/admiring-carson-zs66kv` 142d5d7f, nicht auf `main`): Neuanfang auf Build 63 plus 127, 128, 129. Für 142d5d7f grün: „SecondHand Tests“ 51098581654 (fünf Jobs), Gerätetests 51098581691 (56/56), APK-Lauf 51106517931; Zertifikat des Owners. Nicht auf einem Telefon.
 - Build 63 (Test, `claude/pensive-goldberg-ak19pl` 3e3952c6, nicht auf `main`): Vollprüfung 113–126 der anderen Sitzung, `docs/PRUEFUNG-2026-12-22.md`; Build 61 und 62 sind darin enthalten.

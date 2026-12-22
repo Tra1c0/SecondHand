@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="agent_prompts_title">Ablage</string>
-    <string name="agent_prompts_row_sub">Eigene Einträge für KI-Chats, in deiner Reihenfolge</string>
     <string name="agent_prompts_description">Texte für KI-Chats. Sie liegen nur auf diesem Gerät, bleiben bis zum Löschen erhalten und behalten die Reihenfolge, die du wählst, auf Wunsch in Ordnern. Es wird nichts gesendet.</string>
     <string name="agent_prompts_new">Neuer Eintrag</string>
     <string name="agent_prompts_sort">Sortieren</string>
@@ -52,7 +51,7 @@
     <string name="agent_prompts_keep_editing">Weiter bearbeiten</string>
     <string name="restore_prompts_corrupt">Die Einträge aus dem Backup wurden nicht wiederhergestellt: Der Eintrag ist beschädigt. Die Einträge auf diesem Telefon sind unverändert.</string>
     <string name="restore_prompts_locked">Die Einträge aus dem Backup wurden nicht wiederhergestellt: Das Gerät ist gesperrt. Die Einträge auf diesem Telefon sind unverändert.</string>
-    <string name="restore_prompts_unreadable">Die Einträge aus dem Backup wurden nicht wiederhergestellt: Die Ablage auf diesem Telefon ist nicht lesbar. Setze sie unter Einstellungen → Leiste &amp; Befehle → Ablage zurück und stelle das Backup erneut her.</string>
+    <string name="restore_prompts_unreadable">Die Einträge aus dem Backup wurden nicht wiederhergestellt: Die Ablage auf diesem Telefon ist nicht lesbar. Setze sie unter Einstellungen → Leiste &amp; Befehle → Eigenes → Ablage zurück und stelle das Backup erneut her.</string>
     <!-- Stage 77: Ordner (eine Ebene) -->
     <string name="agent_prompts_chip_all">Alle</string>
     <string name="agent_prompts_chip_none">Ohne Ordner</string>

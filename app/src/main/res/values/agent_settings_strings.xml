@@ -40,30 +40,9 @@
     <string name="agent_area_system_tile">Profiles, backup, updates, diagnostics</string>
     <string name="agent_area_system_sub">Back up, restore, keep up to date, look things up.</string>
 
-    <string name="agent_area_row_rgb">Animated light for keys and background</string>
-    <string name="agent_area_row_appearance">Size, font, icons, space bar text</string>
-    <string name="agent_area_row_correction">Autocorrect, space and punctuation</string>
-    <string name="agent_area_row_learning">Learned corrections and privacy</string>
-    <string name="agent_area_row_dictionaries">Dictionaries and personal dictionary</string>
-    <string name="agent_area_row_options">Number row, popups, key hints</string>
-    <string name="agent_area_row_layouts">Symbols, numbers, functional keys</string>
     <string name="agent_area_row_space">Swipe, hold and detents on the space bar</string>
     <string name="agent_area_row_symbols">Draw → ≠ € ✓ ♥ and your own symbols</string>
     <string name="agent_area_row_gesture_typing">Swipe words (needs the library)</string>
     <string name="agent_area_row_feel">Vibration &amp; sound</string>
     <string name="agent_area_row_feel_summary">Key press vibration, duration, sound</string>
-    <string name="agent_area_row_bar">Bar</string>
-    <string name="agent_area_row_bar_summary">Mode, keys, pinning, clipboard</string>
-    <string name="agent_area_row_commands">@ commands with snippets and places</string>
-    <string name="agent_area_row_screenshots">Screenshot pill above the keys</string>
-    <string name="agent_area_row_ai">Provider, key, model, run status</string>
-    <string name="agent_area_row_skills">Skill key slots</string>
-    <string name="agent_area_row_workflows">Your text workflows</string>
-    <string name="agent_area_row_dictation">Speak instead of typing</string>
-    <string name="agent_area_row_profiles">Profiles, back up and restore</string>
-    <string name="agent_area_row_updates">Check for new builds</string>
-    <string name="agent_area_row_diagnose">What the phone really does</string>
-    <string name="agent_area_row_advanced">Experimental and debug</string>
-    <string name="agent_area_row_gesture_data">Share gesture data</string>
-    <string name="agent_area_row_about">Version, licence, sources</string>
 </resources>

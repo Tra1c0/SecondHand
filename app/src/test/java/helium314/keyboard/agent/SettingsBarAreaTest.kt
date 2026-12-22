@@ -1,341 +1,293 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.agent
 
-import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.graphics.toArgb
+import android.Manifest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import helium314.keyboard.agent.commands.EmojiMixCommand
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.Theme
-import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.ToolbarMode
-import helium314.keyboard.latin.utils.addPinnedKey
-import helium314.keyboard.latin.utils.getPinnedToolbarKeys
-import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsDestination
-import helium314.keyboard.settings.initPreview
-import helium314.keyboard.settings.screens.AREA_ROW_TAG
-import helium314.keyboard.settings.screens.AREA_TAG
-import helium314.keyboard.settings.screens.AgentAreaScreen
-import helium314.keyboard.settings.screens.AgentSettingsTokens
-import helium314.keyboard.settings.screens.BAR_COMMANDS_SWITCH_TAG
-import helium314.keyboard.settings.screens.BAR_COMMAND_TAG
-import helium314.keyboard.settings.screens.BAR_CUSTOM_TAG
 import helium314.keyboard.settings.screens.BAR_MODE_TAG
-import helium314.keyboard.settings.screens.BAR_RETENTION_TAG
-import helium314.keyboard.settings.screens.BAR_SKILLS_TAG
-import helium314.keyboard.settings.screens.BAR_SKILL_PIN_TAG
-import helium314.keyboard.settings.screens.BAR_SWITCH_TAG
 import helium314.keyboard.settings.screens.BarModes
 import helium314.keyboard.settings.screens.CHOICE_TAG
-import helium314.keyboard.settings.screens.HERO_TAG
 import helium314.keyboard.settings.screens.SettingsArea
-import helium314.keyboard.settings.screens.SettingsAreas
 import org.junit.After
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
-import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Stage 38f: the area page "Leiste & Befehle" on the real preferences. */
+/** The area page "Leiste & Befehle" (stage 38f, in groups since stage 134) on the real preferences. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "de-w390dp-h2400dp-xhdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
-class SettingsBarAreaTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val app: Application = RuntimeEnvironment.getApplication()
-    private val prefs get() = app.prefs()
-    private val routes = mutableListOf<String>()
+class SettingsBarAreaTest : SettingsPageTest(SettingsArea.BAR) {
+    @After fun commandsAsBefore() = KeyboardCommands.load(app)
 
-    private val touched = listOf(Settings.PREF_TOOLBAR_MODE, Settings.PREF_AUTO_SHOW_TOOLBAR, Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE,
-        Settings.PREF_PINNED_TOOLBAR_KEYS, Settings.PREF_ENABLE_CLIPBOARD_HISTORY, Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME,
-        Settings.PREF_CLIPBOARD_USE_FILES, AgentPreferences.SCREENSHOT_CHIP, EmojiMixCommand.STRIP_PREFERENCE,
-        AgentPreferences.COMMANDS, AgentPreferences.COMMANDS_DISABLED, AgentPreferences.COMMAND_PREFIX)
-
-    // Fallstrick P32: the settings singleton outlives the test, so reload the defaults
-    @After fun reset() {
-        prefs.edit().apply { touched.forEach { remove(it) } }.commit()
-        KeyboardCommands.load(app)
-        Settings.getInstance().loadSettings(app)
-    }
-
-    private fun show() {
-        initPreview(app)
-        compose.setContent { Theme(dark = true) { AgentAreaScreen(SettingsArea.BAR, onNavigate = { routes += it }, onClickBack = {}) } }
-        compose.waitForIdle()
-    }
-
-    private fun card(mode: ToolbarMode) = compose.onNodeWithTag(CHOICE_TAG + BAR_MODE_TAG + mode.name)
-    private fun node(tag: String) = compose.onNodeWithTag(tag)
-    private fun state(tag: String) = node(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
-    private fun on(value: Boolean) = if (value) ToggleableState.On else ToggleableState.Off
-    private fun click(tag: String) { node(tag).performScrollTo().performClick(); compose.waitForIdle() }
+    private fun mode(mode: ToolbarMode) = compose.onNodeWithTag(CHOICE_TAG + BAR_MODE_TAG + mode.name)
+    private fun chooseMode(mode: ToolbarMode) = press(CHOICE_TAG + BAR_MODE_TAG + mode.name)
+    private fun write(mode: ToolbarMode) { prefs.edit().putString(Settings.PREF_TOOLBAR_MODE, mode.name).commit(); compose.waitForIdle() }
 
     @Test fun modeMappingReadsAndWritesTheRealPreference() {
-        val p = prefs
-        // HeliBoard's default is EXPANDABLE = "Tasten + Vorschläge"
-        assertEquals(0, BarModes.current(p))
-        listOf(ToolbarMode.EXPANDABLE, ToolbarMode.SUGGESTION_STRIP, ToolbarMode.HIDDEN).forEachIndexed { i, mode ->
-            BarModes.apply(p, i)
-            assertEquals(mode, Settings.readToolbarMode(p))
-            assertEquals(i, BarModes.current(p))
+        // HeliBoard's default is EXPANDABLE = tools and words
+        assertEquals(0, BarModes.current(prefs))
+        listOf(ToolbarMode.EXPANDABLE, ToolbarMode.SUGGESTION_STRIP, ToolbarMode.TOOLBAR_KEYS, ToolbarMode.HIDDEN).forEachIndexed { i, mode ->
+            BarModes.apply(prefs, i)
+            assertEquals(mode, Settings.readToolbarMode(prefs))
+            assertEquals(i, BarModes.current(prefs))
         }
-        // the fourth upstream mode matches no card
-        p.edit().putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name).commit()
-        assertEquals(-1, BarModes.current(p))
+        // every mode of HeliBoard has a segment, so none can be set and then not be chosen again
+        assertEquals(ToolbarMode.entries.toSet(), BarModes.modes.toSet())
     }
 
-    @Test fun cardsWriteTheModeAndTheModeSelectsTheCard() {
-        show()
-        val modes = BarModes.cards
-        modes.forEach { card(it).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)) }
-        card(ToolbarMode.EXPANDABLE).assertIsSelected()
-        node(BAR_CUSTOM_TAG).assertDoesNotExist()
-        for (mode in listOf(ToolbarMode.SUGGESTION_STRIP, ToolbarMode.HIDDEN, ToolbarMode.EXPANDABLE)) {
-            click(CHOICE_TAG + BAR_MODE_TAG + mode.name)
+    @Test fun segmentsWriteTheModeAndTheModeSelectsTheSegment() {
+        page()
+        assertSummary("bar", "Werkzeuge und Wörter")
+        open("bar")
+        val modes = BarModes.modes
+        modes.forEach { mode(it).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)) }
+        mode(ToolbarMode.EXPANDABLE).assertIsSelected()
+        for ((mode, hint) in listOf(ToolbarMode.SUGGESTION_STRIP to "Drei Wörter, keine Werkzeuge", ToolbarMode.TOOLBAR_KEYS to "Werkzeuge, keine Wörter",
+            ToolbarMode.HIDDEN to "Mehr Platz für den Text",
+            ToolbarMode.EXPANDABLE to "Werkzeuge links, Wörter rechts")) {
+            chooseMode(mode)
             assertEquals(mode.name, prefs.getString(Settings.PREF_TOOLBAR_MODE, null))
-            modes.forEach { if (it == mode) card(it).assertIsSelected() else card(it).assertIsNotSelected() }
+            modes.forEach { if (it == mode) mode(it).assertIsSelected() else mode(it).assertIsNotSelected() }
+            row(Settings.PREF_TOOLBAR_MODE).assert(says(hint, substring = true))
         }
     }
 
-    @Test fun toolbarKeysOnlyIsACustomSetting() {
-        prefs.edit().putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.TOOLBAR_KEYS.name).commit()
-        show()
-        BarModes.cards.forEach { card(it).assertIsNotSelected() }
-        node(BAR_CUSTOM_TAG).assert(hasText("Eigene Einstellung: „Nur Leisten-Tasten“. Eine Karte wählen, um es zu ändern."))
-        click(CHOICE_TAG + BAR_MODE_TAG + ToolbarMode.HIDDEN.name)
+    @Test fun theToolsAloneCanBeChosenAndLeft() {
+        write(ToolbarMode.TOOLBAR_KEYS)
+        page()
+        assertSummary("bar", "Nur Werkzeuge")
+        open("bar")
+        mode(ToolbarMode.TOOLBAR_KEYS).assertIsSelected()
+        assertShows("Werkzeuge, keine Wörter")
+        chooseMode(ToolbarMode.HIDDEN)
         assertEquals(ToolbarMode.HIDDEN, Settings.readToolbarMode(prefs))
-        node(BAR_CUSTOM_TAG).assertDoesNotExist()
+        assertSummary("bar", "Nichts")
+        chooseMode(ToolbarMode.TOOLBAR_KEYS)
+        assertEquals(ToolbarMode.TOOLBAR_KEYS, Settings.readToolbarMode(prefs))
+        assertSummary("bar", "Nur Werkzeuge")
     }
 
-    @Test fun commandChipsToggleTheRealPreferences() {
-        // a value written elsewhere shows on the chip
+    @Test fun theCommandsHaveASwitchASignAndAPageOfTheirOwn() {
+        // values written elsewhere show here
         KeyboardCommands.setCommandEnabled(app, "mix", false)
-        show()
-        val names = KeyboardCommands.registry.map { it.name }
-        assertEquals(23, names.size) // the twenty of the mockup and the three areas of stage 52
-        for (name in names) {
-            val tag = BAR_COMMAND_TAG + name
-            node(tag).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assert(hasText("@$name"))
-            assertEquals(on(name != "mix"), state(tag), name)
-        }
-        // @math off and on again; @contact asks for its permission when switched on (no dialog in Robolectric)
-        click(BAR_COMMAND_TAG + "math")
-        assertFalse(KeyboardCommands.isCommandEnabled(app, "math"))
-        assertEquals(ToggleableState.Off, state(BAR_COMMAND_TAG + "math"))
-        assertTrue(KeyboardCommands.isCommandEnabled(app, "url"))
-        click(BAR_COMMAND_TAG + "math")
-        assertTrue(KeyboardCommands.isCommandEnabled(app, "math"))
-        assertEquals(ToggleableState.On, state(BAR_COMMAND_TAG + "math"))
+        page()
+        assertSummary("commands", "An, mit @")
+        open("commands")
+        assertEquals(true, state("commands_on"))
+        assertEquals(23, KeyboardCommands.registry.size) // the twenty of the first mockup and the three areas of stage 52
+        row(SettingsDestination.AgentCommands).assert(says("22 von 23"))
+        choose("commands_prefix", "#")
+        assertEquals('#', KeyboardCommands.prefix(app))
+        row("commands_prefix").assert(says("#"))
+        assertSummary("commands", "An, mit #")
+        choose("commands_prefix", "@")
+        assertEquals('@', KeyboardCommands.prefix(app))
 
-        // the master switch in the header: off disables the chips, the per-command state stays
-        node(BAR_COMMANDS_SWITCH_TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
-        assertEquals(ToggleableState.On, state(BAR_COMMANDS_SWITCH_TAG))
-        click(BAR_COMMANDS_SWITCH_TAG)
+        // the switch: off, sign and list have nothing to do; which commands are on stays
+        click("commands_on")
         assertFalse(KeyboardCommands.isEnabled(app))
-        assertEquals(ToggleableState.Off, state(BAR_COMMANDS_SWITCH_TAG))
-        node(BAR_COMMAND_TAG + "math").assertIsNotEnabled()
+        assertEquals(false, state("commands_on"))
+        assertSummary("commands", "Aus")
+        assertNeeds("commands_prefix", "Nur mit Befehlen"); assertNeeds(SettingsDestination.AgentCommands, "Nur mit Befehlen")
+        assertUsable(SettingsDestination.AgentSnippets)
         assertTrue(KeyboardCommands.isCommandEnabled(app, "math"))
-        click(BAR_COMMANDS_SWITCH_TAG)
+        open("mine")
+        assertNeeds(EmojiMixCommand.STRIP_PREFERENCE, "Nur mit Befehlen")
+        open("commands")
+        click("commands_on")
         assertTrue(KeyboardCommands.isEnabled(app))
-        node(BAR_COMMAND_TAG + "math").assertIsEnabled()
-        // the prefix comes from the real preference
-        assertTrue(compose.onAllNodesWithText("Präfix @").fetchSemanticsNodes().isNotEmpty())
-    }
-
-    @Test fun switchesWriteTheirPreferences() {
-        show()
-        val keys = mapOf(
-            Settings.PREF_AUTO_SHOW_TOOLBAR to Defaults.PREF_AUTO_SHOW_TOOLBAR,
-            Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE to Defaults.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE,
-            Settings.PREF_ENABLE_CLIPBOARD_HISTORY to Defaults.PREF_ENABLE_CLIPBOARD_HISTORY,
-            EmojiMixCommand.STRIP_PREFERENCE to true,
-            AgentPreferences.SMART_PASTE to true, // stage 40
-        )
-        for ((key, initial) in keys) {
-            val tag = BAR_SWITCH_TAG + key
-            node(tag).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsEnabled()
-            assertEquals(on(initial), state(tag), key)
-            click(tag)
-            assertEquals(!initial, prefs.getBoolean(key, initial), key)
-            assertEquals(on(!initial), state(tag), key)
-        }
-        // with the history on now, "Bilder und Dateien" is enabled and writes its key
-        assertTrue(prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, false))
-        val files = BAR_SWITCH_TAG + Settings.PREF_CLIPBOARD_USE_FILES
-        assertEquals(on(Defaults.PREF_CLIPBOARD_USE_FILES), state(files))
-        click(files)
-        assertEquals(!Defaults.PREF_CLIPBOARD_USE_FILES, prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, true))
-        // screenshots: the switch writes the key (the permission request has no dialog in Robolectric)
-        val shots = BAR_SWITCH_TAG + AgentPreferences.SCREENSHOT_CHIP
-        assertEquals(ToggleableState.Off, state(shots))
-        click(shots)
-        assertTrue(ScreenshotChip.isEnabled(app))
-        node(shots).assert(hasText("Zugriff auf Bilder fehlt: noch keine Pille"))
-        click(shots)
-        assertFalse(ScreenshotChip.isEnabled(app))
-        node(shots).assert(hasText("Neue Screenshots als Pille"))
-    }
-
-    /** Stage 82: "Aktionen bei markiertem Text", default on, writes its key. */
-    @Test fun theSelectionActionsSwitchWritesItsPreference() {
-        show()
-        val tag = BAR_SWITCH_TAG + AgentPreferences.SELECTION_CHIPS
-        node(tag).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsEnabled()
-        assertEquals(ToggleableState.On, state(tag))
-        assertTrue(compose.onAllNodesWithText("Aktionen bei markiertem Text").fetchSemanticsNodes().isNotEmpty())
-        click(tag)
-        assertFalse(prefs.getBoolean(AgentPreferences.SELECTION_CHIPS, true))
-        assertEquals(ToggleableState.Off, state(tag))
-        click(tag)
-        assertTrue(prefs.getBoolean(AgentPreferences.SELECTION_CHIPS, false))
-    }
-
-    @Test fun dependentRowsAreDisabledLikeOnTheOldPages() {
-        prefs.edit().putString(Settings.PREF_TOOLBAR_MODE, ToolbarMode.HIDDEN.name).putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, false).commit()
-        show()
-        // the old toolbar page shows auto-show only for EXPANDABLE and swipe-to-hide not when hidden
-        node(BAR_SWITCH_TAG + Settings.PREF_AUTO_SHOW_TOOLBAR).assertIsNotEnabled().assert(hasText("Nur mit Tasten + Vorschläge"))
-        node(BAR_SWITCH_TAG + Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE).assertIsNotEnabled().assert(hasText("Nicht bei versteckter Leiste"))
-        // the options page shows retention and files only with the history
-        node(BAR_RETENTION_TAG).assertIsNotEnabled()
-        node(BAR_SWITCH_TAG + Settings.PREF_CLIPBOARD_USE_FILES).assertIsNotEnabled()
-        click(CHOICE_TAG + BAR_MODE_TAG + ToolbarMode.SUGGESTION_STRIP.name)
-        node(BAR_SWITCH_TAG + Settings.PREF_AUTO_SHOW_TOOLBAR).assertIsNotEnabled()
-        node(BAR_SWITCH_TAG + Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE).assertIsEnabled()
-        click(CHOICE_TAG + BAR_MODE_TAG + ToolbarMode.EXPANDABLE.name)
-        node(BAR_SWITCH_TAG + Settings.PREF_AUTO_SHOW_TOOLBAR).assertIsEnabled()
-        click(BAR_SWITCH_TAG + Settings.PREF_ENABLE_CLIPBOARD_HISTORY)
-        node(BAR_RETENTION_TAG).assertIsEnabled()
-        node(BAR_SWITCH_TAG + Settings.PREF_CLIPBOARD_USE_FILES).assertIsEnabled()
-    }
-
-    @Test fun skillPinsAndRetentionUseTheRealValues() {
-        prefs.edit().putInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 60).putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true).commit()
-        addPinnedKey(prefs, ToolbarKey.SKILL_1)
-        addPinnedKey(prefs, ToolbarKey.SKILL_3)
-        show()
-        assertEquals(2, BarModes.pinnedSkills(prefs))
-        node(BAR_SKILLS_TAG).assert(hasText("2 von 3"))
-        node(BAR_RETENTION_TAG).assert(hasText("60 min"))
-
-        // the dialog pins skill key 2 and unpins 3 on OK
-        click(BAR_SKILLS_TAG)
-        compose.onNodeWithTag(BAR_SKILL_PIN_TAG + 2).performClick()
-        compose.onNodeWithTag(BAR_SKILL_PIN_TAG + 3).performClick()
-        compose.onNodeWithText("OK").performClick()
-        compose.waitForIdle()
-        val pinned = getPinnedToolbarKeys(prefs)
-        assertTrue(ToolbarKey.SKILL_1 in pinned && ToolbarKey.SKILL_2 in pinned && ToolbarKey.SKILL_3 !in pinned, "$pinned")
-        node(BAR_SKILLS_TAG).assert(hasText("2 von 3"))
-
-        // the retention dialog is the old slider dialog; "Standard" removes the key
-        click(BAR_RETENTION_TAG)
-        assertTrue(compose.onAllNodesWithText("Speicherdauer des Zwischenablage-Verlaufs").fetchSemanticsNodes().isNotEmpty())
-        compose.onNodeWithText("Standard").performClick()
-        compose.waitForIdle()
-        assertFalse(prefs.contains(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME))
-        node(BAR_RETENTION_TAG).assert(hasText("${Defaults.PREF_CLIPBOARD_HISTORY_RETENTION_TIME} min"))
-    }
-
-    @Test fun everyOldPageOfTheAreaIsStillARow() {
-        show()
-        // every page the area listed before 38f is a row here (P119), plus the options page for the rest of the clipboard
-        val expected = SettingsAreas.entries(SettingsArea.BAR).map { it.route } + SettingsDestination.Preferences
-        // stage 45 adds the page "Meine Daten & Vorschläge", stage 74a the "Ablage" (formerly "Prompt-Ablage")
-        assertEquals(listOf(SettingsDestination.Toolbar, SettingsDestination.AgentCommands, SettingsDestination.AgentScreenshots,
-            SettingsDestination.AgentMyData, SettingsDestination.AgentPrompts, SettingsDestination.Preferences), expected)
-        expected.forEach { click(AREA_ROW_TAG + it) }
-        assertEquals(expected, routes)
-    }
-
-    @Test fun showsTheTextsOfTheMockup() {
-        show()
-        node(AREA_TAG + SettingsDestination.AreaBar).assertExists()
-        node(HERO_TAG).assert(hasText("05")).assert(hasText("Leiste & Befehle"))
-            .assert(hasText("Die Leiste über den Tasten und was du dort mit @ aufrufst."))
-        listOf("LEISTE", "TASTEN + VORSCHLÄGE", "Feste Leiste, Vorschläge beim Tippen", "NUR VORSCHLÄGE", "Knöpfe nur beim Antippen",
-            "VERSTECKT", "Mehr Platz für Tasten", "@-Befehle", "Präfix @",
-            "Antippen schaltet einzeln an/aus. Textbausteine, Orte und Bildschirm-Lesen stehen beim jeweiligen Befehl.",
-            "Leiste", "Knöpfe wählen und sortieren", "Werkzeuge, Anheften, Zwischenablage", "Automatisch zeigen", "Bei Eingabe oder Auswahl",
-            "Wischen blendet aus", "Auf der Leiste nach unten", "Skill-Tasten anheften", "Die drei eigenen Aktionen",
-            "Zwischenablage & Bilder", "Zwischenablage-Verlauf", "Kopiertes wiederfinden", "Aufbewahrung",
-            "Bilder und Dateien", "Screenshots anbieten", "Neue Screenshots als Pille",
-            "Emoji-Mix in der Leiste", "Nach zwei getippten Emojis", "Alle Befehls-Einstellungen")
-            .forEach { assertTrue(compose.onAllNodesWithText(it, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), "missing text: $it") }
-        // all twenty commands of the mockup, in its order, then the three areas of stage 52 (unified command system)
+        assertUsable("commands_prefix")
+        // all twenty commands of the first mockup, in its order, then the three areas of stage 52 (unified command system)
         assertEquals(listOf("math", "contact", "url", "such", "zeichen", "emoji", "conv", "snip", "clip", "wf", "ki", "datum", "termin",
             "ort", "qr", "translate", "wecker", "timer", "lang", "mix", "guard", "mem", "group"), KeyboardCommands.registry.map { it.name })
     }
 
-    @Test fun everyClickableIsAtLeast48dp() {
-        show()
-        val min = 48 * app.resources.displayMetrics.density - 1
-        val clickables = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick), useUnmergedTree = true).fetchSemanticsNodes()
-        assertTrue(clickables.size >= 1 + 3 + 1 + 20 + 4 + 5 + 3, "clickables: ${clickables.size}")
-        clickables.forEach { assertTrue(it.size.height >= min && it.size.width >= min, "too small: ${it.size} ${it.config}") }
+    @Test fun theContactPermissionIsAskedForInItsRow() {
+        shadowOf(app).denyPermissions(Manifest.permission.READ_CONTACTS)
+        page()
+        open("commands")
+        row("commands_contacts").assert(says("Kontakte")).assert(says("Erlauben"))
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
+        click("commands_contacts")
+        row("commands_contacts").assert(says("Erlaubt"))
     }
 
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun renderTheBarPage() {
-        // as in the mockup: history, files, screenshots and emoji mix on
-        prefs.edit().putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true).putBoolean(AgentPreferences.SCREENSHOT_CHIP, true)
-            .putInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 60).putBoolean(Settings.PREF_AUTO_SHOW_TOOLBAR, true).commit()
-        show()
-        lateinit var image: Bitmap
-        compose.runOnUiThread {
-            val view = compose.activity.window.decorView
-            image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(image))
-        }
-        val file = File("build/agent-previews/settings-area_bar.png").apply { parentFile!!.mkdirs() }
-        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-
-        val hero = node(HERO_TAG).fetchSemanticsNode().boundsInRoot
-        assertClose(0xFFFFC94D.toInt(), image.getPixel(hero.left.toInt() + 24, hero.top.toInt() + 24), 40)
-        // the chosen card at full colour, the others with the gradient dimmed over the dark card (choiceDim)
-        val chosen = card(ToolbarMode.EXPANDABLE).fetchSemanticsNode().boundsInRoot
-        assertClose(0xFFFFC94D.toInt(), image.getPixel(chosen.left.toInt() + 6, chosen.top.toInt() + 40), 40)
-        val other = card(ToolbarMode.SUGGESTION_STRIP).fetchSemanticsNode().boundsInRoot
-        val dimmed = image.getPixel(other.left.toInt() + 6, other.top.toInt() + 40)
-        assertTrue((dimmed shr 16 and 0xFF) < 0xE0, "NUR VORSCHLÄGE is dimmed: #%08X".format(dimmed))
-        // an enabled command chip starts with the area gradient
-        val chip = node(BAR_COMMAND_TAG + "math").fetchSemanticsNode().boundsInRoot
-        assertClose(0xFFFFC94D.toInt(), image.getPixel(chip.left.toInt() + 8, chip.top.toInt() + chip.height.toInt() / 2), 48)
-        assertEquals(AgentSettingsTokens.Background.toArgb(), image.getPixel(2, 2))
+    @Test fun switchesWriteTheirPreferences() {
+        prefs.edit().putBoolean(AgentPreferences.FIXED_BAR, true).commit()
+        page()
+        assertSwitches("bar", mapOf(AgentPreferences.FIXED_BAR to true, Settings.PREF_AUTO_SHOW_TOOLBAR to Defaults.PREF_AUTO_SHOW_TOOLBAR,
+            Settings.PREF_AUTO_HIDE_TOOLBAR to Defaults.PREF_AUTO_HIDE_TOOLBAR,
+            Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE to Defaults.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE,
+            Settings.PREF_VARIABLE_TOOLBAR_DIRECTION to Defaults.PREF_VARIABLE_TOOLBAR_DIRECTION), seldom = true)
+        click(AgentPreferences.FIXED_BAR)
+        assertSwitches("bar", mapOf(Settings.PREF_QUICK_PIN_TOOLBAR_KEYS to Defaults.PREF_QUICK_PIN_TOOLBAR_KEYS), seldom = true)
+        chooseMode(ToolbarMode.HIDDEN)
+        assertSwitches("bar", mapOf(Settings.PREF_TOOLBAR_HIDING_GLOBAL to Defaults.PREF_TOOLBAR_HIDING_GLOBAL), seldom = true)
+        chooseMode(ToolbarMode.EXPANDABLE)
+        assertSwitches("clipboard", mapOf(Settings.PREF_ENABLE_CLIPBOARD_HISTORY to Defaults.PREF_ENABLE_CLIPBOARD_HISTORY,
+            Settings.PREF_SUGGEST_CLIPBOARD_CONTENT to Defaults.PREF_SUGGEST_CLIPBOARD_CONTENT, AgentPreferences.SMART_PASTE to true, // stage 40
+            AgentPreferences.SELECTION_CHIPS to true, // stage 82
+            AgentPreferences.CLIPBOARD_TOOLBAR to AgentPreferences.CLIPBOARD_TOOLBAR_DEFAULT), seldom = true)
+        prefs.edit().putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true).commit()
+        compose.waitForIdle()
+        assertSwitches("clipboard", mapOf(Settings.PREF_CLIPBOARD_USE_FILES to Defaults.PREF_CLIPBOARD_USE_FILES,
+            Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST to Defaults.PREF_CLIPBOARD_HISTORY_PINNED_FIRST), seldom = true)
+        assertSwitches("mine", mapOf(AgentPreferences.FIELD_SUGGESTIONS to true, EmojiMixCommand.STRIP_PREFERENCE to true))
     }
 
-    private fun assertClose(expected: Int, actual: Int, tolerance: Int) {
-        val d = listOf(16, 8, 0).maxOf { shift -> kotlin.math.abs((expected shr shift and 0xFF) - (actual shr shift and 0xFF)) }
-        assertTrue(d <= tolerance, "expected ~#%08X, got #%08X".format(expected, actual))
+    /** The switch asks for the access to the pictures; as long as that is missing its row says so. */
+    @Test fun screenshotsNeedTheAccessToThePictures() {
+        shadowOf(app).denyPermissions(ScreenshotChip.permission())
+        page()
+        open("clipboard")
+        assertEquals(false, state(AgentPreferences.SCREENSHOT_CHIP))
+        assertFalse(hasRow("screenshot_access"))
+        click(AgentPreferences.SCREENSHOT_CHIP)
+        assertTrue(ScreenshotChip.isEnabled(app))
+        row("screenshot_access").assert(says("Zugriff auf Fotos")).assert(says("Erlauben"))
+        click(AgentPreferences.SCREENSHOT_CHIP)
+        assertFalse(ScreenshotChip.isEnabled(app))
+        assertFalse(hasRow("screenshot_access"))
+        shadowOf(app).grantPermissions(ScreenshotChip.permission())
+        click(AgentPreferences.SCREENSHOT_CHIP)
+        assertTrue(ScreenshotChip.isEnabled(app))
+        assertFalse(hasRow("screenshot_access"), "with the access there is nothing to ask for")
+    }
+
+    @Test fun dependentRowsAreLockedLikeOnTheOldPages() {
+        write(ToolbarMode.HIDDEN)
+        prefs.edit().putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, false).commit()
+        page()
+        open("bar", seldom = true)
+        // the old toolbar page shows auto-show only for EXPANDABLE and swipe-to-hide not when hidden
+        val both = "Nur, wenn die Leiste Werkzeuge und Wörter zeigt"
+        listOf(AgentPreferences.FIXED_BAR, Settings.PREF_AUTO_SHOW_TOOLBAR, Settings.PREF_AUTO_HIDE_TOOLBAR, Settings.PREF_QUICK_PIN_TOOLBAR_KEYS).forEach { assertNeeds(it, both) }
+        listOf(AgentPreferences.BAR_TOOLS, Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE, Settings.PREF_VARIABLE_TOOLBAR_DIRECTION).forEach { assertNeeds(it, "Nur mit Leiste") }
+        assertUsable(Settings.PREF_TOOLBAR_HIDING_GLOBAL)
+        chooseMode(ToolbarMode.SUGGESTION_STRIP)
+        assertNeeds(Settings.PREF_AUTO_SHOW_TOOLBAR, both)
+        assertNeeds(Settings.PREF_TOOLBAR_HIDING_GLOBAL, "Nur, wenn die Leiste nichts zeigt")
+        assertUsable(Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE)
+        chooseMode(ToolbarMode.EXPANDABLE)
+        assertUsable(Settings.PREF_AUTO_SHOW_TOOLBAR)
+        assertNeeds(Settings.PREF_QUICK_PIN_TOOLBAR_KEYS, "Nur ohne feste Leiste")
+        // the options page shows retention and files only with the history
+        open("clipboard", seldom = true)
+        assertSummary("clipboard", "Kein Verlauf")
+        listOf(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, Settings.PREF_CLIPBOARD_USE_FILES, Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST)
+            .forEach { assertNeeds(it, "Nur mit Verlauf") }
+        click(Settings.PREF_ENABLE_CLIPBOARD_HISTORY)
+        listOf(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, Settings.PREF_CLIPBOARD_USE_FILES).forEach(::assertUsable)
+        if (state(Settings.PREF_CLIPBOARD_USE_FILES) == true) click(Settings.PREF_CLIPBOARD_USE_FILES)
+        assertNeeds(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, "Nur mit Bildern und Dateien")
+        // stage 40: without the suggestion of what was copied, smart paste still works in the history, and says so
+        if (state(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT) == true) click(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT)
+        row(AgentPreferences.SMART_PASTE).assert(says(app.getString(R.string.plan_smart_paste_history)))
+    }
+
+    @Test fun theToolsAreOneListWithTheFixedBarAndTwoWithoutIt() {
+        page()
+        open("bar")
+        fun tools() = row(AgentPreferences.BAR_TOOLS)
+        tools().assert(says("Werkzeuge")).assert(says("Auswählen und sortieren"))
+        assertFalse(hasRow(Settings.PREF_PINNED_TOOLBAR_KEYS))
+        click(AgentPreferences.FIXED_BAR)
+        // HeliBoard's own lists: the tools and the pinned ones
+        tools().assert(says("Werkzeuge"))
+        row(Settings.PREF_PINNED_TOOLBAR_KEYS).assert(says("Angeheftete Werkzeuge"))
+        chooseMode(ToolbarMode.SUGGESTION_STRIP)
+        tools().assert(says("Angeheftete Werkzeuge"))
+        assertFalse(hasRow(Settings.PREF_PINNED_TOOLBAR_KEYS))
+        chooseMode(ToolbarMode.EXPANDABLE)
+        click(AgentPreferences.FIXED_BAR)
+        click(AgentPreferences.BAR_TOOLS)
+        // the list of the tools opens as it did on the old page
+        assertTrue(shows(android.R.string.cancel))
+    }
+
+    /** A shorter time deletes clips, a smaller limit files: both are set in a dialog, and nothing happens before its OK. */
+    @Test fun theRetentionAndTheFileSizeAskBeforeTheyDelete() {
+        prefs.edit().putInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 60).putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true).commit()
+        page()
+        assertSummary("clipboard", "Verlauf: 60 min")
+        open("clipboard")
+        row(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME).assert(says("60 min"))
+        val dao = ClipboardDao.getInstance(app)!!
+        dao.clear()
+        dao.addClip(System.currentTimeMillis() - 40 * 60_000L, false, "forty minutes old")
+        val sliders = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        fun press(id: Int) { compose.onAllNodesWithText(app.getString(id))[0].performClick(); compose.waitForIdle() }
+        fun move(value: Float) { sliders[0].performSemanticsAction(SemanticsActions.SetProgress) { it(value) }; compose.waitForIdle() }
+
+        assertTrue(sliders.fetchSemanticsNodes().isEmpty(), "no slider that a finger could brush")
+        click(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME)
+        move(30f)
+        assertEquals(60, prefs.getInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 0))
+        assertEquals(1, dao.count())
+        press(android.R.string.cancel)
+        assertEquals(60, prefs.getInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 0))
+        assertEquals(1, dao.count())
+        click(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME)
+        move(30f)
+        press(android.R.string.ok)
+        assertEquals(30, prefs.getInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 0))
+        assertEquals(0, dao.count())
+        click(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME)
+        press(R.string.button_default)
+        assertFalse(prefs.contains(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME))
+        row(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME).assert(says("${Defaults.PREF_CLIPBOARD_HISTORY_RETENTION_TIME} min"))
+
+        prefs.edit().putBoolean(Settings.PREF_CLIPBOARD_USE_FILES, true).commit()
+        open("clipboard", seldom = true)
+        assertTrue(sliders.fetchSemanticsNodes().isEmpty(), "no slider that a finger could brush")
+        click(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT)
+        move(5f)
+        assertFalse(prefs.contains(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT))
+        press(android.R.string.ok)
+        assertEquals(5, prefs.getInt(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, 0))
+    }
+
+    @Test fun rowsOpenTheirPages() {
+        page()
+        open("commands")
+        click(SettingsDestination.AgentCommands); click(SettingsDestination.AgentSnippets)
+        open("mine")
+        click(SettingsDestination.AgentMyData); click(SettingsDestination.AgentPrompts)
+        assertEquals(listOf(SettingsDestination.AgentCommands, SettingsDestination.AgentSnippets, SettingsDestination.AgentMyData, SettingsDestination.AgentPrompts), routes)
+    }
+
+    @Test fun showsTheTextsOfTheConcept() {
+        page()
+        assertShows("Leiste & Befehle", "Die Leiste über den Tasten und was du dort mit @ aufrufst.", "Leiste", "Befehle", "Zwischenablage", "Eigenes", "Daten, Texte, Emojis")
+        open("bar", seldom = true)
+        assertShows("Zeigen", "Beides", "Nur Wörter", "Nichts", "Nach unten wischen blendet sie aus", "Richtung folgt der Sprache")
+        open("commands")
+        assertShows("Tippe das Zeichen und den Namen, zum Beispiel @termin", "Zeichen", "Welche Befehle")
+        open("clipboard", seldom = true)
+        assertShows("Auch Bilder und Dateien", "Screenshots anbieten", "Die Tastatur kopiert nur, senden tust du selbst", "Höchstgröße für Dateien", "Angeheftete zuerst",
+            "Eigene Leiste", "Werkzeuge über dem Verlauf", "Werkzeuge im Verlauf")
     }
 }

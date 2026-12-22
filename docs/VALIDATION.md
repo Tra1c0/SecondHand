@@ -1,5 +1,28 @@
 # Prüfnachweise
 
+## Etappe 134: Einstellungen neu geordnet, zum Aufklappen (2026-12-22)
+
+Auftrag des Besitzers: „das komplette Settings restructering bis auf die fertige Main page im block style“, dann zum Entwurf: „Aufklappen bauen“. Aufbau, Zuordnung und
+Abweichungen: `docs/EINSTELLUNGEN-KONZEPT.md`.
+
+- **Vollständigkeit:** `SettingsPlanTest` vergleicht den Plan mit allen registrierten Einstellungen: jede genau einmal, keine ohne Platz, jede alte Seite hat eine neue Stelle.
+  `SettingsSearchTest` findet jede Zeile unter dem neuen und jedem früheren Namen, `SettingsFoldTest` öffnet jede aus der Suche an ihrer Stelle.
+- **Verhalten:** Je Bereich ein Test, der Schalter, Regler und Auswahlen bedient und die gespeicherten Werte mit den alten Schlüsseln, Standardwerten und Nebenwirkungen
+  vergleicht. Ältere Tests, die alte Seiten öffneten, prüfen dasselbe jetzt an der neuen Stelle; keine Erwartung an ein Verhalten wurde gelockert.
+- **Lauf (lokal, API 28):** alle Klassen, die Einstellungen, Diagnose, Profile, Leiste, RGB, Emojis oder die geänderten Texte berühren: 793 Tests, 0 Fehler. Der volle Lauf
+  geschieht auf GitHub (`docs/HANDOFF.md`, Build-Log). Lint: keine neuen Fehler (68 alte stehen in der Ausgangsliste des Ursprungsprojekts).
+- **Bilder:** jede Seite zugeklappt und mit jeder offenen Gruppe, alle Werkzeugseiten, je angesehen. Größte Länge 1813 dp (vorher 3630 dp). Kontrast der Texte mindestens 4,5:1 in allen
+  vier Looks (`SettingsKitTest`).
+- **Prüfer (nur lesend, zwei Durchgänge, alt gegen neu Zeile für Zeile):** acht Befunde, sieben behoben, je mit Test: drei Größen-Zeilen zeigten den Wert eines falschen
+  Schlüssels (die Tastatur selbst stimmte; jetzt liest die Zeile wie die Tastatur, und der Test geht durch den echten Dialog); „Aufbewahren“ und „Höchstgröße“ hätten beim
+  Streifen des Reglers gleich gelöscht; „Nur Werkzeuge“ war nicht mehr wählbar; „Meine Tippfehler lernen“ und „Zurückgenommenes merken“ ließen sich ohne
+  Autokorrektur nicht mehr ausschalten, auf der alten Seite „Gelernte Wörter“ ging das, und Tippfehler lernt die Tastatur auch dann; Vorlage und Profile fragten beim Anwenden nicht; „In der Leiste zeigen“ sagte nicht, dass eine Leiste ohne Wörter
+  keine angehefteten Tasten zeigt; unlesbare Skill- und Workflow-Dateien blieben leer statt „Nicht lesbar“. Bewusst weg: die Statuszeile „Löschtaste: aktiv / nicht aktiv“, sie
+  wiederholte den Schalter direkt darunter (die Diagnose zeigt sie weiter).
+- **Gerätetest:** Die Szenarien, die Einstellungen öffnen, gehen die neuen Wege; Ergebnis siehe `docs/HANDOFF.md`, Build-Log.
+- **Nicht getestet:** Rechts-nach-links, sehr große Schrift auf allen Seiten, TalkBack auf einem Gerät (nur Rollen, Zustände und Aktionen im Test), Tablets.
+- **Nicht geprüft:** auf keinem Telefon; ob das Aufklappen flüssig ist und ob die richtigen Einstellungen oben stehen, zeigt nur das Gerät.
+
 ## Etappe 133: Leer- und Löschtaste werden beim Wischen zur Schiene (2026-12-22)
 
 Auftrag des Besitzers: „dass sich Leertaste und Löschtaste […] beim wischen ‚ausfahren‘ und man mehr Fläche und kontrollspielraum hat“, dann zum Entwurf:

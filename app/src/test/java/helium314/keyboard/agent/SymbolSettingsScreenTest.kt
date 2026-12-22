@@ -46,13 +46,10 @@ class SymbolSettingsScreenTest {
         compose.waitForIdle()
     }
 
-    @Test fun switchIsOffByDefaultAndSaved() {
+    // since stage 134 the switches for drawing and learning stand on the page "Gesten & Gefühl" (SettingsAreaGesturesTest)
+    @Test fun everyBuiltInSymbolIsListedAndNothingIsSwitchedHere() {
         page()
-        assertFalse(app.prefs().getBoolean(AgentPreferences.SYMBOL_DRAWING, false))
-        compose.onNode(hasText("Symbole malen (statt Gestenschreiben)")).performClick()
-        compose.waitForIdle()
-        assertTrue(app.prefs().getBoolean(AgentPreferences.SYMBOL_DRAWING, false))
-        // every built-in symbol is listed
+        compose.onAllNodes(isToggleable()).assertCountEquals(0)
         InkSymbols.all.forEach { compose.onAllNodes(hasText(it.text, substring = false)).onFirst().assertExists() }
     }
 
@@ -211,17 +208,9 @@ class SymbolSettingsScreenTest {
         compose.onNodeWithTag("agent_symbol_add").assertExists()
     }
 
-    // stage 36: personal templates (learning switch, list, calibration)
+    // stage 36: personal templates (list, calibration)
 
     private fun cloud(vararg xy: Float) = dev.agentkeyboard.core.InkCloud.of(listOf(InkStroke(xy)))!!
-
-    @Test fun learningIsOffByDefaultAndSaved() {
-        page()
-        assertFalse(app.prefs().getBoolean(AgentPreferences.SYMBOL_LEARNING, false))
-        compose.onNode(hasText("Aus meinen Korrekturen lernen")).performScrollTo().performClick()
-        compose.waitForIdle()
-        assertTrue(app.prefs().getBoolean(AgentPreferences.SYMBOL_LEARNING, false))
-    }
 
     @Test fun personalTemplatesAreListedAndDeleted() {
         var personal = dev.agentkeyboard.core.PersonalInkSymbols.add(emptyList(), "→", cloud(0f, 0f, 100f, 0f))

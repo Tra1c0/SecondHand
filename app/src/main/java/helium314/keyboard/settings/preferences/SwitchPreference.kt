@@ -23,6 +23,9 @@ import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.dialogs.InfoDialog
 import androidx.core.content.edit
+import helium314.keyboard.settings.screens.BlockSwitchRow
+import helium314.keyboard.settings.screens.LocalBlockLook
+import helium314.keyboard.settings.screens.LocalPrefVersion
 
 @Composable
 fun SwitchPreference(
@@ -56,6 +59,7 @@ fun SwitchPreference(
     val b = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
+    LocalPrefVersion.current?.intValue // fork (stage 134): the counter of the reordered pages
     var value = prefs.getBoolean(key, default)
     fun switched(newValue: Boolean) {
         if (!allowCheckedChange(newValue)) {
@@ -66,6 +70,8 @@ fun SwitchPreference(
         prefs.edit { putBoolean(key, newValue) }
         onCheckedChange(newValue)
     }
+    // fork (stage 134): the whole stone is the switch
+    LocalBlockLook.current?.let { BlockSwitchRow(it, null, name, description, value, true, modifier, ::switched); return }
     Preference(
         name = name,
         onClick = { switched(!value) },

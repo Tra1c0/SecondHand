@@ -18,21 +18,19 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import dev.agentkeyboard.core.CommandSyntax
 import helium314.keyboard.agent.KeyboardCommands
 import helium314.keyboard.agent.PlaceCommand
 import helium314.keyboard.latin.R
 import helium314.keyboard.settings.SearchSettingsScreen
 
 /**
- * Stage 24: switch, prefix and one switch per command. A command that needs a runtime permission
+ * Stage 24: one switch per command (the main switch and the sign are rows of the area page since stage 134). A command that needs a runtime permission
  * (24c contacts) asks for it here: a keyboard service cannot show the system's permission dialog.
  */
 @Composable
 fun AgentCommandsScreen(onClickBack: () -> Unit) {
     val context = LocalContext.current
-    var enabled by remember { mutableStateOf(KeyboardCommands.isEnabled(context)) }
-    var prefix by remember { mutableStateOf(KeyboardCommands.prefix(context)) }
+    val prefix = remember { KeyboardCommands.prefix(context) }
     fun granted() = KeyboardCommands.registry.mapNotNull { it.permission }.toSet()
         .filter { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }.toSet()
     var allowed by remember { mutableStateOf(granted()) }
@@ -51,29 +49,10 @@ fun AgentCommandsScreen(onClickBack: () -> Unit) {
         refused = if (result) refused - permission else refused + permission
     }
     fun ask(permission: String) { asked = permission; request.launch(permission) }
-    SearchSettingsScreen(onClickBack, stringResource(R.string.agent_commands_title), emptyList()) {
+    SearchSettingsScreen(onClickBack, stringResource(R.string.plan_commands_which), emptyList()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.agent_commands_description, prefix.toString()))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.agent_commands_switch), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Switch(checked = enabled, onCheckedChange = {
-                    enabled = it
-                    KeyboardCommands.setEnabled(context, it)
-                })
-            }
-            if (!enabled) return@Column
-            Text(stringResource(R.string.agent_commands_prefix), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.agent_commands_prefix_description))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (option in CommandSyntax.ALLOWED_PREFIXES) {
-                    FilterChip(selected = option == prefix, onClick = {
-                        prefix = option
-                        KeyboardCommands.setPrefix(context, option)
-                    }, label = { Text(option.toString(), style = MaterialTheme.typography.titleMedium) })
-                }
-            }
-            Text(stringResource(R.string.agent_commands_list), style = MaterialTheme.typography.titleMedium)
             if (KeyboardCommands.registry.isEmpty()) Text(stringResource(R.string.agent_commands_none))
             for (command in KeyboardCommands.registry) {
                 var on by remember(command.name) { mutableStateOf(KeyboardCommands.isCommandEnabled(context, command.name)) }
@@ -97,9 +76,20 @@ fun AgentCommandsScreen(onClickBack: () -> Unit) {
                 }
             }
             AgentScreenReaderSection(prefix) // stage 24e
-            AgentSnippetsSection(prefix) // stage 24f
-            if (KeyboardCommands.registry.any { it.name == PlaceCommand.name }) SavedPlacesSection()
             AgentEmojiMixSection() // stage 25a
+        }
+    }
+}
+
+/** Own shortcuts (stage 24f) and saved places; a page of its own since stage 134. */
+@Composable
+fun AgentSnippetsScreen(onClickBack: () -> Unit) {
+    val context = LocalContext.current
+    SearchSettingsScreen(onClickBack, stringResource(R.string.plan_snippets), emptyList()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AgentSnippetsSection(remember { KeyboardCommands.prefix(context) })
+            if (KeyboardCommands.registry.any { it.name == PlaceCommand.name }) SavedPlacesSection()
         }
     }
 }

@@ -914,9 +914,10 @@ def swipe_space_fan(d):
 
 
 def _open_settings_and_switch_on(d, path, switch):
-    """Opens the keyboard's settings, follows the menu texts of the path and switches the named
-    setting on (taps its row once, only if the dump does not already show it as checked)."""
-    shell("am start -W -n %s/helium314.keyboard.settings.SettingsActivity" % KEYBOARD_PACKAGE, timeout=60)
+    """Opens the keyboard's settings on their start page (a fresh task: they would come back where they were left, with a
+    group still open), follows the menu texts of the path and taps the row of the named setting once. Since stage 134 the
+    path is an area and a group of its page, which unfolds."""
+    shell("am start -W --activity-clear-task -n %s/helium314.keyboard.settings.SettingsActivity" % KEYBOARD_PACKAGE, timeout=60)
     time.sleep(2.0)
     # The settings may open with a dialog over them: "Build N ist da" (the emulator has a network and
     # the test build has a low version number) or "Neu in Build N". Back closes it.
@@ -925,10 +926,8 @@ def _open_settings_and_switch_on(d, path, switch):
         if any(re.match(r"(Build \d+ ist da|Neu in Build \d+|Build \d+ is available|New in build \d+)", t) for t in texts):
             shell("input keyevent KEYCODE_BACK", check=False)
             time.sleep(1.5)
-    # The settings come back where they were left: follow the path only if the setting is not in sight.
-    if not any(switch in (n.text, n.desc) for n in dump().nodes if n.visible):
-        for label in path:
-            d.tap_text(label)
+    for label in path:
+        d.tap_text(label)
     d.tap_text(switch)
     shell("input keyevent KEYCODE_HOME", check=False)
     time.sleep(1.0)
@@ -947,10 +946,9 @@ def emoji_suggestion(d):
 
 
 def clipboard_pill(d):
-    """With "Zwischenablagen-Inhalt vorschlagen" on, copied text is offered in the strip and a tap
+    """With "Kopiertes vorschlagen" on, copied text is offered in the strip and a tap
     inserts it."""
-    _open_settings_and_switch_on(d, ("Tippen & Korrektur", "Alle Korrektur-Einstellungen"),
-                                 "Zwischenablagen-Inhalt vorschlagen")
+    _open_settings_and_switch_on(d, ("Leiste & Befehle", "Zwischenablage"), "Kopiertes vorschlagen")
     first, second, third = CLIP_TEXTS
     d.start("clipboard_pill")
     if not d.control:  # control run: nothing is copied, so the pill must be missing and the scenario fail
@@ -1022,10 +1020,9 @@ def prompt_store(d):
 
 
 def learning_not_in_password(d):
-    """With "Personalisierte Vorschläge" on, a new word chosen three times is offered afterwards; a
+    """With "Persönliche Vorschläge" on, a new word chosen three times is offered afterwards; a
     word typed into a password field is never offered."""
-    _open_settings_and_switch_on(d, ("Tippen & Korrektur", "Alle Korrektur-Einstellungen"),
-                                 "Personalisierte Vorschläge")
+    _open_settings_and_switch_on(d, ("Tippen & Korrektur", "Vorschläge"), "Persönliche Vorschläge")
     word, secret = "xqzvok", "pwzzkq"
     d.start("learning_not_in_password")
     d.focus("text")
@@ -1314,9 +1311,9 @@ def _keep_typed(d, word, times):
 
 
 def reported_finding_2_4_history_loop(d):
-    """Findings 2 and 4: with "Personalisierte Vorschläge" on, a typo the owner once kept ("nicbmal", "war'a") sits
+    """Findings 2 and 4: with "Persönliche Vorschläge" on, a typo the owner once kept ("nicbmal", "war'a") sits
     in the typing history (German layout). Does the correct word ("nichtmal", "war's") then become that typo?"""
-    _settings_fresh(d, ("Tippen & Korrektur", "Alle Korrektur-Einstellungen"), "Personalisierte Vorschläge")
+    _settings_fresh(d, ("Tippen & Korrektur", "Vorschläge"), "Persönliche Vorschläge")
     _ensure_layout(d, "de")
     d.start("probe_history_loop")
     d.focus("text")
@@ -1658,7 +1655,7 @@ def _open_prompt_store_window(d):
 
 
 def _open_prompt_page(d):
-    """Opens the keyboard's settings from scratch (a fresh task) and goes to Leiste & Befehle -> Ablage (until build 36 "Prompt-Ablage")."""
+    """Opens the keyboard's settings from scratch (a fresh task) and goes to Leiste & Befehle -> Eigenes -> Ablage (until build 36 "Prompt-Ablage")."""
     shell("am start -W --activity-clear-task -n %s/helium314.keyboard.settings.SettingsActivity" % KEYBOARD_PACKAGE, timeout=60)
     time.sleep(2.0)
     for _ in range(2):  # the update dialogs, as in _open_settings_and_switch_on
@@ -1667,6 +1664,7 @@ def _open_prompt_page(d):
             shell("input keyevent KEYCODE_BACK", check=False)
             time.sleep(1.5)
     d.tap_text("Leiste & Befehle")
+    d.tap_text("Eigenes")
     d.tap_text("Ablage")
     d.wait(lambda s: _find_labeled(s, ("Neuer Ordner",)) is not None, "the prompt store page (button Neuer Ordner)")
 
@@ -3403,7 +3401,9 @@ def shelf_setup(d):
             time.sleep(1.5)
     d.tap_text("Leiste & Befehle")
     time.sleep(1.0)
-    d.tap_text("Zwischenablage-Verlauf")
+    d.tap_text("Zwischenablage")
+    time.sleep(0.8)
+    d.tap_text("Verlauf merken")
     time.sleep(0.8)
     d.tap_text("Screenshots anbieten")
     time.sleep(0.8)

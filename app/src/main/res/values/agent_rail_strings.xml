@@ -36,20 +36,8 @@
     <string name="agent_fan_dpad">Arrow keys</string>
     <string name="agent_fan_hide">Hide</string>
     <string name="agent_rail_words_setting">Words on the rail</string>
-    <string name="agent_rail_words_setting_summary">Shows the words around the cursor as bars while you swipe. No text is shown.</string>
     <string name="agent_rail_caption">Swiping always moves the cursor. Holding opens the fan with these actions: pull to one and let go. “Move cursor” and “Nothing” leave their place empty.</string>
     <string name="agent_rail_caption_hold">Swiping always moves the cursor. Holding runs its action at once. When a direction has an action too, holding opens a fan with all of them.</string>
     <string name="agent_rail_caption_off">All four directions are set to “Nothing”: swiping does nothing. With “Move cursor” or an action on one of them the space bar becomes a rail while you swipe.</string>
-    <string name="agent_rail_trackpad_summary">On: the space bar and the delete key become a rail while you swipe; at its ends it runs on by itself. On the delete key pulling up opens word, sentence and everything before, pulling down deletes nothing. Off: as before.</string>
     <string name="agent_rail_trackdiag_detail">every swipe moves the cursor (↑ and ↓ only in multi-line fields); the actions are in the fan of the hold</string>
-    <string name="agent_fan_key_left">Fan ←</string>
-    <string name="agent_fan_key_right">Fan →</string>
-    <string name="agent_fan_key_up">Fan ↑</string>
-    <string name="agent_fan_key_down">Fan ↖</string>
-    <string name="agent_fan_key_hold">Fan ↗</string>
-    <string name="agent_fan_place_left">In the Block design: on the left in the fan of the hold</string>
-    <string name="agent_fan_place_right">In the Block design: on the right in the fan of the hold</string>
-    <string name="agent_fan_place_up">In the Block design: at the top in the fan of the hold</string>
-    <string name="agent_fan_place_down">In the Block design: top left in the fan of the hold</string>
-    <string name="agent_fan_place_hold">In the Block design: top right in the fan, if a swipe direction has an action too</string>
 </resources>

@@ -17,7 +17,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.agent.AgentDocumentIO
@@ -80,14 +79,7 @@ fun AgentLearningScreen(onClickBack: () -> Unit, sourceFactory: (() -> LearningS
             Text(stringResource(R.string.agent_learning_description))
             Text(stringResource(if (enabled) R.string.agent_learning_enabled else R.string.agent_learning_disabled),
                 style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.agent_learning_pause), Modifier.weight(1f))
-                Switch(checked = paused, enabled = !busy, onCheckedChange = { value ->
-                    runCatching { LearningData.setPaused(context, value) }.onSuccess { paused = value; notice = 0 }
-                        .onFailure { notice = R.string.agent_learning_failed }
-                })
-            }
-            Text(stringResource(R.string.agent_learning_pause_description), style = MaterialTheme.typography.bodySmall)
+            if (paused) Text(stringResource(R.string.plan_learning_paused), style = MaterialTheme.typography.titleMedium)
             HorizontalDivider()
             Text(stringResource(R.string.agent_learning_data), style = MaterialTheme.typography.titleMedium)
             OutlinedButton(enabled = !busy, onClick = {
@@ -139,49 +131,28 @@ internal fun reportIfLeft(context: Context, delete: () -> Unit) {
     if (runCatching(delete).isFailure) Toast.makeText(context, R.string.agent_learning_delete_incomplete, Toast.LENGTH_LONG).show()
 }
 
-/** Stage 20a: rules that keep known words, and the opt-in memory of undone corrections. */
+/** Stage 20a: the typos and the undone corrections the keyboard remembers; since stage 134 the switches stand on the page "Tippen & Korrektur". */
 @Composable
 private fun AutocorrectSection(busy: Boolean) {
     val context = LocalContext.current
     val prefs = context.prefs()
-    var keepUmlaut by remember { mutableStateOf(prefs.getBoolean(AgentPreferences.AUTOCORRECT_KEEP_UMLAUT_VARIANTS, true)) }
-    var keepValid by remember { mutableStateOf(prefs.getBoolean(AgentPreferences.AUTOCORRECT_KEEP_VALID_WORDS, false)) }
-    var remember by remember { mutableStateOf(prefs.getBoolean(AgentPreferences.AUTOCORRECT_REMEMBER_REJECTED, false)) }
     var stored by remember { mutableIntStateOf(RejectedCorrections.all(context).size) }
-    var learnTypos by remember { mutableStateOf(prefs.getBoolean(AgentPreferences.AUTOCORRECT_LEARN_TYPOS, false)) }
     var typos by remember { mutableStateOf(TypoMemory.all(context)) }
     var confirmClearTypos by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
 
-    @Composable
-    fun toggle(title: Int, description: Int, checked: Boolean, key: String, onChange: (Boolean) -> Unit) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(title), Modifier.weight(1f))
-            Switch(checked = checked, enabled = !busy, onCheckedChange = { value ->
-                if (prefs.edit().putBoolean(key, value).commit()) onChange(value)
-            })
-        }
-        Text(stringResource(description), style = MaterialTheme.typography.bodySmall)
-    }
-
     Text(stringResource(R.string.agent_autocorrect_title), style = MaterialTheme.typography.titleMedium)
-    toggle(R.string.agent_autocorrect_keep_umlaut, R.string.agent_autocorrect_keep_umlaut_description,
-        keepUmlaut, AgentPreferences.AUTOCORRECT_KEEP_UMLAUT_VARIANTS) { keepUmlaut = it }
-    toggle(R.string.agent_autocorrect_keep_valid, R.string.agent_autocorrect_keep_valid_description,
-        keepValid, AgentPreferences.AUTOCORRECT_KEEP_VALID_WORDS) { keepValid = it }
-    toggle(R.string.agent_autocorrect_remember, R.string.agent_autocorrect_remember_description,
-        remember, AgentPreferences.AUTOCORRECT_REMEMBER_REJECTED) { remember = it }
-    toggle(R.string.agent_autocorrect_learn, R.string.agent_autocorrect_learn_description,
-        learnTypos, AgentPreferences.AUTOCORRECT_LEARN_TYPOS) { learnTypos = it }
     Text(stringResource(R.string.agent_autocorrect_typos, typos.size,
         typos.count { it.total >= TypoMemory.MIN_CONFIRMATIONS }))
     OutlinedButton(enabled = !busy && typos.isNotEmpty(), onClick = { confirmClearTypos = true }) {
         Text(stringResource(R.string.agent_autocorrect_typos_clear))
     }
+    Text(stringResource(R.string.agent_autocorrect_learn_description), style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.agent_autocorrect_stored, stored))
     OutlinedButton(enabled = !busy && stored > 0, onClick = { confirmClear = true }) {
         Text(stringResource(R.string.agent_autocorrect_clear))
     }
+    Text(stringResource(R.string.agent_autocorrect_remember_description), style = MaterialTheme.typography.bodySmall)
     if (confirmClearTypos) ConfirmationDialog(
         onDismissRequest = { confirmClearTypos = false },
         onConfirmed = {
@@ -204,18 +175,17 @@ private fun AutocorrectSection(busy: Boolean) {
     )
 }
 
-/** Stage 22a: personal hit boxes for letter keys, with a calibration. */
+/** Stage 22a: the personal hit boxes for letter keys and the scenes; since stage 134 the switches and the calibration stand on the page "Gesten & Gefühl". */
 @Composable
 private fun TouchSection(busy: Boolean) {
     val context = LocalContext.current
     val prefs = context.prefs()
-    var adapt by remember { mutableStateOf(prefs.getBoolean(AgentPreferences.ADAPT_TOUCH, false)) }
+    val adapt = prefs.getBoolean(AgentPreferences.ADAPT_TOUCH, false)
     remember { TouchModel.loadStored(context); true } // the keyboard may not have been shown since a restart
     var learned by remember { mutableIntStateOf(TouchModel.all().count { it.value.third >= TouchModel.MIN_SAMPLES }) }
-    var calibrating by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     // stage 50: short-term layer and scenes
-    var dynamic by remember { mutableStateOf(prefs.getBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, false)) }
+    val dynamic = prefs.getBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, false)
     var scenes by remember { mutableStateOf(TouchModel.scenes()) }
     var hasPrevious by remember { mutableStateOf(TouchModel.hasPrevious(context)) }
     var confirmRestore by remember { mutableStateOf(false) }
@@ -226,18 +196,9 @@ private fun TouchSection(busy: Boolean) {
     }
 
     Text(stringResource(R.string.agent_touch_title), style = MaterialTheme.typography.titleMedium)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(stringResource(R.string.agent_touch_adapt), Modifier.weight(1f))
-        Switch(checked = adapt, enabled = !busy, modifier = Modifier.testTag("agent_touch_adapt"), onCheckedChange = { value ->
-            if (prefs.edit().putBoolean(AgentPreferences.ADAPT_TOUCH, value).commit()) {
-                adapt = value; TouchModel.enabled = value; TouchModel.dynamic = value && dynamic
-            }
-        })
-    }
     Text(stringResource(R.string.agent_touch_adapt_description), style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.agent_touch_learned, learned))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(enabled = !busy, onClick = { calibrating = true }) { Text(stringResource(R.string.agent_touch_calibrate)) }
         OutlinedButton(enabled = !busy && (learned > 0 || scenes.isNotEmpty()), onClick = { confirmReset = true }) {
             Text(stringResource(R.string.agent_touch_reset))
         }
@@ -246,15 +207,9 @@ private fun TouchSection(busy: Boolean) {
     if (hasPrevious) OutlinedButton(enabled = !busy, onClick = { confirmRestore = true }) {
         Text(stringResource(R.string.agent_touch_restore_previous))
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(stringResource(R.string.agent_touch_dynamic), Modifier.weight(1f))
-        Switch(checked = adapt && dynamic, enabled = !busy && adapt, modifier = Modifier.testTag("agent_touch_dynamic"), onCheckedChange = { value ->
-            if (prefs.edit().putBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, value).commit()) { dynamic = value; TouchModel.dynamic = adapt && value }
-        })
-    }
-    Text(stringResource(R.string.agent_touch_dynamic_description), style = MaterialTheme.typography.bodySmall)
     if (adapt && dynamic || scenes.isNotEmpty()) {
         Text(stringResource(R.string.agent_touch_scenes_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.agent_touch_dynamic_description), style = MaterialTheme.typography.bodySmall)
         if (scenes.isEmpty()) Text(stringResource(R.string.agent_touch_scenes_none), style = MaterialTheme.typography.bodySmall)
         scenes.forEach { scene ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -269,10 +224,6 @@ private fun TouchSection(busy: Boolean) {
         if (TouchModel.promotions() > 0)
             Text(stringResource(R.string.agent_touch_promotions, TouchModel.promotions()), style = MaterialTheme.typography.bodySmall)
     }
-    if (calibrating) CalibrationDialog(onDone = {
-        calibrating = false
-        refresh()
-    })
     if (confirmReset) ConfirmationDialog(
         onDismissRequest = { confirmReset = false },
         onConfirmed = {

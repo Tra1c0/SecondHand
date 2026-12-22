@@ -31,6 +31,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.previewDark
+import androidx.compose.foundation.shape.RoundedCornerShape
+import helium314.keyboard.settings.screens.LocalBlockLook
 
 @Composable
 fun ThreeButtonAlertDialog(
@@ -57,9 +59,10 @@ fun ThreeButtonAlertDialog(
             propagateMinConstraints = true
         ) {
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surface,
-                contentColor = contentColorFor(MaterialTheme.colorScheme.surface),
+                // fork (stage 134): in the Block look a dark plate with round corners
+                shape = if (LocalBlockLook.current == null) MaterialTheme.shapes.medium else RoundedCornerShape(28.dp),
+                color = LocalBlockLook.current?.head ?: MaterialTheme.colorScheme.surface,
+                contentColor = LocalBlockLook.current?.ink ?: contentColorFor(MaterialTheme.colorScheme.surface),
             ) {
                 Column(modifier = Modifier.padding(
                     start = if (reducePadding) 8.dp else 16.dp,

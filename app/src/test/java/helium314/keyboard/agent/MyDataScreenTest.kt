@@ -20,7 +20,6 @@ import helium314.keyboard.settings.screens.AgentMyDataScreen
 import helium314.keyboard.settings.screens.MY_DATA_FIELD_TAG
 import helium314.keyboard.settings.screens.MY_DATA_LOCKED_TAG
 import helium314.keyboard.settings.screens.MY_DATA_SAVE_TAG
-import helium314.keyboard.settings.screens.MY_DATA_SWITCH_TAG
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -35,7 +34,6 @@ import java.io.File
 import javax.crypto.KeyGenerator
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 /** Stage 45: the page "Meine Daten & Vorschläge". */
 @RunWith(RobolectricTestRunner::class)
@@ -86,10 +84,5 @@ class MyDataScreenTest {
         compose.onNodeWithTag(MY_DATA_LOCKED_TAG).assertExists()
         compose.onNodeWithTag(MY_DATA_FIELD_TAG + 0).assertDoesNotExist()
         assertEquals(0, created)
-        // the switch is no personal data and stays usable
-        assertTrue(FieldSuggestionChips.isEnabled(app))
-        compose.onNodeWithTag(MY_DATA_SWITCH_TAG).performClick()
-        compose.waitForIdle()
-        assertFalse(FieldSuggestionChips.isEnabled(app))
     }
 }

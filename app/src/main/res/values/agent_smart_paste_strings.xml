@@ -56,6 +56,4 @@
     <string name="agent_smart_insert_refused">Could not insert here right now (cursor moved?)</string>
     <!-- settings: Bar &amp; commands, section Clipboard &amp; images -->
     <string name="agent_smart_paste_setting">Smart Paste</string>
-    <string name="agent_smart_paste_setting_sub">Actions for copied text: map, call, IBAN, parcel, event, link without tracking</string>
-    <string name="agent_smart_paste_setting_no_pill">In the history; in the bar only with “Suggest clipboard content”</string>
 </resources>

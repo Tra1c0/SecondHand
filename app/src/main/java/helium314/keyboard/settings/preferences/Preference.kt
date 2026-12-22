@@ -31,6 +31,8 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.settings.IconOrImage
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.previewDark
+import helium314.keyboard.settings.screens.BlockPreference
+import helium314.keyboard.settings.screens.LocalBlockLook
 
 // partially taken from StreetComplete / SCEE
 
@@ -59,6 +61,8 @@ fun Preference(
     @DrawableRes icon: Int? = null,
     value: @Composable (RowScope.() -> Unit)? = null,
 ) {
+    // fork (stage 134): every page of the settings draws its rows as stones
+    LocalBlockLook.current?.let { BlockPreference(it, name, onClick, modifier, description, value); return }
     Row(
         modifier = modifier
             .fillMaxWidth()

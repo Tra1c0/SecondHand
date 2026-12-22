@@ -27,7 +27,7 @@ class CursorTrackDiagTest {
     @Before fun clear() { prefs.edit().clear().commit() }
 
     private fun space() = CursorTrackText.spaceLine(app, CursorTrackVerdict.space(prefs))
-    private fun delete() = CursorTrackText.deleteLine(app, CursorTrackVerdict.delete(prefs))
+    private fun delete() = CursorTrackText.deleteNow(app, CursorTrackVerdict.delete(prefs))
 
     private fun set(gesture: SpaceGesture, action: SpaceAction) = SpaceGestures.write(prefs, gesture, action)
 
@@ -35,7 +35,7 @@ class CursorTrackDiagTest {
         set(SpaceGesture.SWIPE_LEFT, SpaceAction.MOVE_CURSOR); set(SpaceGesture.SWIPE_RIGHT, SpaceAction.MOVE_CURSOR)
         set(SpaceGesture.SWIPE_UP, SpaceAction.UNDO); set(SpaceGesture.SWIPE_DOWN, SpaceAction.REDO)
         assertEquals("Leertaste: aktiv – Start nach ← oder → bewegt den Cursor frei; Start nach ↑ löst „Rückgängig“ aus, nach ↓ „Wiederholen“", space())
-        assertEquals("Löschtaste: aktiv", delete())
+        assertEquals("Trackpad aktiv", delete())
     }
 
     private fun withoutRail() = prefs.edit()
@@ -76,19 +76,19 @@ class CursorTrackDiagTest {
 
     @Test fun noDirectionOnTheCursorSaysNotActiveWithoutAskingForSpecificBindings() {
         for (g in listOf(SpaceGesture.SWIPE_LEFT, SpaceGesture.SWIPE_RIGHT, SpaceGesture.SWIPE_UP, SpaceGesture.SWIPE_DOWN)) set(g, SpaceAction.NONE)
-        assertEquals("Leertaste: nicht aktiv – keine Richtung steht auf „Cursor bewegen“; lege unter „Leertaste“ eine Richtung (zum Beispiel links) darauf", space())
-        assertEquals("Löschtaste: aktiv", delete())
+        assertEquals("Leertaste: nicht aktiv – keine Richtung steht auf „Cursor bewegen“; lege unter „Leertaste und Löschtaste“ eine Richtung (zum Beispiel links) darauf", space())
+        assertEquals("Trackpad aktiv", delete())
     }
 
     @Test fun theSwitchOffSaysSoForBothKeys() {
         prefs.edit().putBoolean(AgentPreferences.CURSOR_TRACKPAD, false).commit()
         assertEquals("Aus: Leertaste und Löschtaste arbeiten wie bisher (ohne Trackpad).", space())
-        assertEquals(space(), delete()) // one statement for both keys: the screen shows it once
+        assertEquals("aus – wie bisher, ohne Trackpad", delete())
     }
 
     @Test fun theDeleteSwipeOffSaysSo() {
         prefs.edit().putBoolean(Settings.PREF_DELETE_SWIPE, false).commit()
-        assertEquals("Löschtaste: nicht aktiv – „Löschen durch Wischen“ ist aus", delete())
+        assertEquals("nicht aktiv, weil „Löschen durch Wischen“ aus ist", delete())
         assertTrue(space().startsWith("Leertaste: aktiv – "), space())
     }
 
@@ -108,7 +108,7 @@ class CursorTrackDiagTest {
         val card = Diagnose.trackpad(app, prefs, CursorTrackCounters().snapshot())
         assertEquals(Diagnose.Part.TRACKPAD, card.part)
         val rows = card.rows.associate { it.label to it.value }
-        assertEquals("an", rows["Trackpad – Schalter „Cursor als Trackpad“"])
+        assertEquals("an", rows["Trackpad – Schalter „Schiene beim Wischen“"])
         assertEquals("← Cursor bewegen, → Cursor bewegen", rows["Trackpad – Leertaste ← und →"])
         assertEquals("↑ Rückgängig, ↓ Wiederholen", rows["Trackpad – Leertaste ↑ und ↓"])
         assertEquals("Trackpad aktiv – Start nach ← oder → bewegt den Cursor frei; Start nach ↑ löst „Rückgängig“ aus, nach ↓ „Wiederholen“", rows["Trackpad – Leertaste jetzt"])

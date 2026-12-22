@@ -1,27 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +13,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -42,40 +24,29 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import helium314.keyboard.latin.R
 import helium314.keyboard.settings.SettingsDestination
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
- * Stage 38a: the component kit of the new settings (mockup docs/referenzen/einstellungen-mockup).
- * One CSS px of the mockup is one dp (one sp for text). Headings use the system font in bold
- * instead of Space Grotesk, body text the system font instead of Inter (no bundled fonts).
+ * Stage 38a: colours and types of the first settings design (mockup docs/referenzen/einstellungen-mockup). The pages draw
+ * the Block look since stage 134 (BlockSettingsKit.kt); what is left here are the seven areas, the theme and the cards of
+ * the frame rate on the RGB page.
  */
 
 /** Colours, radii and sizes of the mockup. */
@@ -85,81 +56,43 @@ object AgentSettingsTokens {
     val Border = Color(0xFF2A2A31)
     val Text = Color(0xFFF2F2F5)
     val Muted = Color(0xFFA3A3AD)
-    /** Values in rows. */
-    val Soft = Color(0xFFC9C9D1)
-    val Chevron = Color(0xFF8E8E99)
-    /** Round buttons. */
     val Button = Color(0xFF1E1E24)
     val ChipBorder = Color(0xFF33333B)
-    val SwitchOff = Color(0xFF3A3A42)
-    /** Insets inside a card (gesture buttons, look tiles). */
-    val Inset = Color(0xFF0F0F13)
     /** Text on gradients and on the light button. */
     val OnGradient = Color(0xFF0B0B0F)
 
-    val CardRadius = 28.dp
-    val HeroRadius = 30.dp
     val ChoiceRadius = 22.dp
-    val RowRadius = 18.dp
     /** Minimum touch size (Material and WCAG 2.2 AAA ask for 48 dp; stage 69 raised it from 44 dp). */
     val MinTouch = 48.dp
-    val PagePadding = 16.dp
-
-    val SwitchWidth = 52.dp
-    val SwitchHeight = 30.dp
-    val SwitchKnob = 22.dp
 }
 
 /** Text styles of the mockup; headings stand in for Space Grotesk, the rest for Inter. */
 object AgentSettingsType {
     private val heading = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold)
     private val body = TextStyle(fontFamily = FontFamily.Default)
-    val HeroTitle = heading.copy(fontSize = 34.sp, letterSpacing = (-0.5).sp)
-    val Number = heading.copy(fontSize = 13.sp)
-    val SectionTitle = heading.copy(fontSize = 20.sp)
     val SpacedTitle = heading.copy(fontSize = 20.sp, letterSpacing = 1.5.sp)
     val ChoiceLabel = heading.copy(fontSize = 19.sp, letterSpacing = 3.sp)
-    val HeroSub = body.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    val RowTitle = body.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     val Small = body.copy(fontSize = 12.5.sp)
-    val Label = body.copy(fontSize = 13.sp)
-    val Button = body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 }
 
 /**
- * The seven areas of the new settings with number, texts and colours. [route] is the navigation
- * route of the area page; the start page lays the tiles out as 01 wide, 02/03, 04/05, 06 wide,
- * 07 wide ([wide]).
+ * The seven areas of the settings with their texts. [route] is the navigation route of the area page; the start
+ * page lays the tiles out as LOOK wide, two in a row, two in a row, AI wide, SYSTEM wide ([wide]).
  */
 enum class SettingsArea(
     val route: String,
-    val number: String,
     @StringRes val title: Int,
     @StringRes val tileSubtitle: Int,
     @StringRes val subtitle: Int,
-    val from: Color,
-    val to: Color,
-    /** Colour of the dots in front of the rows. */
-    val dot: Color,
     val wide: Boolean,
 ) {
-    LOOK(SettingsDestination.AreaLook, "01", R.string.agent_area_look, R.string.agent_area_look_tile,
-        R.string.agent_area_look_sub, Color(0xFFFF4D8D), Color(0xFFFFB547), Color(0xFFFF6B8A), true),
-    TYPING(SettingsDestination.AreaTyping, "02", R.string.agent_area_typing, R.string.agent_area_typing_tile,
-        R.string.agent_area_typing_sub, Color(0xFF00C2A8), Color(0xFF7CF0C8), Color(0xFF2BD4B4), false),
-    KEYS(SettingsDestination.AreaKeys, "03", R.string.agent_area_keys, R.string.agent_area_keys_tile,
-        R.string.agent_area_keys_sub, Color(0xFF5B8CFF), Color(0xFFA9C7FF), Color(0xFF6E9BFF), false),
-    GESTURES(SettingsDestination.AreaGestures, "04", R.string.agent_area_gestures, R.string.agent_area_gestures_tile,
-        R.string.agent_area_gestures_sub, Color(0xFFA78BFA), Color(0xFFE9D5FF), Color(0xFFB794F6), false),
-    BAR(SettingsDestination.AreaBar, "05", R.string.agent_area_bar, R.string.agent_area_bar_tile,
-        R.string.agent_area_bar_sub, Color(0xFFFFC94D), Color(0xFFFFE7A3), Color(0xFFFFC94D), false),
-    AI(SettingsDestination.AreaAi, "06", R.string.agent_area_ai, R.string.agent_area_ai_tile,
-        R.string.agent_area_ai_sub, Color(0xFF22D3EE), Color(0xFFA5B4FC), Color(0xFF38D5EE), true),
-    SYSTEM(SettingsDestination.AreaSystem, "07", R.string.agent_area_system, R.string.agent_area_system_tile,
-        R.string.agent_area_system_sub, Color(0xFF94A3B8), Color(0xFFE2E8F0), Color(0xFFB6C2D1), true);
-
-    /** The area gradient, 135° as on tiles and heroes. */
-    fun brush(angle: Float = 135f): Brush = cssGradient(angle, from, to)
+    LOOK(SettingsDestination.AreaLook, R.string.agent_area_look, R.string.agent_area_look_tile, R.string.agent_area_look_sub, true),
+    TYPING(SettingsDestination.AreaTyping, R.string.agent_area_typing, R.string.agent_area_typing_tile, R.string.agent_area_typing_sub, false),
+    KEYS(SettingsDestination.AreaKeys, R.string.agent_area_keys, R.string.agent_area_keys_tile, R.string.agent_area_keys_sub, false),
+    GESTURES(SettingsDestination.AreaGestures, R.string.agent_area_gestures, R.string.agent_area_gestures_tile, R.string.agent_area_gestures_sub, false),
+    BAR(SettingsDestination.AreaBar, R.string.agent_area_bar, R.string.agent_area_bar_tile, R.string.agent_area_bar_sub, false),
+    AI(SettingsDestination.AreaAi, R.string.agent_area_ai, R.string.agent_area_ai_tile, R.string.agent_area_ai_sub, true),
+    SYSTEM(SettingsDestination.AreaSystem, R.string.agent_area_system, R.string.agent_area_system_tile, R.string.agent_area_system_sub, true);
 
     companion object {
         fun ofRoute(route: String?): SettingsArea? = entries.firstOrNull { it.route == route }
@@ -194,7 +127,7 @@ private class CssGradient(private val angle: Float, private val stops: List<Pair
  * draw themselves in it ([LocalBlockLook]).
  */
 @Composable
-fun AgentSettingsTheme(block: BlockSettingsLook? = null, content: @Composable () -> Unit) {
+fun AgentSettingsTheme(block: BlockSettingsLook? = LocalBlockLook.current, content: @Composable () -> Unit) {
     val t = AgentSettingsTokens
     val scheme = if (block == null) darkColorScheme(
         primary = t.Text, onPrimary = t.OnGradient,
@@ -207,212 +140,19 @@ fun AgentSettingsTheme(block: BlockSettingsLook? = null, content: @Composable ()
         background = block.ground, onBackground = block.ink,
         surface = block.ground, onSurface = block.ink, onSurfaceVariant = block.dim,
         surfaceContainer = block.stone, surfaceContainerHigh = block.stone, surfaceContainerHighest = block.stone,
-        surfaceVariant = block.stone, outline = block.dim, outlineVariant = block.head,
+        surfaceVariant = block.stone, outline = block.dim, outlineVariant = block.dim.copy(alpha = 0.35f),
+        primaryContainer = block.lit, onPrimaryContainer = block.onLit, secondary = block.lit, onSecondary = block.onLit,
+        secondaryContainer = block.raised, onSecondaryContainer = block.ink, tertiary = block.lit, onTertiary = block.onLit,
+        tertiaryContainer = block.raised, onTertiaryContainer = block.ink, surfaceTint = block.stone,
     )
-    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+    MaterialTheme(colorScheme = scheme,
+        typography = if (block == null) MaterialTheme.typography else blockTypography(MaterialTheme.typography), shapes = MaterialTheme.shapes) {
         CompositionLocalProvider(LocalContentColor provides (block?.ink ?: t.Text), LocalBlockLook provides block, content = content)
-    }
-}
-
-/** Line icons of the mockup (24 × 24 viewport, stroke 2, round caps). */
-enum class LineIcon { BACK, CHEVRON }
-
-@Composable
-fun AgentLineIcon(icon: LineIcon, color: Color, size: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size)) {
-        val s = this.size.width / 24f
-        val stroke = Stroke(width = 2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        when (icon) {
-            LineIcon.BACK -> drawPath(Path().apply { moveTo(15f * s, 5f * s); lineTo(8f * s, 12f * s); lineTo(15f * s, 19f * s) }, color, style = stroke)
-            LineIcon.CHEVRON -> drawPath(Path().apply { moveTo(9f * s, 6f * s); lineTo(15f * s, 12f * s); lineTo(9f * s, 18f * s) }, color, style = stroke)
-        }
-    }
-}
-
-/** Round 48 dp button with a line icon (back on area pages). */
-@Composable
-fun AgentRoundButton(icon: LineIcon, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(AgentSettingsTokens.MinTouch).clip(CircleShape).background(AgentSettingsTokens.Button)
-            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) { AgentLineIcon(icon, AgentSettingsTokens.Text, 20.dp) }
-}
-
-/** Back button with the name of the page above ("Einstellungen"). */
-@Composable
-fun BackHeader(onBack: () -> Unit, label: String = stringResource(R.string.agent_settings_title), modifier: Modifier = Modifier) {
-    LocalBlockLook.current?.let { BlockBackHeader(it, onBack, label, modifier); return }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AgentRoundButton(LineIcon.BACK, stringResource(R.string.agent_settings_back), onBack, Modifier.testTag(BACK_TAG))
-        Text(label, style = AgentSettingsType.Label, color = AgentSettingsTokens.Muted)
-    }
-}
-
-/** Gradient card at the top of an area page: number, title, subtitle. */
-@Composable
-fun AreaHero(area: SettingsArea, modifier: Modifier = Modifier) {
-    LocalBlockLook.current?.let { BlockHero(it, area, modifier); return }
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(AgentSettingsTokens.HeroRadius)).background(area.brush())
-            .padding(horizontal = 20.dp, vertical = 22.dp)
-            // one stop for TalkBack: number, title (heading) and subtitle
-            .semantics(mergeDescendants = true) { heading() }.testTag(HERO_TAG),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val c = AgentSettingsTokens.OnGradient
-        Text(area.number, style = AgentSettingsType.Number, color = c, modifier = Modifier.alpha(0.7f))
-        Text(stringResource(area.title), style = AgentSettingsType.HeroTitle, color = c)
-        Text(stringResource(area.subtitle), style = AgentSettingsType.HeroSub, color = c)
-    }
-}
-
-/** Dark card with a title and rows ([SettingRow], [SettingSwitchRow]): 8 dp inside, title 20 sp. */
-@Composable
-fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    LocalBlockLook.current?.let { BlockSection(it, title, modifier, content = content); return }
-    Column(cardModifier(modifier).padding(8.dp)) {
-        if (title != null)
-            Text(title, style = AgentSettingsType.SectionTitle, color = AgentSettingsTokens.Text,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp).semantics { heading() })
-        content()
-    }
-}
-
-/**
- * Dark card for free content (choice cards, look tiles): 18 dp inside, the title spaced
- * and in capitals when [spaced], an optional [hint] on the right of the title.
- */
-@Composable
-fun FeatureCard(
-    title: String?,
-    modifier: Modifier = Modifier,
-    spaced: Boolean = false,
-    hint: String? = null,
-    gap: Dp = 12.dp,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(cardModifier(modifier).padding(18.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
-        if (title != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(if (spaced) title.uppercase(Locale.getDefault()) else title,
-                style = if (spaced) AgentSettingsType.SpacedTitle else AgentSettingsType.SectionTitle,
-                color = AgentSettingsTokens.Text, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
-            if (hint != null) Text(hint, style = AgentSettingsType.Label, color = AgentSettingsTokens.Muted)
-        }
-        content()
-    }
-}
-
-private fun cardModifier(modifier: Modifier) = modifier.fillMaxWidth()
-    .clip(RoundedCornerShape(AgentSettingsTokens.CardRadius)).background(AgentSettingsTokens.Card)
-    .border(1.dp, AgentSettingsTokens.Border, RoundedCornerShape(AgentSettingsTokens.CardRadius))
-
-@Composable
-private fun RowText(title: String, summary: String?, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = AgentSettingsType.RowTitle, color = AgentSettingsTokens.Text)
-        if (summary != null) Text(summary, style = AgentSettingsType.Small, color = AgentSettingsTokens.Muted)
-    }
-}
-
-@Composable
-private fun Dot(color: Color) = Box(Modifier.size(12.dp).clip(CircleShape).background(color))
-
-/**
- * A row that opens something: dot, title, summary, then [value] and a chevron. The whole row is
- * one button for TalkBack ("<title> öffnen"). In the Block look a stone with [icon] instead of the dot.
- */
-@Composable
-fun SettingRow(
-    title: String,
-    summary: String?,
-    dot: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    value: String? = null,
-    enabled: Boolean = true,
-    @DrawableRes icon: Int? = null,
-) {
-    LocalBlockLook.current?.let { BlockLinkRow(it, icon, title, summary, value, enabled, modifier, onClick); return }
-    val label = stringResource(R.string.agent_settings_open, title)
-    Row(
-        modifier.fillMaxWidth().heightIn(min = AgentSettingsTokens.MinTouch).clip(RoundedCornerShape(AgentSettingsTokens.RowRadius))
-            .alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Dot(dot)
-        RowText(title, summary, Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!value.isNullOrEmpty()) Text(value, style = AgentSettingsType.Label, color = AgentSettingsTokens.Soft)
-            AgentLineIcon(LineIcon.CHEVRON, AgentSettingsTokens.Chevron, 16.dp)
-        }
-    }
-}
-
-/** A row with a [GradientSwitch]; the whole row is the switch (Role.Switch, on/off for TalkBack). */
-@Composable
-fun SettingSwitchRow(
-    title: String,
-    summary: String?,
-    dot: Color,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    from: Color,
-    to: Color,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    /** Shown instead of [summary] while the row is not [enabled]: why it cannot be changed now. */
-    disabledReason: String? = null,
-) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = AgentSettingsTokens.MinTouch).clip(RoundedCornerShape(AgentSettingsTokens.RowRadius))
-            .alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Dot(dot)
-        RowText(title, if (!enabled && disabledReason != null) disabledReason else summary, Modifier.weight(1f))
-        GradientSwitch(checked, null, from, to)
-    }
-}
-
-/**
- * The switch of the mockup: 52 × 30 dp, knob 22 dp, the area gradient when on, grey when off. With
- * [onCheckedChange] it is its own switch (Role.Switch, at least 48 dp to touch, [description] for
- * TalkBack); without, it only shows the state of the row around it.
- */
-@Composable
-fun GradientSwitch(
-    checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)?,
-    from: Color,
-    to: Color,
-    modifier: Modifier = Modifier,
-    description: String? = null,
-) {
-    val t = AgentSettingsTokens
-    val position by animateFloatAsState(if (checked) 1f else 0f, label = "switch")
-    val touch = if (onCheckedChange == null) Modifier else Modifier
-        .heightIn(min = t.MinTouch)
-        .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-        .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
-    Box(modifier.then(touch), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.size(t.SwitchWidth, t.SwitchHeight).clip(RoundedCornerShape(t.SwitchHeight / 2))
-                .background(if (checked) cssGradient(90f, from, to) else Brush.linearGradient(listOf(t.SwitchOff, t.SwitchOff)))
-                .padding(4.dp)
-        ) {
-            Box(Modifier.offset(x = (t.SwitchWidth - 8.dp - t.SwitchKnob) * position).size(t.SwitchKnob).clip(CircleShape).background(t.Text))
-        }
     }
 }
 
 /** Opacity of a row that cannot be used now (greyed out, with its reason as summary). */
 const val DISABLED_ROW_ALPHA = 0.5f
-
-/** One big card of [ChoiceCards]; a card that is not [enabled] cannot be chosen (38e: gesture typing without its library). */
-class Choice(val label: String, val hint: String, val from: Color, val to: Color, val tag: String = label, val enabled: Boolean = true)
 
 /** Least opacity of the gradient of a choice that is not chosen; see [choiceDim]. */
 const val CHOICE_DIM_ALPHA = 0.7f
@@ -474,8 +214,7 @@ fun choiceDim(selected: Boolean, from: Color, to: Color, base: Color, enabled: B
 }
 
 /**
- * The surface of a choice card ([ChoiceCards], the frame rate of the RGB page, profile and
- * language cards): the 120° gradient in [ChoiceRadius][AgentSettingsTokens.ChoiceRadius], chosen
+ * The surface of a choice card (the frame rate of the RGB page): the 120° gradient in [ChoiceRadius][AgentSettingsTokens.ChoiceRadius], chosen
  * at full opacity with a 3 dp outline in [outline] 2 dp outside (CSS outline-offset, drawn before
  * the clip), otherwise the gradient alone at [choiceDim] over [base] while the text above stays
  * opaque (no alpha layer); the text on it is [choiceText] of the same gradient. A card that is not
@@ -511,49 +250,6 @@ fun Modifier.choiceSurface(
             drawRoundRect(Color.White.copy(alpha = 0.75f * dim), topLeft = Offset(x, 14.dp.toPx()), size = Size(w, 22.dp.toPx()),
                 cornerRadius = CornerRadius(11.dp.toPx()))
         })
-}
-
-/**
- * A choice as big gradient cards (owner's sketch of the frame rate, ROADMAP 37): spaced capital
- * label, hint, a glowing pill; the chosen card at full opacity with a white outline, the others
- * dimmed with readable text ([choiceSurface]). TalkBack: radio buttons in one group.
- */
-@Composable
-fun ChoiceCards(
-    title: String,
-    choices: List<Choice>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    below: @Composable ColumnScope.() -> Unit = {},
-) {
-    LocalBlockLook.current?.let { block ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { BlockLevels(block, title, choices, selected, onSelect); below() }
-        return
-    }
-    FeatureCard(title, modifier, spaced = true) {
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            choices.forEachIndexed { i, choice -> ChoiceCard(choice, i, i == selected) { onSelect(i) } }
-        }
-        below()
-    }
-}
-
-@Composable
-private fun ChoiceCard(choice: Choice, index: Int, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth()
-            .choiceSurface(selected, choice.from, choice.to, AgentSettingsTokens.Text, enabled = choice.enabled, glow = index)
-            .selectable(selected = selected, enabled = choice.enabled, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 92.dp).testTag(CHOICE_TAG + choice.tag),
-    ) {
-        val text = choiceText(choice.from, choice.to)
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(choice.label.uppercase(Locale.getDefault()), style = AgentSettingsType.ChoiceLabel, color = text)
-            Text(choice.hint, style = AgentSettingsType.Small.copy(fontWeight = FontWeight.Medium), color = text,
-                textAlign = TextAlign.Start)
-        }
-    }
 }
 
 /** One of the quick toggles of the start page ([BlockChips]). */

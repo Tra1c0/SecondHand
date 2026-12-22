@@ -10,7 +10,6 @@ import android.graphics.drawable.InsetDrawable
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -167,7 +166,7 @@ class FlatMenuView(context: Context, attrs: AttributeSet?) : FrameLayout(context
             setColor(Color.TRANSPARENT)
             setStroke(dp(1f), ColorUtils.setAlphaComponent(iconColor, 0xC0))
         }
-        button.setOnClickListener { act(Action.OpenSettings(SettingsDestination.Toolbar)) }
+        button.setOnClickListener { act(Action.OpenSettings(AgentPreferences.BAR_DESTINATION)) }
         return button
     }
 

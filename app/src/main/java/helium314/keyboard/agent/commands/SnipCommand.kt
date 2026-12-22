@@ -16,7 +16,6 @@ import helium314.keyboard.compat.ClipboardManagerCompat
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.settings.SettingsActivity
-import helium314.keyboard.settings.SettingsDestination
 import java.util.Locale
 import java.util.TimeZone
 
@@ -118,7 +117,7 @@ object SnipCommand : KeyboardCommands.Command {
         // unreadable (e.g. locked) storage shows nothing, not an invitation to add snippets
         val snippets = cached ?: (read(context) ?: return emptyList()).also { cached = it }
         if (snippets.isEmpty()) return listOf(KeyboardCommands.Chip(context.getString(R.string.agent_command_snip_add),
-            context.getString(R.string.agent_command_snip_add_description)) { openSettings(context, SettingsDestination.AgentCommands) })
+            context.getString(R.string.agent_command_snip_add_description)) { openSettings(context, AgentPreferences.SNIPPETS_DESTINATION) })
         val app = host.editorInfo?.packageName
         return match(query, snippets.filter { SnippetApps.allows(it.apps, app) }).map { snippet ->
             KeyboardCommands.Chip("${snippet.name}: ${preview(snippet.text)}",

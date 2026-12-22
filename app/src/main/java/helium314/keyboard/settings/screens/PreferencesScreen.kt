@@ -188,6 +188,7 @@ fun createPreferencesSettings(context: Context) = listOf(
                 else stringResource(R.string.abbreviation_unit_minutes, it.toString())
             },
             range = 1f..121f,
+            inRow = false, // fork: deletes older clips
         ) { ClipboardDao.getInstance(ctx)?.clearOldClips(true) }
     },
     Setting(context, Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST, R.string.clipboard_history_pinned_first) {
@@ -210,6 +211,7 @@ fun createPreferencesSettings(context: Context) = listOf(
                 else stringResource(R.string.abbreviation_unit_mb, it.toString())
             },
             range = 1f..1001f,
+            inRow = false, // fork: deletes larger files
         ) { ClipboardDao.getInstance(ctx)?.cleanupFiles(ctx.prefs()) }
     },
     Setting(context, Settings.PREF_VIBRATION_DURATION_SETTINGS, R.string.prefs_keypress_vibration_duration_settings) { setting ->
@@ -233,7 +235,7 @@ fun createPreferencesSettings(context: Context) = listOf(
             default = Defaults.PREF_KEYPRESS_SOUND_VOLUME,
             description = {
                 if (it < 0) stringResource(R.string.settings_system_default)
-                else (it * 100).toInt().toString()
+                else stringResource(R.string.plan_percent, (it * 100).toInt()) // fork, stage 134: with its unit
             },
             range = -0.01f..1f,
             onValueChanged = { it?.let { audioManager.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, it) } }

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
@@ -13,6 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -24,6 +31,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.fastAny
 import helium314.keyboard.agent.SliderDrag
 import helium314.keyboard.agent.SliderFeel
@@ -64,14 +72,34 @@ fun AgentSlider(
     state.onValueChange = { raw -> change.value(if (finger.down || state.isDragging) drag.next(raw) else raw) }
     state.value = value
     val interactionSource = remember { MutableInteractionSource() }
-    Slider(
-        state = state,
-        modifier = modifier.pointerInput(drag) { watchFinger(finger) { drag.begin(current.value) } },
-        enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource,
-    )
+    val touch = modifier.pointerInput(drag) { watchFinger(finger) { drag.begin(current.value) } }
+    val look = LocalBlockLook.current
+    if (look == null) Slider(state = state, modifier = touch, enabled = enabled, colors = colors, interactionSource = interactionSource)
+    else Slider(state = state, modifier = touch, enabled = enabled, interactionSource = interactionSource,
+        thumb = { BlockThumb(look) }, track = { BlockTrack(look, it) })
 }
+
+/** Stage 134: the thumb of a slider in the Block look, a light stone with a rim in the colour of its row. */
+@Composable
+private fun BlockThumb(look: BlockSettingsLook) = Canvas(Modifier.size(THUMB.u)) {
+    drawCircle(look.stone)
+    drawCircle(look.lit, radius = size.width / 2f - 4.u.toPx())
+}
+
+/** The bar behind the thumb: lit up to the thumb. Material lays it out between the thumb's centres, so it reaches half a thumb beyond. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BlockTrack(look: BlockSettingsLook, state: SliderState) = Canvas(Modifier.fillMaxWidth().height(14.u)) {
+    val range = state.valueRange
+    val share = if (range.endInclusive > range.start) ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f) else 0f
+    val beyond = THUMB.u.toPx() / 2f
+    val round = CornerRadius(size.height / 2f)
+    val lit = beyond + share * size.width
+    drawRoundRect(look.ground, Offset(-beyond, 0f), Size(size.width + 2 * beyond, size.height), round)
+    drawRoundRect(look.lit, Offset(if (layoutDirection == LayoutDirection.Rtl) size.width + beyond - lit else -beyond, 0f), Size(lit, size.height), round)
+}
+
+private const val THUMB = 30f
 
 /** The haptic sink of the sliders on this screen. */
 @Composable

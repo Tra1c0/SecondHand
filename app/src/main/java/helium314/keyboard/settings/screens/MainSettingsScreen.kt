@@ -12,7 +12,7 @@ import helium314.keyboard.settings.initPreview
 /**
  * fork (stage 38a): the main settings page is the new start page [AgentStartScreen] for every
  * keyboard style. The upstream list of entries is gone; each entry is on one of the seven area
- * pages ([SettingsAreas]), reached through [onNavigate] with its route.
+ * pages ([SettingsPlan]), reached through [onNavigate] with its route.
  */
 @Composable
 fun MainSettingsScreen(

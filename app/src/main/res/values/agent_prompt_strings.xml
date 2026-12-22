@@ -2,7 +2,6 @@
 <!-- Stage 74a prompt store (own file so parallel work on agent_strings.xml does not collide). English and German only. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="agent_prompts_title">Store</string>
-    <string name="agent_prompts_row_sub">Your own entries for AI chats, in your order</string>
     <string name="agent_prompts_description">Texts for AI chats. They are stored only on this device, stay until you delete them and keep the order you choose, optionally in folders. Nothing is sent anywhere.</string>
     <string name="agent_prompts_new">New entry</string>
     <string name="agent_prompts_sort">Sort</string>
@@ -55,7 +54,7 @@
     <string name="agent_prompts_keep_editing">Keep editing</string>
     <string name="restore_prompts_corrupt">The entries in the backup were not restored: the entry is corrupt. The entries on this phone are unchanged.</string>
     <string name="restore_prompts_locked">The entries in the backup were not restored: the device is locked. The entries on this phone are unchanged.</string>
-    <string name="restore_prompts_unreadable">The entries in the backup were not restored: the store on this phone is unreadable. Reset it under Einstellungen → Leiste &amp; Befehle → Ablage and restore again.</string>
+    <string name="restore_prompts_unreadable">The entries in the backup were not restored: the store on this phone is unreadable. Reset it under Settings → Bar &amp; commands → Your own → Store and restore again.</string>
     <!-- Stage 77: folders (one level) -->
     <string name="agent_prompts_chip_all">All</string>
     <string name="agent_prompts_chip_none">No folder</string>

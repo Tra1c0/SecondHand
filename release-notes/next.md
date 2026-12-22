@@ -1,3 +1,13 @@
+# Neu: Einstellungen neu geordnet
+
+- **Aufklappen statt Suchen**: Jeder Bereich zeigt vier bis sechs große Steine. Ein Tipp klappt einen auf, immer nur einer ist offen. Unter dem Namen steht, was gerade eingestellt ist.
+- **Alles steht genau einmal da**: Oben das Übliche, der Rest hinter „Selten gebraucht“. Keine Einstellung fällt weg, deine Werte bleiben.
+- **Kürzere Namen**: zum Beispiel „Satz mitlesen“ statt „Satzbezogene Autokorrektur“. Die Lupe findet auch die alten Namen und springt an die Stelle.
+- **Ein Look**: Auch Befehle, Profile, Diagnose, Updates, Sprachen und Wörterbücher sehen jetzt nach Block aus. Die Startseite bleibt, wie sie war.
+- **Grau sagt warum**: Was gerade nicht wirken kann, nennt den Grund, zum Beispiel „Nur mit Wortvorschlägen“.
+
+Mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Neu: Leertaste und Löschtaste fahren beim Wischen aus
 
 - **Schiene**: Wischst du auf der Leertaste oder Löschtaste, wird ihre Reihe breit und hoch. Balken zeigen die Wörter um den Cursor, ohne Text. Bleibst du am linken oder rechten Ende, läuft es von selbst weiter und wird schneller.

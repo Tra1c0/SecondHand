@@ -16,9 +16,9 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -36,24 +36,24 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.SettingsNavHost
 import helium314.keyboard.settings.initPreview
-import helium314.keyboard.settings.screens.AREA_ROW_TAG
 import helium314.keyboard.settings.screens.AREA_TAG
-import helium314.keyboard.settings.screens.AgentAreaScreen
-import helium314.keyboard.settings.screens.BACK_TAG
 import helium314.keyboard.settings.screens.BlockSettingsLook
 import helium314.keyboard.settings.screens.CHIP_TAG
 import helium314.keyboard.settings.screens.FOOTER_TAG
-import helium314.keyboard.settings.screens.HERO_TAG
 import helium314.keyboard.settings.screens.LOOK_NAME_TAG
 import helium314.keyboard.settings.screens.MainSettingsScreen
+import helium314.keyboard.settings.screens.PLAN_GROUP_TAG
+import helium314.keyboard.settings.screens.PLAN_ROW_TAG
 import helium314.keyboard.settings.screens.QUICK_INCOGNITO
 import helium314.keyboard.settings.screens.QUICK_RGB
 import helium314.keyboard.settings.screens.QUICK_SYMBOLS
 import helium314.keyboard.settings.screens.QUICK_VIBRATION
+import helium314.keyboard.settings.screens.SEARCH_FIELD_TAG
+import helium314.keyboard.settings.screens.SEARCH_RESULT_TAG
 import helium314.keyboard.settings.screens.SEARCH_TAG
 import helium314.keyboard.settings.screens.START_TAG
 import helium314.keyboard.settings.screens.SettingsArea
-import helium314.keyboard.settings.screens.SettingsAreas
+import helium314.keyboard.settings.screens.SettingsPlan
 import helium314.keyboard.settings.screens.TILE_TAG
 import org.junit.After
 import org.junit.Rule
@@ -65,12 +65,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 import java.io.File
-import java.lang.reflect.Modifier
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Stage 38a: the new start page, the seven area routes and that no old entry got lost. */
+/** Stage 38a: the start page, the routes of the seven areas and of the pages that moved (SettingsPlanTest checks that no setting got lost). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "de-w390dp-h1180dp-xhdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -155,21 +154,20 @@ class SettingsStartScreenTest {
         compose.onNodeWithTag(LOOK_NAME_TAG).assert(hasText("Block · Tanne · Licht: Höhenlinien"))
     }
 
+    /** Diagnose and Updates are pages; "Über" is a group of "System & Daten" since stage 134. */
+    private val footer = listOf(SettingsDestination.AgentDiagnose, SettingsDestination.AgentUpdates, SettingsPlan.route(SettingsArea.SYSTEM, "about"))
+
     @Test fun footerShowsTheRealBuildNumberAndOpensItsPages() {
         start()
         compose.onNodeWithText("Updates · Build ${BuildConfig.VERSION_CODE}").performScrollTo().assertIsDisplayed()
-        listOf(SettingsDestination.AgentDiagnose, SettingsDestination.AgentUpdates, SettingsDestination.About)
-            .forEach { compose.onNodeWithTag(FOOTER_TAG + it).performScrollTo().performClick() }
-        assertEquals(listOf(SettingsDestination.AgentDiagnose, SettingsDestination.AgentUpdates, SettingsDestination.About), routes)
+        footer.forEach { compose.onNodeWithTag(FOOTER_TAG + it).performScrollTo().performClick() }
+        assertEquals(footer, routes)
     }
 
-    @Test fun searchFindsTheExistingSettings() {
+    @Test fun theSearchStoneOpensTheSearch() {
         start()
         compose.onNodeWithTag(SEARCH_TAG).performClick()
-        compose.waitForIdle()
-        compose.onNode(hasSetTextAction()).performTextInput("Vibration bei")
-        compose.waitForIdle()
-        assertTrue(compose.onAllNodesWithText(app.getString(R.string.vibrate_on_keypress)).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(listOf(SettingsDestination.Search), routes)
     }
 
     @Test fun everyClickableIsAtLeast48dp() {
@@ -191,7 +189,7 @@ class SettingsStartScreenTest {
         }
         compose.waitForIdle()
         val root = compose.onNodeWithTag(START_TAG).fetchSemanticsNode().boundsInRoot
-        val pills = listOf(SettingsDestination.AgentDiagnose, SettingsDestination.AgentUpdates, SettingsDestination.About).map {
+        val pills = footer.map {
             compose.onNodeWithTag(FOOTER_TAG + it).performScrollTo().fetchSemanticsNode().boundsInRoot
         }
         pills.forEach { assertTrue(it.left >= root.left - 1 && it.right <= root.right + 1, "pill cut off: $it in $root") }
@@ -199,132 +197,107 @@ class SettingsStartScreenTest {
 
     private fun Int.dpToPxCompat() = this * app.resources.displayMetrics.density
 
-    /**
-     * The 22 entries of the old start page (MainSettingsScreen before 38a, callbacks wired in
-     * SettingsNavHost), in their old order. Each must be on an area page.
-     */
-    private val oldMainList = listOf(
-        SettingsDestination.AgentAi, SettingsDestination.AgentSkills, SettingsDestination.AgentWorkflows, SettingsDestination.AgentDictation,
-        SettingsDestination.AgentScreenshots, SettingsDestination.AgentCommands, SettingsDestination.AgentLearning,
-        SettingsDestination.AgentProfiles, SettingsDestination.AgentUpdates, SettingsDestination.Languages, SettingsDestination.Preferences,
-        SettingsDestination.Appearance, SettingsDestination.Toolbar, SettingsDestination.GestureTyping, SettingsDestination.AgentSymbols,
-        SettingsDestination.DataGathering, SettingsDestination.TextCorrection, SettingsDestination.Layouts, SettingsDestination.Dictionaries,
-        SettingsDestination.Advanced, SettingsDestination.AgentDiagnose, SettingsDestination.About,
-    )
-
-    /** Pages that only open from another page (with an argument or as a sub-page), not from the start. */
-    private val subPages = setOf(SettingsDestination.Settings, SettingsDestination.DataReview, SettingsDestination.Debug,
-        SettingsDestination.Colors, SettingsDestination.ColorsNight, SettingsDestination.PersonalDictionaries,
-        SettingsDestination.PersonalDictionary, SettingsDestination.Subtype,
-        // 38e: everything of the space bar page is on the gesture page; the page itself opens from Advanced
-        SettingsDestination.AgentSpace)
-
-    @Test fun everyOldMainEntryAndEveryPageIsOnAnAreaPage() {
-        assertEquals(22, oldMainList.size)
-        val mapped = SettingsArea.entries.flatMap { area -> SettingsAreas.entries(area).map { it.route } }.toSet()
-        oldMainList.forEach { assertTrue(it in mapped, "old entry $it is on no area page") }
-        // every destination of the navigation host: an area, on an area page, or a sub-page
-        val destinations = SettingsDestination::class.java.declaredFields
-            .filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
-            .map { it.isAccessible = true; it.get(null) as String }
-        assertTrue(destinations.size > 30, "destinations: $destinations")
-        val areas = SettingsArea.entries.map { it.route }.toSet()
-        destinations.forEach { assertTrue(it in mapped || it in areas || it in subPages, "destination $it is not reachable from an area") }
-        // conditional entries follow the same conditions as on the old start page
-        val gestures = SettingsAreas.entries(SettingsArea.GESTURES).single { it.route == SettingsDestination.GestureTyping }
-        assertEquals(helium314.keyboard.latin.utils.JniUtils.sHaveGestureLib, gestures.visible())
+    private fun host(start: String? = null) {
+        initPreview(app)
+        compose.setContent { Theme(dark = true) { SettingsNavHost(onClickBack = {}, startDestination = start) } }
+        compose.waitForIdle()
     }
 
-    @Test fun eachAreaPageHasItsHeroAndOpensItsPages() {
-        initPreview(app)
-        var area by androidx.compose.runtime.mutableStateOf(SettingsArea.LOOK)
-        var back = 0
-        compose.setContent { Theme(dark = true) { AgentAreaScreen(area, onNavigate = { routes += it }, onClickBack = { back++ }) } }
-        for (a in SettingsArea.entries) {
-            area = a
-            compose.waitForIdle()
-            compose.onNodeWithTag(AREA_TAG + a.route).assertExists()
-            compose.onNodeWithTag(HERO_TAG).assert(hasText(app.getString(a.title))).assert(hasText(app.getString(a.subtitle)))
-            // stage 127: the hero of the Block look has no number
-            if (a != SettingsArea.TYPING) compose.onNodeWithTag(HERO_TAG).assert(hasText(a.number))
-            routes.clear()
-            val visible = SettingsAreas.entries(a).filter { it.visible() }
-            // 38e: the gesture page is built from the mockup and opens fewer pages (SettingsAreaGesturesTest checks its rows)
-            if (a == SettingsArea.GESTURES) assertEquals(listOfNotNull(SettingsDestination.AgentSymbols,
-                SettingsDestination.GestureTyping.takeIf { helium314.keyboard.latin.utils.JniUtils.sHaveGestureLib }), visible.map { it.route })
-            // stage 127: the page of the designs is gone
-            else if (a == SettingsArea.LOOK) assertEquals(listOf(SettingsDestination.AgentRgb, SettingsDestination.Appearance), visible.map { it.route })
-            else assertTrue(visible.size >= 3, "${a.route}: ${visible.size} rows")
-            visible.forEach { compose.onNodeWithTag(AREA_ROW_TAG + it.route).performScrollTo().performClick() }
-            assertEquals(visible.map { it.route }, routes, a.route)
-        }
-        compose.onNodeWithTag(BACK_TAG).performScrollTo().performClick()
-        assertEquals(1, back)
-        // 38f: "Symbolleiste" is "Leiste" everywhere; the bar page opens the toolbar page from "Knöpfe wählen und sortieren"
-        area = SettingsArea.BAR
+    private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    private fun goBack() {
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-        compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.Toolbar).assert(hasText("Knöpfe wählen und sortieren"))
-        assertEquals("Leiste", app.getString(R.string.settings_screen_toolbar))
     }
+    private fun isOpen(group: String) = compose.onNodeWithTag(PLAN_GROUP_TAG + group).fetchSemanticsNode().config.contains(SemanticsActions.Collapse)
 
-    @Test fun theNavigationHostOpensAreasAndKeepsOldRoutes() {
-        initPreview(app)
-        compose.setContent { Theme(dark = true) { SettingsNavHost(onClickBack = {}) } }
-        compose.waitForIdle()
+    @Test fun theNavigationHostOpensAreasAndTheirPages() {
+        host()
         compose.onNodeWithTag(START_TAG).assertExists()
         compose.onNodeWithTag(TILE_TAG + SettingsDestination.AreaSystem).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaSystem).assertExists()
-        compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.About).performScrollTo().performClick()
+        compose.onNodeWithTag(PLAN_GROUP_TAG + "backup").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(PLAN_ROW_TAG + SettingsDestination.AgentProfiles).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaSystem).assertDoesNotExist()
-        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        compose.waitForIdle()
+        goBack()
+        // back from a page of tools the group is still open
         compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaSystem).assertExists()
-        // an old route still opens directly (intents OPEN_SETTINGS_DESTINATION / OPEN_AI_SETTINGS use this)
-        SettingsDestination.navigateTo(SettingsDestination.Appearance)
-        compose.waitUntil(2_000) { compose.onAllNodesWithText(app.getString(R.string.settings_screen_appearance)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(AREA_TAG + SettingsDestination.AreaSystem).assertDoesNotExist()
+        assertTrue(isOpen("backup"))
+        goBack()
+        compose.onNodeWithTag(START_TAG).assertExists()
+    }
+
+    /** Pages that no longer exist open the place their settings have now (links from the keyboard and from other versions). */
+    @Test fun theRoutesOfTheOldPagesLeadToTheirPlace() {
+        host()
+        for ((route, place) in SettingsPlan.MOVED) {
+            SettingsDestination.navigateTo(route)
+            compose.waitUntil(2_000) { shown(AREA_TAG + place.first.route) }
+            compose.waitForIdle()
+            for (group in SettingsPlan.of(place.first).groups) assertEquals(group.id == place.second, isOpen(group.id), "$route: ${group.id}")
+            goBack()
+            compose.onNodeWithTag(START_TAG).assertExists()
+        }
+    }
+
+    /** SettingsActivity starts the host at these routes: the clipboard's gear, "Schlüssel eintragen" of the panel and the others. */
+    @Test fun aLinkCanBeTheFirstPage() {
+        var route by androidx.compose.runtime.mutableStateOf(AgentPreferences.PROVIDER_DESTINATION)
+        initPreview(app)
+        compose.setContent { Theme(dark = true) { androidx.compose.runtime.key(route) { SettingsNavHost(onClickBack = {}, startDestination = route) } } }
+        for (link in AgentPreferences.SETTINGS_DESTINATIONS + AgentPreferences.PROVIDER_DESTINATION) {
+            route = link
+            compose.waitForIdle()
+            compose.onNodeWithTag(START_TAG).assertDoesNotExist()
+            val area = SettingsArea.entries.firstOrNull { link.substringBefore("/") == it.route } ?: continue
+            compose.onNodeWithTag(AREA_TAG + area.route).assertExists()
+            if ("/" in link) assertTrue(isOpen(link.substringAfter("/")), link)
+        }
+    }
+
+    @Test fun theSearchOpensTheSettingAndGoesAway() {
+        host()
+        compose.onNodeWithTag(SEARCH_TAG).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput("Vibration bei") // the old name of the switch
+        compose.waitForIdle()
+        val route = SettingsPlan.route(SettingsArea.GESTURES, Settings.PREF_VIBRATE_ON)
+        compose.onNodeWithTag(SEARCH_RESULT_TAG + route).assert(hasText("Gesten & Gefühl", substring = true)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(PLAN_ROW_TAG + Settings.PREF_VIBRATE_ON).assertIsDisplayed()
+        // Back leads to where the search was started, not to the search
+        goBack()
+        compose.onNodeWithTag(START_TAG).assertExists()
+    }
+
+    @Test fun aSearchWithoutAResultSaysSo() {
+        host(SettingsDestination.Search)
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextInput("xyzzy")
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithText(app.getString(R.string.plan_search_none)).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun theNavigationHostAcceptsConsecutiveSameRouteNavigationsWithoutDelay() {
-        initPreview(app)
-        compose.setContent { Theme(dark = true) { SettingsNavHost(onClickBack = {}) } }
-        compose.waitForIdle()
-        SettingsDestination.navigateTo(SettingsDestination.Appearance)
-        compose.waitUntil(2_000) { compose.onAllNodesWithText(app.getString(R.string.settings_screen_appearance)).fetchSemanticsNodes().isNotEmpty() }
-        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        compose.waitForIdle()
-        SettingsDestination.navigateTo(SettingsDestination.Appearance)
-        compose.waitUntil(2_000) { compose.onAllNodesWithText(app.getString(R.string.settings_screen_appearance)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(START_TAG).assertDoesNotExist()
+        host()
+        repeat(2) {
+            SettingsDestination.navigateTo(SettingsDestination.Appearance)
+            compose.waitUntil(2_000) { shown(AREA_TAG + SettingsDestination.AreaLook) }
+            compose.waitForIdle()
+            compose.onNodeWithTag(START_TAG).assertDoesNotExist()
+            goBack()
+            compose.onNodeWithTag(START_TAG).assertExists()
+        }
     }
 
+    /** The start page; the area pages are drawn in their own tests (SettingsPageTest). */
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun renderStartPageAndAreaPages() {
-        initPreview(app)
-        var area by androidx.compose.runtime.mutableStateOf<SettingsArea?>(null)
-        compose.setContent {
-            Theme(dark = true) {
-                val a = area
-                if (a == null) MainSettingsScreen(onNavigate = {}, onClickBack = {}) else AgentAreaScreen(a, {}, {})
-            }
-        }
-        compose.waitForIdle()
+    fun renderStartPage() {
+        start()
         val image = capture("settings-start")
         // the ground of the look a fresh install starts with (SettingsBlockLookTest checks the stones)
-        val look = BlockSettingsLook.of(BlockLooks.DEFAULT)
-        assertEquals(look.ground.toArgb(), image.getPixel(2, image.height - 2))
-        for (a in SettingsArea.entries) {
-            area = a
-            compose.waitForIdle()
-            // 38c/38f: SettingsTypingAreaTest and SettingsBarAreaTest write their whole pages as settings-<route>.png
-            val page = capture(if (a == SettingsArea.TYPING || a == SettingsArea.BAR) "settings-${a.route}-top" else "settings-${a.route}")
-            val hero = compose.onNodeWithTag(HERO_TAG).fetchSemanticsNode().boundsInRoot
-            // "Tippen & Korrektur" has a Block hero, the other pages still the gradient of stage 38
-            val expected = if (a == SettingsArea.TYPING) look.tile(a).first else a.from
-            assertClose(expected.toArgb(), page.getPixel(hero.left.toInt() + 24, hero.top.toInt() + 24), 40)
-        }
+        assertClose(BlockSettingsLook.of(BlockLooks.DEFAULT).ground.toArgb(), image.getPixel(2, image.height - 2), 0)
     }
 
     private fun assertClose(expected: Int, actual: Int, tolerance: Int) {

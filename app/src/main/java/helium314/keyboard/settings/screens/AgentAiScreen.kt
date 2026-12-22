@@ -4,7 +4,6 @@ package helium314.keyboard.settings.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.view.WindowManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,9 +17,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.agent.ModelSettings
-import dev.agentkeyboard.core.TranslationLanguage
-import dev.agentkeyboard.core.WritingTone
-import helium314.keyboard.agent.titleResource
 import helium314.keyboard.agent.providers.CloudProviders
 import helium314.keyboard.agent.security.CredentialFailure
 import helium314.keyboard.agent.security.CredentialError
@@ -36,8 +32,26 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+/** Key and model of the chosen provider. Which provider, the language and the tone are rows of the area page (stage 134). */
 @Composable
-fun AgentAiScreen(onClickBack: () -> Unit) {
+fun AgentAiScreen(onClickBack: () -> Unit) = UnlockedOnly(R.string.agent_ai_title, onClickBack) { AgentAiUnlockedScreen(onClickBack) }
+
+/** The latest runs of the AI actions and workflows; a page of its own since stage 134. */
+@Composable
+fun AgentRunsScreen(onClickBack: () -> Unit) = UnlockedOnly(R.string.agent_runs_title, onClickBack) {
+    val window = LocalContext.current.activity()?.window
+    DisposableEffect(window) {
+        SecureWindow.acquire(window)
+        onDispose { SecureWindow.release(window) }
+    }
+    SearchSettingsScreen(onClickBack, stringResource(R.string.agent_runs_title), emptyList()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { AgentRunStatus() }
+    }
+}
+
+/** Shows [content] only on an unlocked device, and takes it away while the page is in the background. */
+@Composable
+private fun UnlockedOnly(title: Int, onClickBack: () -> Unit, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var accessible by remember { mutableStateOf(credentialAccessAllowed(context)) }
@@ -52,12 +66,12 @@ fun AgentAiScreen(onClickBack: () -> Unit) {
     if (!accessible) {
         // Do not even construct ModelSettings: opening CE preferences before
         // the first unlock throws on real Direct Boot devices.
-        SearchSettingsScreen(onClickBack, stringResource(R.string.agent_ai_title), emptyList()) {
+        SearchSettingsScreen(onClickBack, stringResource(title), emptyList()) {
             Text(stringResource(R.string.agent_ai_unlock), Modifier.padding(16.dp))
         }
         return
     }
-    AgentAiUnlockedScreen(onClickBack)
+    content()
 }
 
 @Composable
@@ -68,13 +82,8 @@ private fun AgentAiUnlockedScreen(onClickBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     // Deliberately not rememberSaveable: never put a key in saved instance state.
     var apiKey by remember { mutableStateOf("") }
-    var provider by remember { mutableStateOf(models.provider) }
-    var providerMenu by remember { mutableStateOf(false) }
+    val provider = remember { models.provider } // chosen on the page of the area
     var model by remember { mutableStateOf(models.model(provider)) }
-    var language by remember { mutableStateOf(models.translationLanguage) }
-    var languageMenu by remember { mutableStateOf(false) }
-    var tone by remember { mutableStateOf(models.writingTone) }
-    var toneMenu by remember { mutableStateOf(false) }
     var configured by remember { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableIntStateOf(0) }
@@ -105,24 +114,6 @@ private fun AgentAiUnlockedScreen(onClickBack: () -> Unit) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.agent_ai_description))
-            Text(stringResource(R.string.agent_ai_provider))
-            Box {
-                OutlinedButton(enabled = !busy, onClick = { providerMenu = true }) {
-                    Text(CloudProviders.displayName(provider))
-                }
-                DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
-                    CloudProviders.SUPPORTED.forEach { target ->
-                        DropdownMenuItem(text = { Text(CloudProviders.displayName(target)) }, onClick = {
-                            providerMenu = false
-                            // A typed key belongs to the provider it was typed for: never carry it over.
-                            apiKey = ""
-                            runCatching { models.setProvider(target); models.model(target) }.onSuccess {
-                                provider = target; model = it; status = 0
-                            }.onFailure { status = R.string.agent_ai_unavailable }
-                        })
-                    }
-                }
-            }
             Text(stringResource(R.string.agent_ai_provider_note), style = MaterialTheme.typography.bodySmall)
             Text(CloudProviders.displayName(provider), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(when (configured) {
@@ -177,39 +168,7 @@ private fun AgentAiUnlockedScreen(onClickBack: () -> Unit) {
                 runCatching { models.setModel(provider, model) }.onSuccess { status = R.string.agent_ai_model_saved }
                     .onFailure { status = R.string.agent_ai_unavailable }
             }) { Text(stringResource(R.string.agent_ai_save_model)) }
-            Text(stringResource(R.string.agent_ai_translation_language))
-            Box {
-                OutlinedButton(enabled = !busy, onClick = { languageMenu = true }) {
-                    Text(java.util.Locale.forLanguageTag(language.code).getDisplayLanguage(java.util.Locale.getDefault()))
-                }
-                DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
-                    TranslationLanguage.entries.forEach { target ->
-                        DropdownMenuItem(text = { Text(java.util.Locale.forLanguageTag(target.code).getDisplayLanguage(java.util.Locale.getDefault())) },
-                            onClick = {
-                                languageMenu = false
-                                runCatching { models.setTranslationLanguage(target) }.onSuccess { language = target }
-                                    .onFailure { status = R.string.agent_ai_unavailable }
-                            })
-                    }
-                }
-            }
-            Text(stringResource(R.string.agent_ai_writing_tone))
-            Box {
-                OutlinedButton(enabled = !busy, onClick = { toneMenu = true }) {
-                    Text(stringResource(tone.titleResource()))
-                }
-                DropdownMenu(expanded = toneMenu, onDismissRequest = { toneMenu = false }) {
-                    WritingTone.entries.forEach { target ->
-                        DropdownMenuItem(text = { Text(stringResource(target.titleResource())) }, onClick = {
-                            toneMenu = false
-                            runCatching { models.setWritingTone(target) }.onSuccess { tone = target }
-                                .onFailure { status = R.string.agent_ai_unavailable }
-                        })
-                    }
-                }
-            }
             if (status != 0) Text(stringResource(status))
-            AgentRunStatus()
         }
     }
 }

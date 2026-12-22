@@ -1,430 +1,395 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.agent
 
-import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.graphics.toArgb
+import android.content.Context
+import android.os.Vibrator
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.JniUtils
-import helium314.keyboard.latin.utils.SubtypeLocaleUtils
-import helium314.keyboard.latin.utils.SubtypeSettings
-import helium314.keyboard.latin.utils.Theme
-import helium314.keyboard.latin.utils.locale
-import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsDestination
-import helium314.keyboard.settings.initPreview
-import helium314.keyboard.settings.screens.AREA_ROW_TAG
-import helium314.keyboard.settings.screens.AREA_TAG
-import helium314.keyboard.settings.screens.AgentAreaScreen
-import helium314.keyboard.settings.screens.AgentSettingsTokens
-import helium314.keyboard.settings.screens.BACK_TAG
+import helium314.keyboard.settings.screens.AGENT_SYMBOLS_ENTRY
 import helium314.keyboard.settings.screens.CHOICE_TAG
-import helium314.keyboard.settings.screens.GESTURE_TAG
-import helium314.keyboard.settings.screens.HERO_TAG
-import helium314.keyboard.settings.screens.ROW_TAG
-import helium314.keyboard.settings.screens.SPACE_BAR_TAG
-import helium314.keyboard.settings.screens.SWIPE_DRAW
-import helium314.keyboard.settings.screens.SWIPE_GESTURE
-import helium314.keyboard.settings.screens.SWIPE_NONE
-import helium314.keyboard.settings.screens.SYMBOL_CALIBRATION
+import helium314.keyboard.settings.screens.FAN_PLACE_TAG
+import helium314.keyboard.settings.screens.FAN_TAG
+import helium314.keyboard.settings.screens.PLAN_ROW_TAG
+import helium314.keyboard.settings.screens.SHEET_CHOICE_TAG
+import helium314.keyboard.settings.screens.SHEET_TAG
 import helium314.keyboard.settings.screens.SettingsArea
-import helium314.keyboard.settings.screens.TOUCH_CALIBRATION
+import helium314.keyboard.settings.screens.swipeChoice
+import helium314.keyboard.settings.screens.writeSwipeChoice
 import org.junit.After
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
-import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Stage 38e: the area page "Gesten & Gefühl" (mockup Gesten.dc.html) on the real preferences. */
+/** The area page "Gesten & Gefühl" (stage 38e, in groups since stage 134) on the real preferences. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], qualifiers = "de-w390dp-h2200dp-xhdpi")
+@Config(sdk = [28], qualifiers = "de-w390dp-h2400dp-xhdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
-class SettingsAreaGesturesTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val app: Application = RuntimeEnvironment.getApplication()
-    private val routes = mutableListOf<String>()
-    private var back = 0
+class SettingsAreaGesturesTest : SettingsPageTest(SettingsArea.GESTURES) {
     private val hadLib = JniUtils.sHaveGestureLib
 
-    @Before fun clear() {
-        app.prefs().edit().clear().commit()
-        SymbolDrawing.saveOwnSymbols(app, emptyList())
-    }
+    @Before fun noSymbols() { SymbolDrawing.saveOwnSymbols(app, emptyList()) }
 
-    // Fallstrick P32: the settings singleton outlives the test, so reload the defaults
-    @After fun reset() {
+    @After fun resetLibAndZones() {
         JniUtils.sHaveGestureLib = hadLib
         TouchModel.enabled = false
         TouchModel.dynamic = false
-        app.prefs().edit().clear().commit()
-        Settings.getInstance().loadSettings(app)
+        TouchModel.clear(app)
     }
 
-    private fun page() {
-        initPreview(app)
-        compose.setContent { Theme(dark = true) { AgentAreaScreen(SettingsArea.GESTURES, onNavigate = { routes += it }, onClickBack = { back++ }) } }
-        compose.waitForIdle()
-    }
+    private fun place(g: SpaceGesture) = compose.onNodeWithTag(FAN_PLACE_TAG + g.name)
+    private fun swipe(tag: String) = compose.onNodeWithTag(CHOICE_TAG + tag)
 
-    private fun gesture(g: SpaceGesture) = compose.onNodeWithTag(GESTURE_TAG + g.name)
-    private fun row(key: String) = compose.onNodeWithTag(ROW_TAG + key)
-    private fun toggle(key: String) = row(key).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
-    private fun selected(tag: String) = compose.onNodeWithTag(CHOICE_TAG + tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected)
+    /** Stage 133: a look without the rail (Block is the default): a swipe has a direction as before. */
+    private fun withoutRail() = prefs.edit().putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_MATERIAL).commit()
 
-    /** Stage 133: a look without the rail (Block is the default): the page speaks of the four directions as before. */
-    private fun withoutRail() = app.prefs().edit().putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_MATERIAL).commit()
-
-    @Test fun pageHasTheMockupStructure() {
-        withoutRail()
+    @Test fun showsTheTextsOfTheConcept() {
         page()
-        compose.onNodeWithTag(AREA_TAG + SettingsArea.GESTURES.route).assertExists()
-        compose.onNodeWithTag(HERO_TAG).assert(hasText("04")).assert(hasText("Gesten & Gefühl"))
-            .assert(hasText("Wischen, Malen und was du dabei spürst und hörst."))
-        listOf("LEERTASTE", "Tick · Tick · Überdehnen: erst am letzten Punkt passiert die Aktion.", "ÜBER DIE BUCHSTABEN WISCHEN",
-            "NICHTS", "Wischen über Buchstaben tut nichts", "SYMBOLE MALEN", "→ ≠ € ✓ ♥ und eigene Symbole", "GESTENSCHREIBEN",
-            "Symbole malen", "Eigene Symbole", "Dreimal malen, Text wählen", "Aus Korrekturen lernen", "Deine Handschrift merken",
-            "Kalibrieren", "Jedes Symbol zweimal malen", "Spur anzeigen", "Wie lange sie bleibt",
-            "Vibration & Ton", "Ton bei Tastendruck", "Lautstärke einstellbar",
-            "Treffen & Wischen", "Trefferzonen anpassen", "Lernt, wo du wirklich tippst", "Trefferzonen kalibrieren",
-            "Kurzen Text abtippen", "Löschen durch Wischen", "Über die Löschtaste ziehen", "Touchpad-Empfindlichkeit", "Für den Touchpad-Modus")
-            .forEach { assertTrue(compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty(), "missing text: $it") }
-        // the space bar shows the language of the keyboard
-        val language = SubtypeLocaleUtils.getSubtypeLanguageDisplayName(SubtypeSettings.getSelectedSubtype(app.prefs()).locale())
-        assertTrue(language.isNotBlank())
-        compose.onNodeWithTag(SPACE_BAR_TAG).assert(hasText(language))
-        // sections in the order of the mockup
-        val tops = listOf("LEERTASTE", "ÜBER DIE BUCHSTABEN WISCHEN", "Aus Korrekturen lernen", "Ton bei Tastendruck", "Trefferzonen anpassen")
-            .map { compose.onAllNodesWithText(it).fetchSemanticsNodes().first().boundsInRoot.top }
-        assertEquals(tops.sorted(), tops)
-        // the six gestures in two columns: ←/→, ↑/↓, Halten/Doppeltipp
-        val bounds = SpaceGesture.entries.map { gesture(it).fetchSemanticsNode().boundsInRoot }
-        for (i in 0 until 6 step 2) {
-            assertEquals(bounds[i].top, bounds[i + 1].top, 1f)
-            assertTrue(bounds[i + 1].left > bounds[i].right)
-            assertEquals(bounds[i].width, bounds[i + 1].width, 1f)
-        }
-        compose.onNodeWithTag(BACK_TAG).performClick()
-        assertEquals(1, back)
+        assertShows("Gesten & Gefühl", "Wischen, Malen und was du dabei spürst und hörst.", "Leertaste und Löschtaste", "Über die Buchstaben wischen",
+            "Vibration und Ton", "Trefferzonen", "Fest")
+        open("space", seldom = true)
+        assertShows("Schiene beim Wischen", "Die Taste fährt aus, der Finger führt den Cursor", "Fächer beim Halten", "Doppeltipp",
+            "Ein einzelner Tipp schreibt immer ein Leerzeichen", "Löschen durch Wischen", "Halt an Wortgrenzen", "Wörter auf der Schiene",
+            "Als Balken rund um den Cursor, ohne Text", "Tempo des Touchpads", "Am Rand des Touchpads weiterlaufen", "Weg bis zum Sprachwechsel")
+        open("letters", seldom = true)
+        assertShows("Was Wischen tut", "Eigene Symbole", "Dreimal malen, Text wählen", "Kalibrieren", "Jedes Symbol zweimal malen",
+            "Aus Korrekturen lernen", "Merkt sich, wie du malst", "Wie lange die Spur bleibt")
+        open("feel")
+        assertShows("Ton", "Lautstärke")
+        open("zones", seldom = true)
+        assertShows("Anpassen", "Lernt, wo dein Daumen landet", "Kalibrieren", "Einen kurzen Text abtippen", "An Szenen anpassen",
+            "Zurücksetzen", "Noch nichts gelernt")
+        click(AgentPreferences.ADAPT_TOUCH)
+        assertShows("Im Liegen, unterwegs, je nach Tageszeit")
     }
 
-    @Test fun gestureGridShowsTheRealActionsAndOpensTheirLists() {
+    /** Stage 133: in the Block look the actions stand in the fan of a hold and swiping is the rail. */
+    @Test fun inTheBlockLookTheActionsStandInTheFan() {
+        for (g in SpaceGesture.entries) SpaceGestures.write(prefs, g, SpaceAction.NONE)
+        SpaceGestures.write(prefs, SpaceGesture.HOLD, SpaceAction.CLIPBOARD)
+        page()
+        assertSummary("space", "Schiene ohne Fächer")
+        open("space")
+        assertTrue(shows("Wischen tut nichts", substring = true))
+        val names = mapOf(SpaceGesture.SWIPE_LEFT to "Links", SpaceGesture.SWIPE_DOWN to "Links oben", SpaceGesture.SWIPE_UP to "Oben",
+            SpaceGesture.HOLD to "Rechts oben", SpaceGesture.SWIPE_RIGHT to "Rechts")
+        for ((g, name) in names) {
+            place(g).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            if (g != SpaceGesture.HOLD) place(g).assert(hasText("$name frei"))
+        }
+        place(SpaceGesture.HOLD).assert(hasContentDescription("Rechts oben: Zwischenablage"))
+        // the places stand as in the fan: from left to right, the top one highest
+        val at = names.keys.map { place(it).fetchSemanticsNode().boundsInRoot }
+        assertEquals(at.map { it.center.x }.sorted(), at.map { it.center.x })
+        assertEquals(at.minOf { it.top }, at[2].top)
+        val field = node(FAN_TAG).fetchSemanticsNode().boundsInRoot
+        at.forEach { assertTrue(it.left >= field.left - 1 && it.right <= field.right + 1 && it.top >= field.top - 1 && it.bottom <= field.bottom + 1, "$it in $field") }
+        for (i in 1 until at.size) assertFalse(at[i - 1].overlaps(at[i]), "places $i")
+
+        // a tap on a place opens its list, the page reads the settings again
+        press(FAN_PLACE_TAG + SpaceGesture.SWIPE_UP.name)
+        assertEquals(1, compose.onAllNodesWithText("Oben").fetchSemanticsNodes().size, "the title of the sheet")
+        press(SHEET_CHOICE_TAG + "Alles auswählen")
+        assertEquals(SpaceAction.SELECT_ALL, SpaceGestures.read(prefs)[SpaceGesture.SWIPE_UP])
+        place(SpaceGesture.SWIPE_UP).assert(hasContentDescription("Oben: Alles auswählen"))
+        assertSummary("space", "Schiene und Fächer")
+        assertTrue(shows("Halten öffnet den Fächer", substring = true))
+    }
+
+    @Test fun theWordsOfTheRailAreASwitchAndNeedTheRail() {
+        page()
+        open("space", seldom = true)
+        assertEquals(true, state(AgentPreferences.SWIPE_WORDS))
+        click(AgentPreferences.SWIPE_WORDS)
+        assertFalse(prefs.getBoolean(AgentPreferences.SWIPE_WORDS, true))
+        assertEquals(false, state(AgentPreferences.SWIPE_WORDS))
+        // without the trackpad there is no rail either: the same five places are the ways of a swipe
+        assertEquals(true, state(AgentPreferences.CURSOR_TRACKPAD))
+        click(AgentPreferences.CURSOR_TRACKPAD)
+        assertFalse(CursorTrackVerdict.trackpadOn(prefs))
+        assertNeeds(AgentPreferences.SWIPE_WORDS, "Nur mit „Schiene beim Wischen“")
+        assertNeeds(AgentPreferences.CURSOR_MAGNETISM, "Nur mit „Schiene beim Wischen“")
+        assertSummary("space", "Ohne Schiene")
+        assertTrue(shows(R.string.plan_space_ways))
+        assertFalse(shows("Fächer beim Halten"))
+        // and the delete key has no steps to pull up to
+        assertFalse(shows(R.string.plan_delete_swipe_about))
+    }
+
+    @Test fun withoutTheRailThePlacesAreTheWaysOfASwipe() {
         withoutRail()
-        val prefs = app.prefs()
         SpaceGestures.write(prefs, SpaceGesture.SWIPE_LEFT, SpaceAction.UNDO)
         SpaceGestures.write(prefs, SpaceGesture.SWIPE_UP, SpaceAction.COMMAND_LIST)
         SpaceGestures.write(prefs, SpaceGesture.SWIPE_DOWN, SpaceAction.HIDE_KEYBOARD)
         SpaceGestures.write(prefs, SpaceGesture.HOLD, SpaceAction.ACTION_WHEEL)
         page()
-        gesture(SpaceGesture.SWIPE_LEFT).assert(hasText("← Wischen")).assert(hasText("Rückgängig"))
-        gesture(SpaceGesture.SWIPE_UP).assert(hasText("↑ Wischen")).assert(hasText("Befehlsliste"))
-        gesture(SpaceGesture.SWIPE_DOWN).assert(hasText("↓ Wischen")).assert(hasText("Ausblenden"))
-        gesture(SpaceGesture.HOLD).assert(hasText("Halten")).assert(hasText("Aktionsrad"))
+        open("space")
+        // the switch says that this look has the trackpad without the rail
+        row(AgentPreferences.CURSOR_TRACKPAD).assert(says(app.getString(R.string.agent_gestures_trackpad_summary)))
+        fun said(g: SpaceGesture, text: String) = place(g).assert(hasContentDescription(text))
+        said(SpaceGesture.SWIPE_LEFT, "← Wischen: Rückgängig")
+        said(SpaceGesture.SWIPE_UP, "↑ Wischen: Befehlsliste (tippt das Präfix)")
+        said(SpaceGesture.SWIPE_DOWN, "↓ Wischen: Tastatur ausblenden")
+        said(SpaceGesture.HOLD, "Halten: Aktionsrad")
         // without an own value: what the older settings do (HeliBoard's horizontal swipe moves the cursor)
         assertEquals(SpaceAction.MOVE_CURSOR, SpaceGestures.resolve(prefs, SpaceGesture.SWIPE_RIGHT))
-        gesture(SpaceGesture.SWIPE_RIGHT).assert(hasText("→ Wischen")).assert(hasText("Cursor bewegen"))
-        // double tap without action: HeliBoard's double space types a period
-        gesture(SpaceGesture.DOUBLE_TAP).assert(hasText("Doppeltipp")).assert(hasText("Punkt + Leer"))
-        SpaceGesture.entries.forEach { gesture(it).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)) }
+        said(SpaceGesture.SWIPE_RIGHT, "→ Wischen: Cursor bewegen")
+        place(SpaceGesture.SWIPE_RIGHT).assert(hasText("Cursor bewegen"))
 
-        // the list of the old space bar page: title, choices, the current one selected
-        gesture(SpaceGesture.SWIPE_LEFT).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Nach links wischen").assertExists()
-        compose.onNodeWithText("Wiederholen").performClick()
-        compose.waitForIdle()
+        // the list: title, choices, the current one selected
+        press(FAN_PLACE_TAG + SpaceGesture.SWIPE_LEFT.name)
+        node(SHEET_TAG).assertExists()
+        node(SHEET_CHOICE_TAG + "Rückgängig").assertIsSelected()
+        node(SHEET_CHOICE_TAG + "Wiederholen").assertIsNotSelected()
+        press(SHEET_CHOICE_TAG + "Wiederholen")
         assertEquals(SpaceAction.REDO, SpaceGestures.stored(prefs, SpaceGesture.SWIPE_LEFT))
-        compose.onNodeWithText("Nach links wischen").assertDoesNotExist()
-        gesture(SpaceGesture.SWIPE_LEFT).assert(hasText("Wiederholen"))
+        node(SHEET_TAG).assertDoesNotExist()
+        said(SpaceGesture.SWIPE_LEFT, "← Wischen: Wiederholen")
 
         // "Standard" removes the own value, the gesture follows the older settings again
-        gesture(SpaceGesture.HOLD).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Standard").performClick()
-        compose.waitForIdle()
+        press(FAN_PLACE_TAG + SpaceGesture.HOLD.name)
+        press(SHEET_CHOICE_TAG + "default")
         assertNull(SpaceGestures.stored(prefs, SpaceGesture.HOLD))
-        gesture(SpaceGesture.HOLD).assert(hasText("Tastatur wählen"))
+        said(SpaceGesture.HOLD, "Halten: Tastatur auswählen")
         assertEquals(SpaceAction.SWITCH_INPUT_METHOD, SpaceGestures.resolve(prefs, SpaceGesture.HOLD))
-
-        // the double tap gets an action from its list (no move cursor there, as on the old page)
-        gesture(SpaceGesture.DOUBLE_TAP).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Doppeltippen").assertExists()
-        assertTrue(compose.onAllNodesWithText("Cursor bewegen").fetchSemanticsNodes().size == 1, "only the grid shows cursor movement")
-        compose.onNodeWithText("Emoji").performClick()
-        compose.waitForIdle()
-        assertEquals(SpaceAction.EMOJI, SpaceGestures.stored(prefs, SpaceGesture.DOUBLE_TAP))
-        gesture(SpaceGesture.DOUBLE_TAP).assert(hasText("Emoji"))
     }
 
-    @Test fun doubleTapShowsNothingWithoutPeriod() {
-        app.prefs().edit().putBoolean(Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, false).commit()
+    @Test fun theDoubleTapIsARowOfItsOwn() {
         page()
-        gesture(SpaceGesture.DOUBLE_TAP).assert(hasText("Nichts"))
+        open("space")
+        // without an action HeliBoard's double space types a period
+        row(SpaceGesture.DOUBLE_TAP.key).assert(says("Punkt und Leerzeichen"))
+        click(SpaceGesture.DOUBLE_TAP.key)
+        compose.onAllNodesWithTag(SHEET_CHOICE_TAG + "Cursor bewegen").fetchSemanticsNodes().let { assertEquals(0, it.size, "no cursor movement on a tap") }
+        press(SHEET_CHOICE_TAG + "Emoji")
+        assertEquals(SpaceAction.EMOJI, SpaceGestures.stored(prefs, SpaceGesture.DOUBLE_TAP))
+        row(SpaceGesture.DOUBLE_TAP.key).assert(says("Emoji"))
+        choose(SpaceGesture.DOUBLE_TAP.key, "Punkt und Leerzeichen")
+        assertEquals(SpaceAction.NONE, SpaceGestures.resolve(prefs, SpaceGesture.DOUBLE_TAP))
+        // with the period off the double tap does nothing
+        prefs.edit().putBoolean(Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, false).commit()
+        compose.waitForIdle()
+        row(SpaceGesture.DOUBLE_TAP.key).assert(says("Nichts"))
     }
 
-    @Test fun swipeChoiceCardsMapToTheTwoSwitches() {
+    @Test fun theSwipeChoiceIsMappedToTheTwoSwitches() {
         JniUtils.sHaveGestureLib = false
-        val prefs = app.prefs()
         page()
         // gesture typing is on by default, but without the library swiping does nothing
-        assertEquals(true, selected(SWIPE_NONE))
-        compose.onNodeWithTag(CHOICE_TAG + SWIPE_GESTURE).assertIsNotEnabled()
-            .assert(hasText("Bibliothek fehlt: unter System & Daten → Erweitert laden"))
-        compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.GestureTyping).assertDoesNotExist()
-        compose.onNodeWithTag(CHOICE_TAG + SWIPE_GESTURE).performClick()
+        assertSummary("letters", "Nichts")
+        open("letters")
+        swipe("swipe_none").assertIsSelected()
+        swipe("swipe_gesture").assertIsNotEnabled().performClick()
         compose.waitForIdle()
-        assertEquals(true, selected(SWIPE_NONE))
+        assertTrue(shows(app.getString(R.string.plan_letters_no_library), substring = true))
+        swipe("swipe_none").assertIsSelected()
         assertFalse(prefs.contains(AgentPreferences.SYMBOL_DRAWING))
+        assertEquals(0, swipeChoice(prefs))
+        writeSwipeChoice(prefs, 2)
+        assertFalse(prefs.contains(AgentPreferences.SYMBOL_DRAWING), "without the library gesture typing cannot be chosen")
 
-        compose.onNodeWithTag(CHOICE_TAG + SWIPE_DRAW).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).performClick()
+        swipe("swipe_draw").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).performClick()
         compose.waitForIdle()
         assertTrue(prefs.getBoolean(AgentPreferences.SYMBOL_DRAWING, false))
-        assertEquals(true, selected(SWIPE_DRAW))
-        assertEquals(false, selected(SWIPE_NONE))
+        swipe("swipe_draw").assertIsSelected(); swipe("swipe_none").assertIsNotSelected()
+        assertSummary("letters", "Symbole malen")
 
-        compose.onNodeWithTag(CHOICE_TAG + SWIPE_NONE).performClick()
+        swipe("swipe_none").performClick()
         compose.waitForIdle()
         assertFalse(prefs.getBoolean(AgentPreferences.SYMBOL_DRAWING, true))
         assertFalse(prefs.getBoolean(Settings.PREF_GESTURE_INPUT, true))
-        assertEquals(true, selected(SWIPE_NONE))
+        swipe("swipe_none").assertIsSelected()
+        // the settings of the gesture typing are not there without its library
+        listOf(Settings.PREF_GESTURE_PREVIEW_TRAIL, Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, Settings.PREF_GESTURE_FAST_TYPING_COOLDOWN)
+            .forEach { assertFalse(hasRow(it), it) }
     }
 
-    @Test fun gestureTypingNeedsTheLibraryAndOpensItsPage() {
+    @Test fun gestureTypingNeedsTheLibraryAndHasItsRowsHere() {
         JniUtils.sHaveGestureLib = true
-        val prefs = app.prefs()
         prefs.edit().putBoolean(AgentPreferences.SYMBOL_DRAWING, true).putBoolean(Settings.PREF_GESTURE_INPUT, false).commit()
         page()
-        assertEquals(true, selected(SWIPE_DRAW))
-        compose.onNodeWithTag(CHOICE_TAG + SWIPE_GESTURE).assertIsEnabled().assert(hasText("Wörter wischen (braucht Bibliothek)")).performClick()
+        open("letters", seldom = true)
+        swipe("swipe_draw").assertIsSelected()
+        // while drawing, the switches of the gesture typing say what they need
+        val needs = "Nur, wenn Wischen schreibt"
+        listOf(Settings.PREF_GESTURE_PREVIEW_TRAIL, Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, Settings.PREF_GESTURE_FLOATING_PREVIEW_DYNAMIC, Settings.PREF_GESTURE_SPACE_AWARE,
+            Settings.PREF_AUTOSPACE_BEFORE_GESTURE_TYPING, Settings.PREF_AUTOSPACE_AFTER_GESTURE_TYPING, Settings.PREF_GESTURE_FAST_TYPING_COOLDOWN).forEach { assertNeeds(it, needs) }
+        assertUsable(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION)
+        swipe("swipe_gesture").assertIsEnabled().performClick()
         compose.waitForIdle()
         assertFalse(prefs.getBoolean(AgentPreferences.SYMBOL_DRAWING, true))
         assertTrue(prefs.getBoolean(Settings.PREF_GESTURE_INPUT, false))
-        assertEquals(true, selected(SWIPE_GESTURE))
+        swipe("swipe_gesture").assertIsSelected()
+        assertSwitches("letters", mapOf(Settings.PREF_GESTURE_PREVIEW_TRAIL to Defaults.PREF_GESTURE_PREVIEW_TRAIL,
+            Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT to Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT,
+            Settings.PREF_GESTURE_SPACE_AWARE to Defaults.PREF_GESTURE_SPACE_AWARE,
+            Settings.PREF_AUTOSPACE_BEFORE_GESTURE_TYPING to Defaults.PREF_AUTOSPACE_BEFORE_GESTURE_TYPING,
+            Settings.PREF_AUTOSPACE_AFTER_GESTURE_TYPING to Defaults.PREF_AUTOSPACE_AFTER_GESTURE_TYPING), seldom = true)
+        // the row that depends on another row of its own group
+        prefs.edit().putBoolean(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, false).putBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, false).commit()
+        compose.waitForIdle()
+        assertNeeds(Settings.PREF_GESTURE_FLOATING_PREVIEW_DYNAMIC, "Nur mit „Wort am Finger zeigen“")
+        assertNeeds(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION, "Nur mit „Spur zeigen“ oder „Wort am Finger zeigen“")
         // drawn symbols keep the stored gesture typing value (they win over it, stage 31)
-        compose.onNodeWithTag(CHOICE_TAG + SWIPE_DRAW).performClick()
+        swipe("swipe_draw").performClick()
         compose.waitForIdle()
         assertTrue(prefs.getBoolean(AgentPreferences.SYMBOL_DRAWING, false))
         assertTrue(prefs.getBoolean(Settings.PREF_GESTURE_INPUT, false))
-        compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.GestureTyping).performScrollTo().performClick()
-        assertEquals(listOf(SettingsDestination.GestureTyping), routes)
     }
 
     @Test fun switchesWriteTheRealPreferences() {
-        val prefs = app.prefs()
+        shadowOf(app.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).setHasVibrator(true)
         page()
-        // vibration: duration and "do not disturb" only while it is on, as on the options page
-        row(Settings.PREF_VIBRATION_DURATION_SETTINGS).assertDoesNotExist()
-        row(Settings.PREF_KEYPRESS_SOUND_VOLUME).assertDoesNotExist()
-        val switches = listOf(AgentPreferences.SYMBOL_LEARNING to false, Settings.PREF_VIBRATE_ON to false, Settings.PREF_SOUND_ON to false,
-            AgentPreferences.ADAPT_TOUCH to false, Settings.PREF_DELETE_SWIPE to true)
-        switches.forEach { (key, default) ->
-            row(key).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
-            assertEquals(if (default) ToggleableState.On else ToggleableState.Off, toggle(key), key)
-            row(key).performScrollTo().performClick()
-            compose.waitForIdle()
-            assertEquals(!default, prefs.getBoolean(key, default), key)
-            assertEquals(if (default) ToggleableState.Off else ToggleableState.On, toggle(key), key)
-        }
+        assertSwitches("space", mapOf(Settings.PREF_DELETE_SWIPE to true, AgentPreferences.SWIPE_WORDS to true), seldom = true)
+        assertSwitches("letters", mapOf(AgentPreferences.SYMBOL_LEARNING to false))
+        open("feel", seldom = true)
+        // vibration strength and "do not disturb" only while it is on, as on the options page
+        assertNeeds(Settings.PREF_VIBRATION_DURATION_SETTINGS, "Nur mit Vibration")
+        assertNeeds(Settings.PREF_VIBRATE_IN_DND_MODE, "Nur mit Vibration")
+        assertNeeds(Settings.PREF_KEYPRESS_SOUND_VOLUME, "Nur mit Ton")
+        assertSummary("feel", "Aus")
+        assertSwitches("feel", mapOf(Settings.PREF_VIBRATE_ON to false, Settings.PREF_SOUND_ON to false))
+        click(Settings.PREF_VIBRATE_ON)
+        assertSummary("feel", "Vibration")
+        row(Settings.PREF_VIBRATION_DURATION_SETTINGS).assertIsEnabled().assert(says("Systemstandard"))
+        assertSwitches("feel", mapOf(Settings.PREF_VIBRATE_IN_DND_MODE to false), seldom = true)
+        click(Settings.PREF_SOUND_ON)
+        row(Settings.PREF_KEYPRESS_SOUND_VOLUME).assertIsEnabled().assert(says("Systemstandard"))
+        assertSummary("feel", "Vibration und Ton")
+    }
+
+    @Test fun withoutAVibratorThereAreNoVibrationRows() {
+        shadowOf(app.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).setHasVibrator(false)
+        page()
+        open("feel")
+        listOf(Settings.PREF_VIBRATE_ON, Settings.PREF_VIBRATION_DURATION_SETTINGS, Settings.PREF_VIBRATE_IN_DND_MODE).forEach { assertFalse(hasRow(it), it) }
+        assertTrue(hasRow(Settings.PREF_SOUND_ON))
+    }
+
+    @Test fun theHitZonesFollowTheirSwitchesAtOnce() {
+        page()
+        open("zones", seldom = true)
+        assertNeeds(AgentPreferences.ADAPT_TOUCH_DYNAMIC, "Nur, wenn sich die Zonen anpassen")
+        assertEquals(false, state(AgentPreferences.ADAPT_TOUCH))
+        click(AgentPreferences.ADAPT_TOUCH)
+        assertTrue(prefs.getBoolean(AgentPreferences.ADAPT_TOUCH, false))
         assertTrue(TouchModel.enabled, "the hit zones follow the switch at once")
-        assertFalse(TouchModel.dynamic, "the dynamic zones stay off without their own switch")
-        // stage 50: with "Dynamisch anpassen" on, the main switch here turns the dynamic zones off and on too
-        prefs.edit().putBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, true).commit()
-        row(AgentPreferences.ADAPT_TOUCH).performScrollTo().performClick()
-        compose.waitForIdle()
+        assertFalse(TouchModel.dynamic, "the scenes stay off without their own switch")
+        assertSummary("zones", "Passen sich an")
+        // stage 50: with "An Szenen anpassen" on, the main switch here turns the scenes off and on too
+        assertEquals(false, state(AgentPreferences.ADAPT_TOUCH_DYNAMIC))
+        click(AgentPreferences.ADAPT_TOUCH_DYNAMIC)
+        assertTrue(prefs.getBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, false))
+        assertTrue(TouchModel.dynamic)
+        click(AgentPreferences.ADAPT_TOUCH)
         assertFalse(TouchModel.enabled)
-        assertFalse(TouchModel.dynamic, "off here means off for the dynamic zones as well")
-        row(AgentPreferences.ADAPT_TOUCH).performScrollTo().performClick()
-        compose.waitForIdle()
+        assertFalse(TouchModel.dynamic, "off here means off for the scenes as well")
+        assertTrue(prefs.getBoolean(AgentPreferences.ADAPT_TOUCH_DYNAMIC, false), "their own switch keeps its value")
+        click(AgentPreferences.ADAPT_TOUCH)
         assertTrue(TouchModel.enabled && TouchModel.dynamic)
-        row(Settings.PREF_VIBRATION_DURATION_SETTINGS).assert(hasText("Vibrationsdauer")).assert(hasText("System"))
-        row(Settings.PREF_VIBRATE_IN_DND_MODE).performScrollTo().performClick()
-        compose.waitForIdle()
-        assertTrue(prefs.getBoolean(Settings.PREF_VIBRATE_IN_DND_MODE, false))
-        row(Settings.PREF_KEYPRESS_SOUND_VOLUME).assert(hasText("Lautstärke")).assert(hasText("System"))
     }
 
-    @Test fun sliderRowsShowRealValuesAndOpenTheOldDialogs() {
-        val prefs = app.prefs()
-        prefs.edit().putBoolean(Settings.PREF_VIBRATE_ON, true).putInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, 30)
+    @Test fun slidersShowRealValuesAndTheDefaultRemovesTheKey() {
+        withoutRail()
+        prefs.edit().putBoolean(Settings.PREF_SOUND_ON, true).putBoolean(AgentPreferences.SYMBOL_DRAWING, true)
             .putInt(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION, 500).putInt(Settings.PREF_TOUCHPAD_SENSITIVITY, 70).commit()
+        SpaceGestures.write(prefs, SpaceGesture.SWIPE_UP, SpaceAction.TOUCHPAD_MODE)
         page()
-        row(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION).assert(hasText("0,6 s"))
-        row(Settings.PREF_VIBRATION_DURATION_SETTINGS).assert(hasText(app.getString(R.string.abbreviation_unit_milliseconds, "30")))
-        row(Settings.PREF_TOUCHPAD_SENSITIVITY).assert(hasText("70"))
-
-        row(Settings.PREF_TOUCHPAD_SENSITIVITY).performScrollTo().performClick()
-        compose.waitForIdle()
-        // the row and the title of the old slider dialog
-        assertEquals(2, compose.onAllNodesWithText(app.getString(R.string.touchpad_sensitivity)).fetchSemanticsNodes().size)
-        compose.onNodeWithText("Standard").performClick()
-        compose.waitForIdle()
+        open("space", seldom = true)
+        row(Settings.PREF_TOUCHPAD_SENSITIVITY).assert(says("70"))
+        slide(Settings.PREF_TOUCHPAD_SENSITIVITY, 30f)
+        assertEquals(30, prefs.getInt(Settings.PREF_TOUCHPAD_SENSITIVITY, 0))
+        slide(Settings.PREF_TOUCHPAD_SENSITIVITY, 50f)
         assertFalse(prefs.contains(Settings.PREF_TOUCHPAD_SENSITIVITY))
-        row(Settings.PREF_TOUCHPAD_SENSITIVITY).assert(hasText("50"))
-
-        row(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION).performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Anzeigedauer der Gestenspur").assertExists()
-        compose.onNodeWithText(app.getString(R.string.abbreviation_unit_milliseconds, "600")).assertExists() // the old dialog text: stored value + 100 ms
-        compose.onNodeWithText("Standard").performClick()
-        compose.waitForIdle()
-        row(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION).assert(hasText("0,9 s"))
+        row(Settings.PREF_TOUCHPAD_SENSITIVITY).assert(says("50"))
+        slide(AgentPreferences.CURSOR_MAGNETISM, 80f)
+        assertEquals(80, prefs.getInt(AgentPreferences.CURSOR_MAGNETISM, 0))
+        open("letters", seldom = true)
+        fun ms(value: Int) = app.getString(R.string.abbreviation_unit_milliseconds, value.toString())
+        row(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION).assert(says(ms(600))) // the stored value + 100 ms, as upstream shows it
+        slide(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION, Defaults.PREF_GESTURE_TRAIL_FADEOUT_DURATION.toFloat())
+        assertFalse(prefs.contains(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION))
+        row(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION).assert(says(ms(900)))
     }
 
-    @Test fun theRestOfTheSpaceBarPageAppearsUnderItsConditions() {
-        val prefs = app.prefs()
+    @Test fun touchpadAndLanguageRowsWaitForTheirGesture() {
         page()
-        row(Settings.PREF_TOUCHPAD_EDGE_SCROLL).assertDoesNotExist()
-        row(Settings.PREF_LANGUAGE_SWIPE_DISTANCE).assertDoesNotExist()
-        gesture(SpaceGesture.SWIPE_UP).performClick()
+        open("space", seldom = true)
+        // the rail takes over swiping, so both have nothing to do in the Block look
+        assertNeeds(Settings.PREF_TOUCHPAD_EDGE_SCROLL, "Nur ohne Schiene und mit „Touchpad-Modus“ auf einer Richtung")
+        assertNeeds(Settings.PREF_TOUCHPAD_SENSITIVITY, "Nur ohne Schiene und mit „Touchpad-Modus“ auf einer Richtung")
+        assertNeeds(Settings.PREF_LANGUAGE_SWIPE_DISTANCE, "Nur ohne Schiene und mit „Sprache wechseln“ auf einer Richtung")
+        withoutRail()
         compose.waitForIdle()
-        compose.onNodeWithText("Touchpad-Modus").performClick()
-        compose.waitForIdle()
-        gesture(SpaceGesture.SWIPE_LEFT).performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Sprache wechseln").performClick()
-        compose.waitForIdle()
-        row(Settings.PREF_TOUCHPAD_EDGE_SCROLL).performScrollTo().performClick()
-        compose.waitForIdle()
+        press(FAN_PLACE_TAG + SpaceGesture.SWIPE_UP.name)
+        press(SHEET_CHOICE_TAG + "Touchpad-Modus")
+        press(FAN_PLACE_TAG + SpaceGesture.SWIPE_LEFT.name)
+        press(SHEET_CHOICE_TAG + "Sprache wechseln")
+        assertUsable(Settings.PREF_TOUCHPAD_EDGE_SCROLL); assertUsable(Settings.PREF_LANGUAGE_SWIPE_DISTANCE)
+        click(Settings.PREF_TOUCHPAD_EDGE_SCROLL)
         assertFalse(prefs.getBoolean(Settings.PREF_TOUCHPAD_EDGE_SCROLL, true))
-        row(Settings.PREF_LANGUAGE_SWIPE_DISTANCE).assert(hasText("5")).performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText(app.getString(R.string.prefs_language_swipe_distance)).assertExists()
+        row(Settings.PREF_LANGUAGE_SWIPE_DISTANCE).assert(says("5"))
+        slide(Settings.PREF_LANGUAGE_SWIPE_DISTANCE, 8f)
+        assertEquals(8, prefs.getInt(Settings.PREF_LANGUAGE_SWIPE_DISTANCE, 0))
     }
 
     @Test fun rowsOpenTheSymbolPageAndTheHitZoneCalibration() {
         page()
-        compose.onNodeWithTag(AREA_ROW_TAG + SettingsDestination.AgentSymbols).assert(hasText("Eigene Symbole")).assert(hasText("0"))
-            .performScrollTo().performClick()
-        row(SYMBOL_CALIBRATION).performScrollTo().performClick()
+        open("letters")
+        row(AGENT_SYMBOLS_ENTRY).assert(says("0"))
+        click(AGENT_SYMBOLS_ENTRY)
+        click("symbol_calibration")
         assertEquals(listOf(SettingsDestination.AgentSymbols, SettingsDestination.AgentSymbols), routes)
-        row(TOUCH_CALIBRATION).performScrollTo().performClick()
-        compose.waitForIdle()
+        open("zones", seldom = true)
+        click("touch_calibration")
         compose.onNodeWithText(TouchCalibration.TEXT).assertExists()
         compose.onNodeWithText("Abbrechen").performClick()
         compose.waitForIdle()
         compose.onNodeWithText(TouchCalibration.TEXT).assertDoesNotExist()
+        // nothing learned: nothing to reset
+        row("touch_reset").assertIsNotEnabled().assert(says("Noch nichts gelernt"))
     }
 
-    /** Stage 133: in the Block look the page speaks of the rail and the fan. */
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun inTheBlockLookTheActionsAreInTheFanAndTheWordsHaveASwitch() {
-        FlatPreset(app, helium314.keyboard.keyboard.BlockStyle.Look.WEIN.theme).apply()
-        for (g in SpaceGesture.entries) SpaceGestures.write(app.prefs(), g, SpaceAction.NONE)
-        SpaceGestures.write(app.prefs(), SpaceGesture.HOLD, SpaceAction.CLIPBOARD)
+    @Test fun resettingTheZonesAsksFirst() {
+        TouchModel.replace(app, mapOf('e'.code to Triple(0.2f, 0.1f, TouchModel.MIN_SAMPLES)))
         page()
-        fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-        compose.onNodeWithTag(SPACE_BAR_TAG).assertDoesNotExist() // the picture with the points where an action runs
-        assertTrue(shows("Wischen tut nichts"))
-        gesture(SpaceGesture.HOLD).assert(hasText("Halten"))
-        compose.runOnIdle { SpaceGestures.write(app.prefs(), SpaceGesture.SWIPE_LEFT, SpaceAction.MOVE_CURSOR) }
-        gesture(SpaceGesture.DOUBLE_TAP).performScrollTo()
-        // open a list and choose: the page reads the settings again
-        gesture(SpaceGesture.SWIPE_UP).performClick()
-        compose.onAllNodesWithText("Fächer ↑").fetchSemanticsNodes().let { assertEquals(2, it.size, "the button and the title of its list") }
-        compose.onNodeWithText("Alles auswählen").performClick()
+        open("zones", seldom = true)
+        row("touch_reset").assertIsEnabled().assert(says(app.getString(R.string.agent_touch_learned, 1)))
+        click("touch_reset")
+        compose.onNodeWithText(app.getString(R.string.agent_touch_reset_confirm)).assertExists()
+        compose.onNodeWithText(app.getString(android.R.string.cancel)).performClick()
         compose.waitForIdle()
-        assertEquals(SpaceAction.SELECT_ALL, SpaceGestures.read(app.prefs())[SpaceGesture.SWIPE_UP])
-        assertTrue(shows("Halten öffnet den Fächer"))
-        gesture(SpaceGesture.HOLD).assert(hasText("Fächer ↗"))
-        assertTrue(shows("werden beim Wischen zur Schiene"))
-        assertEquals(ToggleableState.On, toggle(AgentPreferences.SWIPE_WORDS))
-        row(AgentPreferences.SWIPE_WORDS).performScrollTo().performClick()
+        assertTrue(TouchModel.all().isNotEmpty())
+        click("touch_reset")
+        compose.onNodeWithText(app.getString(R.string.agent_touch_reset)).performClick()
+        compose.waitUntil(5_000) { TouchModel.all().isEmpty() }
         compose.waitForIdle()
-        assertFalse(app.prefs().getBoolean(AgentPreferences.SWIPE_WORDS, true))
-        assertEquals(ToggleableState.Off, toggle(AgentPreferences.SWIPE_WORDS))
-        gesture(SpaceGesture.SWIPE_LEFT).performScrollTo()
-        capture("settings-area_gestures-rail")
-        // without the trackpad there is no rail either
-        app.prefs().edit().putBoolean(AgentPreferences.CURSOR_TRACKPAD, true).commit()
-        row(AgentPreferences.CURSOR_TRACKPAD).performScrollTo().performClick()
-        compose.waitForIdle()
-        row(AgentPreferences.SWIPE_WORDS).assertDoesNotExist()
-        compose.onNodeWithTag(SPACE_BAR_TAG).assertExists()
-    }
-
-    @Test fun everyClickableIsAtLeast48dp() {
-        app.prefs().edit().putBoolean(Settings.PREF_VIBRATE_ON, true).putBoolean(Settings.PREF_SOUND_ON, true).commit()
-        page()
-        val min = 48 * app.resources.displayMetrics.density - 1
-        val clickables = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick), useUnmergedTree = true).fetchSemanticsNodes()
-        assertTrue(clickables.size >= 1 + 6 + 3 + 4 + 5 + 4, "clickables: ${clickables.size}")
-        clickables.forEach { assertTrue(it.size.height >= min && it.size.width >= min, "too small: ${it.size} ${it.config}") }
-    }
-
-    /** The whole page as in the mockup (390 dp wide), with its state: vibration on, drawn symbols chosen. */
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun renderGesturePage() {
-        withoutRail()
-        val prefs = app.prefs()
-        prefs.edit().putBoolean(Settings.PREF_VIBRATE_ON, true).putBoolean(AgentPreferences.SYMBOL_DRAWING, true).commit()
-        SpaceGestures.write(prefs, SpaceGesture.SWIPE_LEFT, SpaceAction.UNDO)
-        SpaceGestures.write(prefs, SpaceGesture.SWIPE_RIGHT, SpaceAction.REDO)
-        SpaceGestures.write(prefs, SpaceGesture.SWIPE_UP, SpaceAction.COMMAND_LIST)
-        SpaceGestures.write(prefs, SpaceGesture.SWIPE_DOWN, SpaceAction.HIDE_KEYBOARD)
-        SpaceGestures.write(prefs, SpaceGesture.HOLD, SpaceAction.ACTION_WHEEL)
-        page()
-        val image = capture("settings-area_gestures-full")
-        assertEquals(AgentSettingsTokens.Background.toArgb(), image.getPixel(2, image.height - 2))
-        val hero = compose.onNodeWithTag(HERO_TAG).fetchSemanticsNode().boundsInRoot
-        assertClose(SettingsArea.GESTURES.from.toArgb(), image.getPixel(hero.left.toInt() + 24, hero.top.toInt() + 24), 40)
-        // the bar: its grey, the two detent dots and the light last dot (22 %, 42 %, 72 % of the width)
-        val bar = compose.onNodeWithTag(SPACE_BAR_TAG).fetchSemanticsNode().boundsInRoot
-        val d = app.resources.displayMetrics.density
-        assertClose(AgentSettingsTokens.Border.toArgb(), image.getPixel((bar.left + bar.width * 0.1f).toInt(), (bar.top + bar.height / 2).toInt()), 8)
-        assertClose(0xFFC084FC.toInt(), image.getPixel((bar.left + bar.width * 0.22f + 6 * d).toInt(), (bar.top + 32 * d).toInt()), 30)
-        assertClose(0xFFC084FC.toInt(), image.getPixel((bar.left + bar.width * 0.42f + 6 * d).toInt(), (bar.top + 32 * d).toInt()), 30)
-        assertClose(0xFFE9D5FF.toInt(), image.getPixel((bar.left + bar.width * 0.72f + 10 * d).toInt(), (bar.top + 32 * d).toInt()), 30)
-        // the glow lies around the last dot, not around the others
-        val glow = image.getPixel((bar.left + bar.width * 0.72f - 4 * d).toInt(), (bar.top + 32 * d).toInt())
-        val plain = image.getPixel((bar.left + bar.width * 0.22f - 6 * d).toInt(), (bar.top + 32 * d).toInt())
-        assertTrue((glow shr 16 and 0xFF) > (plain shr 16 and 0xFF) + 20, "glow #%08X vs #%08X".format(glow, plain))
-    }
-
-    private fun assertClose(expected: Int, actual: Int, tolerance: Int) {
-        val d = listOf(16, 8, 0).maxOf { shift -> kotlin.math.abs((expected shr shift and 0xFF) - (actual shr shift and 0xFF)) }
-        assertTrue(d <= tolerance, "expected ~#%08X, got #%08X".format(expected, actual))
-    }
-
-    // captureToImage waits for a redraw that never comes in Robolectric (Fallstrick P15)
-    private fun capture(name: String): Bitmap {
-        lateinit var bitmap: Bitmap
-        compose.runOnUiThread {
-            val view = compose.activity.window.decorView
-            bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
-        }
-        val file = File("build/agent-previews/$name.png").apply { parentFile!!.mkdirs() }
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        return bitmap
+        node(PLAN_ROW_TAG + "touch_reset").assertIsNotEnabled()
     }
 }

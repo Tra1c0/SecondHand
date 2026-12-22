@@ -17,9 +17,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import helium314.keyboard.latin.R
+import helium314.keyboard.settings.screens.LocalBlockLook
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun NextScreenIcon() {
+    // fork (stage 134): the caret of the stones
+    LocalBlockLook.current?.let { Icon(painterResource(R.drawable.block_ic_forward), null, Modifier.size(16.dp), tint = it.dim); return }
     Icon(
         painterResource(R.drawable.ic_arrow_left), null,
         if (LocalLayoutDirection.current == LayoutDirection.Ltr) Modifier.scale(-1f, 1f) else Modifier

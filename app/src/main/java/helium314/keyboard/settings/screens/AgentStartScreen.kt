@@ -16,17 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,7 +31,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import dev.agentkeyboard.core.RgbTarget
@@ -53,7 +48,6 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.settings.ExpandableSearchField
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.SettingsDestination
 
@@ -64,10 +58,7 @@ import helium314.keyboard.settings.SettingsDestination
  */
 @Composable
 fun AgentStartScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit) {
-    var showSearch by remember { mutableStateOf(false) }
-    var searchText by remember { mutableStateOf(TextFieldValue()) }
-    fun closeSearch() { showSearch = false; searchText = TextFieldValue() }
-    BackHandler { if (showSearch) closeSearch() else onClickBack() }
+    BackHandler(onBack = onClickBack)
     val context = LocalContext.current
     val changed = (context.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
     var looks by remember { mutableIntStateOf(0) }
@@ -77,22 +68,7 @@ fun AgentStartScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit) {
     AgentSettingsTheme(block) {
         Column(Modifier.fillMaxSize().recolourHost(recolour).background(block.ground).windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag(START_TAG)) {
-            if (showSearch) {
-                BlockStartTitle(block, onSearch = { closeSearch() },
-                    Modifier.padding(start = BlockSizes.MARGIN.u, end = BlockSizes.MARGIN.u, top = 28.u))
-                ExpandableSearchField(
-                    expanded = true, onDismiss = { closeSearch() }, search = searchText, onSearchChange = { searchText = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = block.stone, unfocusedContainerColor = block.stone,
-                        focusedIndicatorColor = block.head, unfocusedIndicatorColor = block.head,
-                    ),
-                )
-                if (searchText.text.isNotBlank()) {
-                    val items = SettingsActivity.settingsContainer.filter(searchText.text)
-                    LazyColumn(Modifier.fillMaxSize()) { items(items) { it.Preference() } }
-                }
-            } else StartContent(onNavigate, onSearch = { showSearch = true }, block) { centre, radius ->
+            StartContent(onNavigate, onSearch = { onNavigate(SettingsDestination.Search) }, block) { centre, radius ->
                 val next = BlockStyle.Look.entries[(block.look.ordinal + 1) % BlockStyle.Look.entries.size]
                 startRecolour(centre, radius) { BlockLooks.select(context, next); looks++ }
             }
@@ -139,7 +115,7 @@ private fun FooterPills(onNavigate: (String) -> Unit, block: BlockSettingsLook) 
         listOf(
             stringResource(R.string.agent_settings_footer_diagnose) to SettingsDestination.AgentDiagnose,
             stringResource(R.string.agent_settings_footer_updates, BuildConfig.VERSION_CODE) to SettingsDestination.AgentUpdates,
-            stringResource(R.string.agent_settings_footer_about) to SettingsDestination.About,
+            stringResource(R.string.agent_settings_footer_about) to SettingsPlan.route(SettingsArea.SYSTEM, "about"),
         ).forEach { (text, route) ->
             BlockFooterPill(block, text, { onNavigate(route) }, Modifier.testTag(FOOTER_TAG + route))
         }
@@ -171,7 +147,7 @@ private fun BlockStartContent(
     }
 }
 
-/** The rows of tiles as in the mockup: 01 wide, 02/03, 04/05, 06 wide, 07 wide (from [SettingsArea.wide]). */
+/** The rows of tiles: a wide area alone, the others in pairs ([SettingsArea.wide]). */
 private fun areaRows(): List<List<SettingsArea>> = buildList {
     var pending: SettingsArea? = null
     SettingsArea.entries.forEach { area ->

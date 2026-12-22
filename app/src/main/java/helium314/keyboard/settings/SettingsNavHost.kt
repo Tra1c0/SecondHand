@@ -16,32 +16,23 @@ import androidx.navigation.compose.rememberNavController
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.settings.getTransitionAnimationScale
-import helium314.keyboard.settings.screens.AboutScreen
 import helium314.keyboard.settings.screens.AgentDictationScreen
-import helium314.keyboard.settings.screens.AgentScreenshotScreen
 import helium314.keyboard.settings.screens.AgentCommandsScreen
 import helium314.keyboard.settings.screens.AgentLearningScreen
 import helium314.keyboard.settings.screens.AgentProfilesScreen
-import helium314.keyboard.settings.screens.AgentSpaceScreen
 import helium314.keyboard.settings.screens.AgentAiScreen
 import helium314.keyboard.settings.screens.AgentSkillsScreen
 import helium314.keyboard.settings.screens.AgentUpdatesScreen
 import helium314.keyboard.settings.screens.AgentWorkflowsScreen
-import helium314.keyboard.settings.screens.AdvancedSettingsScreen
-import helium314.keyboard.settings.screens.AppearanceScreen
 import helium314.keyboard.settings.screens.ColorsScreen
 import helium314.keyboard.settings.screens.DebugScreen
 import helium314.keyboard.settings.screens.DictionaryScreen
-import helium314.keyboard.settings.screens.GestureTypingScreen
 import helium314.keyboard.settings.screens.LanguageScreen
 import helium314.keyboard.settings.screens.MainSettingsScreen
 import helium314.keyboard.settings.screens.PersonalDictionariesScreen
 import helium314.keyboard.settings.screens.PersonalDictionaryScreen
-import helium314.keyboard.settings.screens.PreferencesScreen
 import helium314.keyboard.settings.screens.SecondaryLayoutScreen
 import helium314.keyboard.settings.screens.SubtypeScreen
-import helium314.keyboard.settings.screens.TextCorrectionScreen
-import helium314.keyboard.settings.screens.ToolbarScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
 import helium314.keyboard.settings.screens.gesturedata.ReviewScreen
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -85,54 +76,49 @@ fun SettingsNavHost(
             composable(area.route) {
                 helium314.keyboard.settings.screens.AgentAreaScreen(area, onNavigate = { navController.navigate(it) }, onClickBack = ::goBack)
             }
+            // stage 134: at a group or a setting of the page
+            composable(area.route + "/{at}") { entry ->
+                helium314.keyboard.settings.screens.AgentAreaScreen(area, onNavigate = { navController.navigate(it) }, onClickBack = ::goBack, at = entry.arguments?.getString("at"))
+            }
         }
-        composable(SettingsDestination.About) {
-            AboutScreen(onClickBack = ::goBack)
+        // stage 134: the settings of these pages have their place on the area pages now; a link to one opens it there
+        helium314.keyboard.settings.screens.SettingsPlan.MOVED.forEach { (route, place) ->
+            composable(route) {
+                helium314.keyboard.settings.screens.AgentAreaScreen(place.first, onNavigate = { navController.navigate(it) }, onClickBack = ::goBack, at = place.second)
+            }
+        }
+        composable(SettingsDestination.Search) {
+            helium314.keyboard.settings.screens.SettingsSearchScreen(
+                onOpen = { route -> navController.navigate(route) { popUpTo(SettingsDestination.Search) { inclusive = true } } },
+                onClickBack = ::goBack,
+            )
         }
         composable(SettingsDestination.AgentProfiles) {
             AgentProfilesScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.AgentAi) { AgentAiScreen(onClickBack = ::goBack) }
+        composable(SettingsDestination.AgentRuns) { helium314.keyboard.settings.screens.AgentRunsScreen(onClickBack = ::goBack) }
+        composable(SettingsDestination.AgentSnippets) { helium314.keyboard.settings.screens.AgentSnippetsScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentSkills) { AgentSkillsScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentWorkflows) { AgentWorkflowsScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentLearning) { AgentLearningScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentMemory) { helium314.keyboard.settings.screens.AgentMemoryScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentDictation) { AgentDictationScreen(onClickBack = ::goBack) }
-        composable(SettingsDestination.AgentScreenshots) { AgentScreenshotScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentCommands) { AgentCommandsScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentUpdates) { AgentUpdatesScreen(onClickBack = ::goBack) }
-        composable(SettingsDestination.AgentSpace) { AgentSpaceScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentSymbols) { helium314.keyboard.settings.screens.AgentSymbolsScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentRgb) { helium314.keyboard.settings.screens.AgentRgbScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentDiagnose) { helium314.keyboard.settings.screens.AgentDiagnoseScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentMyData) { helium314.keyboard.settings.screens.AgentMyDataScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.AgentPrompts) { helium314.keyboard.settings.screens.AgentPromptsScreen(onClickBack = ::goBack) }
-        composable(SettingsDestination.TextCorrection) {
-            TextCorrectionScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Preferences) {
-            PreferencesScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Toolbar) {
-            ToolbarScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.GestureTyping) {
-            GestureTypingScreen(onClickBack = ::goBack)
-        }
         composable(SettingsDestination.DataGathering) {
             GestureDataScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.DataReview) {
             ReviewScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Advanced) {
-            AdvancedSettingsScreen(onClickBack = ::goBack)
-        }
         composable(SettingsDestination.Debug) {
             DebugScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Appearance) {
-            AppearanceScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.PersonalDictionary + "{locale}") {
             val locale = it.arguments?.getString("locale")?.takeIf { loc -> loc.isNotBlank() }?.constructLocale()
@@ -176,6 +162,8 @@ object SettingsDestination {
     const val AgentDictation = "agent_dictation"
     const val AgentScreenshots = "agent_screenshots"
     const val AgentCommands = "agent_commands"
+    const val AgentSnippets = helium314.keyboard.agent.AgentPreferences.SNIPPETS_DESTINATION // stage 134
+    const val AgentRuns = "agent_runs" // stage 134
     const val AgentUpdates = helium314.keyboard.agent.AgentPreferences.UPDATES_DESTINATION
     const val AgentSpace = "agent_space"
     const val AgentRgb = "agent_rgb"
@@ -191,6 +179,7 @@ object SettingsDestination {
     const val AreaBar = "area_bar"
     const val AreaAi = "area_ai"
     const val AreaSystem = "area_system"
+    const val Search = "settings_search" // fork (stage 134)
     const val About = "about"
     const val TextCorrection = "text_correction"
     const val Preferences = "preferences"

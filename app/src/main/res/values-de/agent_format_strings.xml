@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="agent_format_guard">Formatwächter</string>
-    <string name="agent_format_guard_sub">Hinweise in E-Mail-, Telefon-, IBAN- und Zahlenfeldern; ein Tipp übernimmt, nichts ändert sich von selbst</string>
     <string name="agent_format_apply">Feld ersetzen durch %s</string>
     <string name="agent_format_email_spaces">Ohne Leerzeichen: %s</string>
     <string name="agent_format_email_domain">%s?</string>

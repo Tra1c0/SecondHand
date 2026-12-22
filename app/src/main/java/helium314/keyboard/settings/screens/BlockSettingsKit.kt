@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +76,7 @@ import kotlin.math.min
 
 /*
  * Stage 115c, part 4: the Block look of the settings (design "SecondHand: Block", pages Start and "Tippen & Korrektur").
- * The two pages show it always (stage 127); the other area pages still use the kit of stage 38a. Lengths are in units of the design's 390 wide frame, one unit is BlockStrip.DP_PER_UNIT dp as on the keyboard (text in sp).
+ * Stage 134: every page of the settings shows it. Lengths are in units of the design's 390 wide frame, one unit is BlockStrip.DP_PER_UNIT dp as on the keyboard (text in sp).
  */
 
 /** The colours of a Block look on the settings pages: the keyboard's palette and the colours of the tiles. */
@@ -96,6 +97,8 @@ class BlockSettingsLook private constructor(val look: BlockStyle.Look) {
     private fun oklch(lightness: Double, chroma: Double, hue: Double) =
         Color(BlockStyle.oklch(lightness, chroma * look.chromaScale, look.hue + hue))
 
+    /** A pressed row, and the box behind the icon of a group. */
+    val raised = oklch(0.367, 0.115, -7.0)
     /** The hint of a chosen level. */
     val hintOnLit = oklch(0.367, 0.108, -2.0)
     /** Letters and function keys of the small keyboard on the look card. */
@@ -170,6 +173,22 @@ internal fun blockText(size: Float, weight: Int, width: Int = 100, lineHeight: F
     val context = LocalContext.current
     return remember(size, weight, width, lineHeight, spacing) {
         TextStyle(fontFamily = blockFamily(context, weight, width), fontSize = size.us, lineHeight = lineHeight.em, letterSpacing = spacing.em)
+    }
+}
+
+/** The roles of Material in the font of the Block look, for the dialogs and tool pages that use them (sizes as Material has them). */
+@Composable
+internal fun blockTypography(base: Typography): Typography {
+    val context = LocalContext.current
+    return remember(base) {
+        fun TextStyle.block(weight: Int, width: Int) = copy(fontFamily = blockFamily(context, weight, width), fontWeight = null, letterSpacing = 0.em)
+        Typography(
+            base.displayLarge.block(750, 112), base.displayMedium.block(750, 112), base.displaySmall.block(750, 112),
+            base.headlineLarge.block(750, 112), base.headlineMedium.block(750, 112), base.headlineSmall.block(750, 108),
+            base.titleLarge.block(700, 108), base.titleMedium.block(700, 104), base.titleSmall.block(600, 100),
+            base.bodyLarge.block(500, 98).copy(fontSize = 15.sp, lineHeight = 21.sp), base.bodyMedium.block(470, 94), base.bodySmall.block(470, 92).copy(fontSize = 12.5f.sp, lineHeight = 17.sp),
+            base.labelLarge.block(600, 98), base.labelMedium.block(600, 96), base.labelSmall.block(600, 96),
+        )
     }
 }
 
@@ -298,7 +317,7 @@ internal fun farthest(point: Offset, size: Size): Float =
 /**
  * One stone of the Block look. Pressed, its light grows from the finger to the farthest corner ([shine]) and its corners
  * round to [roundTo]; [lit] keeps both after the finger lifts (a chosen level, a chip that is on). The light goes back to
- * where it started. [action] makes the stone clickable, toggleable or selectable with the given interaction source and
+ * where it started. With [pressColor] a pressed stone takes that colour while its corners round. [action] makes the stone clickable, toggleable or selectable with the given interaction source and
  * no other indication; [content] gets the colour of the text, [ink] turning into [onLight] on the light.
  */
 @Composable
@@ -313,13 +332,14 @@ internal fun BlockStone(
     lit: Boolean = false,
     shine: Boolean = true,
     roundTo: Float? = null,
+    pressColor: Color? = null,
     action: (MutableInteractionSource) -> Modifier = { Modifier },
     content: @Composable BoxScope.(Color) -> Unit,
 ) {
     val motion = rememberBlockMotion()
     val source = remember { MutableInteractionSource() }
     TrackPress(source, light)
-    DriveLight(light, shine && (lit || light.pressed), roundTo != null && (lit || light.pressed), motion)
+    DriveLight(light, lit || shine && light.pressed, roundTo != null && (lit || light.pressed), motion)
     // the light reaches 2 units beyond the farthest corner, so its soft edge never shows
     val beyond = 2.u
     Box(
@@ -330,7 +350,7 @@ internal fun BlockStone(
                 clip = true
             }
             .drawBehind {
-                drawRect(color)
+                drawRect(if (pressColor == null) color else lerp(color, pressColor, light.round.value.coerceIn(0f, 1f)))
                 val reach = light.reach.value
                 if (reach > 0f) {
                     val origin = if (light.origin.isSpecified) light.origin else center
@@ -416,31 +436,6 @@ private fun DrawScope.drawCheck(check: androidx.compose.ui.graphics.painter.Pain
     val shown = side * reveal.coerceAtMost(1f)
     clipRect(if (rtl) topLeft.x + side - shown else topLeft.x, topLeft.y, if (rtl) topLeft.x + side else topLeft.x + shown, topLeft.y + side) {
         translate(topLeft.x, topLeft.y) { with(check) { draw(Size(side, side), colorFilter = ColorFilter.tint(color)) } }
-    }
-}
-
-/** The radio of a level, 28 units: a dim ring, chosen a dark circle with a light check. */
-@Composable
-internal fun BlockRadio(selected: Boolean, look: BlockSettingsLook, modifier: Modifier = Modifier) {
-    val motion = rememberBlockMotion()
-    val fill = remember { Animatable(if (selected) 1f else 0f) }
-    val tick = remember { Animatable(if (selected) 1f else 0f) }
-    LaunchedEffect(selected, motion) {
-        val to = if (selected) 1f else 0f
-        if (!motion) {
-            fill.snapTo(to); tick.snapTo(to)
-            return@LaunchedEffect
-        }
-        launch { fill.animateTo(to, tween(200, easing = BlockCurves.CSS)) }
-        launch { tick.animateTo(to, if (selected) tween(180, delayMillis = 100) else tween(160)) }
-    }
-    val check = rememberVectorPainter(ImageVector.vectorResource(R.drawable.block_ic_check))
-    Canvas(modifier.size(28.u)) {
-        val k = size.width / 28f
-        val f = fill.value
-        drawCircle(look.onLit.copy(alpha = f))
-        if (f < 1f) drawCircle(look.dim.copy(alpha = 1f - f), radius = 13f * k, style = Stroke(2f * k))
-        drawCheck(check, look.lit, center, 16f * k, tick.value)
     }
 }
 

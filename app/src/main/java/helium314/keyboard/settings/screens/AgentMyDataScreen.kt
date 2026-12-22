@@ -13,11 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,33 +34,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PlatformImeOptions
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.agentkeyboard.core.format.IbanCheck
 import helium314.keyboard.agent.AgentPreferences
-import helium314.keyboard.agent.FieldSuggestionChips
 import helium314.keyboard.agent.MyData
 import helium314.keyboard.agent.MyDataStore
 import helium314.keyboard.agent.security.credentialAccessAllowed
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-const val MY_DATA_SWITCH_TAG = "agent_my_data_switch"
 const val MY_DATA_FIELD_TAG = "agent_my_data_field_"
 const val MY_DATA_SAVE_TAG = "agent_my_data_save"
 const val MY_DATA_DELETE_TAG = "agent_my_data_delete"
 const val MY_DATA_LOCKED_TAG = "agent_my_data_locked"
 
 /**
- * Stage 45: the page "Meine Daten & Vorschläge". The switch for field and context suggestions (in
- * the keyboard's normal preferences, no data) and the optional "Meine Daten" card: name, two e-mail
+ * Stage 45: the page "Meine Daten" (the switch for the suggestions made from them is on the area page
+ * since stage 134): name, two e-mail
  * addresses, two phone numbers, two addresses, two IBANs, empty at first. The data is read and
  * written only through [MyDataStore] (encrypted, CE, no backup) and only while the device is
  * unlocked (P134/P145: [MyDataStore] is created only inside the unlocked content); the window is
@@ -82,23 +76,11 @@ fun AgentMyDataScreen(onClickBack: () -> Unit, storeFactory: ((Context) -> MyDat
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val prefs = context.prefs()
-    var enabled by remember { mutableStateOf(FieldSuggestionChips.isEnabled(context)) }
-    SearchSettingsScreen(onClickBack, stringResource(R.string.agent_my_data_title), emptyList()) {
+    SearchSettingsScreen(onClickBack, stringResource(R.string.plan_my_data), emptyList()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.agent_my_data_switch), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Switch(checked = enabled, modifier = Modifier.testTag(MY_DATA_SWITCH_TAG), onCheckedChange = { value ->
-                    prefs.edit { putBoolean(AgentPreferences.FIELD_SUGGESTIONS, value) }
-                    enabled = value
-                })
-            }
-            Text(stringResource(R.string.agent_my_data_switch_sub), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.agent_my_data_learning), style = MaterialTheme.typography.bodySmall)
-            HorizontalDivider()
-            Text(stringResource(R.string.agent_my_data_card), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.agent_my_data_description), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.agent_my_data_learning), style = MaterialTheme.typography.bodySmall)
             if (accessible) MyDataCard(storeFactory)
             else Text(stringResource(R.string.agent_my_data_unlock), Modifier.testTag(MY_DATA_LOCKED_TAG))
         }

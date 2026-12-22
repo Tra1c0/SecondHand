@@ -139,7 +139,7 @@ private fun AgentWorkflowsUnlockedScreen(onClickBack: () -> Unit, kept: KeptWork
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.agent_workflows_description))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !displayedBusy && displayedConfiguration != null, onClick = {
                     exportContent = WorkflowStore.encode(displayedConfiguration!!.definitions)
                     saveFile.launch("SecondHand-workflows.json")

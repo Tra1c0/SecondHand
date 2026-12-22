@@ -19,12 +19,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import helium314.keyboard.keyboard.BlockStyle
-import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.prefs
@@ -38,6 +36,8 @@ import helium314.keyboard.settings.screens.HERO_TAG
 import helium314.keyboard.settings.screens.LOOK_CHANGE_TAG
 import helium314.keyboard.settings.screens.LOOK_NAME_TAG
 import helium314.keyboard.settings.screens.MainSettingsScreen
+import helium314.keyboard.settings.screens.PLAN_GROUP_TAG
+import helium314.keyboard.settings.screens.PLAN_ROW_TAG
 import helium314.keyboard.settings.screens.QUICK_INCOGNITO
 import helium314.keyboard.settings.screens.QUICK_RGB
 import helium314.keyboard.settings.screens.QUICK_SYMBOLS
@@ -47,7 +47,6 @@ import helium314.keyboard.settings.screens.SettingsArea
 import helium314.keyboard.settings.screens.TILE_TAG
 import helium314.keyboard.settings.screens.TYPING_CUSTOM_TAG
 import helium314.keyboard.settings.screens.TYPING_LEVEL_TAG
-import helium314.keyboard.settings.screens.TYPING_SWITCH_TAG
 import helium314.keyboard.settings.screens.TypingAutocorrect
 import helium314.keyboard.settings.screens.switchThumb
 import helium314.keyboard.latin.suggestions.BlockStrip
@@ -66,8 +65,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Stage 115c, part 4: the start page and "Tippen & Korrektur" in the Block look (design "SecondHand: Block"): stones with
- * joints, the light from the finger, the colour change of "Ändern", switches and levels. 390 dp at xhdpi: one unit is
+ * Stage 115c, part 4 and 134: the start page and "Tippen & Korrektur" in the Block look (design "SecondHand: Block"): stones
+ * with joints, the light from the finger, the colour change of "Ändern", switches, levels and the groups that unfold. 390 dp at xhdpi: one unit is
  * BlockStrip.DP_PER_UNIT dp, 2 px each.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -265,25 +264,36 @@ class SettingsBlockLookTest {
         assertEquals(listOf(SettingsDestination.AreaTyping), routes)
     }
 
-    @Test fun theTypingPageHasSectionsOfStonesWithSwitches() {
+    @Test fun theTypingPageHasGroupsOfStonesWithSwitches() {
         typing()
-        val image = capture("settings-block-typing")
+        var image = capture("settings-block-typing")
         val hero = bounds(HERO_TAG)
         assertColor(wein.tile(SettingsArea.TYPING).first, image.getPixel(hero.left.toInt() + 40, hero.top.toInt() + 40), "hero")
         assertColor(wein.ground, image.getPixel(hero.left.toInt() + 3, hero.top.toInt() + 3), "round hero")
-        // the default levels match none: the head says so
+        // the default levels match none: the page says so below them
         compose.onNodeWithTag(TYPING_CUSTOM_TAG).assertExists()
-        // the note of the own setting is below the title and does not squeeze it: its longest word stays in one line
-        val title = compose.onNodeWithText(app.getString(R.string.agent_typing_autocorrect)).fetchSemanticsNode()
-        assertTrue(title.size.width > px(100f) && title.size.height < px(30f), "the title is ${title.size}")
-        assertTrue(bounds(TYPING_CUSTOM_TAG).top >= title.boundsInRoot.bottom, "the note is below the title")
+        assertTrue(bounds(TYPING_CUSTOM_TAG).top >= bounds(CHOICE_TAG + TYPING_LEVEL_TAG + "bold").bottom, "the note is below the levels")
+        // closed, the groups are one plate: joints of 2.2 units, round only at the outer corners
+        val group = PLAN_GROUP_TAG + "correct"
+        val next = PLAN_GROUP_TAG + "undo"
+        val closed = bounds(group)
+        assertEquals(px(2.2f), bounds(next).top - closed.bottom, 1.5f, "joint")
+        assertColor(wein.stone, image.getPixel(closed.left.toInt() + 5, closed.center.y.toInt()), "closed group")
+        assertColor(wein.ground, image.getPixel(closed.left.toInt() + 5, closed.top.toInt() + 5), "outer corner")
+        assertColor(wein.stone, image.getPixel(bounds(next).left.toInt() + 5, bounds(next).top.toInt() + 5), "inner corner")
+
+        compose.onNodeWithTag(group).performClick()
+        compose.waitForIdle()
+        image = capture("settings-block-typing-open")
+        val head = bounds(group)
+        assertColor(wein.head, image.getPixel(head.left.toInt() + 5, head.center.y.toInt()), "open group")
         val key = AgentPreferences.AUTOCORRECT_SENTENCE_CONTEXT
-        val row = compose.onNodeWithTag(TYPING_SWITCH_TAG + key)
+        val row = compose.onNodeWithTag(PLAN_ROW_TAG + key)
         row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
         assertEquals(ToggleableState.On, row.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
         val bounds = row.fetchSemanticsNode().boundsInRoot
-        // the switch at the end (52 units, 20 from the edge): on, the track is lit, the thumb dark at 25 to 49
-        fun inSwitch(image: Bitmap, units: Float) = image.getPixel((bounds.right - px(20f + 52f - units)).toInt(), bounds.center.y.toInt())
+        // the switch at the end (52 units, 14 from the edge): on, the track is lit, the thumb dark at 25 to 49
+        fun inSwitch(image: Bitmap, units: Float) = image.getPixel((bounds.right - px(14f + 52f - units)).toInt(), bounds.center.y.toInt())
         assertColor(wein.lit, inSwitch(image, 8f), "track on")
         assertColor(wein.onLit, inSwitch(image, 28f), "thumb on")
         assertColor(wein.stone, image.getPixel(bounds.left.toInt() + 4, bounds.center.y.toInt()), "row stone")
@@ -304,27 +314,28 @@ class SettingsBlockLookTest {
         compose.waitForIdle()
         assertEquals(TypingAutocorrect.Level.GENTLE, TypingAutocorrect.current(app.prefs()))
         compose.onNodeWithTag(TYPING_CUSTOM_TAG).assertDoesNotExist()
-        var g = bounds(gentle)
-        var b = bounds(bold)
+        val g = bounds(gentle)
+        val b = bounds(bold)
+        // near the lower edge, clear of the name in the middle
+        fun Rect.at(image: Bitmap, across: Float) = image.getPixel((left + width * across).toInt(), bottom.toInt() - px(9f).toInt())
         var image = capture("settings-block-levels")
-        assertColor(wein.lit, image.getPixel(g.left.toInt() + 30, g.center.y.toInt()), "the chosen level is lit")
-        assertColor(wein.stone, image.getPixel(b.left.toInt() + 30, b.center.y.toInt()), "the other is a stone")
+        assertColor(wein.lit, g.at(image, 0.5f), "the chosen level is lit")
+        assertColor(wein.stone, b.at(image, 0.5f), "the other is a stone")
         assertEquals(true, compose.onNodeWithTag(gentle).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
 
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag(bold).performTouchInput { down(Offset(40f, height / 2f)); up() }
         compose.mainClock.advanceTimeBy(160)
-        g = bounds(gentle); b = bounds(bold)
         image = capture("settings-block-levels-moving")
         assertEquals(TypingAutocorrect.Level.BOLD, TypingAutocorrect.current(app.prefs()))
-        assertColor(wein.lit, image.getPixel(b.left.toInt() + 44, b.center.y.toInt()), "new light at the finger")
-        // the old light runs out toward the new choice below: still lit at its lower edge, gone at its top
-        assertColor(wein.lit, image.getPixel(g.center.x.toInt(), g.bottom.toInt() - 6), "old light near the new choice")
-        assertColor(wein.stone, image.getPixel(g.left.toInt() + 30, g.top.toInt() + 30), "old light gone far from it")
+        assertColor(wein.lit, image.getPixel(b.left.toInt() + 44, b.bottom.toInt() - px(12f).toInt()), "new light at the finger")
+        // the old light runs out toward the new choice beside it: still lit at the edge between them, gone at the far one
+        assertColor(wein.lit, image.getPixel(g.right.toInt() - 5, g.center.y.toInt()), "old light near the new choice")
+        assertColor(wein.stone, image.getPixel(g.left.toInt() + 8, g.center.y.toInt()), "old light gone far from it")
         compose.mainClock.advanceTimeBy(600)
         image = capture("settings-block-levels-done")
-        assertColor(wein.stone, image.getPixel(g.center.x.toInt(), g.bottom.toInt() - 6), "old level a stone again")
-        assertColor(wein.lit, image.getPixel(b.right.toInt() - 30, b.top.toInt() + 30), "new level lit")
+        assertColor(wein.stone, image.getPixel(g.right.toInt() - 5, g.center.y.toInt()), "old level a stone again")
+        assertColor(wein.lit, b.at(image, 0.8f), "new level lit")
     }
 
     @Test fun theThumbOfASwitchStretchesOnTheWay() {

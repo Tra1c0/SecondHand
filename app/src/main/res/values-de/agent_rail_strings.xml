@@ -36,20 +36,8 @@
     <string name="agent_fan_dpad">Pfeil\u00ADtasten</string>
     <string name="agent_fan_hide">Aus\u00ADblenden</string>
     <string name="agent_rail_words_setting">Wörter auf der Schiene</string>
-    <string name="agent_rail_words_setting_summary">Zeigt beim Wischen die Wörter um den Cursor als Balken. Text steht dort nicht.</string>
     <string name="agent_rail_caption">Wischen bewegt immer den Cursor. Halten öffnet den Fächer mit diesen Aktionen: auf eine ziehen und loslassen. „Cursor bewegen“ und „Nichts“ lassen ihren Platz frei.</string>
     <string name="agent_rail_caption_hold">Wischen bewegt immer den Cursor. Halten löst seine Aktion sofort aus. Hat auch eine Richtung eine Aktion, öffnet Halten einen Fächer mit allen.</string>
     <string name="agent_rail_caption_off">Alle vier Richtungen stehen auf „Nichts“: Wischen tut nichts. Steht auf einer „Cursor bewegen“ oder eine Aktion, wird die Leertaste beim Wischen zur Schiene.</string>
-    <string name="agent_rail_trackpad_summary">An: Leertaste und Löschtaste werden beim Wischen zur Schiene; an ihren Enden läuft es von selbst weiter. Auf der Löschtaste öffnet Hochziehen Wort, Satz und Alles davor, nach unten ziehen löscht nichts. Aus: wie früher.</string>
     <string name="agent_rail_trackdiag_detail">jeder Wisch bewegt den Cursor (↑ und ↓ nur in mehrzeiligen Feldern); die Aktionen liegen im Fächer beim Halten</string>
-    <string name="agent_fan_key_left">Fächer ←</string>
-    <string name="agent_fan_key_right">Fächer →</string>
-    <string name="agent_fan_key_up">Fächer ↑</string>
-    <string name="agent_fan_key_down">Fächer ↖</string>
-    <string name="agent_fan_key_hold">Fächer ↗</string>
-    <string name="agent_fan_place_left">Im Block-Design: links im Fächer beim Halten</string>
-    <string name="agent_fan_place_right">Im Block-Design: rechts im Fächer beim Halten</string>
-    <string name="agent_fan_place_up">Im Block-Design: oben im Fächer beim Halten</string>
-    <string name="agent_fan_place_down">Im Block-Design: links oben im Fächer beim Halten</string>
-    <string name="agent_fan_place_hold">Im Block-Design: rechts oben im Fächer, wenn auch eine Wischrichtung eine Aktion hat</string>
 </resources>

@@ -31,7 +31,7 @@ fun AgentProfilesScreen(onClickBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { KeyboardProfileStore(context) }
     var revision by remember { mutableIntStateOf(0) }
-    var pending by remember { mutableStateOf<Pair<ProfileGroup, Boolean>?>(null) }
+    var pending by remember { mutableStateOf<Question?>(null) }
     var error by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableIntStateOf(0) }
@@ -84,8 +84,9 @@ fun AgentProfilesScreen(onClickBack: () -> Unit) {
                         Column(Modifier.padding(16.dp)) {
                             Text(stringResource(R.string.agent_block_preset_title), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.agent_block_preset_description), style = MaterialTheme.typography.bodyMedium)
+                            if (blockPreset.isApplied()) ActiveText()
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(enabled = !busy, onClick = { runChange { blockPreset.apply() } }) {
+                                TextButton(enabled = !busy, onClick = { pending = Question(R.string.agent_block_preset_title, R.string.agent_profile_apply_block_confirm) { blockPreset.apply() } }) {
                                     Text(stringResource(R.string.agent_block_preset_apply))
                                 }
                                 TextButton(enabled = !busy && blockPreset.canRestore, onClick = { runChange { blockPreset.restore() } }) {
@@ -99,19 +100,20 @@ fun AgentProfilesScreen(onClickBack: () -> Unit) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(stringResource(group.titleResource()), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(group.descriptionResource()), style = MaterialTheme.typography.bodyMedium)
+                                if (store.hasSaved(group) && store.matchesCurrent(group)) ActiveText()
                                 if (group == ProfileGroup.GESTURES) {
                                     // all space bar gestures, including the opt-in wheel on hold
-                                    TextButton(onClick = { SettingsDestination.navigateTo(SettingsDestination.AgentSpace) }) {
-                                        Text(stringResource(R.string.agent_space_title))
+                                    TextButton(onClick = { SettingsDestination.navigateTo(SettingsPlan.route(SettingsArea.GESTURES, "space")) }) {
+                                        Text(stringResource(R.string.plan_gestures_space))
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(enabled = !busy, onClick = {
-                                        if (store.hasSaved(group)) pending = group to false
+                                        if (store.hasSaved(group)) pending = Question(group.titleResource(), R.string.agent_profile_overwrite_confirm) { store.saveCurrent(group) }
                                         else runChange { store.saveCurrent(group) }
                                     }) { Text(stringResource(R.string.agent_profile_save)) }
                                     TextButton(enabled = !busy && store.hasSaved(group), onClick = {
-                                        runChange { store.restoreSaved(group) }
+                                        pending = Question(group.titleResource(), R.string.agent_profile_apply_confirm) { store.restoreSaved(group) }
                                     }) { Text(stringResource(R.string.agent_profile_apply)) }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,7 +132,7 @@ fun AgentProfilesScreen(onClickBack: () -> Unit) {
                                         openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
                                     }) { Text(stringResource(R.string.agent_file_import)) }
                                 }
-                                TextButton(enabled = !busy, onClick = { pending = group to true }) {
+                                TextButton(enabled = !busy, onClick = { pending = Question(group.titleResource(), R.string.agent_profile_reset_confirm) { store.reset(group) } }) {
                                     Text(stringResource(R.string.agent_profile_reset))
                                 }
                             }
@@ -140,15 +142,15 @@ fun AgentProfilesScreen(onClickBack: () -> Unit) {
                 if (notice != 0) Text(stringResource(notice))
             }
         }
-        pending?.let { (group, reset) ->
+        pending?.let { question ->
             AlertDialog(
                 onDismissRequest = { pending = null },
-                title = { Text(stringResource(group.titleResource())) },
-                text = { Text(stringResource(if (reset) R.string.agent_profile_reset_confirm else R.string.agent_profile_overwrite_confirm)) },
+                title = { Text(stringResource(question.title)) },
+                text = { Text(stringResource(question.text)) },
                 confirmButton = {
                     TextButton(onClick = {
                         pending = null
-                        runChange { if (reset) store.reset(group) else store.saveCurrent(group) }
+                        runChange(question.change)
                     }) { Text(stringResource(android.R.string.ok)) }
                 },
                 dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(android.R.string.cancel)) } },
@@ -163,6 +165,14 @@ fun AgentProfilesScreen(onClickBack: () -> Unit) {
         }
     }
 }
+
+/** What a button would replace, asked before it does. */
+private class Question(val title: Int, val text: Int, val change: () -> Unit)
+
+/** Stage 134: says that the settings are those of this profile (the page "System & Daten" showed it by a frame before). */
+@Composable
+private fun ActiveText() = Text(stringResource(R.string.agent_system_profile_active), color = MaterialTheme.colorScheme.primary,
+    style = MaterialTheme.typography.bodyMedium)
 
 private fun ProfileGroup.titleResource() = when (this) {
     ProfileGroup.DESIGN -> R.string.agent_profile_design

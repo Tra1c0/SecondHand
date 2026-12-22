@@ -25,7 +25,7 @@
     <string name="agent_search_kw_agent_screenshots" translatable="false">screenshots bildschirmfoto screenshot capture ocr text bild</string>
     <string name="agent_search_kw_agent_my_data" translatable="false">meine daten my data vorschläge suggestions feld kontext context datenschutz privacy</string>
     <string name="agent_search_kw_agent_prompts" translatable="false">ablage store eintrag eintraege entries prompt-ablage prompt store prompts prompt ablage ki chat chatgpt texte vorlagen templates reihenfolge order sortieren sort</string>
-    <string name="agent_search_kw_agent_ai" translatable="false">ki ai anbieter provider openai anthropic gemini schlüssel key api modell model chatgpt</string>
+    <string name="agent_search_kw_agent_ai" translatable="false">ki ai anbieter provider openai anthropic claude gemini schlüssel key api modell model chatgpt</string>
     <string name="agent_search_kw_agent_skills" translatable="false">skill tasten skills skill-tasten skill keys schnellaktionen aktionen actions</string>
     <string name="agent_search_kw_agent_workflows" translatable="false">workflows abläufe automation automationen schritte steps</string>
     <string name="agent_search_kw_agent_dictation" translatable="false">diktat diktieren dictation spracheingabe voice sprechen speech mikrofon microphone</string>
@@ -35,4 +35,5 @@
     <string name="agent_search_kw_advanced" translatable="false">erweitert advanced emoji url hardware tastatur debug protokoll log gesten bibliothek</string>
     <string name="agent_search_kw_data_gathering" translatable="false">gestendaten gesture data gathering daten sammeln erfassung heliboard</string>
     <string name="agent_search_kw_about" translatable="false">über about version lizenz license github quellcode source protokoll log</string>
+    <string name="agent_search_kw_backup" translatable="false">backup sichern sicherung speichern restore wiederherstellen laden umziehen neues handy</string>
 </resources>

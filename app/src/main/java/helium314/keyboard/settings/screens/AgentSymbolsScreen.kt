@@ -55,9 +55,9 @@ fun createAgentSymbolSettings(context: Context) = listOf(
 )
 
 /**
- * Stage 27 "Symbole malen": the switch, the built-in symbols as small drawings, and the own symbols
- * (draw [OwnInkSymbols.SAMPLES] times, choose the text). Stage 36: the personal templates (learning
- * switch, list with delete, calibration). Nothing here leaves the phone.
+ * Stage 27 "Symbole malen": the built-in symbols as small drawings, and the own symbols (draw
+ * [OwnInkSymbols.SAMPLES] times, choose the text). Stage 36: the personal templates (list with delete,
+ * calibration). Since stage 134 the switches stand on the page "Gesten & Gefühl". Nothing here leaves the phone.
  */
 @Composable
 fun AgentSymbolsScreen(onClickBack: () -> Unit) {
@@ -68,8 +68,6 @@ fun AgentSymbolsScreen(onClickBack: () -> Unit) {
     var calibrating by remember { mutableStateOf(false) }
     SearchSettingsScreen(onClickBack, stringResource(R.string.agent_symbols_title), emptyList()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            SwitchPreference(name = stringResource(R.string.agent_symbols_switch), key = AgentPreferences.SYMBOL_DRAWING,
-                default = false, description = stringResource(R.string.agent_symbols_switch_summary))
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.agent_symbols_how))
                 Text(stringResource(R.string.agent_symbols_local), style = MaterialTheme.typography.bodySmall)
@@ -99,10 +97,7 @@ fun AgentSymbolsScreen(onClickBack: () -> Unit) {
                 // stage 36: personal templates
                 Text(stringResource(R.string.agent_symbols_personal), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.agent_symbols_personal_description))
-            }
-            SwitchPreference(name = stringResource(R.string.agent_symbols_learning), key = AgentPreferences.SYMBOL_LEARNING,
-                default = false, description = stringResource(R.string.agent_symbols_learning_summary))
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.agent_symbols_learning_summary), style = MaterialTheme.typography.bodySmall)
                 if (personal.isEmpty()) Text(stringResource(R.string.agent_symbols_personal_empty), style = MaterialTheme.typography.bodySmall)
                 personal.forEach { symbol ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("agent_symbol_personal_${symbol.text}")) {

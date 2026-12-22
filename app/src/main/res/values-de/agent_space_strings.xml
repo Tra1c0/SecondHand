@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="agent_space_title">Leertaste</string>
-    <string name="agent_space_summary">Aktionen für Wischen, Halten und Doppeltippen auf der Leertaste</string>
     <string name="agent_space_swipe_left">Nach links wischen</string>
     <string name="agent_space_swipe_right">Nach rechts wischen</string>
     <string name="agent_space_swipe_up">Nach oben wischen</string>
     <string name="agent_space_swipe_down">Nach unten wischen</string>
     <string name="agent_space_hold">Halten</string>
     <string name="agent_space_double_tap">Doppeltippen</string>
-    <string name="agent_space_double_tap_description">Ein einzelner Tipp schreibt immer ein Leerzeichen. Mit einer Aktion führt ein zweiter Tipp direkt nach dem ersten sie aus, statt ein weiteres Leerzeichen zu schreiben, und „Punkt plus Leerzeichen“ ruht.</string>
     <string name="agent_space_action_none">Nichts</string>
     <string name="agent_space_action_move_cursor">Cursor bewegen</string>
     <string name="agent_space_action_switch_language">Sprache wechseln</string>

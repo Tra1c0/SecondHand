@@ -12,6 +12,9 @@ import androidx.core.content.edit
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.dialogs.ListPickerDialog
+import helium314.keyboard.settings.screens.BlockChoiceRow
+import helium314.keyboard.settings.screens.LocalBlockLook
+import helium314.keyboard.settings.screens.LocalPrefVersion
 
 @Composable
 /** [items] are displayString to value */
@@ -24,7 +27,17 @@ fun <T: Any> ListPreference(
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val prefs = LocalContext.current.prefs()
+    LocalPrefVersion.current?.intValue // fork (stage 134): the counter of the reordered pages
     val selected = items.firstOrNull { it.second == getPrefOfType(prefs, setting.key, default) }
+    // fork (stage 134): the value at the end of the row, the choices in a sheet
+    LocalBlockLook.current?.let { look ->
+        BlockChoiceRow(look, setting.title, setting.description, items, selected?.second, onDefault = onDefault?.let { { onChanged(default); it() } }) {
+            if (it == selected?.second) return@BlockChoiceRow
+            putPrefOfType(prefs, setting.key, it)
+            onChanged(it)
+        }
+        return
+    }
     Preference(
         name = setting.title,
         description = selected?.first,

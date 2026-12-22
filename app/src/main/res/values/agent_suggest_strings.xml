@@ -7,12 +7,8 @@
     <string name="agent_suggest_kind_name">Name</string>
     <string name="agent_suggest_kind_code">One-time code</string>
     <string name="agent_suggest_kind_link">Link</string>
-    <string name="agent_my_data_title">My data &amp; suggestions</string>
-    <string name="agent_my_data_row_sub">Own e-mail, number or IBAN as a chip in matching fields</string>
     <string name="agent_my_data_switch">Field and context suggestions</string>
-    <string name="agent_my_data_switch_sub">The strip offers what fits the field (e-mail, code, phone, IBAN) and after words like “look, this video” or “my number is”: a fresh clip or your own entry. A tap inserts it. Local, never in password fields, incognito or while the device is locked.</string>
-    <string name="agent_my_data_learning">Context learning: while learning is on (Typing → Learned words), the keyboard notes which suggestions you tap or pass by, only as small numbers without any text. “Delete learned words” removes them.</string>
-    <string name="agent_my_data_card">My data</string>
+    <string name="agent_my_data_learning">Context learning: while learning is on (Typing &amp; correction → Words and memory), the keyboard notes which suggestions you tap or pass by, only as small numbers without any text. “Delete learned words” removes them.</string>
     <string name="agent_my_data_description">Optional and empty at first. Stored encrypted on this device only, never in backups. Never put passwords here; a password manager is the right place for them.</string>
     <string name="agent_my_data_unlock">Unlock the device to see or change My data.</string>
     <string name="agent_my_data_name">Name</string>

@@ -39,30 +39,9 @@
     <string name="agent_area_system_tile">Profile, Sicherung, Updates, Diagnose</string>
     <string name="agent_area_system_sub">Sichern, wiederherstellen, aktuell halten, nachsehen.</string>
 
-    <string name="agent_area_row_rgb">Bewegtes Licht für Tasten und Hintergrund</string>
-    <string name="agent_area_row_appearance">Größe, Schrift, Symbole, Leertastentext</string>
-    <string name="agent_area_row_correction">Autokorrektur, Leerzeichen und Satzzeichen</string>
-    <string name="agent_area_row_learning">Gelernte Korrekturen und Privatsphäre</string>
-    <string name="agent_area_row_dictionaries">Wörterbücher und persönliches Wörterbuch</string>
-    <string name="agent_area_row_options">Zahlenzeile, Popups, Tastenhinweise</string>
-    <string name="agent_area_row_layouts">Symbole, Zahlen, Funktionstasten</string>
     <string name="agent_area_row_space">Wischen, Halten und Rastpunkte der Leertaste</string>
     <string name="agent_area_row_symbols">→ ≠ € ✓ ♥ und eigene Symbole malen</string>
     <string name="agent_area_row_gesture_typing">Wörter wischen (braucht Bibliothek)</string>
     <string name="agent_area_row_feel">Vibration &amp; Ton</string>
     <string name="agent_area_row_feel_summary">Vibration bei Tastendruck, Dauer, Ton</string>
-    <string name="agent_area_row_bar">Leiste</string>
-    <string name="agent_area_row_bar_summary">Modus, Tasten, Anheften, Zwischenablage</string>
-    <string name="agent_area_row_commands">@-Befehle mit Textbausteinen und Orten</string>
-    <string name="agent_area_row_screenshots">Screenshot-Pille über den Tasten</string>
-    <string name="agent_area_row_ai">Anbieter, Schlüssel, Modell, Auftragsstatus</string>
-    <string name="agent_area_row_skills">Belegung der Skill-Tasten</string>
-    <string name="agent_area_row_workflows">Deine Text-Workflows</string>
-    <string name="agent_area_row_dictation">Sprechen statt tippen</string>
-    <string name="agent_area_row_profiles">Profile, sichern und wiederherstellen</string>
-    <string name="agent_area_row_updates">Nach neuen Builds suchen</string>
-    <string name="agent_area_row_diagnose">Was das Telefon wirklich tut</string>
-    <string name="agent_area_row_advanced">Experimentell und Debug</string>
-    <string name="agent_area_row_gesture_data">Gestendaten teilen</string>
-    <string name="agent_area_row_about">Version, Lizenz, Quellen</string>
 </resources>

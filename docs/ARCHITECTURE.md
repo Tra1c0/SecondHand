@@ -342,7 +342,7 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   liefert `InputLogic.java` höchstens 24 Zeichen nach dem Cursor derselben Editorverbindung.
   Ist die Abfrage langsam, pausiert sie kurz. Fehlender rechter Kontext lässt die Rangfolge
   bestehen. `TypedWordFirst.kt` merkt sich ein zurückgenommenes Paar an der Wortposition bis
-  zum Wort- oder Feldwechsel. Der Schalter in `AgentAreaTypingScreen.kt` steuert beides über
+  zum Wort- oder Feldwechsel. Der Schalter in `PlanTyping.kt` steuert beides über
   `SettingsValues.mContextualAutocorrection`. Tests: `CT/GermanVerbAgreementTest.kt`,
   `SuggestTest.kt`, `InputLogicTest.kt` und `AT/TypedWordFirstTest.kt`.
 - `C/SwappedLetters.kt` (Etappe 75, P302–P304): reine Funktionen, kein Wörterbuch. `swaps(word)` (Wörter durch Tausch
@@ -353,7 +353,7 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   `addFromMemory`). Sie läuft nur bei Tipp-Eingabe (kein Gestentippen, das hat seinen eigenen Weg), laufendem Wort
   ohne Ziffern, eingeschalteter Korrektur und dem Schalter `SettingsValues.mSwappedLettersCorrection`
   (`AgentPreferences.AUTOCORRECT_SWAPPED_LETTERS`, Standard an, Schalter „Buchstabendreher“ in
-  `AgentAreaTypingScreen.kt`, Texte `agent_typing_strings.xml`). Sie tut nichts, wenn die erste Engine-Zeile eine
+  `PlanTyping.kt`). Sie tut nichts, wenn die erste Engine-Zeile eine
   Kurzform oder ein Whitelist-Eintrag oder die getippte Form in anderer Schreibweise ist, wenn die Engine eine eigene
   andere Korrektur hat, bei einem eigenen Wort, einem Slang-Wort, einem behaltenen Fremdwort, einem verworfenen Paar
   und bei der Verb-Bevorzugung (72); ein gelerntes Paar (20b) steht davor. Fehlt das Wort in den Engine-Ergebnissen, legt
@@ -420,7 +420,7 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   Lexikon einmal geladen in `lexicon`, dabei die gefragten Speicher vorgewärmt; Häufigkeiten des Hauptwörterbuchs im Speicher
   `frequencies`, 512 Wörter, je Facilitator, unbekannte nicht; `cursorMoved` aus `onUpdateSelection` und
   `checkpointFieldCorrectionsBeforeOwnCursorMove` schließt das Rücknahmefenster). Schalter `AgentPreferences.AUTOCORRECT_RETRO_REPAIR`/`AUTO_PUNCTUATION` →
-  `SettingsValues.mRetroRepair`/`mAutoPunctuation`, Seite `AgentAreaTypingScreen` (Regeln), Diagnose-Zeilen in `Diagnose.correction`.
+  `SettingsValues.mRetroRepair`/`mAutoPunctuation`, Zeilen in `PlanTyping.kt`, Diagnose-Zeilen in `Diagnose.correction`.
   Tests: `CT/sentence/NounRuleTest.kt` (130), `CT/sentence/SentenceRepairTest.kt`, `CT/sentence/AutoPunctuationTest.kt`, `CT/sentence/GermanLexiconTest.kt` (alle mit den
   ausgelieferten Dateien und dem deutschen Hauptwörterbuch über `CT/sentence/RealLexicon.kt`), `InputLogicTest` „stage 104 …“/„stage 105 …“,
   Emulator-Szenarien `retro_*` in `tools/devicetest/devicetest.py`.
@@ -639,13 +639,10 @@ Engine-Einbindung (nur eng ändern, jede Änderung von einem Prüfer lesen lasse
   `mSpaceSwipeHorizontal`/`mSpaceSwipeVertical`; `mSpaceForLangChange` aus
   `SpaceGestures.holdShowsPicker`; `mUseDoubleSpacePeriod` ist aus, solange Doppeltippen eine
   Aktion hat.
-- `AdvancedScreen.kt`: statt der Zeilen „Horizontales/Vertikales Wischen auf der Leertaste“ und
-  „Leertaste lang drücken …“ ein Eintrag „Leertaste“ (`AGENT_SPACE_ENTRY`); Sprach-Wischdistanz
-  und Touchpad-Regler stehen jetzt auf der Seite „Leertaste“. `SettingsContainer.kt`:
-  `createAgentSpaceSettings` für Suche und Seite. `SettingsNavHost.kt`: Ziel `agent_space`.
+- `AdvancedScreen.kt`: die Zeilen „Horizontales/Vertikales Wischen auf der Leertaste“ und „Leertaste lang drücken …“ gibt es nicht;
+  Leertaste, Sprach-Wischdistanz und Touchpad-Regler stehen seit 134 unter Gesten & Gefühl → „Leertaste und Löschtaste“.
 - Etappe 69: `SettingsContainer.kt`: `Setting` hat ein optionales Feld `keywords` (zusätzliche
-  Suchwörter), `filter` sucht auch dort, die Liste enthält `createAgentPageSettings` (alle Seiten des
-  Forks, P284); `SettingsWithoutKey` hat `FORK_REPO` statt `GITHUB_WIKI` und `COMMUNITY_LINKS`.
+  Suchwörter), `filter` sucht auch dort (seit 134 auch `keys` und `Setting.named`, siehe „Einstellungen“); `SettingsWithoutKey` hat `FORK_REPO` statt `GITHUB_WIKI` und `COMMUNITY_LINKS`.
   `AboutScreen.kt`: statt Wiki, Community und „Auf GitHub ansehen“ (alles HeliBoard) die Zeile
   „SecondHand auf GitHub“ (`Links.FORK_REPO`) und „Basiert auf HeliBoard“ (Dank und Lizenz); die Lizenz
   bleibt. `latin/common/Constants.kt`: `Links.FORK_REPO` neu, `Links.COMMUNITY_LINKS` entfernt (nicht mehr
@@ -933,7 +930,7 @@ Flacher Stil (jeweils nur ein Aufruf in `FlatStyle`, Details im Abschnitt „Fla
 - Etappe 87b (Trackpad sichtbar machen, auf der Regel von 87c): neue Datei `A/CursorTrackDiag.kt` mit `CursorTrackCounters` (Zähler je Taste, `shared`), `CursorTrackVerdict` (gilt die Einstellung für Leertaste und Löschtaste, mit Grund; `space` ruft `CursorTrackpad.spaceReason`) und
   `CursorTrackText` (die Worte für Statuszeile und Karte). `A/CursorTrackpad.kt` bekommt die Feldart-Hilfen (`isTextClass`, `hasMultiLineFlag`, `isMultiLine`).
   `KeyboardActionListenerImpl` ruft die Zähler an den Entscheidungsstellen des Trackpads (siehe P451). Diagnose: `Diagnose.trackpad` (Part `TRACKPAD`), Karte in `AgentDiagnoseScreen`;
-  `AgentAreaGesturesScreen`: zwei Statuszeilen unter dem Schalter (Tags `TRACKPAD_SPACE_TAG`, `TRACKPAD_DELETE_TAG`). Texte: `values*/agent_trackdiag_strings.xml`.
+  Die zwei Statuszeilen auf der Gestenseite gibt es seit 134 nicht mehr. Texte: `values*/agent_trackdiag_strings.xml`.
   Tests: `AT/CursorTrackDiagTest.kt`, `InputLogicTest` `cursor87b…` (P450–P454). `InputLogic`, `RichInputConnection` und `PointerTracker` sind unberührt.
 - `KeyboardActionListenerImpl.kt`: `KeyCode.AGENT_ACTIONS` öffnet im flachen Stil das Panel statt
   des Rads.
@@ -1066,10 +1063,9 @@ Speicher, Datenschutz und Identität:
   `MutableStateFlow` mit `delay`-Poll, sodass auch wiederholte Navigationen auf dasselbe Ziel
   zuverlässig greifen. `MainSettingsScreen(onNavigate, onClickBack)`
   zeigt für jeden Tastenstil die neue Startseite `AgentStartScreen`; die Upstream-Liste der
-  Einträge gibt es nicht mehr, jeder Eintrag steht auf einer Bereichsseite (`SettingsAreas`).
-- `SearchScreen.kt` (23e): optionaler Parameter `largeTitle` vor `content` (Fallstrick P46) und
-  `LARGE_TITLE_BAR_TAG`; ohne ihn unverändert. Seit 38a nutzt ihn keine Seite mehr (blieb für
-  spätere Seiten stehen). `ExpandableSearchField` nutzt auch die neue Startseite.
+  Einträge gibt es nicht mehr, jeder Eintrag steht auf einer Bereichsseite (`SettingsPlan`).
+- `SearchScreen.kt`: mit einem Block-Look Kopf und Zeilen als Steine; `SearchSettingsScreen` öffnet mit der Lupe die Suche über alle
+  Einstellungen (134).
 - `AppearanceScreen.kt` (127): `REPLACED_BY_BLOCK` nennt die Upstream-Schlüssel, die es mit den Block-Looks nicht mehr gibt
   (Stil, Symbolstil, Tastenränder, Farben, Tag/Nacht, Tastenabstand, Hintergrundbild); sie fehlen auf der Seite und in der Suche.
 - `AndroidManifest.xml` (24e): Dienst `ScreenReaderService` mit `BIND_ACCESSIBILITY_SERVICE`.
@@ -1206,8 +1202,8 @@ Ablage (Etappe 74, Abschnitt „Ablage“; kein `InputLogic`, `RichInputConnecti
 - `InputView.java`: `agent_prompts` zählt als Overlay (`hasAgentOverlay`).
 - `main_keyboard_frame.xml`: `PromptsView` als weiteres Kind von `AgentKeyboardFrame`.
 - `SettingsNavHost.kt`: Ziel `agent_prompts` (`SettingsDestination.AgentPrompts`, Seite
-  `AgentPromptsScreen`). Die Zeile im Bereich Leiste & Befehle steht in `AgentAreaScreen.kt` und
-  `AgentAreaBarScreen.kt`, der Suchbegriff in `AgentSearchEntries.kt` (alle drei Fork-Dateien).
+  `AgentPromptsScreen`). Die Zeile im Bereich Leiste & Befehle steht in `PlanBar.kt`, die Suchwörter
+  in `SettingsSearch.kt` (`KEYWORDS`).
 
 Emoji-Ansicht (Emoji-Mix, 25a; Abschnitt „Befehle“):
 
@@ -1233,7 +1229,9 @@ Schieberegler (Etappe 28, Abschnitt „Einstellungen und Profile“, P85–P87):
   neue Parameter `defaultValue` (Rastpunkt) und `integerValues` (Ticks und runde Werte ganzzahlig).
 - `SliderPreference.kt`: reicht `default` als `defaultValue` und `default is Int` als
   `integerValues` an den Dialog; sonst unverändert (alle `SliderPreference` der Upstream-Seiten
-  bekommen so Ticks und Rasten, ohne dass ihre Seiten geändert sind).
+  bekommen so Ticks und Rasten, ohne dass ihre Seiten geändert sind). Seit 134 steht der Regler auf den Bereichsseiten in der Zeile und
+  schreibt beim Loslassen; `inRow = false` lässt das Fenster mit „OK“, nötig für jeden Regler, dessen `onConfirmed` etwas löscht
+  (Speicherdauer und Dateigröße der Zwischenablage in `PreferencesScreen.kt`).
 - `KeyboardScalePreference.kt`: `AgentSlider` mit dem Standardwert der jeweiligen Variante.
   Seit 38b ein optionaler Platz `row` (Standard: die bisherige `Preference`-Zeile), damit die
   Seite Aussehen ihre eigene Zeile zeigt und denselben Dialog öffnet (P125).
@@ -1344,8 +1342,7 @@ Symbolseiten wie Gboard (Etappe 81, Fallstricke P345–P348):
   (mit den Popups `‹ ≤ «` und `› ≥ »`, ohne die Werkzeug-Popups des Kommas) und „12/34“; die Pfeiltaste bleibt hinter
   `dpadKeyEnabled`. Nur eigene (benutzerdefinierte) Funktions-Layouts ohne diese Einträge behalten die alte zweite
   Seite (kein „12/34“, `<`/`>` mit den Popups von Komma und Punkt).
-- `AgentAreaKeysScreen.kt` und `PreferencesScreen.kt`: die Zeile „Zahlenreihe in Symbolen“ trägt die Zusammenfassung
-  `agent_keys_number_row_in_symbols_sub` (gilt nur für eigene Symbol-Layouts).
+- `PlanKeys.kt` und `PreferencesScreen.kt`: die Zeile „Zahlenzeile bei den Symbolen“ sagt dazu, dass sie nur für eigene Symbol-Layouts gilt.
   `Defaults.PREF_SHOW_DPAD_KEY` ist jetzt `false`: nur ungesetzte Werte folgen, ein gesetzter bleibt.
 - `FlatPreset` schreibt `layout_SYMBOLS`/`layout_MORE_SYMBOLS` nicht mehr (nur noch `layout_FUNCTIONAL`).
   Steht der alte Name noch in den Einstellungen, ist die Datei weg: `LayoutUtils.getContent` fällt auf den
@@ -1372,7 +1369,7 @@ Feste Leiste (Etappe 85, 86, 88; Beschreibung: „Feste Leiste“, Fallstricke P
   `KeyboardActionListenerImpl.kt`: `AGENT_DESIGN` öffnet die Einstellungen zum Aussehen. `KeyCodeDescriptionMapper.kt`, `KeyboardIconsSet.kt`
   (Symbole der drei neuen Werkzeuge in allen drei Symbolsätzen).
 - `ToolbarScreen.kt`: im Modus EXPANDABLE „Werkzeuge in der Leiste“ (`AgentPreferences.BAR_TOOLS`) statt Leisten-Tasten, keine angehefteten Tasten, kein Schnell-Anheften.
-  `AgentAreaBarScreen.kt` und `AgentSkillsScreen.kt` (Fork-Dateien): Skill-Tasten-Schalter über `pinKey`/`unpinKey`.
+  `PlanAi.kt` und `AgentSkillsScreen.kt` (Fork-Dateien): Skill-Tasten-Schalter über `pinKey`/`unpinKey`.
 
 Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die geschützten Dateien ändern (`InputLogic`,
 `RichInputConnection`, `PointerTracker`; `RichInputConnection` und `PointerTracker` sind unverändert):
@@ -1544,7 +1541,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   im alten Wisch, nicht fürs Löschen. Textfenster: ein kürzerer Rückgabewert des Editors ist nur dann Textanfang/-ende, wenn eine Nachfrage nach einem weiteren Zeichen nichts mehr liefert
   (leere Antwort bzw. kein Zuwachs); sonst ein Fensterrand. Einstellungen: `AgentPreferences.CURSOR_TRACKPAD` (Schalter, anfangs an),
   `CURSOR_MAGNETISM` (0–100, anfangs 35) → `SettingsValues.mCursorTrackpad/mCursorMagnetism`; Zeilen in
-  `AgentAreaGesturesScreen` (Treffen & Wischen), Regler `GestureSlider.MAGNETISM`, Texte `agent_gestures_strings.xml`.
+  `PlanGestures.kt` („Schiene beim Wischen“, „Halt an Wortgrenzen“).
   Tests: `AT/CursorGestureTrackerTest.kt` (echter `PointerTracker`, Mock-Listener: der alte Fixture-Teil und das Protokoll),
   `InputLogicTest` (`cursor87*`: echter Listener und `LatinIME`; `twoFingers*`: echter `PointerTracker` mit mehreren Fingern und echtem
   Listener über die Prüfstand-Klasse `TouchRig`, deren `FakeTimer` (ein `TimerProxy.Adapter`) Tastenwiederholung und Langdruck in virtueller Zeit
@@ -1563,11 +1560,10 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
     (`LETTERS`), neu beginnt (`LETTERS_AGAIN`) oder die Stufen sie nehmen (`TAKEN`). `railStage` ist die Naht für Tests; ohne Block-Look liefert sie `null` und alles
     läuft wie in Etappe 87. `CursorTrack.auto(dir)` gibt einen Schritt ohne Weg (Enden), `waitsForText` sagt, ob ein Pfeil noch unbeantwortet ist.
   - `PointerTracker`: `onSpaceFan` im Langdruck vor `SPACE_HOLD`, `onSpaceFanLift` nach dem Wisch-Ende nur bei echtem Loslassen.
-  - Texte in `agent_rail_strings.xml`, Zeichen des Fächers `block_ic_*.xml` (Phosphor). Einstellungen: `AgentAreaGesturesScreen` zeigt mit Schiene die Fächer-Texte.
+  - Texte in `agent_rail_strings.xml`, Zeichen des Fächers `block_ic_*.xml` (Phosphor). Einstellungen: `PlanGestures.kt` (`SpaceFan`: der Fächer als Bild mit antippbaren Plätzen).
   - Tests: `CT/rail/*`, `AT/BlockRailTest.kt` (Bilder in `app/build/reports/block-rail`), `InputLogicTest` (`rail133*`, echter `PointerTracker` und Listener), Gerätetest `swipe_*`.
-- `K/settings/screens/AgentSpaceScreen.kt`: Seite „Leertaste“ (eine `ListPreference` je Geste,
-  Vorgabe = geerbter Wert, „Standard“ entfernt den eigenen Wert), erreichbar über Erweitert und
-  Tastaturprofile → Gesten. Texte in `agent_space_strings.xml`.
+- Die Leertasten-Gesten stellt die Gruppe „Leertaste und Löschtaste“ ein (Vorgabe = geerbter Wert, „Standard“ entfernt den eigenen Wert).
+  Texte in `agent_space_strings.xml`.
 - Regeln: Ohne zuverlässig bestimmbare Auswahl wird nicht ersetzt. Editorwechsel, Neustart,
   geänderte Auswahl und zwischenzeitliche Eingaben machen eine ausstehende Ersetzung ungültig,
   auch wenn der Text gleich aussieht. Android hat kein universelles Compare-and-swap für fremde
@@ -1659,7 +1655,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `IbanCheck`; jedes Feld mit `PlatformImeOptions(AgentPreferences.NO_LEARNING_FIELD)`, die Tastatur
   lernt dort nichts, P180), Speichern, Alles löschen. `MyDataStore` entsteht nur im entsperrten Inhalt
   (P134/P145), `ON_STOP` verwirft ihn, `SecureWindow` solange die Karte steht, nichts in Saved
-  State. Zeile auf Leiste & Befehle (`SettingsAreas.entries(BAR)`). Tests `AT/MyDataStoreTest.kt`,
+  State. Zeile auf Leiste & Befehle (Gruppe „Eigenes“). Tests `AT/MyDataStoreTest.kt`,
   `AT/MyDataScreenTest.kt`.
 - Tests in `AT/`: `EncryptedCredentialStoreTest`, `AgentStorageContextsTest`,
   `AgentDocumentIOTest`.
@@ -2366,205 +2362,59 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `agent_ids.xml`, `agent_attrs.xml`.
 - Tests: `KeyboardProfileStoreTest`, `SkillSettingsTest`, `WorkflowSettingsTest`.
 
-- Neue Einstellungen (38a, Grundlage für 38b–38h; Vorlage `docs/referenzen/einstellungen-mockup/`,
-  1 CSS-px = 1 dp/sp): `K/settings/screens/AgentSettingsKit.kt` ist der Baukasten:
-  `AgentSettingsTokens` (Farben, Radien Karte 28, Held 30, Kachel 26, Auswahlkarte 22, Zeile 18 dp,
-  Mindestgröße 44 dp, Schalter 52 × 30 mit Knopf 22), `AgentSettingsType` (Schriftstile),
-  `SettingsArea` (sieben Bereiche: Route, Nummer, Texte, Verlauf, Punktfarbe, breite Kachel),
-  `cssGradient` (CSS-Winkel und -Länge des Verlaufs), `AgentSettingsTheme` (dunkles Schema, auch
-  für die Upstream-Suchtreffer sowie seit 113 auf
-  `AgentRgbScreen`, `AgentRgbPatternEditor` und `AgentProfilesScreen`), `AgentLineIcon`/`AgentRoundButton` (Lupe, Zurück, Pfeil als
-  Canvas-Linien), `BackHeader`, `AreaHero`, `SectionCard` (Zeilenkarte, 8 dp innen),
-  `FeatureCard` (freie Karte, 18 dp innen, Titel optional gesperrt in Großbuchstaben),
-  `SettingRow` (Punkt, Titel, Untertitel, Wert, Pfeil; ganze Zeile ein Knopf, „… öffnen“),
-  `SettingSwitchRow` und `GradientSwitch` (Role.Switch, `toggleable`), `ChoiceCards` (große
-  Verlaufskarten mit Leucht-Pille; Radio-Buttons in einer `selectableGroup`). Ihre Fläche ist
-  `Modifier.choiceSurface(selected, from, to, outline, base, enabled, glow)` (Nachprüfung 37, auch
-  für Bildwiederholrate, Profil- und Sprachkarten): Verlauf 120°, gewählt voll mit Rahmen 3 dp
-  in 2 dp Abstand, sonst nur der Verlauf (und die Pille) mit `choiceDim` über `base` (die Karte
-  dahinter), ohne Alpha-Ebene, die Schrift bleibt deckend. `choiceDim` = `CHOICE_DIM_ALPHA` 0,7,
-  in Schritten von 0,01 erhöht, bis `OnGradient` auf jedem Punkt des Verlaufs
-  `CHOICE_MIN_CONTRAST` 4,5:1 plus 0,1 Reserve für die 8-Bit-Rundung hat (`contrastRatio`, WCAG,
-  sRGB-Mischung wie der Shader); reicht auch 1 nicht, bleibt 1 (bei heller Schrift 0,7). Die
-  Schriftfarbe wählt `choiceText(from, to)`: `OnGradient`, wo sie auf dem ganzen Verlauf voll
-  4,5:1 hält, sonst hell `Text` (#F2F2F5). So bekommen die grauen Karten AUS, NICHTS, AUSGEBLENDET
-  und FLACHER LOOK (#3A3A42→#6B6B76; der flache Look endet dafür dunkler als im Mockup, #9C9CA6
-  hielte mit heller Schrift nur 2,4:1) helle Schrift, gewählt 4,71:1, gedimmt 6,92:1 (Owner,
-  2026-11-14). `ChoiceCard`, Profil- und Sprachkarten nehmen `choiceText`. Nicht wählbar (`enabled = false`): die ganze Karte 35 % (`CHOICE_DISABLED_ALPHA`, inaktiv).
-  `ChipToggles` (hell wie auf der Startseite oder
-  im Bereichsverlauf wie die @-Befehle), `AreaTile`, `FooterPill`. Schriften: Systemschrift in
-  denselben Stärken statt Space Grotesk/Inter (beide OFL, aber keine Schriftdateien im APK;
-  Entscheidung des Leads, 38a). `K/settings/screens/AgentStartScreen.kt`: Startseite (Titel,
-  Lupe öffnet die bisherige Suche über `settingsContainer.filter`, Look-Karte mit
-  Steintastatur, Name des Block-Looks und Lichtmuster der Tasten, „Ändern“ → nächster Look, `BlockLooks.select`; Schnellschalter auf `always_incognito_mode`, `RgbSettings.enabled`
-  über `RgbLighting.write`, `vibrate_on`, `agent_symbol_drawing`; Kacheln 01 breit, 02/03, 04/05,
-  06 und 07 breit; Pillen Diagnose, „Updates · Build <VERSION_CODE>“, Über).
-  `K/settings/screens/AgentAreaScreen.kt`: leitet jeden `SettingsArea` an seine Seite weiter (seit 69 ohne die
-  alte Übergangsseite mit Karte „Seiten“, P286) und
-  `SettingsAreas.entries(area)`, die vorläufige Zuordnung der bisherigen Seiten nach
-  `Struktur.dc.html` (Aussehen: RGB, Aussehen; Tippen: Textkorrektur, Gelernte Wörter,
-  Wörterbücher; Tasten: Sprachen, Optionen, Sekundäre Layouts; Gesten: Leertaste, Symbole malen,
-  Gestenschreiben (nur mit Bibliothek), Optionen als „Vibration & Ton“ (seit 38e nur noch Symbole
-  malen und Gestenschreiben, siehe unten); Leiste: Leiste
-  (früher „Symbolleiste“), Befehle, Screenshots, seit 38f Zeilen der neuen Seite; KI: KI-Anbieter,
-  Skill-Tasten, Workflows, Diktat; System:
-  Profile, Updates, Diagnose, Erweitert, Gestendaten (nur in der Sammelphase), Über). 38b–38h
-  ersetzen die Karte „Seiten“ je Bereich durch den Aufbau des Mockups. `patternLabel` in
-  `AgentRgbScreen.kt` ist dafür `internal`. Texte: `agent_settings_strings.xml`. Tests
-  `AT/SettingsStartScreenTest.kt` und `AT/SettingsKitTest.kt` (Bilder unter
-  `app/build/agent-previews/settings-*.png`).
-  Etappe 69: `AgentSettingsKit.kt`: `MinTouch` ist 48 dp; `SettingRow` und `SettingSwitchRow` haben
-  `enabled` (grau mit `DISABLED_ROW_ALPHA`, bei den Schaltern mit `disabledReason` als Zusammenfassung,
-  P285); die Fußzeile der Startseite ist ein `FlowRow` (bricht bei großer Schrift um).
-  `K/settings/screens/AgentSearchEntries.kt` (neu): `createAgentPageSettings` für die Suche (P284);
-  Suchwörter in `agent_search_strings.xml`. Test `AT/SettingsSearchTest.kt`.
-- Bereich Tippen & Korrektur (38c, P126–P127): `K/settings/screens/AgentAreaTypingScreen.kt`,
-  aufgerufen von `AgentAreaScreen` für `SettingsArea.TYPING` (eine Zeile). `TypingAutocorrect`
-  ordnet die drei Auswahlkarten vorhandenen Einstellungen zu (Annahme des Leads): AUS =
-  `auto_correction` aus (Rest bleibt); BEHUTSAM = `auto_correction` an,
-  `agent_autocorrect_keep_valid_words` an, `agent_autocorrect_keep_umlaut_variants` an,
-  `auto_correct_confidence` ≤ 0,40 (HeliBoards Stufe „Mäßig“; außerhalb wird 0,24 geschrieben);
-  MUTIG = `auto_correction` an, `keep_valid_words` aus, Stärke > 0,80 („Sehr stark“; außerhalb
-  wird 0,9 geschrieben), die Umlaut-Regel bleibt. `current` liest die Stufe zurück, jede andere
-  Kombination (auch HeliBoards Standard) ist `null` = keine Karte und „Eigene Einstellung“.
-  Schalter schreiben die echten Schlüssel (Regeln, Vorschläge, Leerzeichen, Inkognito;
-  „Nächstes Wort“ und „Satzzeichen“ mit `setThemeNeedsReload` wie die alte Seite; Emoji wie
-  `SwitchPreferenceWithEmojiDictWarning`; Pause über `LearningData.setPaused`) und sind ausgegraut
-  wie die alte Seite sie ausblendet (Korrektur-Regeln ohne Autokorrektur, Wortvorschläge ohne
-  Vorschlagsleiste, Emoji ohne beides, Doppeltipp-Punkt bei belegter Leertasten-Geste
-  `SpaceGestures.doubleTapAssigned`). „Personalisierte Vorschläge“ (Löschwarnung), Kontakte (Berechtigung)
-  und der Rest bleiben auf `TextCorrectionScreen` („Alle Korrektur-Einstellungen“, „Kontakte und
-  App-Namen“). `WordCounts` liest Wörterbücher der eingeschalteten Sprachen
-  (`getDictionaryLocales`) und die Wortzahl von `UserDictionary` einmal über `Dispatchers.IO`.
-  Zeilen zu Seiten tragen `AREA_ROW_TAG` + Route; die Routen von `SettingsAreas.entries(TYPING)`
-  bleiben als Liste für P119. Texte `agent_typing_strings.xml`. Test
-  `AT/SettingsTypingAreaTest.kt` (Bild `app/build/agent-previews/settings-area_typing.png`, ganze
-  Seite; `SettingsStartScreenTest` schreibt für diesen Bereich `settings-area_typing-top.png`).
-- Gesten & Gefühl (38e, Vorlage `Gesten.dc.html`): `K/settings/screens/AgentAreaGesturesScreen.kt`,
-  von `AgentAreaScreen` für `SettingsArea.GESTURES` aufgerufen (eine Zeile). Karte „Leertaste“ mit
-  `SpaceDetentBar` (Leiste 64 dp, Punkte bei 22/42/72 %, Leuchten als radialer Verlauf) und den
-  sechs `SpaceGesture` (Wert `SpaceGestures.resolve`, kurz gefasst über `shortLabel`, sonst
-  `labelResource` aus `AgentSpaceScreen.kt`, dafür wie `titleResource` `internal`); Tipp →
-  `ListPickerDialog` mit `SpaceGestures.choices`, „Standard“ = `write(…, null)`.
-  `swipeChoice`/`writeSwipeChoice`: 0 = beide Schalter aus, 1 = `agent_symbol_drawing` an
-  (`gesture_input` bleibt, Symbole haben Vorrang), 2 = `gesture_input` an und Symbole aus, nur mit
-  `JniUtils.sHaveGestureLib` (`Choice.enabled` im Baukasten). Regler über `GestureSlider` (Schlüssel,
-  Standard, Bereich, Schritte und Live-Rückmeldung wie die alten `SliderPreference`) und
-  `SliderDialog`; „Trefferzonen kalibrieren“ öffnet `CalibrationDialog` aus `AgentLearningScreen.kt`
-  (`internal`). `SettingsAreas.entries(GESTURES)` nennt nur noch die Seiten, die die Seite öffnet
-  (Symbole malen, Gestenschreiben); `agent_space` ist Unterseite (Erweitert, Suche). Texte
-  `agent_gestures_strings.xml`. Test `AT/SettingsAreaGesturesTest.kt` (Bild
-  `app/build/agent-previews/settings-area_gestures-full.png`, ganze Seite).
-  Bewusste Abweichung von den alten Seiten (Mockup 1:1): „Spur anzeigen“ und
-  „Touchpad-Empfindlichkeit“ stehen immer da, auch ohne Symbole malen/Gestenschreiben bzw. ohne
-  Wischgeste „Touchpad“; der Wert wirkt erst, wenn die Funktion an ist.
-- Bereich Tasten & Sprachen (38d, Vorlage `Tasten.dc.html`, P128–P129):
-  `K/settings/screens/AgentAreaKeysScreen.kt`; `AgentAreaScreen` leitet `SettingsArea.KEYS` mit
-  einer Zeile dorthin. `languageCards` baut je eingeschaltetem Subtyp (`getEnabledSubtypes(true)`)
-  Name (in der eigenen Sprache über `runInLocale(context, …)`, P128), Layout
-  (`getLayoutDisplayNameInSystemLocale`), Wörterbuchstand (Haupt über
-  `getUserAndInternalDictionaries`, Emoji nur lesend aus Cache-Ordner und Assets, nichts wird
-  entpackt) und „aktiv“ (`getSelectedSubtype`); die Karte ist ein Knopf (Role.Button,
-  stateDescription „aktiv“) im Look von `ChoiceCards`, Route `subtypeRoute`. Schalter schreiben
-  dieselben Schlüssel mit denselben Nebenwirkungen wie `createPreferencesSettings` bzw.
-  `createAdvancedSettings` (`reloadKeyboard`, `setThemeNeedsReload`,
-  `KeyboardLayoutSet.onSystemLocaleChanged`); `KeysDialogs` öffnet dieselben Dialoge
-  (`ListPickerDialog`, `ReorderDialog`, `SliderDialog`, `TextInputDialog`, `InfoDialog`). Wer dort
-  eine Nebenwirkung ändert, ändert sie hier mit. `SettingsAreas.entries(KEYS)` bleibt die Liste der
-  Seiten, die diese Seite öffnet (Zeilen mit `AREA_ROW_TAG + route`, P119). Texte:
-  `agent_settings_keys_strings.xml`. Test `AT/SettingsKeysScreenTest.kt` (Bild
-  `app/build/agent-previews/settings-area_keys-full.png`).
+- Einstellungen (Aufbau seit 134; Grundlage 38a, Block-Fassung 115c und 127; Zuordnung und Begründung in `docs/EINSTELLUNGEN-KONZEPT.md`).
+  **Der Plan** ist die einzige Stelle, die sagt, was wo steht: `K/settings/screens/SettingsPlan.kt` mit `SettingsPlan.of(area)`,
+  `AreaPlan` (Bereich, Gruppen, `PlanHead` über den Gruppen, `around` um die ganze Seite), `PlanGroup` (Name, Icon, Zeilen, Zusammenfassung;
+  ohne eigene „3 von 5 an“ aus `isOn`) und `PlanRow` (`id` = Schlüssel der Einstellung oder eigener Name; `covers` = weitere registrierte
+  Einstellungen, für die sie steht; `seldom` = unter „Selten gebraucht“; `route`; `old` = frühere Namen für die Suche; `shown` = das Gerät kann es;
+  `needs` = welche andere Einstellung zuerst an sein muss, dann grau mit diesem Satz). Je Bereich eine Datei: `PlanTyping.kt`, `PlanKeys.kt`,
+  `PlanGestures.kt`, `PlanBar.kt`, `PlanLook.kt`, `PlanAi.kt`, `PlanSystem.kt`. Bausteine: `switchRow`, `settingRow` (zeichnet die registrierte
+  HeliBoard-Einstellung unter dem neuen Namen, `Setting.named`), `sliderRow`, `pageRow`.
+  `PlanScope` gibt den Zeilen die Einstellungen (`read`/`on` beobachten einen Zähler, `put` schreibt, `changed()` für Dateien und Speicher
+  außerhalb der Einstellungen, P124) und `open(route)`. Eine neue Einstellung bekommt genau eine Zeile; `SettingsPlanTest` vergleicht den Plan mit
+  allen registrierten Schlüsseln (`SettingsContainer.keys`) und wird sonst rot.
+  **Die Seite** `SettingsAreaPage.kt` (`AreaPlanScreen`; `AgentAreaScreen.kt` ruft sie auf): Kopf, `BlockHero`, `PlanHead`, Gruppen. Eine
+  Gruppe ist zur Zeit offen; die Seite fährt so, dass der Kopf der geöffneten oben steht. `at` (Gruppe oder Zeile, Route `area_x/{at}`) öffnet die
+  Gruppe, wenn nötig den seltenen Teil, fährt hin und lässt die Zeile kurz leuchten. `BlockFold.kt`: `FoldState`, `BlockGroup`, `BlockSeldom`
+  (Stein wächst in 320 ms, Zeilen kommen nacheinander, ohne Systemanimationen sofort; TalkBack: Aufklappen/Zuklappen). `BlockRows.kt`: `BlockRow`,
+  Schalter-, Link-, Regler-, Auswahl- und Segmentzeile, Auswahl als Blatt von unten (`BlockSheet`); `RowPlace` reicht Erklärung, Grund, Tag und
+  Wert auch an die allgemeinen Zeilen von HeliBoard (`preferences/*`), die mit einem Block-Look `BlockPreference` zeichnen. `SettingsPermission.kt`:
+  Zeile „Berechtigung fehlt“ (Fotos, Kontakte, Mikrofon) mit Anfrage, nach „nicht mehr fragen“ die App-Einstellungen.
+  **Die Suche** `SettingsSearch.kt` (Seite `settings_search`, von jeder Lupe) entsteht aus dem Plan und findet Name, früheren Namen, Erklärung,
+  HeliBoards Titel und `KEYWORDS` (`agent_search_strings.xml`); ein Treffer öffnet die Bereichsseite an der Zeile. `SettingsContainer.filter`
+  bleibt für `SearchScreen`-Seiten mit eigener Liste.
+  **Alte Wege**: `SettingsPlan.MOVED` nennt die neun Seiten, die es nicht mehr gibt (Textkorrektur, Optionen, Leiste, Screenshots,
+  Gestenschreiben, Leertaste, Aussehen, Erweitert, Über); ihre Routen öffnen die Gruppe, in der ihre Einstellungen jetzt stehen. Ihre
+  `create…Settings`-Funktionen bleiben: Sie registrieren die Einstellungen. Tastencode, Hinweise und Befehle springen mit den Konstanten
+  `BAR_DESTINATION`, `CLIPBOARD_DESTINATION`, `PROVIDER_DESTINATION`, `SNIPPETS_DESTINATION` in `AgentPreferences`.
+  **Startseite** `AgentStartScreen.kt` (unverändert in 134): Titel mit Lupe, Look-Karte („Ändern“ → nächster Look), vier Schnellschalter auf
+  `always_incognito_mode`, `RgbSettings.enabled`, `vibrate_on`, `agent_symbol_drawing` (die einzigen Einstellungen, die an zwei Stellen stehen),
+  sieben Kacheln, Pillen Diagnose, „Updates · Build <VERSION_CODE>“, Über (`FlowRow`, bricht bei großer Schrift um).
+  **Rest von 38a** in `AgentSettingsKit.kt`: `SettingsArea` (Route, Texte, Farben), `AgentSettingsTheme`, `cssGradient` (P122), `choiceSurface`,
+  `choiceDim`, `choiceText`, `contrastRatio` (Verlaufskarten der RGB-Seite; Schrift mindestens 4,5:1), Tags.
+  Texte: `agent_plan_strings.xml` (Namen, Erklärungen, Gründe, Zusammenfassungen), `agent_settings_strings.xml` (Bereiche, Startseite).
+  Aus den Dateien der alten Bereichsseiten ist nur geblieben, was Werkzeugseiten und Zusammenfassungen noch zeigen: `agent_typing_strings.xml`,
+  `agent_settings_keys_strings.xml`, `agent_gestures_strings.xml`, `agent_bar_strings.xml`, `agent_settings_look_strings.xml`,
+  `agent_ai_area_strings.xml`, `agent_settings_system_strings.xml`.
+  Tests: `AT/SettingsPlanTest.kt` (jede Einstellung genau einmal, höchstens sechs Gruppen, alte Wege), `AT/SettingsPageTest.kt` (gemeinsame
+  Prüfungen, von jedem Bereichstest geerbt: Kopf, Gruppen, 48 dp, Bild der Seite), `AT/SettingsFoldTest.kt`, `AT/SettingsSearchTest.kt`,
+  `AT/SettingsStartScreenTest.kt`, `AT/SettingsKitTest.kt`, je Bereich `AT/SettingsTypingAreaTest.kt`, `AT/SettingsKeysScreenTest.kt`,
+  `AT/SettingsAreaGesturesTest.kt`, `AT/SettingsBarAreaTest.kt`, `AT/SettingsLookScreenTest.kt`, `AT/SettingsAreaAiTest.kt`,
+  `AT/SettingsSystemAreaTest.kt`, für Profile und Befehle `AT/SettingsProfilePagesTest.kt`. Bilder unter `app/build/agent-previews/settings-*.png`.
+- Stufen der Autokorrektur (38c, P127): `K/settings/screens/TypingAutocorrect.kt` ordnet die drei Stufen vorhandenen Einstellungen zu (Annahme des
+  Leads): AUS = `auto_correction` aus (Rest bleibt); BEHUTSAM = `auto_correction` an, `agent_autocorrect_keep_valid_words` an,
+  `agent_autocorrect_keep_umlaut_variants` an, `auto_correct_confidence` ≤ 0,40 (HeliBoards Stufe „Mäßig“; außerhalb wird 0,24 geschrieben);
+  MUTIG = `auto_correction` an, `keep_valid_words` aus, Stärke > 0,80 („Sehr stark“; außerhalb wird 0,9 geschrieben), die Umlaut-Regel bleibt.
+  `current` liest die Stufe zurück, jede andere Kombination (auch HeliBoards Standard) ist `null` = keine Stufe leuchtet.
+- Besonderheiten einzelner Bereiche: „Was Wischen tut“ (`swipeChoice`/`writeSwipeChoice` in `PlanGestures.kt`): 0 = beide Schalter aus, 1 =
+  `agent_symbol_drawing` an (`gesture_input` bleibt, Symbole haben Vorrang), 2 = `gesture_input` an und Symbole aus, nur mit
+  `JniUtils.sHaveGestureLib`. Namen der Leertasten-Gesten und -Aktionen: `SpaceGestureLabels.kt`. Befehle (`PlanBar.kt`): Hauptschalter,
+  je Befehl eine Zeile, gesperrt ohne Hauptschalter (P132). KI (`PlanAi.kt`): `FLAG_SECURE` über `SecureWindow` solange die Seite steht,
+  gesperrt wird weder `ModelSettings` noch ein Store gebaut (P134), der Schlüsselstatus nutzt nur `contains`. System (`PlanSystem.kt`):
+  `updateCardText` aus `UpdateSettings` („verfügbar“ nur für einen neueren Build, „ist aktuell“ nur, wenn die Prüfung auf diesem Build lief),
+  „Jetzt prüfen“ fragt erst beim Tipp; Wiederherstellen fragt vorher.
 - `K/settings/screens/SecureWindow.kt`: FLAG_SECURE mit Zähler je Fenster für geschützte Seiten
   (KI & Automationen, KI-Anbieter, Workflow-Entwurf), P144. Test `AT/SecureWindowTest.kt`.
-- Bereich Leiste & Befehle (38f, P132–P133): `K/settings/screens/AgentAreaBarScreen.kt`,
-  aufgerufen von `AgentAreaScreen` für `SettingsArea.BAR` (eine Zeile). `BarModes` ordnet die
-  drei Karten HeliBoards `toolbar_mode` zu: TASTEN + VORSCHLÄGE = `EXPANDABLE`, NUR VORSCHLÄGE =
-  `SUGGESTION_STRIP`, VERSTECKT = `HIDDEN`; `TOOLBAR_KEYS` („Nur Leisten-Tasten“) ist keine Karte
-  und „Eigene Einstellung“. Schreiben wie die alte Liste (mit `setThemeNeedsReload`).
-  `pinnedSkills` zählt `SKILL_1..3` in `getPinnedToolbarKeys`. Karte „@-Befehle“: Kopf mit Titel,
-  „Präfix <Zeichen>“ und dem Hauptschalter (`KeyboardCommands.setEnabled`, Beschreibung „Getippte
-  Befehle erkennen“); je Befehl aus `KeyboardCommands.registry` ein Chip auf
-  `isCommandEnabled`/`setCommandEnabled` (eigene Chips statt `ChipToggles`, weil sie bei
-  ausgeschaltetem Hauptschalter gesperrt sein müssen); fehlt einem eingeschalteten Befehl die
-  Berechtigung (`@contact`), fragt der Chip beim Einschalten und eine Zeile darunter auf Tipp.
-  Abschnitt Leiste: „Knöpfe wählen und sortieren“ öffnet die alte Leisten-Seite (`ToolbarScreen`
-  mit ihren Dialogen), Schalter `auto_show_toolbar` (nur bei `EXPANDABLE`) und
-  `toolbar_swipe_down_to_hide` (nicht bei `HIDDEN`), „Skill-Tasten anheften“ öffnet einen Dialog
-  mit drei Schaltern (`addPinnedKey`/`removePinnedKey` wie die Skill-Seite). Abschnitt
-  Zwischenablage & Bilder: Verlauf (mit `ClipboardDao.clearNonPinned` wie der alte Schalter),
-  Aufbewahrung über HeliBoards `SliderDialog` (1–121, über 120 „Keine Begrenzung“,
-  `clearOldClips`), Bilder und Dateien (`cleanupFiles`), beide nur mit Verlauf; Screenshots wie
-  `AgentScreenshotScreen` (Aufräumen beim Ausschalten, Berechtigung beim Einschalten);
-  Emoji-Mix über `EmojiMixCommand.setStripEnabled`; Smart Paste (40) über `AgentPreferences.SMART_PASTE`,
-  Untertitel `agent_smart_paste_setting_no_pill`, solange die Pille (`PREF_SUGGEST_CLIPBOARD_CONTENT`)
-  aus ist. Karte am Ende: „Alle Befehls-Einstellungen“
-  (`AgentCommandsScreen`: Präfix, Textbausteine, Orte, Bildschirm lesen, Emoji-Mix-Speicher),
-  „Screenshots“ (Berechtigung erlaubt/fehlt), „Weitere Zwischenablage-Einstellungen“
-  (Optionen: angeheftete zuerst, Dateigröße) und „Meine Daten & Vorschläge“ (45, `agent_my_data`). Berechtigungen liest `rememberPermissions` beim
-  Öffnen und bei `ON_RESUME`. Texte `agent_bar_strings.xml`. Test `AT/SettingsBarAreaTest.kt`
-  (Bild `app/build/agent-previews/settings-area_bar.png`, ganze Seite; `SettingsStartScreenTest`
-  schreibt für diesen Bereich `settings-area_bar-top.png`).
-- KI & Automationen (38g, Vorlage `KI.dc.html`, P134–P135): `K/settings/screens/AgentAreaAiScreen.kt`,
-  von `AgentAreaScreen` für `SettingsArea.AI` aufgerufen (eine Zeile). Wie `AgentAiScreen`:
-  `FLAG_SECURE` solange die Seite steht, `credentialAccessAllowed` bei `ON_RESUME`, `ON_STOP` sperrt;
-  gesperrt wird weder `ModelSettings` noch ein Store gebaut (Direct Boot), es gibt nur den Hinweis
-  `agent_ai_unlock` und die vier Zeilen aus `SettingsAreas.entries(AI)`. Entsperrt: `ChoiceCards`
-  „Anbieter“ über `CloudProviders.SUPPORTED` ↔ `ModelSettings.provider`/`setProvider` (Hinweis =
-  `ModelSettings.model`, leer → „Modell-ID selbst eintragen“; Farben der Karten aus dem Mockup);
-  Schlüsselstatus je Anbieter nur über `EncryptedCredentialStore.contains(CloudProviders.slot(…))`
-  auf `Dispatchers.IO` (nie `read`), „Ändern“ → `agent_ai`. Kacheln der Skill-Tasten aus
-  `SkillBindingStore.read` (Name = `label`, leer → `BuiltinAction.titleResource`), Anzahl aus
-  `WorkflowStore.read`, beides einmal je Besuch auf IO. Zielsprache und Ton mit `DropdownMenu` wie
-  auf der alten Seite (`setTranslationLanguage`, `setWritingTone`). Diktat: `OnDeviceSpeechEngine.available`
-  (in Tests `dictationAvailable`) und `RECORD_AUDIO`, neu bei `ON_RESUME`; Auftragsstatus →
-  `agent_ai` (dort `AgentRunStatus`), Zahlen aus `EncryptedActionRunStore.MAX_RECORDS`/`MAX_AGE_MS`,
-  Workflow-Grenzen aus `WorkflowDefinition.MAX_STEPS`/`MAX_MODEL_CALLS`. Zeilen-Tags für P119:
-  „Ändern“, Kachel 1, „Meine Workflows“ und Diktat tragen `AREA_ROW_TAG` + Route. Texte
-  `agent_ai_area_strings.xml`. Test `AT/SettingsAreaAiTest.kt` (Bild
-  `app/build/agent-previews/settings-area_ai-full.png`, ganze Seite).
-- Bereich System & Daten (38h, Vorlage `System.dc.html`, P136–P137, P145):
-  `K/settings/screens/AgentAreaSystemScreen.kt`; `AgentAreaScreen` leitet `SettingsArea.SYSTEM` mit
-  einer Zeile dorthin. Die Seite liest `credentialAccessAllowed` (neu bei `ON_RESUME`, dazu der
-  Zähler `resumed`): gesperrt zeigt die Karte „Updates“ nur `agent_updates_unlock` und „Diagnose“
-  wie die alte Seite (P145); Profilkarten und Gesten-Bibliothek bleiben, sie liegen im
-  geräteverschlüsselten Speicher. Entsperrt: `updateCardText` aus `UpdateSettings.status`, `checkedAt`, `daily` und
-  `Updates.installedVersion` („verfügbar“ nur für einen neueren Build, „ist aktuell“ nur, wenn die
-  Prüfung auf diesem Build lief, Fehlertext über `updateErrorText` aus `AgentUpdatesScreen.kt`;
-  Download- und Installationsfehler als „Installation fehlgeschlagen“, Prüfzeit „gerade eben“,
-  „vor …“ bis eine Woche, danach „am <Datum>“). „Jetzt prüfen“ ruft `Updates.check` auf
-  `Dispatchers.IO` mit dem Client aus dem Parameter `updateClient` (Tests: Attrappe), erst bei
-  diesem Tipp; Überschrift und
-  „Build N installieren“ öffnen `AgentUpdates` (Schalter, Download). Karte „PROFILE“
-  (`profileCards`): je `KeyboardProfileStore.hasSaved` eine Karte, dann Flacher Look, dann
-  „+ Neues Profil“ (→ `AgentProfiles`); Knöpfe mit Rückfrage, die `restoreSaved` bzw.
-  `FlatPreset.apply` aufrufen; hervorgehoben (100 %, Rahmen, stateDescription), solange
-  `KeyboardProfileStore.matchesCurrent` (wirft nie) bzw. `FlatPreset.isApplied` gilt; die Karten
-  entstehen in `remember(Zählersumme, resumed)`, nicht bei jeder Komposition. Sichern:
-  `BackupRestorePreference`, Für Fortgeschrittene: Emoji-Version (`SliderDialog` mit Bereich,
-  Standard und Nebenwirkungen der alten `SliderPreference`), URL-Erkennung, Hardware-Tastatur,
-  `LoadGestureLibPreference` (nicht in `nouserlib`), Debug (wie Erweitert nur `DEBUG` oder
-  freigeschaltet), Gestendaten (Bedingung aus `SettingsAreas`), „Alle erweiterten Einstellungen“;
-  Über (`AboutRows`): Version mit fünf Tipps wie `AboutScreen`, Lizenz, Versteckte Funktionen
-  (derselbe `AlertDialog`), Protokoll speichern (derselbe Export), „Alle Infos und Links“ → About.
-  Wer dort eine Nebenwirkung ändert, ändert sie hier mit. `SettingsAreas.entries(SYSTEM)` bleibt
-  die Liste der Seiten, die diese Seite öffnet (Tags `AREA_ROW_TAG + route`, P119). Texte
-  `agent_settings_system_strings.xml`. Test `AT/SettingsSystemAreaTest.kt` (Bild
-  `app/build/agent-previews/settings-area_system-full.png`).
-- Bereichsseite Aussehen (38b, `Aussehen.dc.html`): `K/settings/screens/AgentAreaLookScreen.kt`,
-  von `AgentAreaScreen` mit einer Zeile für `SettingsArea.LOOK` aufgerufen. Karte „Farbe“ (127, `LooksCard`, `LookTile`,
-  `LookSwatch`): die vier Einträge von `BlockStyle.Look`, Antippen → `BlockLooks.select`, Tags `LOOK_TILE_TAG + Thema`. RGB-Karte (Streifen 115° über Verlauf 110°, Zusammenfassung Muster
-  der Tasten · Bilder/s als Hz · leuchtende Elemente über `targetLabel`, das dafür `internal` ist;
-  `GradientSwitch` schreibt nur `enabled` über `RgbLighting.write`), Antippen → `agent_rgb`.
-  Abschnitte: Tastaturhöhe (0,3–1,5, `BlockLooks.HEIGHT_KEY`) über `KeyboardScalePreference` mit `row`, Ränder,
-  Schriftgröße und Emoji als Dialog mit den Upstream-Zeilen aus
-  `createAppearanceSettings` (je Zeile ihr eigener Dialog), Geteilte Tastatur mit denselben
-  Schaltern wie der Upstream-Dialog plus Teilungsabstand (die Gruppen-Dialoge bekommen die
-  Zählersumme, ihre Bedingungen gelten auch bei offenem Dialog), Eigene Schrift über
-  `CustomFontPreference` mit `row` und `onChanged` (P146), Navigationsleiste als `SettingSwitchRow`,
-  zuletzt „Alle Aussehen-Einstellungen“ → `appearance` (Symbole anpassen, Leertastentext, Höhe der unteren Reihe). `SettingsAreas.entries(LOOK)` nennt
-  genau die zwei Ziele der Seite in Seitenreihenfolge (P119), die Knöpfe tragen
-  `AREA_ROW_TAG + Route`. Texte `agent_settings_look_strings.xml`. Test
-  `AT/SettingsLookScreenTest.kt` (Bild `app/build/agent-previews/settings-area_look.png`).
 - Block-Looks (127): `A/BlockLooks.kt` ist die einzige Stelle, die das Design wählt: `current`, `select` (nur Tag- und
   Nachtfarbe) und `ensure`. `ensure` läuft am Ende von `checkVersionUpgrade` (jeder App-Start und nach dem Wiederherstellen
   einer Sicherung) und schreibt nichts, solange die Werte von `FlatPreset.lookValues()` stimmen. Trägt die Tagfarbe
@@ -2666,7 +2516,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Postanschrift-Variationen und ohne Aktion „Suchen“; `capsInputType`: `CAP_SENTENCES` dazu, wenn erzwungen
   und kein `CAP_*`-Flag; `DEFAULT_PACKAGES`), `A/ForcedApps.kt` (Liste in `agent_forced_correction_apps`,
   `forces(prefs, attributes)` ohne Ausnahme nach außen), `K/settings/screens/AgentForcedAppsDialog.kt` (Liste, Entfernen,
-  Hinzufügen mit dem `AppChooser` des Snippet-Editors; Zeile in `AgentAreaTypingScreen` unter Regeln).
+  Hinzufügen mit dem `AppChooser` des Snippet-Editors; Zeile in `PlanTyping.kt`).
   `FieldReport.Snapshot.Field` hat `noLearning`, `incognito`, `forced`, `appForced`; `Snapshot.Hidden` und
   `Finding.INCOGNITO` gibt es nicht mehr (`Snapshot.Locked` für gesperrt); `Verdict` hat `forced` (was die
   Erzwingung wirklich einschaltete) und `learning`. `Diagnose.Section` hat `appPackage` und `appForced` für den
@@ -2811,7 +2661,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Medienspeicher-URI selbst wird nie weitergegeben. Kopien älter als 10 Minuten löscht jede
   Abfrage, beim Ausschalten werden alle gelöscht. Benutzt oder geschlossen, kommt derselbe
   Screenshot nicht wieder (ID in `agent_screenshot_dismissed`). Einstellungen und
-  Berechtigung: `K/settings/screens/AgentScreenshotScreen.kt`. Test: `ScreenshotChipTest`.
+  Berechtigung: Gruppe „Zwischenablage“ in `PlanBar.kt`. Test: `ScreenshotChipTest`.
   Etappe 23g „Screenshot zuerst“: Der Observer ruft `mediaChanged` (setzt `stale`; nach
   `DEBOUNCE_MILLIS` = 500 ms Ruhe startet `settle` die Abfrage, `deliver` meldet danach einmal
   `onChange` auf dem Main-Thread); `start` hängt ihn schon beim Start der Tastatur an. Threads:
@@ -3086,8 +2936,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 
 ### Block-Look: Einstellungen (Etappe 115c, Teil 4)
 
-> Wie die Vorlage („SecondHand: Block“, Startseite und „Tippen & Korrektur“). Gilt, solange die Tastatur jetzt (Tag oder Nacht)
-> ein Block-Thema zeigt; sonst bleiben die Seiten, Wege und Tests von Etappe 38 unverändert.
+> Wie die Vorlage („SecondHand: Block“, Startseite und „Tippen & Korrektur“). Seit 127 gibt es nur noch Block-Looks, seit 134 zeichnen alle
+> Seiten so (Aufbau: „Einstellungen“ oben im Dokument); die Fassung von Etappe 38 mit Verlaufskarten ist weg.
 
 - `K/settings/screens/BlockSettingsKit.kt`: `BlockSettingsLook` (Farben eines Looks für die Seiten: Grund, Stein, Kopf, Tinte,
   Licht; Kachelfarben je Bereich in OKLCH wie die Vorlage; `current` liest `KeyboardTheme.currentThemeName`),
@@ -3096,9 +2946,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   eigener Form: ein Druck füllt ihn vom Finger aus mit Licht, mindestens 100 ms sichtbar, und rundet seine Ecken federnd;
   ohne Systemanimationen sofort), `BlockSwitch` (52 × 30 Einheiten, Knopf streckt sich auf dem Weg, Haken wird aufgedeckt,
   RTL gespiegelt), `BlockRadio`.
-- `K/settings/screens/BlockSettingsPages.kt`: Kopf mit rundem Zurück-Stein, `BlockHero`, `BlockSection` (Kopfstein, Zeilen
-  mit Fugen, außen rund), `BlockSwitchRow`/`BlockLinkRow` (Icon, Text, Schalter oder Wert und Pfeil; mindestens 48 dp),
-  `BlockLevels` (Stufen als Steine; die gewählte leuchtet, das alte Licht läuft zur neuen Wahl hin aus), Startseite
+- `K/settings/screens/BlockSettingsPages.kt`: runder Stein-Knopf (`BlockRoundButton`), `BlockHero`, Startseite
   (`BlockStartTitle`, `BlockLookCard` mit kleiner Steintastatur, Name und hellem „Ändern“, `BlockChips` mit drei verbundenen
   und freien Pillen, `BlockAreaPlate` mit Kacheln einer Platte, ohne Nummern, Zeichen nur zur Zierde, `BlockFooterPill`)
   und der Farbwechsel: `Recolour`/`recolourHost`/`rememberRecolourStarter` holen beim nächsten Bild ein Bild der alten
@@ -3108,16 +2956,15 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   sie sofort.
 - Haken: `KeyboardTheme.currentThemeName` (Fork-Zeile: Name des Themas, das die Tastatur jetzt zeigt, ohne die Farben zu
   bauen; `getColorsForCurrentTheme` nutzt es), `BlockLooks.select` (seit 127; schreibt nur Tag- und
-  Nachtfarbe, nicht die ganze Vorlage), `AgentSettingsTheme(block)`, `BackHeader`,
-  `AreaHero`, `SectionCard`, `SettingRow(icon)` und `ChoiceCards` verzweigen bei `LocalBlockLook` in die Block-Fassung;
-  `AgentStartScreen` (`BlockStartContent`, `FooterPills`, `areaRows`, `blockLookName`), `AgentAreaTypingScreen` (Icons der
-  Zeilen, `BlockLevels`, `TypingSwitchRow` mit `BlockSwitchRow`).
-- Icons: 51 Phosphor-Icons 2.1.1 (MIT) als `res/drawable/block_ic_*.xml`, Pfade unverändert (nur Zahlen mit führender Null,
-  Lint), Richtungs-Icons mit `autoMirrored`; Lizenz in `assets/licenses/Phosphor-Icons-MIT.txt`. Die 17 Icons der Vorlage sind
-  genau diese; Zeilen, die die Vorlage nicht zeigt, bekommen passende aus derselben Reihe.
+  Nachtfarbe, nicht die ganze Vorlage), `AgentSettingsTheme(block)`; `AgentStartScreen` (`FooterPills`, `areaRows`, `blockLookName`).
+  Die Zeilen und die Stufen als Steine (`BlockSegments`; die gewählte leuchtet, das alte Licht läuft zur neuen Wahl hin aus) stehen seit
+  134 in `BlockRows.kt`.
+- Icons: Phosphor-Icons 2.1.1 (MIT) als `res/drawable/block_ic_*.xml`, Pfade unverändert (nur Zahlen mit führender Null,
+  Lint), Richtungs-Icons mit `autoMirrored`; Lizenz in `assets/licenses/Phosphor-Icons-MIT.txt`. Zeilen, die die Vorlage nicht zeigt, bekommen passende
+  aus derselben Reihe.
 - Abweichungen von der Vorlage: Chips und Zeilen mindestens 48 dp; die Fuge unter dem Kopf der Regeln 2,2 statt 1,6;
   „Ändern“ wechselt den Look (die Vorlage zeigt den Kreis).
-- Grenzen: nur Startseite und „Tippen & Korrektur“; die Übergänge zwischen den Seiten (Kachel wächst zur Kopfzeile, Steine
+- Grenzen: die Übergänge zwischen den Seiten (Kachel wächst zur Kopfzeile, Steine
   setzen sich) fehlen. Das Bild der alten Seite kostet einmal etwa Breite × Höhe × 4 Byte für 520 ms.
 - Tests: `AT/SettingsBlockLookTest` (Startseite: Grundfarbe, Kachelfarben, Fugen 2,2 quer und längs, nur Außenecken rund,
   keine Nummern, Texte da, Kacheln öffnen ihre Bereiche; Chips verbunden, Rolle Schalter, Licht vom Finger, an bleibt hell,
@@ -3648,8 +3495,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Getippte kein Hauptwörterbuch-Wort ist; danach wie 20b über `Suggest.applyLearnedCorrection`),
   `TypoMemory.forget` löscht mit. Zurückgenommene Autokorrektur → `RejectedCorrections.remember`.
   Seite `K/settings/screens/AgentMemoryScreen.kt` („Was ich mir gemerkt habe“, eine Liste von
-  Abschnitten, 46 ergänzt seinen; Ziel `agent_memory`, Zeile in `AgentAreaTypingScreen.kt` und
-  Eintrag in `SettingsAreas`), Texte `values{,-de}/agent_memory_strings.xml`. Tests:
+  Abschnitten, 46 ergänzt seinen; Ziel `agent_memory`, Zeile in `PlanTyping.kt`), Texte `values{,-de}/agent_memory_strings.xml`. Tests:
   `CT/CorrectionRulesTest.kt`, `AT/FieldCorrectionMemoryTest.kt` (Speicher und Seite), Fälle
   „stage 49“ in `InputLogicTest`.
 - Trefferzonen (22a): `K/agent/TouchModel.kt` hält pro Buchstabe (Code unter U+0250) den
@@ -4440,9 +4286,8 @@ speichern“ vorn einen Eintrag hinzufügen. Nichts hier nutzt das Netz oder pro
   „Abbrechen“ fragen bei Änderungen „Änderungen verwerfen?“ (P300). Ist die Ablage nicht lesbar,
   steht ein Hinweis statt der Liste; bei einer unbrauchbaren Datei (nicht bei gesperrtem Gerät)
   zusätzlich „Ablage zurücksetzen“ mit Rückfrage (`PromptStore.reset`, P296).
-  Der Zugang: `SettingsAreas` (`AgentAreaScreen.kt`) und eine `SettingRow` in `AgentAreaBarScreen.kt`
-  (Bereich Leiste & Befehle, nach „Meine Daten & Vorschläge“), `SettingsDestination.AgentPrompts`, Suche
-  über `KEYWORDS` in `AgentSearchEntries.kt` (`agent_search_kw_agent_prompts`).
+  Der Zugang: Zeile „Ablage“ in der Gruppe „Eigenes“ (`PlanBar.kt`), `SettingsDestination.AgentPrompts`, Suche
+  über `KEYWORDS` in `SettingsSearch.kt` (`agent_search_kw_agent_prompts`).
 - `A/prompts/PromptsKey.kt` (74b): `POPUP_KEY` (Symbol `agent_prompts_key`, Code `AGENT_PROMPTS`) und
   `shown(KeyboardId)`: nicht bei gesperrtem Gerät, in Passwortfeldern, in Zahlen-Layouts und in Feldern
   mit `IME_FLAG_NO_PERSONALIZED_LEARNING`. Der Layout-Parser kennt Inkognito nicht; das prüft der
@@ -4547,7 +4392,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   `ShelfUi.stop` (Ziehen ohne Änderung beendet, Fenster zu); `insertScreenshot` wie ein Bild-Clip (`ScreenshotChip.copyForEditor` auf
   einem gemeinsamen Daemon-Thread `SCREENSHOT_COPIES`, dann `onContent`, nur im selben Feld); `clipOffset` für das Scrollen zu Clips. `ClipboardHistoryRecyclerView`: Wischen
   nur für Clip-Karten, Positionen über `bindingAdapterPosition`. `ClipboardHistoryManager.onScreenshotChange` ruft `Shelf.refresh`
-  (statt der alten Kopie), `clearHistory` `Shelf.clear`. Ausschalten (`AgentAreaBarScreen`, `AgentScreenshotScreen`): `Shelf.keepPinnedOnly`.
+  (statt der alten Kopie), `clearHistory` `Shelf.clear`. Ausschalten (`PlanBar.kt`): `Shelf.keepPinnedOnly`.
 - `ScreenshotChip.kt` (102): keine Kopie in den Verlauf mehr (`addToHistory` und die Entscheidungen der Etappen 23g/65 entfernt);
   `oldHistoryEntries`/`forgetOldHistoryEntries` für die Übernahme; die Pille in der Leiste ist unverändert.
 - Tests (Robolectric): `AT/shelf/ShelfStoreTest.kt` (Rundreise, strenges Lesen, Neustart, `.bad`, leere/fehlgeschlagene Abfrage,
@@ -5195,37 +5040,29 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   eines ändert, misst `InkBenchmarkTest` und `scribblesAreMostlyRejected` neu. `CUTOFF` muss über
   `ALTERNATIVE_DISTANCE` und `CLEAR_DISTANCE × CLEAR_MARGIN` bleiben: Kandidaten darüber stehen
   nur mit dem abgeschnittenen Wert in der Liste.
-- **P119** Jedes neue Ziel in `SettingsDestination` muss auf einer Bereichsseite stehen
-  (`SettingsAreas.entries`) oder in der Liste `subPages` von
-  `SettingsStartScreenTest.everyOldMainEntryAndEveryPageIsOnAnAreaPage` (Unterseiten mit
-  Argument); sonst ist es seit 38a von der Startseite aus nicht mehr erreichbar. Der Test liest
-  die Ziele per Reflexion und wird rot.
+- **P119** Jedes neue Ziel in `SettingsDestination` braucht eine Zeile mit dieser `route` im Plan (`SettingsPlan`), einen Eintrag in
+  `SettingsPlan.MOVED` oder in der Liste der Unterseiten in `SettingsPlanTest.everyPageOpensFromAnAreaPageAndEveryOldLinkHasAPlace`; sonst ist
+  es nicht erreichbar. Der Test liest die Ziele per Reflexion und wird rot.
 - **P120** Robolectric ohne native Grafik misst Text fast ohne Breite: Ein Knopf nur aus Text und
   Innenabstand war dort 35 dp breit. Knöpfe, Pillen und Chips der neuen Einstellungen haben
-  deshalb `heightIn`/`widthIn(min = 44.dp)` ausdrücklich (`everyClickableIsAtLeast44dp`).
-- **P121** Startseite und Bereiche lesen Einstellungen bei jeder Komposition und zählen dafür
-  `SettingsActivity.prefChanged` und einen eigenen Zähler (in Tests gibt es keine
-  `SettingsActivity`); ein Schnellschalter schreibt sofort, ohne Kopie im `remember`. Der
-  RGB-Schalter ändert nur `enabled` und schreibt über `RgbLighting.write` (normalisiert, bei
-  Standardwerten wird der Schlüssel entfernt), nie eine eigene Kodierung.
+  deshalb eine ausdrückliche Mindestgröße von 48 dp (`SettingsPageTest.everythingToTapIsAtLeast48dp`).
+- **P121** Die Startseite liest Einstellungen bei jeder Komposition und zählt dafür `rememberPrefVersion`; ein Schnellschalter schreibt sofort,
+  ohne Kopie im `remember`. Der RGB-Schalter ändert nur `enabled` und schreibt über `RgbLighting.write` (normalisiert, bei Standardwerten wird
+  der Schlüssel entfernt), nie eine eigene Kodierung.
 - **P122** `Color` ist eine Value-Klasse und darf kein `vararg` sein (Kompilierfehler);
   `cssGradient` nimmt zwei Farben oder eine Liste aus Stopps. Der CSS-Winkel zählt ab oben im
   Uhrzeigersinn, die Länge der Verlaufslinie ist |b·sin| + |h·cos| wie in CSS, sonst sitzen die
   Endfarben nicht in den Ecken.
-- **P126** Eine Zeile der Tippen-Seite muss die Einstellung in ihrem eigenen Composable lesen
-  (`TypingSwitchRow` ruft `checked()` auf, `bool()` liest dabei beide Zähler aus P121). Liest der
-  Aufrufer den Wert und reicht nur Schlüssel und Funktionsreferenzen weiter, überspringt Compose
-  die Zeile nach dem Schreiben (gleiche Parameter), Einstellung und Schalter laufen auseinander.
+- **P126** Eine Zeile muss ihre Einstellung in ihrem eigenen Composable lesen, über `PlanScope.read`/`on`. Liest der Aufrufer den Wert und
+  reicht nur Schlüssel und Funktionsreferenzen weiter, überspringt Compose die Zeile nach dem Schreiben (gleiche Parameter), Einstellung und
+  Schalter laufen auseinander.
 - **P127** Die Stufen der Autokorrektur sind Bänder, keine festen Werte: Eine Stufe schreibt die
   Stärke nur, wenn sie außerhalb ihres Bands liegt (≤ 0,40 bzw. > 0,80, wie die Texte „Mäßig“ und
   „Sehr stark“ von `TextCorrectionScreen`). Wer die Bänder oder die Texte dort ändert, ändert
   beide und `SettingsTypingAreaTest.mappingReadsAndWritesTheRealPreferences`.
-- **P130** Compose vergleicht unbenutzte Parameter nicht: Ein „tick“-Parameter, der nur ein
-  Neuzeichnen erzwingen soll, lässt den Abschnitt trotzdem überspringen. Abschnitte, die
-  Einstellungen selbst lesen, sind deshalb `@NonSkippableComposable`
-  (`AgentAreaGesturesScreen.kt`); sonst zeigt ein Schalter nach dem Tipp den alten Zustand.
-  Außerdem: in `prefs.edit { … }` ruft `putBoolean` die nächstgelegene Funktion dieses Namens auf,
-  eine lokale `fun putBoolean` ruft sich dort selbst auf (StackOverflow).
+- **P130** Compose vergleicht unbenutzte Parameter nicht: Ein „tick“-Parameter, der nur ein Neuzeichnen erzwingen soll, lässt den Abschnitt
+  trotzdem überspringen. Deshalb liest `PlanScope.read` den Zähler selbst. In `prefs.edit { … }` ruft `putBoolean` die nächstgelegene Funktion
+  dieses Namens auf, eine lokale `fun putBoolean` ruft sich dort selbst auf (StackOverflow).
 - **P131** `TouchModel.replace` speichert alle Tasten aus dem Speicher; ohne vorheriges
   `TouchModel.loadStored` überschreibt eine Kalibrierung die gelernten Zonen der übrigen Tasten.
   Jeder Weg zu `CalibrationDialog` lädt zuerst (Lernseite beim Öffnen, Gestenseite beim Tipp).
@@ -5234,72 +5071,45 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   Konfiguration umstellt: danach waren im Test alle Texte der Seite spanisch/englisch. Namen in
   einer anderen Sprache nur über `runInLocale(context, …)` (Konfigurations-Kontext) holen
   (`languageCards`, `SettingsKeysScreenTest` prüft die Sprache danach).
-- **P129** Die Wertspalte von `SettingRow` hat keine Breitengrenze: ein langer Wert (Zeitstempel
-  `yyyy-MM-dd HH:mm:ss`, Sätze wie bei „Mehr Buchstaben …“) drückt den Titel auf einen Buchstaben
-  Breite. Lange Werte gehören in den Untertitel (Seite Tasten & Sprachen: Zeitstempel über 10
-  Zeichen, Verhalten der Sprachwechseltaste, mehr Popup-Buchstaben).
-- **P132** Die Befehls-Chips der Leiste-Seite sind keine `ChipToggles` des Baukastens: Bei
-  ausgeschaltetem Hauptschalter müssen sie gesperrt sein (`toggleable(enabled = false)`), sonst
-  schaltet ein Tipp still einen Befehl, der ohnehin nicht erkannt wird. Wer `ChipToggles` um
-  `enabled` erweitert, kann sie dort einsetzen.
-- **P133** Die Karte „@-Befehle“ liest Hauptschalter, Präfix und Chip-Zustände in ihrem eigenen
-  Composable und ruft dafür `observe()` (beide Zähler aus P121); sonst überspringt Compose sie
-  nach einem Tipp (P126), Chip und Einstellung laufen auseinander.
-- **P134** Die KI-Bereichsseite darf auf gesperrtem Gerät nichts aus dem geschützten Speicher
-  öffnen: `ModelSettings`, `SkillBindingStore`, `WorkflowStore` und `EncryptedCredentialStore`
-  entstehen erst in `UnlockedContent`, hinter `credentialAccessAllowed` (wie `AgentAiScreen`).
-  Wer dort einen Wert schon im äußeren Composable liest, wirft auf echten Geräten vor dem ersten
-  Entsperren (Direct Boot). Der Schlüsselstatus nutzt nur `contains`, nie `read`
-  (`SettingsAreaAiTest.keyStatusFollowsTheProviderAndNeverShowsTheKey` sucht den Schlüssel in allen
-  Texten).
-- **P135** `SettingsStartScreenTest.eachAreaPageHasItsHeroAndOpensItsPages` klickt je Route aus
-  `SettingsAreas.entries` genau einen Knoten mit `AREA_ROW_TAG` + Route und erwartet die Routen in
-  dieser Reihenfolge. Auf der KI-Seite öffnen mehrere Elemente dieselbe Seite (drei Kacheln,
-  drei Workflow-Zeilen, „Ändern“ und Auftragsstatus): nur je eines trägt den Tag, die anderen
-  `SKILL_TAG`/`AI_ROW_TAG`, sonst ist der Knoten nicht eindeutig und der Test wird rot.
-- **P136** Profilkarten auf System & Daten sind Aktionen, keine Auswahl: `ChoiceCards` ist eine
-  Radio-Gruppe mit genau einer Wahl, hier können mehrere Karten gleichzeitig „aktiv“ sein (Design
-  und Gesten passen) oder keine. Deshalb eigene Knöpfe (Role.Button, stateDescription); die
-  Hervorhebung rechnet `FlatPreset.isApplied`/`KeyboardProfileStore.matchesCurrent` nach jeder
-  Änderung (Zähler aus P121) und bei `ON_RESUME` neu. `matchesCurrent` fängt alles ab: ein
-  aktueller Wert außerhalb der Bindungen (z. B. aus einer Sicherung) lässt `capture` werfen, das
-  hieß vorher Absturz bei jeder Komposition. Wer `FlatPreset.values` oder die Profil-Bindungen ändert, ändert damit, wann
-  eine Karte hell ist (`SettingsSystemAreaTest.profileCardsAreButtonsThatApplyTheRealProfiles`).
-- **P137** Ein `clip` mit runden Ecken auf einer klickbaren Fläche ohne Innenabstand schneidet die
-  ersten Buchstaben ab (im Bild „JPDATES“, „Zuletzt“ ohne „Z“). Die klickbare Überschrift der
-  Update-Karte hat deshalb keinen Clip. `DateUtils.getRelativeTimeSpanString` schreibt deutsch
-  „Vor 2 Stunden“ groß; mitten im Satz wird der erste Buchstabe klein gemacht.
+- **P129** Die Wertspalte einer Zeile (`RowValue`) hat Platz für ein bis drei Wörter: Ein langer Wert (Zeitstempel `yyyy-MM-dd HH:mm:ss`, ganze
+  Sätze) gehört nicht dorthin, er drückt den Namen zusammen.
+- **P132** Bei ausgeschaltetem Hauptschalter der @-Befehle sind die Zeilen der Befehle gesperrt (`needs`), sonst schaltet ein Tipp still einen
+  Befehl, der ohnehin nicht erkannt wird.
+- **P134** Die KI-Bereichsseite darf auf gesperrtem Gerät nichts aus dem geschützten Speicher öffnen: `ModelSettings`, `SkillBindingStore`,
+  `WorkflowStore` und `EncryptedCredentialStore` entstehen in `PlanAi.kt` nur hinter `unlocked()` (`credentialAccessAllowed` und die Seite ist
+  sichtbar). Wer dort einen Wert ohne diese Abfrage liest, wirft auf echten Geräten vor dem ersten Entsperren (Direct Boot). Der
+  Schlüsselstatus nutzt nur `contains`, nie `read` (`SettingsAreaAiTest` sucht den Schlüssel in allen Texten).
+- **P136** Die Karten der Profilseite (`AgentProfilesScreen`) sind Aktionen, keine Auswahl: Mehrere können gleichzeitig „entspricht den aktuellen
+  Einstellungen“ sagen oder keine (`FlatPreset.isApplied`, `KeyboardProfileStore.matchesCurrent`). `matchesCurrent` fängt alles ab: Ein aktueller
+  Wert außerhalb der Bindungen (z. B. aus einer Sicherung) lässt `capture` werfen, das hieß vorher Absturz bei jeder Komposition
+  (`SettingsProfilePagesTest.aCurrentValueOutsideTheProfileBindingsDoesNotBreakThePage`). Wer `FlatPreset.values` oder die Profil-Bindungen
+  ändert, ändert damit, wann der Satz dasteht.
+- **P137** `DateUtils.getRelativeTimeSpanString` schreibt deutsch „Vor 2 Stunden“ groß; mitten im Satz wird der erste Buchstabe klein gemacht
+  (`updateCardText`). Ein `clip` mit runden Ecken auf einer klickbaren Fläche ohne Innenabstand schneidet die ersten Buchstaben ab.
 - **P145** Auch Bereichsseiten außer der KI-Seite (P134) berühren den CE-Speicher: System & Daten
   mit `UpdateSettings` (über `credentialContext`). Sie entsteht nur, wenn `credentialAccessAllowed`
   gilt; sonst ein Hinweis. Nicht CE sind `KeyboardProfileStore`, `FlatPreset`, `protectedPrefs()`
   und `filesDir` in der Einstellungen-Activity: `SettingsActivity.attachBaseContext` setzt den
-  DE-Kontext (`AgentStorageContexts.keyboard`), also bleiben Profilkarten und Gesten-Bibliothek
-  gesperrt sichtbar. Vor einer Sperre prüfen, welcher Kontext den Speicher öffnet. Ein gesperrter
+  DE-Kontext (`AgentStorageContexts.keyboard`), also bleiben Profile und Gesten-Bibliothek
+  gesperrt benutzbar. Vor einer Sperre prüfen, welcher Kontext den Speicher öffnet. Ein gesperrter
   Bildschirm allein reicht als Test nicht: vor dem ersten Entsperren kann der Sperrbildschirm weg
   sein, der Nutzer aber noch gesperrt (`UserManager.isUserUnlocked`, im Test
   `ShadowUserManager.setUserUnlocked(false)`,
-  `SettingsSystemAreaTest.beforeTheFirstUnlockOnlyTheUpdateCardWaits`; Robolectric wirft bei
+  `SettingsSystemAreaTest`; Robolectric wirft bei
   CE-Zugriff nicht, der Test prüft nur das Sichtbare).
-- **P146** Eigene Schrift, Emoji-Schrift und Hintergrundbild sind Dateien: Laden oder Löschen
-  ändert keine Einstellung, also zählt `prefChanged` nicht und die Seite Aussehen zeigte den alten
-  Wert. Sie zählt deshalb bei `ON_RESUME` (die Dateiauswahl pausiert die Activity), beim Schließen
-  eines Gruppen-Dialogs und über `CustomFontPreference(onChanged)`; außerdem hört sie selbst auf
-  Einstellungsänderungen (auch ohne `SettingsActivity`, Tests). Wer eine neue Datei-Zeile baut,
-  braucht einen dieser Wege (`SettingsLookScreenTest.fileOnlyChangesShowAfterResumeDeleteAndClosingTheDialog`).
+- **P146** Eigene Schrift und Emoji-Schrift sind Dateien: Laden oder Löschen ändert keine Einstellung, die Seite zeigte also den alten Wert. Sie
+  zählt deshalb bei `ON_RESUME` (die Dateiauswahl pausiert die Activity) und über `CustomFontPreference(onChanged)`. Wer eine neue Datei-Zeile
+  baut, ruft `PlanScope.changed()` auf.
 - **P144** Geschützte Seiten (FLAG_SECURE) können verschachtelt sein (KI & Automationen →
   KI-Anbieter), und der NavHost animiert: Die neue Seite startet, bevor die alte entsorgt ist. Ein
   „wasSecure“-Schnappschuss je Seite löscht das Flag dann unter der neuen Seite. Immer
   `SecureWindow.acquire/release` (Zähler je Fenster) benutzen, nie `addFlags/clearFlags` direkt.
-- **P124** Abschnitte einer Bereichsseite, die Einstellungen selbst lesen (eigene `@Composable` mit
-  `context`/`prefs` als Parameter), überspringt Compose bei der Neukomposition (gleiche Instanzen,
-  „strong skipping“). Sie bekommen deshalb die Zählersumme `version` als Parameter und müssen ihn
-  lesen (38b: `check(version >= 0)`): einen ungenutzten Parameter lässt der Compose-Compiler beim
-  Vergleich weg. Ohne das zeigt ein Schalter nach dem Tipp den alten Zustand, obwohl die
-  Einstellung geschrieben ist (im Test nur je nach Reihenfolge der Klassen rot).
-- **P125** Tastaturhöhe und Tastenabstand auf der Seite Aussehen rufen `KeyboardScalePreference`
-  mit eigenen Bereichen (0,3–1,5 bzw. 0,5–2,5) und Dimensionen auf, wie `createAppearanceSettings`.
-  Wer dort Bereich oder Dimensionen ändert, ändert sie auch in `AgentAreaLookScreen.kt`. Die
-  Gruppen-Dialoge zeigen dagegen die Upstream-`Setting`-Zeilen selbst und folgen automatisch.
+- **P124** Composables, die Einstellungen selbst lesen und nur `context`/`prefs` als Parameter bekommen, überspringt Compose bei der
+  Neukomposition (gleiche Instanzen, „strong skipping“). Zeilen des Plans lesen deshalb über `PlanScope.read`, die allgemeinen Zeilen in
+  `preferences/*` über `LocalPrefVersion`. Ohne das zeigt ein Schalter nach dem Tipp den alten Zustand, obwohl die Einstellung geschrieben ist
+  (im Test nur je nach Reihenfolge der Klassen rot).
+- **P125** Höhe, Ränder und Schriftgröße zeichnet die Seite Aussehen über die registrierten Zeilen (`settingRow`), Bereich und Dimensionen
+  stehen also nur in `createAppearanceSettings`.
 - **P138** Der Formatwächter prüft nur das ganze Feld: Text nach der Schreibmarke (oder ein
   unbekannter) heißt kein Hinweis, sonst würde ein Tipp nur den Teil vor der Schreibmarke
   ersetzen. `textAfterCursor` geht an die App (IPC); `FormatGuardChips.stripChips` fragt es deshalb
@@ -6448,7 +6258,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   are composing a word“, `InputLogic.java:2225` „revertCommit check failed“, `WordComposer.java:233`
   „Wrong cursor position“ (je `RuntimeException`) und `LatinIME.java:1044` Null-`EditorInfo` in
   `onStartInputView` (`NullPointerException`; ohne Debug-Modus kehrt die Methode still zurück). (2) `Constants.GET_SUGGESTED_WORDS_TIMEOUT` ist
-  200 statt 500 ms (der Upstream-Wert eines normalen Builds; was später kommt, zeigt seit 126 P522). (3) Die Debug-Einstellungen (`AgentAreaSystemScreen`,
+  200 statt 500 ms (der Upstream-Wert eines normalen Builds; was später kommt, zeigt seit 126 P522). (3) Die Debug-Einstellungen (`PlanSystem.kt`,
   `AboutScreen`, `AdvancedScreen`, `DebugScreen`) erscheinen nur, wenn „Debug-Einstellungen zeigen“
   (`PREF_SHOW_DEBUG_SETTINGS`) an ist: fünf Tipps auf die Versionszeile unter Über; dort lässt sich
   auch der Debug-Modus wieder einschalten. (4) `App.onCreate` ruft `upgradeToolbarPrefs` nicht mehr
@@ -6611,23 +6421,11 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   Nachprüfung N5): Mit „Werkzeugleiste automatisch zeigen“ an und Chips in der Leiste öffnet sich die
   Werkzeugleiste beim Feldstart nicht mehr (vorher ersetzte oder verdeckte der zweite Aufruf die Chips).
 
-- **P284** Suche nach Seiten (69): `SettingsContainer.filter` kennt nur `Setting`-Einträge. Jede Seite
-  des Forks braucht dort einen eigenen Eintrag, sonst findet die Suche sie nicht:
-  `createAgentPageSettings` (`AgentSearchEntries.kt`) baut ihn für die sieben Bereiche und jede Seite
-  aus `SettingsAreas`, der Schlüssel ist `agent_page_<Route>`. Eine neue Seite muss in `SettingsAreas`
-  stehen und ihre Suchwörter in `KEYWORDS` (`agent_search_strings.xml`, deutsch und englisch in einer
-  Liste, `translatable="false"`); `SettingsSearchTest` bricht sonst. Seiten mit eigenem Eintrag
-  (`AGENT_SPACE_ENTRY`, `AGENT_SYMBOLS_ENTRY`) stehen nicht doppelt darin.
-- **P285** Abhängige Schalter (69): Nicht mehr ausblenden, sondern grau (`enabled = false`,
-  `DISABLED_ROW_ALPHA`) mit dem Grund als Zusammenfassung (`disabledReason`); `SettingSwitchRow` und
-  `SettingRow` haben dafür `enabled`. Ein Lambda nach den Klammern gehört bei lokalen Hilfen wie
-  `SwitchRow` in `AgentAreaKeysScreen` zum letzten Parameter: `after` deshalb benennen (`after = { … }`),
-  sonst meldet der Compiler einen Typfehler bei `reason`. Mindestgröße zum Tippen ist `MinTouch` = 48 dp;
-  die Tests „everyClickableIsAtLeast48dp“ prüfen es je Seite.
-- **P286** Alte Übergangsseite (69): `AgentAreaScreen` hatte hinter den sieben Weichen einen Zweig mit
-  Karte „Seiten“, der nie erreicht wurde (`when` ist jetzt vollständig); die Strings `agent_area_pages`
-  und `agent_area_pages_note` sind weg. `SettingsAreas.entries` bleibt: Karte der Seiten je Bereich für
-  Tests und Suche. Die Tests prüfen mit dem alten Text, dass die Karte nicht wiederkommt.
+- **P284** Suche nach Seiten (69, seit 134 aus dem Plan): Eine Seite wird unter dem Namen ihrer Zeile gefunden; weitere Suchwörter (deutsch und
+  englisch in einer Liste, `translatable="false"`) stehen in `agent_search_strings.xml` und mit der Route in `KEYWORDS` (`SettingsSearch.kt`).
+  `SettingsSearchTest` prüft jede Zeile unter dem neuen und jedem früheren Namen.
+- **P285** Abhängige Schalter (69): Nicht ausblenden, sondern grau mit dem Grund als Text (`PlanRow.needs`, `DISABLED_ROW_ALPHA`). Ausgeblendet
+  (`shown`) wird nur, was das Gerät gar nicht kann.
 - **P270** Eine Regel für „darf ein Clip bleiben“ (65, S2, Nachbesserung): `ClipVault.mayKeep(context,
   settings, sensitive)` gilt für Tresor, Verlauf (Text, Dateien, Bilder) und
   `ScreenshotChip.addToHistory` (dessen weitere Bedingungen: Verlauf an, Schalter und Berechtigung für
@@ -7085,7 +6883,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   zurück und wieder die Werkzeuge, `LeftKey.SHOW_CONTENT`; `LatinIME.tryShowSelectionChips` meldet `selection = true`); im Flat-Stil und mit „Leiste automatisch ausblenden“ gilt, was
   `SuggestionStripView.setExternalSuggestionView` für jede externe Ansicht tut (Werkzeugleiste ausblenden, wie bei der Pille). Mit
   `mAutoShowToolbar` bauen sie nichts, damit gilt das alte Verhalten (Werkzeugleiste bei Markierung). Schalter
-  `AgentPreferences.SELECTION_CHIPS` („Aktionen bei markiertem Text“, `AgentAreaBarScreen`, Standard an). Wischtippen über einer
+  `AgentPreferences.SELECTION_CHIPS` („Aktionen bei markiertem Text“, `PlanBar.kt`, Standard an). Wischtippen über einer
   Markierung: `setSuggestedWords` zeigt für `UPDATE_BATCH`/`TAIL_BATCH` keine Chips, damit die Wörter erscheinen.
 - **P362** `performContextMenuAction(startSelectingText)` fehlt mit Absicht. Aus dem Framework gelesen (nicht auf einem Gerät
   geprüft): `TextView` kennt die Kennung nicht und lehnt sie ab; WebView und andere Editoren schalten damit einen Auswahlmodus ein,
@@ -7278,7 +7076,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - **P462** Markierung (Etappe 87c): kein Ausschlussgrund mehr. Beim Anspruch zieht `collapseSelection` die Markierung zusammen (`CursorTrackpad.collapsesToStart`: Start links/oben, Ende rechts/unten, in Rechts-nach-links-Sprachen links = Ende), `setExpectCursorMove`, `finishInput`, `checkpointFieldCorrectionsBeforeOwnCursorMove` und `setSelection(p, p)` (wie `applyHorizontalMove`, L-3), danach beginnt die Spur an der Stelle; nichts wird getippt oder gelöscht. Das Löschwischen bleibt unverändert und die Leertasten-Haltegeste feuert wie vorher (der Anspruch bricht sie ab). Der Editor muss die Auswahl der Tastatur gemeldet haben (`hasSelection` nutzt die erwartete Auswahl): Tests rufen nach „Alles auswählen“ `onUpdateSelection` selbst auf.
 - **P463** Warum Etappe 87 beim Owner nie anlief und kein Test es sah: Seine Belegung war links/rechts „Cursor bewegen“, oben/unten mit anderen Aktionen; die Prüfung verlangte oben/unten frei. Alle Tests der Etappe 87 benutzten die Vorgabe oder „Cursor bewegen“ für oben/unten.
 - **P464** Prüfstand: Der Rig-Start liegt hinter `SystemClock.uptimeMillis()` plus 10 s, damit Tipp-Zeiten früherer Tests im statischen Tipp-Zeitschreiber die Wisch-Meldungen nicht verschlucken; die Meldungsfolgen der Fixture sind ohne Zählung gleicher Folgemeldungen verglichen (ihre Zahl hängt von der Ereignisanzahl ab).
-- **P465** Einstellungszeile (`AgentAreaGesturesScreen`, Karte „Treffen & Wischen“): Der Erklärtext unter dem Schalter ist seit 87b in allen Fällen derselbe (`agent_gestures_trackpad_summary`; `agent_gestures_trackpad_summary_none` entfiel, den Hinweis „lege eine Richtung auf Cursor bewegen“ trägt die Statuszeile von 87b bei `NOT_NO_CURSOR_DIRECTION`). Die Diagnose-Karte und die Statuszeilen von 87b benutzen dieselbe reine Funktion (P453).
+- **P465** Einstellungszeile „Schiene beim Wischen“ (`PlanGestures.kt`): Den Hinweis „lege eine Richtung auf Cursor bewegen“ trägt seit 134 nur noch die Diagnose-Karte, die dieselbe reine Funktion benutzt (P453).
 - **P466** Sperre durch eine alte Aktion (Nachprüfung 87c): `TrackState.runsAction` (nur bei `LEGACY` über die Startrichtung mit einer anderen Aktion als „nichts“, nur solange `OFF` und der Finger unten) lässt `otherFingerRunsAnAction` einen anderen Finger auf der Leertaste, der das Trackpad beanspruchen würde, `REFUSED` machen. Ende: `onCursorTrackEnd(Finger)` oder `-1`; wer `-1` hört, bleibt `OFF` ohne Sperre. Zwei alte Aktionen nebeneinander bleiben erlaubt; Schalter aus und gesperrte Eingabe setzen die Sperre nie. Der Tracker bleibt unberührt.
 - **P467** Dichte im Test: `PointerTracker.sPointerStep` ist `static final` und wird beim Laden der Klasse gesetzt (Robolectric: Dichte 1,0, 10 px). Der Listener liest ihn über `PointerTracker.getPointerStep()` (Etappe 87c, N-2). Die Tests ändern die Dichte NACH dem Laden (`RuntimeEnvironment.setQualifiers("+168dpi")`, `+420dpi` = 2,625, `+480dpi` = 3,0) und prüfen am echten Tracker, dass der Listener bei 10 px entscheidet, wie der Tracker, nicht bei floor(10 · neue Dichte) (26 bzw. 30 px); `10.dpToPx(Resources.getSystem())` zeigt in `cursor87cTheTrackersStepComesFromTheTrackerAndDoesNotFollowALaterDensityChange` das Auseinanderlaufen. Echte Startdichten wie 2,625 prüft nur das reine Gitter (Entscheidungsfunktion mit px-Schwelle).
 
@@ -7428,7 +7226,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (900 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (896 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7472,7 +7270,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (144): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (148): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
   BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest, BlockLooksTest,
@@ -7496,7 +7294,8 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest, RgbSettingsScreenTest,
   RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest, SelectedTextCommitTest,
   SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest, SettingsBlockLookTest,
-  SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest, SettingsSearchTest,
+  SettingsFoldTest, SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest,
+  SettingsPageTest, SettingsPlanTest, SettingsProfilePagesTest, SettingsSearchTest,
   SettingsStartScreenTest, SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest,
   SkillSettingsTest, SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest,
   SpaceGesturesTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
@@ -7586,18 +7385,16 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `K/settings/preferences/` (7): BackupRestorePreference, CustomFontPreference,
   KeyboardScalePreference, LoadGestureLibPreference, ReorderSwitchPreference, SliderPreference,
   TextInputPreference
-- `K/settings/screens/` (50): AboutScreen, AdvancedScreen, AgentAiScreen, AgentAreaAiScreen,
-  AgentAreaBarScreen, AgentAreaGesturesScreen, AgentAreaKeysScreen, AgentAreaLookScreen,
-  AgentAreaScreen, AgentAreaSystemScreen, AgentAreaTypingScreen, AgentCommandsScreen,
-  AgentDiagnoseScreen, AgentDictationScreen, AgentEmojiMixSection, AgentForcedAppsDialog,
-  AgentKeyboardPreview, AgentLearningScreen, AgentMemoryScreen, AgentMyDataScreen,
-  AgentProfilesScreen, AgentPromptsScreen, AgentRgbCurveEditor, AgentRgbFrameRate,
-  AgentRgbPatternEditor, AgentRgbScreen, AgentRunStatus, AgentScreenReaderSection,
-  AgentScreenshotScreen, AgentSearchEntries, AgentSettingsKit, AgentSkillsScreen, AgentSlider,
-  AgentSnippetsSection, AgentSpaceScreen, AgentStartScreen, AgentSymbolsScreen, AgentUpdatePrompts,
-  AgentUpdatesScreen, AgentWorkflowsScreen, AppearanceScreen, ColorsScreen, DictionaryScreen,
-  GestureTypingScreen, MainSettingsScreen, PreferencesScreen, TextCorrectionScreen, ToolbarScreen,
-  WorkflowBuilderDialog, WorkflowDraftProtection
+- `K/settings/screens/` (40): AboutScreen, AdvancedScreen, AgentAiScreen, AgentAreaScreen,
+  AgentCommandsScreen, AgentDiagnoseScreen, AgentDictationScreen, AgentEmojiMixSection,
+  AgentForcedAppsDialog, AgentKeyboardPreview, AgentLearningScreen, AgentMemoryScreen,
+  AgentMyDataScreen, AgentProfilesScreen, AgentPromptsScreen, AgentRgbCurveEditor,
+  AgentRgbFrameRate, AgentRgbPatternEditor, AgentRgbScreen, AgentRunStatus,
+  AgentScreenReaderSection, AgentSettingsKit, AgentSkillsScreen, AgentSlider, AgentSnippetsSection,
+  AgentStartScreen, AgentSymbolsScreen, AgentUpdatePrompts, AgentUpdatesScreen,
+  AgentWorkflowsScreen, AppearanceScreen, ColorsScreen, DictionaryScreen, GestureTypingScreen,
+  MainSettingsScreen, PreferencesScreen, TextCorrectionScreen, ToolbarScreen, WorkflowBuilderDialog,
+  WorkflowDraftProtection
 - `K/settings/screens/gesturedata/` (1): Share
 - `agent-core/` (1): build.gradle
 - `app/` (1): build.gradle
@@ -7629,31 +7426,31 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `app/src/main/res/mipmap-xhdpi/` (2): ic_launcher, ic_launcher_round
 - `app/src/main/res/mipmap-xxhdpi/` (2): ic_launcher, ic_launcher_round
 - `app/src/main/res/mipmap-xxxhdpi/` (2): ic_launcher, ic_launcher_round
-- `app/src/main/res/values-de/` (40): agent_ai_area_strings, agent_alarm_strings, agent_bar_strings,
+- `app/src/main/res/values-de/` (41): agent_ai_area_strings, agent_alarm_strings, agent_bar_strings,
   agent_bar_tools_strings, agent_barcalm_strings, agent_charart_strings, agent_clipvault_strings,
   agent_command_system_strings, agent_diagnose_strings, agent_emoji_mix_strings,
   agent_format_strings, agent_gestures_strings, agent_hardening_strings, agent_language_strings,
-  agent_memory_strings, agent_name_strings, agent_prompt_strings, agent_rail_strings,
-  agent_rgb_pattern_strings, agent_rgb_strings, agent_selection_strings,
+  agent_memory_strings, agent_name_strings, agent_plan_strings, agent_prompt_strings,
+  agent_rail_strings, agent_rgb_pattern_strings, agent_rgb_strings, agent_selection_strings,
   agent_settings_keys_strings, agent_settings_look_strings, agent_settings_strings,
   agent_settings_system_strings, agent_shelf_strings, agent_slider_strings,
   agent_smart_paste_strings, agent_snippet_strings, agent_space_strings, agent_strings,
   agent_suggest_strings, agent_symbol_strings, agent_touch_strings, agent_trackdiag_strings,
   agent_typing_strings, agent_update_prompt_strings, agent_update_strings, strings,
   strings-talkback-descriptions
-- `app/src/main/res/values/` (50): agent_ai_area_strings, agent_alarm_strings, agent_attrs,
+- `app/src/main/res/values/` (51): agent_ai_area_strings, agent_alarm_strings, agent_attrs,
   agent_bar_strings, agent_bar_tools_strings, agent_barcalm_strings, agent_charart_ids,
   agent_charart_strings, agent_clipvault_strings, agent_command_system_strings,
   agent_diagnose_strings, agent_emoji_mix_strings, agent_format_strings, agent_gestures_strings,
   agent_hardening_strings, agent_ids, agent_language_strings, agent_memory_strings,
-  agent_name_strings, agent_prompt_strings, agent_prompts_ids, agent_rail_strings,
-  agent_rgb_pattern_strings, agent_rgb_strings, agent_search_strings, agent_selection_strings,
-  agent_settings_keys_strings, agent_settings_look_strings, agent_settings_strings,
-  agent_settings_system_strings, agent_shelf_ids, agent_shelf_strings, agent_slider_strings,
-  agent_smart_paste_strings, agent_snippet_strings, agent_space_strings, agent_strings,
-  agent_suggest_strings, agent_symbol_strings, agent_touch_strings, agent_trackdiag_strings,
-  agent_typing_strings, agent_update_prompt_strings, agent_update_strings, attrs, clip_provider,
-  donottranslate, gesture_data, strings, themes-flat
+  agent_name_strings, agent_plan_strings, agent_prompt_strings, agent_prompts_ids,
+  agent_rail_strings, agent_rgb_pattern_strings, agent_rgb_strings, agent_search_strings,
+  agent_selection_strings, agent_settings_keys_strings, agent_settings_look_strings,
+  agent_settings_strings, agent_settings_system_strings, agent_shelf_ids, agent_shelf_strings,
+  agent_slider_strings, agent_smart_paste_strings, agent_snippet_strings, agent_space_strings,
+  agent_strings, agent_suggest_strings, agent_symbol_strings, agent_touch_strings,
+  agent_trackdiag_strings, agent_typing_strings, agent_update_prompt_strings, agent_update_strings,
+  attrs, clip_provider, donottranslate, gesture_data, strings, themes-flat
 - `app/src/main/res/xml/` (4): agent_data_extraction_rules, agent_screen_reader,
   clipboard_provider_path, spellchecker
 - `app/src/test/java/helium314/keyboard/` (2): KeyboardParserTest, Shadows

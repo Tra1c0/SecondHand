@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Stage 41 format guard (own file so parallel work on other string files does not collide). English and German only. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="agent_format_guard">Format guard</string>
-    <string name="agent_format_guard_sub">Hints in e-mail, phone, IBAN and number fields; a tap applies, nothing changes by itself</string>
     <!-- %s: the whole new field text -->
     <string name="agent_format_apply">Replace the field with %s</string>
     <string name="agent_format_email_spaces">Without spaces: %s</string>

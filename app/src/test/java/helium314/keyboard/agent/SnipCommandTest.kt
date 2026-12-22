@@ -18,7 +18,6 @@ import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.settings.SettingsDestination
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -149,13 +148,13 @@ class SnipCommandTest {
         assertEquals(3, reads)
     }
 
-    @Test fun withoutSnippetsOneChipOpensTheCommandSettings() {
+    @Test fun withoutSnippetsOneChipOpensTheirPage() {
         snippets = emptyList()
         val chip = KeyboardCommands.chipsFor(call("@snip"), host).single()
         assertEquals(latinIME.getString(R.string.agent_command_snip_add), chip.label)
         chip.onTap()
         val intent = shadowOf(latinIME.application).nextStartedActivity
-        assertEquals(SettingsDestination.AgentCommands, intent.getStringExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION))
+        assertEquals(AgentPreferences.SNIPPETS_DESTINATION, intent.getStringExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION))
         assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TASK, intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
         assertTrue(replaced.isEmpty())
     }

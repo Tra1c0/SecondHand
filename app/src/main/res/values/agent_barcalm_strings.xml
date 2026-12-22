@@ -15,8 +15,8 @@
     <string name="agent_barcalm_slow_yes">slow</string>
     <string name="agent_barcalm_slow_no">normal</string>
     <string name="agent_barcalm_row_dropped">Bar – taps on outdated words dropped</string>
-    <string name="agent_barcalm_row_auto_show">Bar – setting “Show bar automatically”</string>
-    <string name="agent_barcalm_row_auto_hide">Bar – setting “Hide bar automatically”</string>
-    <string name="agent_barcalm_row_bigram">Bar – setting next-word suggestions</string>
-    <string name="agent_barcalm_row_personalized">Bar – setting personalized suggestions</string>
+    <string name="agent_barcalm_row_auto_show">Bar – setting “Unfold the tools while it is empty”</string>
+    <string name="agent_barcalm_row_auto_hide">Bar – setting “Fold in while typing”</string>
+    <string name="agent_barcalm_row_bigram">Bar – setting “Next word”</string>
+    <string name="agent_barcalm_row_personalized">Bar – setting “Personal suggestions”</string>
 </resources>

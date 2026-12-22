@@ -258,13 +258,6 @@ object CursorTrackText {
     fun spaceNow(context: Context, verdict: CursorTrackVerdict.Verdict): String =
         if (verdict.why == CursorTrackVerdict.Why.SWITCH_OFF) context.getString(R.string.agent_trackdiag_now_switch_off) else context.getString(if (verdict.active) R.string.agent_trackdiag_now_active_detail else R.string.agent_trackdiag_now_inactive_detail, spaceDetail(context, verdict))
 
-    /** The line for the delete key. */
-    fun deleteLine(context: Context, verdict: CursorTrackVerdict.Verdict): String = context.getString(when {
-        verdict.active -> R.string.agent_trackdiag_line_delete_active
-        verdict.why == CursorTrackVerdict.Why.SWITCH_OFF -> R.string.agent_trackdiag_off_both
-        else -> R.string.agent_trackdiag_line_delete_swipe
-    })
-
     /** "Trackpad aktiv" or "nicht aktiv, weil ..." for the delete key on the card. */
     fun deleteNow(context: Context, verdict: CursorTrackVerdict.Verdict): String {
         if (verdict.active) return context.getString(R.string.agent_trackdiag_now_active)

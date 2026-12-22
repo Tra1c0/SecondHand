@@ -8,8 +8,6 @@ import androidx.compose.runtime.Immutable
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.settings.screens.createAboutSettings
 import helium314.keyboard.settings.screens.createAdvancedSettings
-import helium314.keyboard.settings.screens.createAgentPageSettings
-import helium314.keyboard.settings.screens.createAgentSpaceSettings
 import helium314.keyboard.settings.screens.createAgentSymbolSettings
 import helium314.keyboard.settings.screens.createAppearanceSettings
 import helium314.keyboard.settings.screens.createCorrectionSettings
@@ -28,6 +26,9 @@ class SettingsContainer(context: Context) {
     }
 
     operator fun get(key: Any): Setting? = map[key]
+
+    /** fork (stage 134): every registered setting, for the check that each has a place on the reordered pages. */
+    val keys: Set<String> get() = map.keys
 
     // filtering could be more elaborate, but should be good enough for a start
     // always have all settings in search, because:
@@ -53,18 +54,25 @@ class SettingsContainer(context: Context) {
 }
 
 @Immutable
-class Setting(
-    context: Context,
+class Setting private constructor(
     val key: String,
-    @StringRes titleId: Int,
-    @StringRes descriptionId: Int? = null,
-    @StringRes keywordsId: Int? = null,
+    val title: String,
+    val description: String?,
+    /** Extra words the search matches besides title and description (fork, stage 69). */
+    val keywords: String?,
     private val content: @Composable (Setting) -> Unit
 ) {
-    val title = context.getString(titleId)
-    val description = descriptionId?.let { context.getString(it) }
-    /** Extra words the search matches besides title and description (fork, stage 69). */
-    val keywords = keywordsId?.let { context.getString(it) }
+    constructor(
+        context: Context,
+        key: String,
+        @StringRes titleId: Int,
+        @StringRes descriptionId: Int? = null,
+        @StringRes keywordsId: Int? = null,
+        content: @Composable (Setting) -> Unit
+    ) : this(key, context.getString(titleId), descriptionId?.let { context.getString(it) }, keywordsId?.let { context.getString(it) }, content)
+
+    /** fork (stage 134): the same setting under the name it has on the reordered pages. */
+    fun named(title: String, description: String?) = Setting(key, title, description, keywords, content)
 
     @Composable
     fun Preference() {
@@ -75,8 +83,8 @@ class Setting(
 // intentionally not putting individual debug settings in here so user knows the context
 private fun createSettings(context: Context) = createAboutSettings(context) + createAppearanceSettings(context) +
         createCorrectionSettings(context) + createPreferencesSettings(context) + createToolbarSettings(context) +
-        createLayoutSettings(context) + createAdvancedSettings(context) + createAgentSpaceSettings(context) +
-        createAgentSymbolSettings(context) + createAgentPageSettings(context) +
+        createLayoutSettings(context) + createAdvancedSettings(context) +
+        createAgentSymbolSettings(context) +
         if (JniUtils.sHaveGestureLib) createGestureTypingSettings(context) else emptyList()
 
 object SettingsWithoutKey {

@@ -55,16 +55,42 @@ import helium314.keyboard.latin.checkVersionUpgrade
 import helium314.keyboard.latin.transferOldPinnedClips
 import helium314.keyboard.latin.utils.IntentUtils
 
-// fork (38h): [row] draws the entry, so the area page "System & Daten" opens the same dialog from its own row
+// fork (stage 134): with [actions] the page draws a row for saving and one for restoring. Saving goes straight to the file
+// picker, which asks for the place anyway; restoring overwrites, so it asks before, with what a backup holds.
 @Composable
-fun BackupRestorePreference(setting: Setting, row: @Composable (onClick: () -> Unit) -> Unit = { Preference(name = setting.title, onClick = it) }) {
+fun BackupRestorePreference(setting: Setting, actions: (@Composable (save: () -> Unit, restore: () -> Unit) -> Unit)? = null) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalContext.current
     var error: String? by rememberSaveable { mutableStateOf(null) }
     val backupLauncher = backupLauncher { error = it }
     val restoreLauncher = restoreLauncher { error = it }
-    row { showDialog = true }
-    if (showDialog) {
+    val restore = {
+        val intent = IntentUtils.getResolvableTypeIntent(ctx, "application/zip")
+            .setAction(Intent.ACTION_OPEN_DOCUMENT)
+        restoreLauncher.launch(intent)
+    }
+    val save = {
+        val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Calendar.getInstance().time)
+        val intent = IntentUtils.getResolvableTypeIntent(ctx, "application/zip")
+            .setAction(Intent.ACTION_CREATE_DOCUMENT)
+            .putExtra(
+                Intent.EXTRA_TITLE,
+                ctx.getString(R.string.english_ime_name)
+                    .replace(" ", "_") + "_backup_$currentDate.zip"
+            )
+        backupLauncher.launch(intent)
+    }
+    if (actions == null) Preference(name = setting.title, onClick = { showDialog = true })
+    else actions(save) { showDialog = true }
+    if (showDialog && actions != null) {
+        ConfirmationDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(R.string.button_restore)) },
+            content = { Text(stringResource(R.string.backup_restore_message)) },
+            confirmButtonText = stringResource(R.string.button_restore),
+            onConfirmed = restore
+        )
+    } else if (showDialog) {
         ConfirmationDialog(
             onDismissRequest = { showDialog = false },
             title = { Text(stringResource(R.string.backup_restore_title)) },
@@ -73,21 +99,9 @@ fun BackupRestorePreference(setting: Setting, row: @Composable (onClick: () -> U
             neutralButtonText = stringResource(R.string.button_restore),
             onNeutral = {
                 showDialog = false
-                val intent = IntentUtils.getResolvableTypeIntent(ctx, "application/zip")
-                    .setAction(Intent.ACTION_OPEN_DOCUMENT)
-                restoreLauncher.launch(intent)
+                restore()
             },
-            onConfirmed = {
-                val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Calendar.getInstance().time)
-                val intent = IntentUtils.getResolvableTypeIntent(ctx, "application/zip")
-                    .setAction(Intent.ACTION_CREATE_DOCUMENT)
-                    .putExtra(
-                        Intent.EXTRA_TITLE,
-                        ctx.getString(R.string.english_ime_name)
-                            .replace(" ", "_") + "_backup_$currentDate.zip"
-                    )
-                backupLauncher.launch(intent)
-            }
+            onConfirmed = save
         )
     }
     if (error != null) {

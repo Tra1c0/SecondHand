@@ -47,7 +47,7 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   tun möchte um bei emojis den richtigen zu finden und trotzdem das Menü behalten will. Bedenke, dass die aktuelle Tastatur sehr flach ist
   und das Menschen gegebenenfalls oversight wollen.“
 
-### Etappen 133 und 134 (Auftrag des Owners, 2026-12-22; erst nach 130 bis 132)
+### Etappen 133 und 134 (Auftrag des Owners, 2026-12-22; gebaut)
 
 - **133 Wischgesten neu**: „Leertaste hat gerade vier Himmelsrichtungen, das war aber eigentlich provisorisch. […] Ich hätte gerne, dass
   sich Leertaste und Löschtaste sowie alle anderen Tasten beim wischen ‚ausfahren‘ und man mehr Fläche und kontrollspielraum hat. Sowohl
@@ -61,7 +61,9 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   irgendwie zu unübersichtlich und überladen was das frühere design angeht. Vielleicht kannst du das selbst nochmal nachvollziehen statt
   dort zu raten. Zudem gibt es gerade 3 unterschiedliche Designs. Das alte, das neue block und das erste unter ‚weitere Einstellungen‘.“
   Zuerst jede Seite öffnen und auszählen, dann die neue Ordnung vorschlagen.
-  Vorschlag mit bedienbarem Entwurf und Zuordnung aller Einstellungen: `docs/EINSTELLUNGEN-KONZEPT.md`. Wartet auf die Wahl des Owners.
+  Gebaut nach seiner Wahl („Aufklappen bauen“): sieben Bereichsseiten mit aufklappenden Gruppen, jede Einstellung an einer Stelle, alle Seiten im Block-Look
+  (`docs/EINSTELLUNGEN-KONZEPT.md`). Offen: seine Prüfung am Telefon, vor allem welche Einstellungen er oben statt unter „Selten gebraucht“ haben will;
+  der Seitenwechsel gleitet noch wie bei HeliBoard (die Kachel wächst nicht zum Kopf der Seite).
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 

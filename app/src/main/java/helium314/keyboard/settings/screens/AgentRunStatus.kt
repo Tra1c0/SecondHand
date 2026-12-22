@@ -42,8 +42,6 @@ internal fun AgentRunStatus() {
         }
     }
     LaunchedEffect(store) { refresh() }
-    HorizontalDivider()
-    Text(stringResource(R.string.agent_runs_title), style = MaterialTheme.typography.titleLarge)
     Text(stringResource(R.string.agent_runs_description), style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(enabled = !busy, onClick = ::refresh) { Text(stringResource(R.string.agent_runs_refresh)) }

@@ -18,14 +18,10 @@ import dev.agentkeyboard.core.SkillBinding
 import dev.agentkeyboard.core.WorkflowDefinition
 import helium314.keyboard.agent.SkillBindingStore
 import helium314.keyboard.agent.AgentDocumentIO
-import helium314.keyboard.agent.skillToolbarKey
 import helium314.keyboard.agent.titleResource
 import helium314.keyboard.agent.WorkflowStore
 import helium314.keyboard.agent.workflowSkillLabel
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.*
 import helium314.keyboard.settings.SearchSettingsScreen
@@ -115,8 +111,6 @@ fun AgentSkillsScreen(onClickBack: () -> Unit) {
                     var workflowId by remember { mutableStateOf(binding.workflowId) }
                     var workflowMenu by remember { mutableStateOf(false) }
                     var menu by remember { mutableStateOf(false) }
-                    val toolbarKey = skillToolbarKey(binding.slot)
-                    var pinned by remember { mutableStateOf(isKeyPinned(context.prefs(), toolbarKey)) }
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.agent_skill_slot, binding.slot), style = MaterialTheme.typography.titleMedium)
@@ -166,17 +160,6 @@ fun AgentSkillsScreen(onClickBack: () -> Unit) {
                                         finally { busy = false }
                                     }
                                 }) { Text(stringResource(R.string.agent_skill_reload_workflows)) }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(stringResource(R.string.agent_skill_pin), Modifier.weight(1f))
-                                val pinLabel = stringResource(R.string.agent_skill_pin)
-                                Switch(checked = pinned, enabled = !displayedBusy, modifier = Modifier.semantics { contentDescription = pinLabel }, onCheckedChange = { enabled ->
-                                    // a full fixed bar (8 tools) takes no ninth: the switch stays off and says so
-                                    val done = if (enabled) pinKey(context.prefs(), toolbarKey) else { unpinKey(context.prefs(), toolbarKey); true }
-                                    if (!done) android.widget.Toast.makeText(context, R.string.agent_bar_pin_full, android.widget.Toast.LENGTH_LONG).show()
-                                    pinned = enabled && done
-                                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
-                                })
                             }
                             val draft = runCatching { SkillBinding(binding.slot, label, action,
                                 if (action == BuiltinAction.WORKFLOW) workflowId else null) }.getOrNull()

@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.util.Log
 import dev.agentkeyboard.core.CommandCall
+import helium314.keyboard.agent.AgentPreferences
 import helium314.keyboard.agent.KeyboardCommands
 import helium314.keyboard.compat.ClipboardManagerCompat
 import helium314.keyboard.latin.R
@@ -12,7 +13,6 @@ import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.settings.SettingsDestination
 import java.util.Locale
 
 /**
@@ -78,7 +78,7 @@ object ClipCommand : KeyboardCommands.Command {
             reset()
             return listOf(KeyboardCommands.Chip(context.getString(R.string.agent_command_clip_enable),
                 context.getString(R.string.agent_command_clip_enable_description)) {
-                SnipCommand.openSettings(context, SettingsDestination.Preferences)
+                SnipCommand.openSettings(context, AgentPreferences.CLIPBOARD_DESTINATION)
             })
         }
         val clips = cached ?: read(context).also { cached = it }
