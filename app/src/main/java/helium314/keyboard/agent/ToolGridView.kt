@@ -24,6 +24,9 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import dev.agentkeyboard.core.RgbColors
 import dev.agentkeyboard.core.Seen
+import helium314.keyboard.keyboard.BlockMotion
+import helium314.keyboard.keyboard.BlockPanel
+import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.FlatStyle
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.R
@@ -92,6 +95,8 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
     private var keyColour = 0
     private var keyText = 0
     private var keyIcon = 0
+    /** The palette of the Block look, or null in every other look (stage 115c): the tools are stones in joined columns then. */
+    private var block: helium314.keyboard.keyboard.BlockStyle.Palette? = null
     /** Tests draw the panel in the colours of a design that is not the current one. */
     internal var colorsOverride: helium314.keyboard.latin.common.Colors? = null
     private val reasons = HashMap<ToolbarKey, helium314.keyboard.latin.utils.BarTools.Reason?>()
@@ -251,7 +256,8 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
         val pill = pills[key] ?: return null
         val r = rectOf(pill)
         if (r.bottom < scroll.top || r.top > height) return null
-        return PointF(r.left + dp(ICON_START_DP + 12f), r.centerY())
+        val iconCentre = if (block != null) blockIconStart(pill) + units(BLOCK_ICON / 2) else dp(ICON_START_DP + 12f).toFloat()
+        return PointF(r.left + iconCentre, r.centerY())
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
@@ -392,51 +398,75 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
 
     private fun dp(value: Float) = Math.round(value * resources.displayMetrics.density)
 
+    /** Pixels of [value] units of the Block preview. */
+    private fun units(value: Float) = helium314.keyboard.latin.suggestions.BlockStrip.px(context, value)
+    private fun unitsPx(value: Float) = Math.round(units(value))
+
     private fun build(tools: List<Tool>) {
         lastTools = tools
         content.removeAllViews()
         pills.clear()
         reasons.clear()
         val colors = colorsOverride ?: Settings.getValues()?.mColors
-        val background = colors?.get(ColorType.MAIN_BACKGROUND) ?: FlatStyle.BACKGROUND
-        val pill = colors?.get(ColorType.KEY_BACKGROUND) ?: FlatStyle.KEY
-        val text = colors?.get(ColorType.KEY_TEXT) ?: FlatStyle.LABEL
-        val icon = colors?.get(ColorType.KEY_ICON) ?: FlatStyle.FUNCTIONAL_LABEL
+        val block = helium314.keyboard.latin.suggestions.BlockStrip.palette(colors)
+        this.block = block
+        val background = block?.ground ?: colors?.get(ColorType.MAIN_BACKGROUND) ?: FlatStyle.BACKGROUND
+        val pill = block?.key ?: colors?.get(ColorType.KEY_BACKGROUND) ?: FlatStyle.KEY
+        val text = block?.ink ?: colors?.get(ColorType.KEY_TEXT) ?: FlatStyle.LABEL
+        val icon = block?.lit ?: colors?.get(ColorType.KEY_ICON) ?: FlatStyle.FUNCTIONAL_LABEL
         pillBackground = pill
         // the grid paints its ground OPAQUE (a translucent design colour over black: nothing else is known to be behind it), so that what the
         // colours are computed against is what is drawn (88c, review D); the pills are computed against the surface they really have
         val ground = Seen.of(background)
         gridGround = ground
         keyColour = pill; keyText = text; keyIcon = icon
-        val look = PillColors.normal(pill, ground, text, icon)
+        val look = if (block != null) normalLook() else PillColors.normal(pill, ground, text, icon)
         // the hint and the question stand on the GROUND, not on a pill: their own text colour (the design's key text moved until it reads on the ground)
         val groundText = StripIconColors.ensureContrast(text, ground)
 
         scroll.setBackgroundColor(ground.argb)
-        content.setPadding(dp(SIDE_DP), dp(SIDE_DP), dp(SIDE_DP), dp(SIDE_DP))
+        if (block != null) content.setPadding(unitsPx(BlockPanel.EDGE), unitsPx(BLOCK_TOP), unitsPx(BlockPanel.EDGE), unitsPx(BlockPanel.EDGE))
+        else content.setPadding(dp(SIDE_DP), dp(SIDE_DP), dp(SIDE_DP), dp(SIDE_DP))
         // the header keeps the layout it asks for (the "customize" button: as high as Undo/Reset, as wide as its content, centred)
         val headerView = header(look.text, look.icon, look.fill, groundText)
         val headerParams = (headerView.layoutParams as? LinearLayout.LayoutParams)
             ?: LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        content.addView(headerView, headerParams.apply { bottomMargin = dp(GAP_DP) })
-        tools.chunked(COLUMNS).forEachIndexed { rowIndex, rowTools ->
+        content.addView(headerView, headerParams.apply { bottomMargin = if (block != null) unitsPx(BLOCK_HEADER_GAP) else dp(GAP_DP) })
+        val rows = tools.chunked(COLUMNS)
+        val height = if (block != null) unitsPx(BLOCK_ROW - BlockPanel.GAP) else dp(PILL_HEIGHT_DP)
+        val gap = if (block != null) unitsPx(BlockPanel.GAP) else dp(GAP_DP)
+        rows.forEachIndexed { rowIndex, rowTools ->
             // no baseline alignment: a pill with a two-line name has a lower first baseline and would be pushed down, out of its row (88c)
             val row = LinearLayout(context).apply { isMotionEventSplittingEnabled = false; isBaselineAligned = false }
             rowTools.forEachIndexed { column, tool ->
-                val params = LinearLayout.LayoutParams(0, dp(PILL_HEIGHT_DP), 1f)
-                if (column > 0) params.marginStart = dp(GAP_DP)
-                val button = pillButton(tool, pill, text, icon)
+                val params = LinearLayout.LayoutParams(0, height, 1f)
+                if (column > 0) params.marginStart = gap
+                // Block: the stones of the first and the last row take the corners of the plate; a last tool alone is as wide as the plate
+                val corners = BlockPanel.corners(column, rowTools.size, rowIndex == 0, rowIndex == rows.lastIndex)
+                val button = pillButton(tool, pill, text, icon, column, corners)
                 pills[tool.key] = button
                 row.addView(button, params)
             }
-            // a last row with one pill keeps the column width of the others
-            if (rowTools.size < COLUMNS) repeat(COLUMNS - rowTools.size) {
-                row.addView(View(context), LinearLayout.LayoutParams(0, dp(PILL_HEIGHT_DP), 1f).apply { marginStart = dp(GAP_DP) })
+            // a last row with one pill keeps the column width of the others (not in the Block look: there it spans both columns)
+            if (rowTools.size < COLUMNS && block == null) repeat(COLUMNS - rowTools.size) {
+                row.addView(View(context), LinearLayout.LayoutParams(0, height, 1f).apply { marginStart = gap })
             }
             val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            if (rowIndex > 0) params.topMargin = dp(GAP_DP)
+            if (rowIndex > 0) params.topMargin = gap
             content.addView(row, params)
         }
+    }
+
+    /** Block: what a tool looks like at rest. */
+    private fun normalLook(): PillColors.Look {
+        val p = block!!
+        return PillColors.Look(p.key, p.ink, p.lit, p.key)
+    }
+
+    /** Block: where the icon of a tool starts in its stone; the preview keeps the icons where the unjoined pills had them. */
+    private fun blockIconStart(pill: View): Float {
+        val column = (pill.getTag(R.id.block_panel_column) as? Int) ?: 0
+        return units((if (column == 0) BLOCK_ICON_FIRST else BLOCK_ICON_SECOND) - BLOCK_ICON / 2)
     }
 
     /** The hint line while editing, else the button that starts the edit mode. */
@@ -478,6 +508,23 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
             box.addView(ask)
             return box
         }
+        val p = block
+        if (p != null) return Button(context, null, 0).apply {
+            // Block: a lit pill with the word only, as in the preview; white under the finger like the microphone
+            id = R.id.agent_tool_grid_edit
+            text = context.getString(R.string.agent_grid_edit)
+            isAllCaps = false
+            setTextColor(p.onLit)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, units(BLOCK_EDIT_TEXT))
+            typeface = BlockStyle.strongTypeface()
+            gravity = Gravity.CENTER
+            isSoundEffectsEnabled = false
+            background = roundedBackground(p.lit, units(BLOCK_EDIT_HEIGHT) / 2f, Color.WHITE)
+            minimumWidth = 0; minimumHeight = 0
+            setPadding(unitsPx(BLOCK_EDIT_PADDING), 0, unitsPx(BLOCK_EDIT_PADDING), 0)
+            setOnClickListener { onEditRequested?.invoke() }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, unitsPx(BLOCK_EDIT_HEIGHT)).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        }
         return Button(context, null, 0).apply {
             id = R.id.agent_tool_grid_edit
             text = context.getString(R.string.agent_grid_edit)
@@ -504,10 +551,10 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
         isAllCaps = false
         setTextColor(StripIconColors.ensureContrast(textColor, Seen.of(pillColor))) // pillColor is a Look's fill: opaque
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, TEXT_DP)
-        typeface = FlatStyle.labelTypeface
+        typeface = if (block != null) BlockStyle.textTypeface() else FlatStyle.labelTypeface
         gravity = Gravity.CENTER // a button without a style has its text at the top
         isSoundEffectsEnabled = false
-        background = roundedBackground(pillColor, dp(EDIT_HEIGHT_DP) / 2f)
+        background = roundedBackground(pillColor, dp(EDIT_HEIGHT_DP) / 2f, block?.pressed ?: ColorUtils.blendARGB(pillColor, Color.WHITE, 0.15f))
         minimumWidth = 0; minimumHeight = 0
         setPadding(dp(ICON_START_DP), 0, dp(ICON_START_DP), 0)
         setOnClickListener { action() }
@@ -523,13 +570,22 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
         val label = key.name.lowercase(Locale.ROOT).getStringResourceOrName("", context)
         val inBar = key in marked
         // a tool in the bar has a duller pill (not an alpha: the text stays readable)
-        stylePill(pill, key, if (inBar) PillColors.inBar(keyColour, gridGround, keyText, keyIcon) else PillColors.normal(keyColour, gridGround, keyText, keyIcon), outlined = inBar)
+        val p = block
+        val look = when {
+            p != null && inBar -> PillColors.Look(p.functionalKey, p.ink, p.lit, p.functionalKey)
+            p != null -> normalLook()
+            inBar -> PillColors.inBar(keyColour, gridGround, keyText, keyIcon)
+            else -> PillColors.normal(keyColour, gridGround, keyText, keyIcon)
+        }
+        stylePill(pill, key, look, outlined = inBar)
         pill.alpha = if (key == liftedKey) LIFTED_ALPHA else 1f // the pill of the tool in the hand stays an empty place
         pill.contentDescription = if (inBar) context.getString(R.string.agent_bar_in_bar, label) else label
     }
 
     /** Surface, text and icon of a pill (the icon is rebuilt: its tint cannot be changed from outside). */
     private fun stylePill(button: Button, key: ToolbarKey, look: PillColors.Look, outlined: Boolean = false) {
+        val p = block
+        if (p != null) { styleStone(button, key, look, p, outlined); return }
         button.setTextColor(look.text)
         button.background = roundedBackground(look.fill, dp(PILL_HEIGHT_DP) / 2f, look.pressed, if (outlined) look.text else 0)
         val start = KeyboardIconsSet.instance.getNewDrawable(key.name, context)?.mutate()?.apply { setTint(look.icon) }
@@ -537,16 +593,43 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
         button.setCompoundDrawablesRelativeWithIntrinsicBounds(start, null, null, null)
     }
 
-    private fun pillButton(tool: Tool, pillColor: Int, textColor: Int, iconColor: Int): Button {
+    /**
+     * Block: the tool is a stone ([BlockPanel.Stone]) with the corners of the plate it takes; under the finger it rounds, the light runs
+     * out from the finger and text and icon turn dark. The icon is 24 units, the text starts 14 units after it.
+     */
+    private fun styleStone(button: Button, key: ToolbarKey, look: PillColors.Look, p: BlockStyle.Palette, outlined: Boolean) {
+        val stone = (button.background as? BlockPanel.Stone)
+            ?: BlockPanel.Stone(context, p, button.getTag(R.id.block_panel_corners) as? Int ?: 0, BlockPanel.TOOL_PRESSED_RADIUS).also { button.background = it }
+        stone.fill = look.fill
+        stone.stroke = if (outlined) ColorUtils.setAlphaComponent(look.text, 0x99) else 0
+        val size = unitsPx(BLOCK_ICON)
+        val icon = KeyboardIconsSet.instance.getNewDrawable(key.name, context)?.mutate()?.apply { setBounds(0, 0, size, size) }
+        // the gap lies between icon and text: on the left of the icon when the start is on the right (insets are not relative)
+        val gap = unitsPx(BLOCK_TEXT_START - BLOCK_ICON)
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val start = icon?.let { InsetDrawable(it, if (rtl) gap else 0, 0, if (rtl) 0 else gap, 0).apply { setBounds(0, 0, unitsPx(BLOCK_TEXT_START), size) } }
+        button.setCompoundDrawablesRelative(start, null, null, null)
+        stone.onInk = { f ->
+            button.setTextColor(BlockMotion.mix(look.text, p.onLit, f))
+            icon?.setTint(BlockMotion.mix(look.icon, p.onLit, f))
+        }
+        val f = stone.inkNow
+        button.setTextColor(BlockMotion.mix(look.text, p.onLit, f))
+        icon?.setTint(BlockMotion.mix(look.icon, p.onLit, f))
+    }
+
+    private fun pillButton(tool: Tool, pillColor: Int, textColor: Int, iconColor: Int, column: Int, corners: Int): Button {
         val key = tool.key
         val button = Button(context, null, 0) // no default style: no shadow, no minimum size, no caps
         val label = key.name.lowercase(Locale.ROOT).getStringResourceOrName("", context)
         val off = !tool.available && editListener == null
         button.tag = key
+        button.setTag(R.id.block_panel_column, column)
+        button.setTag(R.id.block_panel_corners, corners)
         button.text = label
         button.isAllCaps = false
-        button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, TEXT_DP)
-        button.typeface = FlatStyle.labelTypeface
+        button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, maxTextDp())
+        button.typeface = if (block != null) BlockStyle.face(BLOCK_TEXT_WEIGHT, BLOCK_TEXT_WIDTH) else FlatStyle.labelTypeface
         // a long name ("Diktieren (auf dem Gerät)") is never cut off: it shrinks (down to 10 dp) and may take two lines
         button.maxLines = 2
         button.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -555,9 +638,11 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
         button.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol || (v as Button).textSize == 0f) fitText(v as Button) }
         button.gravity = Gravity.START or Gravity.CENTER_VERTICAL
         button.isSoundEffectsEnabled = false
-        button.setPadding(dp(ICON_START_DP), 0, dp(TEXT_END_DP), 0)
+        if (block != null) button.setPaddingRelative(Math.round(blockIconStart(button)), 0, unitsPx(BLOCK_TEXT_END), 0)
+        else button.setPadding(dp(ICON_START_DP), 0, dp(TEXT_END_DP), 0)
         button.compoundDrawablePadding = 0
-        stylePill(button, key, PillColors.normal(pillColor, gridGround, textColor, iconColor).let { if (off) PillColors.unavailable(it) else it })
+        val look = if (block != null) normalLook() else PillColors.normal(pillColor, gridGround, textColor, iconColor)
+        stylePill(button, key, if (off) PillColors.unavailable(look) else look)
         val editing = editListener
         if (editing != null) {
             // customizing is about the layout of the bar: also a tool the field does not allow can be moved
@@ -581,10 +666,13 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
      * beside a compound drawable, and a view without a window never runs it.)
      */
     private fun fitText(button: Button) {
-        val room = button.width - button.paddingLeft - button.paddingRight - (button.compoundDrawablesRelative[0]?.intrinsicWidth ?: 0)
+        val start = button.compoundDrawablesRelative[0]
+        // a Block icon has its bounds set (it is drawn smaller than it is), the others are drawn at their own size
+        val icon = if (block != null) start?.bounds?.width() ?: 0 else start?.intrinsicWidth ?: 0
+        val room = button.width - button.paddingLeft - button.paddingRight - icon
         if (room <= 0) return
         val paint = android.text.TextPaint(button.paint)
-        var dpSize = TEXT_DP
+        var dpSize = maxTextDp()
         var fitting = MIN_TEXT_DP
         while (dpSize >= MIN_TEXT_DP) {
             paint.textSize = dpSize * resources.displayMetrics.density
@@ -595,6 +683,9 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
         val px = fitting * resources.displayMetrics.density
         if (button.textSize != px) button.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
     }
+
+    /** The size a name starts from: the preview's 14.5 units in the Block look. */
+    private fun maxTextDp() = if (block != null) BLOCK_TEXT * helium314.keyboard.latin.suggestions.BlockStrip.DP_PER_UNIT else TEXT_DP
 
     /** Simple line breaking, no hyphenation. (Layout.BREAK_STRATEGY_SIMPLE and LineBreaker.BREAK_STRATEGY_SIMPLE are both 0; lint only knows the second, API 29.) */
     @android.annotation.SuppressLint("WrongConstant")
@@ -646,5 +737,25 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
         private const val SCALE = 1.15f
         private const val LIFTED_ALPHA = 0.3f
         private const val GLIDE_MS = 140L
+
+        // the Block look, in units of its preview (stage 115c)
+        /** Top of the button "Anpassen" (its centre is 46.15 units below the strip) and the room from it to the first row (72.9). */
+        private const val BLOCK_TOP = 27.15f
+        private const val BLOCK_HEADER_GAP = 7.775f
+        private const val BLOCK_EDIT_HEIGHT = 38f
+        private const val BLOCK_EDIT_PADDING = 20f
+        private const val BLOCK_EDIT_TEXT = 15f
+        /** One row with its joint (182 px of the 1200 px preview). */
+        private const val BLOCK_ROW = 182f * 0.325f
+        private const val BLOCK_ICON = 24f
+        /** Centre of the icon from the start of the stone, in the first and the second column. */
+        private const val BLOCK_ICON_FIRST = 49.6f
+        private const val BLOCK_ICON_SECOND = 32.375f
+        /** The text starts this far after the start of the icon (26 units from its centre) and ends 2 units before the edge. */
+        private const val BLOCK_TEXT_START = 38f
+        private const val BLOCK_TEXT_END = 2f
+        private const val BLOCK_TEXT = 14.5f
+        private const val BLOCK_TEXT_WEIGHT = 550
+        private const val BLOCK_TEXT_WIDTH = 89
     }
 }

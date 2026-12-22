@@ -46,6 +46,8 @@ class ClipboardAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         holder.setContent(getItem(position))
+        // stage 115c: in the Block look the cards of the first row take the corners of the plate (rows of a shelf before them count)
+        if (flatStyle) FlatClipboard.placeCard(holder.itemView, holder.layoutPosition, holder.columns())
     }
 
     private fun getItem(position: Int) = clipboardHistoryManager?.getHistoryEntry(position)
@@ -91,7 +93,7 @@ class ClipboardAdapter(
             itemView.tag = historyEntry.id
             if (historyEntry.filename != null) {
                 historyEntry.setImageAndDescription(contentImageView, contentTextView)
-                if (flatStyle) FlatClipboard.squareImage(contentImageView, list.width, columnCount(), list.paddingLeft + list.paddingRight)
+                if (flatStyle) FlatClipboard.squareImage(contentImageView, list.width, columnCount(), list.paddingLeft + list.paddingRight, Settings.getValues().mColors)
             } else {
                 val text = historyEntry.text?.take(1000) // truncate displayed text for performance reasons
                 contentTextView.contentDescription = null
@@ -113,6 +115,8 @@ class ClipboardAdapter(
             contentImageView.visibility = if (historyEntry.filename != null) View.VISIBLE else View.GONE
             contentTextView.visibility = if (contentTextView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         }
+
+        fun columns() = columnCount()
 
         private fun columnCount() =
             ((list as? androidx.recyclerview.widget.RecyclerView)?.layoutManager as? androidx.recyclerview.widget.StaggeredGridLayoutManager)?.spanCount ?: 2

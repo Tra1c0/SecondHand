@@ -14,7 +14,6 @@ import android.view.animation.AnimationUtils
 import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.common.Colors
-import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants
 import java.util.IdentityHashMap
 import kotlin.math.abs
@@ -637,17 +636,16 @@ class BlockKeyPainter(
         private const val MAX_POINTERS = 16
 
         /**
-         * A painter for the main keyboard or a popup keyboard while a Block look is chosen in the
-         * flat style, otherwise null: other views (the bottom rows of the emoji and clipboard
-         * panels, more suggestions) keep their drawables until the panels get the look (115c).
+         * A painter for the main keyboard, the bottom row of the emoji panel (a plate of one row,
+         * stage 115c) or a popup keyboard while a Block look is chosen in the flat style,
+         * otherwise null: more suggestions keep their drawables.
          */
         @JvmStatic
         fun forView(view: KeyboardView, colors: Colors): BlockKeyPainter? {
             if (!FlatStyle.isActive(colors)) return null
             val palette = BlockStyle.paletteOf(colors) ?: return null
             return when (view) {
-                is MainKeyboardView -> if (view.id == R.id.bottom_row_keyboard) null
-                    else BlockKeyPainter(view, palette, FlatStyle.animationsEnabled(view.context))
+                is MainKeyboardView -> BlockKeyPainter(view, palette, FlatStyle.animationsEnabled(view.context))
                 is PopupKeysKeyboardView -> BlockKeyPainter(view, palette, motion = false, popup = true)
                 else -> null
             }

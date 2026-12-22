@@ -133,6 +133,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 it.setOnLongClickListener(this@ClipboardHistoryView)
             }
             clipboardAdapter.flatStyle = true
+            FlatClipboard.cornerKeeper(colors)?.let { clipboardRecyclerView.addItemDecoration(it) }
             FlatClipboard.buildHeader(clipboardStrip, toolbarKeys, colors) {
                 keyboardActionListener.onCodeInput(KeyCode.CLIPBOARD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
             }
@@ -237,7 +238,11 @@ class ClipboardHistoryView @JvmOverloads constructor(
             // stage 102: room at the end, so that the last row can scroll above the drop area (always, so nothing jumps when a drag starts)
             val bottom = (listBottomPadding - 1) + (shelf?.bottomRoom ?: 0)
             clipToPadding = shelf == null
-            setPadding(leftPadding, paddingTop, rightPadding, bottom)
+            // stage 115c: the joined columns of the Block look stand 5 units from the edge, the first cards below the label
+            val colors = Settings.getValues().mColors
+            val side = if (flatStyle) FlatClipboard.listSide(this, colors) else null
+            val top = (if (flatStyle) FlatClipboard.listTop(this, colors) else null) ?: paddingTop
+            setPadding(side ?: leftPadding, top, side ?: rightPadding, bottom)
         }
         shelf?.start()
 

@@ -370,7 +370,10 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   steigen als helle Kappe auf. Auch die Leiste trägt Steine: die linke Taste zeigt ein Kreuz, solange das
   Raster offen ist, und einen Pfeil, solange Wörter stehen; das mittlere Wort steht auf einem Stein, ein
   angetipptes Wort leuchtet kurz auf. Die Hervorhebung der Autokorrektur (Rahmen) entfällt dort, das
-  mittlere Wort hat immer seinen Stein. Die Block-Farben gibt es nur als Vorlage, nicht im Farbwähler.
+  mittlere Wort hat immer seinen Stein. Werkzeug-Raster und Zwischenablage zeigen ihre Werkzeuge und
+  Karten als Steine in zwei Spalten; „Anpassen“ ist ein heller Knopf; was du drückst, füllt sich vom
+  Finger aus mit Licht. In der Zwischenablage nehmen die zwei obersten Karten die runden Ecken der
+  Platte. Die Block-Farben gibt es nur als Vorlage, nicht im Farbwähler.
 - „RGB-Licht“: Schalter rechts schaltet das Licht an oder aus, die Karte antippen öffnet die
   RGB-Seite.
 - Größe & Form, Schrift & Emoji, Hintergrund & Farben: rechts steht der aktuelle Wert; antippen

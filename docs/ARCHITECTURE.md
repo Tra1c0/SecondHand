@@ -2901,8 +2901,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Schrift: `assets/fonts/MonaSans-Variable.ttf` (Google-Fonts-Ausgabe, unverändert; SIL OFL 1.1 mit reserviertem Namen „Mona“,
   daher nicht verkleinert, Lizenz daneben in `MonaSans-OFL.txt`), Breiten- und Gewichtsachse über `Typeface.Builder` ab
   Android 8; davor `sans-serif-medium`.
-- Grenzen: Flächen und Einstellungen sehen noch aus wie im Flat-Stil (115c, Teile 2 bis 4); RGB-Licht färbt die Steine
-  nicht (Beschriftungen ja).
+- Grenzen: Einstellungen sehen noch aus wie im Flat-Stil (115c, Teil 4); RGB-Licht färbt die Steine nicht
+  (Beschriftungen ja).
   Der Bewegungsschalter wird beim Bau der Ansicht gelesen (wie die Farben); eine geänderte Systemanimation wirkt beim
   nächsten Neuaufbau. Kontrast Stein zu Grund etwa 1,4:1 (geschätzt), so in der Vorlage; die Beschriftungen tragen die
   Tasten.
@@ -2949,6 +2949,48 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Kreis, gedrückter Platz über die Zelle hinaus, mittleres Wort auf dem Stein, langes Wort passt, Kreuz und Raster,
   Wechsel Bild für Bild, Verstecken mitten im Wechsel, Aufleuchten von Wort und Chip, ohne Systemanimationen alles
   sofort; Flat unberührt), `InputLogicTest` „correction undo chip lights up once per correction“.
+
+### Block-Look: Flächen (Etappe 115c, Teil 2)
+
+> Werkzeug-Raster und Zwischenablage bleiben in Aufbau und Verhalten (Etappen 85 bis 88, 102, 106); im Block-Look sind ihre
+> Werkzeuge und Karten Steine in zwei verbundenen Spalten wie in der Vorlage, Maße in deren Einheiten (`BlockStrip.px`).
+
+- `K/keyboard/BlockPanel.kt`: `GAP` 2,2 (Fuge), `EDGE` 5 (Abstand der Spalten zum Rand), `corners` (welche Ecken der Platte ein
+  Stein der ersten und letzten Reihe nimmt, in Leserichtung), `Stone` (Drawable eines Werkzeugs oder einer Karte: Ecken der
+  Platte 22, innen 6 Einheiten; folgt dem gedrückten Zustand und dem Hotspot der Ansicht: Ecken federn auf den gedrückten
+  Radius (Werkzeug 29, Karte 22), das Licht läuft als Kreis vom Finger über den Stein (120 ms hin, 220 ms zurück), Text und
+  Icon werden dunkel (`onInk` meldet 0 bis 1 beim Zeichnen, vor dem Text desselben Bilds); ein Druck zeigt sich mindestens
+  `HOLD` = 100 ms, alles aus der Zeit berechnet, nichts geplant; `stroke` für ein Werkzeug in der Leiste, ganz innerhalb des
+  Steins; Leserichtung aus der Ansicht selbst, `DrawableCompat` kennt sie erst ab Android 6; `getOutline` mit den Ecken,
+  beschneidet aber erst ab Android 13, davor nur Rechtecke und Rundrechtecke mit einem Radius; `setConvexPath` nur für
+  konvexe Pfade). Ohne Systemanimationen springt jeder Zustand.
+- Haken: `ToolGridView` (`block`; Ränder 5, „Anpassen“ als heller Knopf 38 Einheiten hoch ohne Icon, darunter die erste
+  Reihe 72,9 Einheiten unter der Leiste; Reihen 56,95 hoch mit Fuge; ein letztes Werkzeug allein ist so breit wie die
+  Platte; Icon 24 Einheiten hell, Mitte 49,6 (erste Spalte) und 32,4 (zweite Spalte) vom Anfang des Steins, Text 14,5
+  Einheiten in Mona Sans 550/89, `fitText` misst mit der Icon-Breite des Block-Steins; in der Leiste: dunklerer Stein mit
+  Umriss, nicht verfügbar: Text und Icon gedämpft wie bisher), `FlatClipboard` (Block: Kopftasten als Steine in Tastenfarbe,
+  gedrückt dunkler, Icon 22 Einheiten; Titel 21 Einheiten 700/112; „Letzte“ gedämpft 13 Einheiten; Karten als `Stone`,
+  Text 15 Einheiten 500/94; vor Android 13 beschneidet sich ein Bild selbst, mit der Ecke einer gedrückten Karte, damit es nie
+  über den Stein ragt; `listSide`, `listTop`, `placeCard`: die Karten der ersten Reihe nehmen die oberen Plattenecken, bei
+  jeder Bindung; `cornerKeeper`: eine `ItemDecoration`, die vor jedem Zeichnen jede Karte an ihren Platz setzt, denn ein
+  neuer oder gelöschter Eintrag verschiebt Karten, ohne sie neu zu binden), `ClipboardAdapter` (`placeCard` mit
+  `layoutPosition`), `ClipboardHistoryView` (Seiten- und Oberabstand der Liste, `cornerKeeper`), `BlockKeyPainter.forView` (auch die untere
+  Reihe der Emoji-Fläche: eine Platte aus einer Reihe), `BlockStyle.face` (Mona Sans in beliebigem Gewicht und Breite, je
+  Paar einmal gebaut), IDs `block_panel_*` in `agent_ids.xml`.
+- Grenzen: Der Wechsel zwischen Tasten und Flächen ist noch ein harter Schnitt (die Vorlage schließt die Fugen zur Platte und
+  öffnet sie vom Finger aus); im Raster zeigt sich ein Druck wie bei jeder scrollbaren Liste erst nach der Tipp-Wartezeit
+  des Systems (100 ms), ein kurzer Tipp sofort beim Loslassen. Vor Android 13 sind Bilder in Karten rundum 22 Einheiten
+  rund, auch an Innenecken (dort zeigt sich etwas Stein). Rechts nach links: im Block-Look liegt die Lücke zwischen Icon
+  und Text auf der richtigen Seite, im Flat-Look (vorbestehend) nicht.
+- Tests: `AT/BlockPanelTest` (1200 px, native Grafik, Schattenuhr: Spalten, Fugen, Höhe, Lage der ersten Reihe, breites
+  letztes Werkzeug, Außen- und Innenecken an Pixeln, helle Icons in beiden Spalten, Text in Tinte und Größe, „Anpassen“
+  hell und mittig; Druck Bild für Bild: Licht am Finger zuerst, dann über dem Stein, runde Ecke, dunkler Text, zurück;
+  kurzer Tipp leuchtet trotzdem; ohne Systemanimationen sofort; Umriss ganz im Stein; Karten: Spalten, Fugen, erste Reihe
+  mit Plattenecken, gedrückte Karte; Karten, die durch Einfügen und Löschen ohne neue Bindung umziehen, nehmen die Ecken
+  ihres neuen Platzes; ab Android 13 beschneidet der Stein das Bild; Kopf: Lage der Tasten und des Titels, Größen, Farben;
+  untere Emoji-Reihe: Maler vorhanden, alle vier Außenecken und die Innenecken der Platte an den Steinen der Geometrie),
+  `BlockPanelBeforeAndroid13Test` in derselben Datei (Android 9: der Stein beschneidet nicht, das Bild sich selbst mit 22
+  Einheiten; nur über den Umriss geprüft, Software-Zeichnen kennt keinen Beschnitt).
 
 - Etappe 70 (A5, A6): `FlatStyle.scrollWhenTooLong` lässt den Lauftext `MARQUEE_REPEATS` = 3 Mal
   laufen (vorher endlos). Der Lade-Puls von `FlatPanelStyle` hält an, sobald das Panel nicht
@@ -7190,7 +7232,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (845 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (846 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7233,24 +7275,25 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (139): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (140): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
-  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockStripTest, BlockStyleRenderTest,
-  BundledEmojiDictTest, CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest,
-  ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest, CommandTemplatesTest,
-  ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest, CurrentWordShownTest,
-  CursorGestureTrackerTest, CursorTrackDiagTest, CursorTrackpadReasonTest, DatePlaceCommandsTest,
-  DebugPrivacyTest, DesignEditorTest, DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest,
-  DictationSessionTest, DictationUiTest, EmojiMixPaletteTest, EmojiMixRecentsTest,
-  EncryptedActionRunStoreTest, EncryptedCredentialStoreTest, FieldCorrectionMemoryTest,
-  FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest, FlatMenuTest, FlatPanelTest,
-  FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest,
-  GridPillsTest, HapticChainTest, HardeningClipHistoryTest, InformalWordsStoreTest,
-  InlineAutofillCardTest, InlineAutofillGenerationTest, InlineAutofillResponseTest,
-  InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest,
-  KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest,
-  LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
+  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockPanelTest, BlockStripTest,
+  BlockStyleRenderTest, BundledEmojiDictTest, CalculatorViewTest, CalendarToolLauncherTest,
+  CharArtWindowTest, ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest,
+  CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest,
+  CurrentWordShownTest, CursorGestureTrackerTest, CursorTrackDiagTest, CursorTrackpadReasonTest,
+  DatePlaceCommandsTest, DebugPrivacyTest, DesignEditorTest, DesignTilesTest,
+  DiagnoseCorrectionTest, DiagnoseScreenTest, DictationSessionTest, DictationUiTest,
+  EmojiMixPaletteTest, EmojiMixRecentsTest, EncryptedActionRunStoreTest,
+  EncryptedCredentialStoreTest, FieldCorrectionMemoryTest, FieldSuggestionChipsTest, FixedBarTest,
+  FlatClipboardTest, FlatMenuTest, FlatPanelTest, FlatStyleRenderTest, FlatStyleTest,
+  ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest, GridPillsTest, HapticChainTest,
+  HardeningClipHistoryTest, InformalWordsStoreTest, InlineAutofillCardTest,
+  InlineAutofillGenerationTest, InlineAutofillResponseTest, InlineAutofillSizingTest,
+  InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest, KeyNodePositionTest,
+  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest,
+  LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
   ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
   MyDataStoreTest, MyDesignsTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
   PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,

@@ -1,3 +1,12 @@
+# Neu: Werkzeuge und Zwischenablage im Block-Look
+
+- **Werkzeug-Raster**: Im Block-Look stehen die Werkzeuge als Steine in zwei verbundenen Spalten, nur die Außenecken der Platte sind rund. Die Icons leuchten, „Anpassen“ ist ein heller Knopf. Drückst du ein Werkzeug, rundet es sich und füllt sich vom Finger aus mit Licht, die Schrift wird dunkel; auch ein kurzer Tipp zeigt das.
+- **Zwischenablage**: Der Kopf hat runde Tasten und einen breiten Titel, die Karten sind Steine wie die Werkzeuge; die zwei obersten nehmen die runden Ecken der Platte, auch wenn neue Einträge dazukommen oder du welche löschst.
+- **Emoji-Fläche**: Die untere Reihe (ABC, Suche, Mixer, Löschen) besteht aus Steinen.
+- **Noch nicht**: Der Wechsel zwischen Tasten und Flächen ist noch ohne Bewegung; der Diktat-Balken, das Öffnen der Tastatur und die Einstellungen im Block-Look kommen noch.
+
+Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Neu: Leiste im Block-Look
 
 - **Steine in der Leiste**: Im Block-Look ist die linke Taste ein Stein. Öffnest du das Werkzeug-Raster, wird sie hell und ihre vier Quadrate drehen sich zu einem Kreuz; stehen Wörter in der Leiste, werden sie zu einem Pfeil. Das Mikrofon rechts ist ein heller Kreis. Drückst du ein Werkzeug, bekommt es einen breiten Stein.

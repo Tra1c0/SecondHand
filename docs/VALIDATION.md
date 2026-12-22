@@ -7975,3 +7975,30 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
   Wortliste nach dem Öffnen nicht eingepasst (Breite 0), erst die nächste (nach dem Code auch im Flat-Look, dort nicht
   getestet).
 - Nicht geprüft: auf einem Telefon (Flackern, Bildrate), Rechts-nach-links, Android unter 10.
+
+## Etappe 115c Teil 2: Werkzeuge, Zwischenablage und untere Emoji-Reihe im Block-Look, 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ (Raster der Werkzeuge: Ränder 5, Fuge 2,2, Reihen 56,95 Einheiten, „Anpassen“ als heller
+  Knopf, Icons 24 Einheiten hell, Text 14,5 in Mona Sans; Zwischenablage: Kopf mit Steinen, Titel 21 Einheiten, Karten als
+  Steine; Druck: Licht vom Finger, Ecken federn, Text dunkel).
+- Prüfer (read-only) fand: 🔴 Bilder in Karten vor Android 13 nicht beschnitten, weil ein Pfad-Umriss dort nicht beschneidet
+  (behoben: das Bild beschneidet sich selbst mit 22 Einheiten; Test unter Android 9), `@SuppressLint` von `simpleBreaks`
+  abgerutscht, Lint wäre rot (behoben: Reihenfolge), Plattenecken veralten, wenn Einfügen oder Löschen Karten verschiebt, ohne
+  sie neu zu binden (behoben: `cornerKeeper`; Test mit Gegenprobe, ohne ihn rot), Umriss eines Werkzeugs in der Leiste nur halb
+  sichtbar (behoben: ganz im Stein; Test mit Gegenprobe), Leserichtung des Steins unter Android 6 immer links nach rechts
+  (behoben: aus der Ansicht; nicht testbar, Robolectric hier nur mit Android 9 und 16), Ecken-Prüfung der Emoji-Reihe zu
+  schwach (behoben: Steine aus der Geometrie, alle vier Außenecken, Innenecken, Seiten), Tests prüften verschobene Karten
+  nur von Hand und „Licht geht“ auch ohne Bewegung (behoben), `setConvexPath` ohne Schutz (behoben: nur für konvexe Pfade),
+  Lücke zwischen Icon und Text bei Rechts nach links auf der falschen Seite (im Block-Look behoben; im Flat-Look vorbestehend,
+  offen).
+- `BlockPanelTest` 10/10 und `BlockPanelBeforeAndroid13Test` 1/1 grün (1200 px, native Grafik, Schattenuhr): Spalten, Fugen,
+  Höhen, Lage der ersten Reihe, breites letztes Werkzeug, Außen- und Innenecken, helle Icons in beiden Spalten, Text in Tinte
+  und Größe, „Anpassen“ hell und mittig; Druck Bild für Bild (Licht am Finger, dann über dem Stein, runde Ecke, dunkler Text,
+  zurück), kurzer Tipp leuchtet, ohne Systemanimationen sofort; Umriss ganz im Stein; Karten: Spalten, Fugen, Ecken der ersten
+  Reihe, gedrückte Karte, Umzug durch Einfügen und Löschen; Beschnitt der Bilder ab Android 13 durch den Stein, davor durch das
+  Bild; Kopf der Zwischenablage; untere Emoji-Reihe als Platte. Bilder angesehen (Raster, gedrückt, Karten, Kopf, Emoji-Reihe).
+- Gezielt grün: `GridPillsTest*`, `FlatClipboardTest`, `BarEditModeTest`, `ClipVaultTest`, `SmartPasteChipsTest`,
+  `EmojiMixPaletteTest`, `BlockStyleRenderTest`, `RgbLightingRenderTest`, `BlockStripTest`, `FixedBarTest`, `ShelfViewTest`,
+  `BlockPanel*`: 210 Tests, 0 rot. Lint (`lintDebugNoMinify`): keine Fehler, in den geänderten Dateien nur vorbestehende
+  Hinweise.
+- Nicht geprüft: auf einem Telefon (Flackern, Bildrate, Beschnitt der Bilder), Android unter 9, Rechts-nach-links im Bild.
