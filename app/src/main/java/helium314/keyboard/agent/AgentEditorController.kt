@@ -129,6 +129,15 @@ class AgentEditorController @JvmOverloads constructor(
     /** Replaceable in tests. Production only ever uses the system's on-device recognizer. */
     internal var speechEngine: SpeechEngine? = null
     private val deviceSpeechEngine by lazy { OnDeviceSpeechEngine(ime) }
+    /** What the dictation shows in the panel (tests reach it here). */
+    internal val dictationUi = object : DictationSession.Ui {
+        override fun listening(partial: String) { panel?.showDictationListening(partial) }
+        override fun processing() { panel?.showDictationProcessing() }
+        override fun review(text: String) { panel?.showDictationReview(text) }
+        override fun failed(error: DictationError) { panel?.showDictationStatus(error.messageResource()) }
+        override fun denied(reason: DenialReason) { panel?.showDictationStatus(reason.dictationMessageResource()) }
+        override fun level(rmsdB: Float) { panel?.showDictationLevel(rmsdB) }
+    }
     private val dictation = DictationSession(
         engine = { speechEngine ?: deviceSpeechEngine },
         captureAnchor = { editor.captureAnchor() },
@@ -139,13 +148,7 @@ class AgentEditorController @JvmOverloads constructor(
                 android.content.pm.PackageManager.PERMISSION_GRANTED
         },
         languageTag = { Settings.getValues().mLocale.toLanguageTag() },
-        ui = object : DictationSession.Ui {
-            override fun listening(partial: String) { panel?.showDictationListening(partial) }
-            override fun processing() { panel?.showDictationProcessing() }
-            override fun review(text: String) { panel?.showDictationReview(text) }
-            override fun failed(error: DictationError) { panel?.showDictationStatus(error.messageResource()) }
-            override fun denied(reason: DenialReason) { panel?.showDictationStatus(reason.dictationMessageResource()) }
-        },
+        ui = dictationUi,
     )
 
     /**

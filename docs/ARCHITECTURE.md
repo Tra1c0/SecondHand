@@ -2992,6 +2992,41 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `BlockPanelBeforeAndroid13Test` in derselben Datei (Android 9: der Stein beschneidet nicht, das Bild sich selbst mit 22
   Einheiten; nur über den Umriss geprüft, Software-Zeichnen kennt keinen Beschnitt).
 
+### Block-Look: Öffnen der Tastatur und Diktat-Balken (Etappe 115c, Teil 3)
+
+> Wie die Vorlage („riseKb“, „m-listen“). Das Hereinschieben der Tastatur macht das System; die App öffnet nur die Fugen.
+
+- `K/keyboard/BlockKeyPainter.kt`: `rise` (aus `LatinIME.onWindowShown`, nur mit Systemanimationen): alle Steine beginnen als
+  eine geschlossene Platte, jeder `BlockStyle.RISE_OUTSET` = 1,6 Einheiten größer (die Fugen von 2,2 sind zu), innen 1
+  Einheit rund, die Plattenecken bleiben 22, alles in der Tastenfarbe; Reihe für Reihe von unten öffnen sie sich
+  (`BlockMotion.RISE_DELAY` 210 ms plus `RISE_ROW_STEP` 34 ms je Reihe von unten, `RISE_OPEN` 220 ms, Kurve `EASE`) und
+  nehmen ihre Farben an. Beschriftungen bleiben stehen; getippt wird sofort. `rowTops` (Oberkanten der Reihen) entsteht mit
+  den Zellen; `closeUp` vergrößert Stein und Ecken; `needsNextFrame` hält die Bilder bis zum Ende.
+- `A/BlockListenBar.kt`: der helle Balken im Diktat-Panel, solange das Mikrofon an ist (nur im Block-Look; `AgentPanelView`
+  legt ihn unter die Statuszeile): Stein 36 Einheiten hoch, wächst in 340 ms vom Ende aus (`EASE`), „Ich höre zu“ (15,5
+  Einheiten, Mona Sans 650) blendet nach 140 ms in 160 ms ein, 18 Balken (4 × 26 Einheiten, kleinste Höhe 0,16) folgen der
+  Lautstärke: `level` bildet die dB des Erkenners (etwa −2 still bis 10 laut) auf 0 bis 1 ab, jeder Balken läuft je Bild
+  30 % auf sein Ziel zu (Formel der Vorlage, Lautstärke statt Demo-Kurve, ganz still noch 12 %). Ohne Systemanimationen
+  steht der Balken sofort und die Balken stehen still (Form der Vorlage mit 0,4). Für Bildschirmleser unsichtbar, die
+  Statuszeile sagt es schon.
+- Haken: `SpeechEngine.Listener.onLevel` und `DictationSession.Ui.level` (beide leer vorbelegt; nur während des Zuhörens, nicht
+  nach „Fertig“, nur von der laufenden Erkennung; die Lautstärke ist eine Zahl ohne Inhalt), `OnDeviceSpeechEngine`
+  (`onRmsChanged`), `AgentEditorController` (`showDictationLevel`), `AgentPanelView` (`listenBar`; `hideCloudControls` lässt
+  ihn beim erneuten Zuhören stehen, jeder andere Zustand nimmt ihn weg), Text `agent_dictation_listen_bar`.
+- Grenzen: Der Balken steht im Panel, nicht in der Leiste wie in der Vorlage (das Panel deckt die Leiste beim Diktat zu);
+  die mittleren Plätze der Leiste blenden daher nicht aus. Das Einfügen bleibt der eigene Klick nach der Vorschau.
+- Tests: `AT/BlockStyleRenderTest` („keyboard opens row by row“: geschlossen ohne Fugen, Zahlenreihe und Umschalten in der
+  Tastenfarbe, Beschriftung da; nach 300 ms unten offen, oben zu; am Ende pixelgleich mit der Ruhe; ohne Systemanimationen
+  sofort offen), `AT/BlockListenBarTest` (wächst vom Ende, ein neues Wort startet ihn nicht neu, Wörter und Balken,
+  laut steigen, leise fallen die Balken, „Fertig“ und jeder andere Zustand nehmen ihn weg, ohne Systemanimationen sofort und
+  still, Flat ohne Balken), `AT/DictationSessionTest` („loudness reaches the bars only while listening“),
+  `AT/BlockOpenAndListenWiringTest` (die Haken außerhalb der Ansichten: `onWindowShown` mit gezeigter Eingabeansicht startet
+  das Öffnen und es kommt zur Ruhe; `AgentEditorController.dictationUi` gibt die Lautstärke an die Balken; der Erkenner meldet
+  sie über `ShadowSpeechRecognizer` nur, solange er der laufende ist). Jede dieser vier Prüfungen schlägt fehl, wenn ihr
+  Haken fehlt (gegengeprüft). Beim geschlossenen Enter ist der Pfeil hell auf der Tastenfarbe (`BlockKeyPainter.rising`),
+  erst mit dem Öffnen wird er dunkel auf dem Licht. Der Test ohne Systemanimationen kann eine fehlende Abfrage in `rise`
+  nicht von einem fehlenden Aufruf unterscheiden; das deckt der Haken-Test mit Animationen.
+
 - Etappe 70 (A5, A6): `FlatStyle.scrollWhenTooLong` lässt den Lauftext `MARQUEE_REPEATS` = 3 Mal
   laufen (vorher endlos). Der Lade-Puls von `FlatPanelStyle` hält an, sobald das Panel nicht
   sichtbar ist (`result.isShown`), und `FlatPanelStyle.resume()` startet ihn, wenn `AgentPanelView`
@@ -3425,7 +3460,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   (Android 12+). Fehlt die On-device-Erkennung, ist das Diktat nicht verfügbar. Der allgemeine
   `SpeechRecognizer`, der laut Plattform-Doku Ton an Server streamen kann, wird nie erzeugt.
   Die Erkennung selbst macht der Systemdienst, nicht die App. Pro Diktat ein neuer Erkenner, der
-  danach zerstört wird.
+  danach zerstört wird. Die Lautstärke (`onRmsChanged`) geht seit 115c an die Balken des Block-Looks.
 - `AgentPanelView.kt`: `showDictationListening` (Text direkt über „Fertig“ und „Abbrechen“,
   Bildschirm bleibt an), `showDictationProcessing`, `showDictationReview`,
   `showDictationStatus`. Textaktionen bleiben im Diktat aus; der Diktier-Knopf ist nur aktiv,
@@ -7232,7 +7267,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (846 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (849 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7243,26 +7278,27 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (113): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (114): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
-  AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, CalculatorView,
-  CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning, ConvertCommand,
-  CorrectionGuards, CorrectionMemory, CorrectionUndoChip, CurrentWordShown, CursorTrackDiag,
-  CursorTrackpad, DateCommand, DebugModeReset, DesignLook, DesignTiles, Diagnose, Dictation,
-  EmailDomainChips, EmojiCommand, EmojiMixPalette, EmojiSuggestions, EncryptedActionRunStore,
-  EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView, FlatPanelStyle, FlatPreset,
-  ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas, HapticChain, InformalWordsStore,
-  InlineAutofill, JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands,
-  KeyboardProfileStore, LastField, LearningData, LearningWrites, LoadingDotsView, LockState,
-  ManualWorkflowDraft, Memory, MemoryChips, ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine,
-  OtherLanguageDictionaries, PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter,
-  RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections,
-  RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher,
-  SkillBindingStore, SkillLabels, SliderFeel, SliderHaptics, SmartPasteChips, SpaceDetents,
-  SpaceGestures, SubtypeSwitchLog, SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary,
-  ToolGridView, ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory,
-  UiPerf, UndoOffer, WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract,
-  WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
+  AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, BlockListenBar,
+  CalculatorView, CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning,
+  ConvertCommand, CorrectionGuards, CorrectionMemory, CorrectionUndoChip, CurrentWordShown,
+  CursorTrackDiag, CursorTrackpad, DateCommand, DebugModeReset, DesignLook, DesignTiles, Diagnose,
+  Dictation, EmailDomainChips, EmojiCommand, EmojiMixPalette, EmojiSuggestions,
+  EncryptedActionRunStore, EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView,
+  FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas,
+  HapticChain, InformalWordsStore, InlineAutofill, JournaledModelCall, JournaledRun, KeyLatency,
+  KeyboardCommands, KeyboardProfileStore, LastField, LearningData, LearningWrites, LoadingDotsView,
+  LockState, ManualWorkflowDraft, Memory, MemoryChips, ModelSettings, MyData, MyDesigns,
+  OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors, PlaceCommand, PromptStore,
+  RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture,
+  RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand,
+  SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel, SliderHaptics,
+  SmartPasteChips, SpaceDetents, SpaceGestures, SubtypeSwitchLog, SymbolDrawing, SymbolInk,
+  SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration, TouchModel,
+  TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete,
+  WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner,
+  WorkflowInputSummary, WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7275,25 +7311,25 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (140): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (142): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
-  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockPanelTest, BlockStripTest,
-  BlockStyleRenderTest, BundledEmojiDictTest, CalculatorViewTest, CalendarToolLauncherTest,
-  CharArtWindowTest, ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest,
-  CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest,
-  CurrentWordShownTest, CursorGestureTrackerTest, CursorTrackDiagTest, CursorTrackpadReasonTest,
-  DatePlaceCommandsTest, DebugPrivacyTest, DesignEditorTest, DesignTilesTest,
-  DiagnoseCorrectionTest, DiagnoseScreenTest, DictationSessionTest, DictationUiTest,
-  EmojiMixPaletteTest, EmojiMixRecentsTest, EncryptedActionRunStoreTest,
-  EncryptedCredentialStoreTest, FieldCorrectionMemoryTest, FieldSuggestionChipsTest, FixedBarTest,
-  FlatClipboardTest, FlatMenuTest, FlatPanelTest, FlatStyleRenderTest, FlatStyleTest,
-  ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest, GridPillsTest, HapticChainTest,
-  HardeningClipHistoryTest, InformalWordsStoreTest, InlineAutofillCardTest,
-  InlineAutofillGenerationTest, InlineAutofillResponseTest, InlineAutofillSizingTest,
-  InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest, KeyNodePositionTest,
-  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest,
-  LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
+  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest,
+  BlockOpenAndListenWiringTest, BlockPanelTest, BlockStripTest, BlockStyleRenderTest,
+  BundledEmojiDictTest, CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest,
+  ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest, CommandTemplatesTest,
+  ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest, CurrentWordShownTest,
+  CursorGestureTrackerTest, CursorTrackDiagTest, CursorTrackpadReasonTest, DatePlaceCommandsTest,
+  DebugPrivacyTest, DesignEditorTest, DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest,
+  DictationSessionTest, DictationUiTest, EmojiMixPaletteTest, EmojiMixRecentsTest,
+  EncryptedActionRunStoreTest, EncryptedCredentialStoreTest, FieldCorrectionMemoryTest,
+  FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest, FlatMenuTest, FlatPanelTest,
+  FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest,
+  GridPillsTest, HapticChainTest, HardeningClipHistoryTest, InformalWordsStoreTest,
+  InlineAutofillCardTest, InlineAutofillGenerationTest, InlineAutofillResponseTest,
+  InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest,
+  KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest,
+  LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
   ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
   MyDataStoreTest, MyDesignsTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
   PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,

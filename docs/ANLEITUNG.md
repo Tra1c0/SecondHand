@@ -373,7 +373,9 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   mittlere Wort hat immer seinen Stein. Werkzeug-Raster und Zwischenablage zeigen ihre Werkzeuge und
   Karten als Steine in zwei Spalten; „Anpassen“ ist ein heller Knopf; was du drückst, füllt sich vom
   Finger aus mit Licht. In der Zwischenablage nehmen die zwei obersten Karten die runden Ecken der
-  Platte. Die Block-Farben gibt es nur als Vorlage, nicht im Farbwähler.
+  Platte. Öffnet sich die Tastatur, schließen sich ihre Fugen kurz zu einer Platte und öffnen sich
+  Reihe für Reihe von unten (ohne Systemanimationen nicht). Die Block-Farben gibt es nur als Vorlage,
+  nicht im Farbwähler.
 - „RGB-Licht“: Schalter rechts schaltet das Licht an oder aus, die Karte antippen öffnet die
   RGB-Seite.
 - Größe & Form, Schrift & Emoji, Hintergrund & Farben: rechts steht der aktuelle Wert; antippen
@@ -524,6 +526,10 @@ Im Panel unter „Werkzeuge“:
    Einstellungen → Leiste & Befehle → „Knöpfe wählen und sortieren“ die Taste „Diktieren (auf dem Gerät)“ ein.
 4. Sprechen, dann „Fertig – Text anzeigen“.
 5. Text prüfen und „An Schreibmarke einfügen“.
+
+Im Block-Look zeigt das Panel beim Zuhören einen hellen Balken „Ich höre zu“; seine kleinen Balken
+bewegen sich mit deiner Lautstärke. Er zeigt nur, dass das Mikrofon an ist, eingefügt wird weiter
+erst mit deinem Klick.
 
 Das Diktat nutzt nur die Spracherkennung, die Android auf dem Gerät bereitstellt (ab Android 12).
 Fehlt sie oder das Sprachpaket für die Tastatursprache, meldet die Tastatur das und nimmt nichts

@@ -1,3 +1,11 @@
+# Neu: Tastatur öffnet sich und Diktat-Balken im Block-Look
+
+- **Öffnen**: Kommt die Tastatur im Block-Look herein, ist sie zuerst eine geschlossene Platte; Reihe für Reihe von unten öffnen sich die Fugen und die Tasten bekommen ihre Farben. Du kannst sofort tippen. Sind die Systemanimationen aus, ist sie gleich offen.
+- **Diktat-Balken**: Solange beim Diktat das Mikrofon an ist, wächst im Panel ein heller Balken mit „Ich höre zu“; seine Striche folgen deiner Lautstärke. Mit „Fertig“ verschwindet er. Eingefügt wird weiter erst mit deinem Klick.
+- **Noch nicht**: Der Balken steht im Panel, nicht in der Leiste; der Wechsel zwischen Tasten und Flächen ist noch ohne Bewegung; die Einstellungen im Block-Look kommen noch.
+
+Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Neu: Werkzeuge und Zwischenablage im Block-Look
 
 - **Werkzeug-Raster**: Im Block-Look stehen die Werkzeuge als Steine in zwei verbundenen Spalten, nur die Außenecken der Platte sind rund. Die Icons leuchten, „Anpassen“ ist ein heller Knopf. Drückst du ein Werkzeug, rundet es sich und füllt sich vom Finger aus mit Licht, die Schrift wird dunkel; auch ein kurzer Tipp zeigt das.

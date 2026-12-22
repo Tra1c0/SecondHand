@@ -51,6 +51,9 @@ object BlockStyle {
 
     /** Width of the keyboard in the preview; all lengths below are in its units. */
     const val UNIT_WIDTH = 390f
+    /** A closed stone while the keyboard opens: this much larger on every side, so the joints are shut, and this round inside. */
+    const val RISE_OUTSET = 1.6f
+    const val RISE_RADIUS = 1f
     /** Joint between two stones. */
     const val GAP = 2.2f
     /** Corner of a stone inside the plate. */

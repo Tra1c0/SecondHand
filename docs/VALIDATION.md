@@ -8002,3 +8002,21 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
   `BlockPanel*`: 210 Tests, 0 rot. Lint (`lintDebugNoMinify`): keine Fehler, in den geänderten Dateien nur vorbestehende
   Hinweise.
 - Nicht geprüft: auf einem Telefon (Flackern, Bildrate, Beschnitt der Bilder), Android unter 9, Rechts-nach-links im Bild.
+
+## Etappe 115c Teil 3: Öffnen der Tastatur und Diktat-Balken im Block-Look, 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ („riseKb“: geschlossene Platte, Reihen öffnen von unten, 210 ms Verzug, 34 ms je Reihe,
+  220 ms; „m-listen“: heller Balken 36 Einheiten, wächst in 340 ms vom Ende, „Ich höre zu“, 18 Balken, Formel der Vorlage).
+- Prüfer (read-only) fand: 🔴 Enter und aktives Umschalten zeigten im geschlossenen Bild keinen Pfeil, weil ihr dunkler Pfeil auf
+  der dunklen Tastenfarbe stand (behoben: `BlockKeyPainter.rising`, hell bis zum Öffnen; Test prüft hellen Pfeil, keinen dunklen),
+  Haken in `LatinIME.onWindowShown` ungetestet (behoben: `BlockOpenAndListenWiringTest` mit gezeigter Eingabeansicht), Weg der
+  Lautstärke vom Erkenner über die Steuerung zum Panel ungetestet (behoben: zwei Tests, Erkenner über `ShadowSpeechRecognizer`,
+  Steuerung über `dictationUi`), Beschriftung des Balkens je Bild neu gekürzt und gemessen (behoben: einmal je Breite), Test ohne
+  Systemanimationen erkennt eine fehlende Abfrage nicht (angenommen, im Test vermerkt; der Haken-Test deckt den Aufruf).
+- Gegenprobe: ohne Aufruf in `onWindowShown`, ohne `onLevel` im Erkenner, ohne Weitergabe in der Steuerung und ohne `rising`
+  schlagen die vier zugehörigen Tests fehl; mit dem Code grün.
+- Grün: `BlockStyleRenderTest` 12/12, `BlockOpenAndListenWiringTest` 3/3, `BlockListenBarTest` 4/4, `DictationSessionTest` 14/14,
+  `DictationUiTest` 3/3, `DesignTilesTest` 4/4; ganzes Paket `helium314.keyboard.agent.*` vor den Prüfer-Korrekturen 1670 Tests,
+  0 rot. Bilder angesehen (geschlossen, halb offen, offen; Balken leise und laut). Lint (`lintDebugNoMinify`): in den Dateien der
+  Etappe keine Fehler, nur Hinweise (KTX).
+- Nicht geprüft: auf einem Telefon (Flackern beim Hereinschieben, echte Lautstärkewerte des Erkenners), Android unter 9.

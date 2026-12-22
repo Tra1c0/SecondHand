@@ -46,6 +46,9 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
     private var actionsLocked = false
     /** Look of the Flat key style; null in every other style. */
     private var flatStyle: FlatPanelStyle? = null
+    /** Stage 115c: the lit bar with level bars while the microphone is on, only in the Block look. */
+    internal var listenBar: BlockListenBar? = null
+        private set
     private val dp = resources.displayMetrics.density
 
     init {
@@ -167,6 +170,9 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
         footer.addView(copyButton, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         body.addView(footer)
         flatStyle = FlatPanelStyle.attachIfActive(this, body)
+        listenBar = helium314.keyboard.latin.suggestions.BlockStrip.palette()?.let { palette ->
+            BlockListenBar(context, palette).also { body.addView(it, body.indexOfChild(status) + 1, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+        }
         clear()
     }
 
@@ -310,9 +316,10 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
         visibility = View.GONE
     }
 
-    /** Back to the neutral labels. Every state calls this first and then sets its own. */
-    private fun hideCloudControls() {
+    /** Back to the neutral labels. Every state calls this first and then sets its own; only listening keeps its bar. */
+    private fun hideCloudControls(keepListening: Boolean = false) {
         flatStyle?.setBusy(false)
+        if (!keepListening) listenBar?.stop()
         cancelButton.setText(R.string.agent_cloud_cancel)
         applyButton.setText(R.string.agent_panel_apply)
         keepScreenOn = false
@@ -358,7 +365,7 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
     /** The microphone is on. Text actions need a selection and stay off; only done and cancel work. */
     fun showDictationListening(partial: String) {
         hideWorkflowChoices()
-        hideCloudControls()
+        hideCloudControls(keepListening = true) // each heard word calls this again: the bar keeps going
         source.text = ""
         result.text = ""
         resultHeading.setText(R.string.agent_panel_result)
@@ -376,13 +383,20 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
         cancelButton.setText(R.string.agent_tool_cancel)
         cancelButton.visibility = View.VISIBLE
         keepScreenOn = true // a screen timeout must not leave the microphone running unseen
+        listenBar?.start()
         visibility = View.VISIBLE
         scrollTo(0, 0)
+    }
+
+    /** How loud the microphone hears (the recognizer's dB): the bars of the Block look follow it. */
+    fun showDictationLevel(rmsdB: Float) {
+        listenBar?.level(rmsdB)
     }
 
     /** "Done" was tapped: wait for the final text. Only cancel is possible. */
     fun showDictationProcessing() {
         flatStyle?.setBusy(false)
+        listenBar?.stop()
         status.setText(R.string.agent_dictation_processing)
         sendButton.isEnabled = false
     }

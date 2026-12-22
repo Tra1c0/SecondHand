@@ -243,6 +243,8 @@
     <string name="agent_dictation_howto">Starte das Diktat mit dem Knopf „Diktieren“ in den Textaktionen oder füge unter „Leiste“ die Taste „Diktieren (auf dem Gerät)“ hinzu. Setze die Schreibmarke dorthin, wo der Text hin soll, ohne etwas zu markieren. Die Sprache folgt der Tastatursprache; ihr Sprachpaket muss in den Spracheinstellungen des Systems installiert sein.</string>
     <string name="agent_dictation_start">Diktieren (auf diesem Gerät)</string>
     <string name="agent_dictation_listening">Ich höre zu, auf diesem Gerät … Tippe auf „Fertig“, wenn du zu Ende gesprochen hast. Noch wird nichts eingefügt.</string>
+    <!-- stage 115c: the lit bar of the Block look while the microphone is on -->
+    <string name="agent_dictation_listen_bar">Ich höre zu</string>
     <string name="agent_dictation_done">Fertig – Text anzeigen</string>
     <string name="agent_dictation_heard">Gehört</string>
     <string name="agent_dictation_review">Prüfe den Text. Er wird erst eingefügt, wenn du den Knopf antippst.</string>

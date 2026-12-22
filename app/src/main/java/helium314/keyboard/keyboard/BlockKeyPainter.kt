@@ -101,6 +101,9 @@ class BlockKeyPainter(
     private var morphY = 0f
     private val oldStones = ArrayList<RectF>()
     private val morphFrom = IdentityHashMap<Key, RectF?>()
+    // opening the keyboard: when it began, and the tops of the rows (from the top) to find how far a row is from the bottom
+    private var riseAt = -1L
+    private val rowTops = ArrayList<Float>()
 
     /** The overlay that draws the caps, set by [MainKeyboardView]. */
     var capView: BlockCapPreview? = null
@@ -166,6 +169,43 @@ class BlockKeyPainter(
         press.pressed = false
         press.at = if (animated) now() else Long.MIN_VALUE / 4
         requestFrame()
+    }
+
+    /**
+     * The keyboard opens (stage 115c): its keys start as one closed plate in the key colour, and row by row from the bottom the
+     * joints open and the stones take their colours ([BlockMotion.RISE_DELAY]). The labels are there all the time; nothing
+     * waits for this. Without system animations nothing happens.
+     */
+    fun rise() {
+        if (!motion || popup) return
+        riseAt = now()
+        requestFrame()
+    }
+
+    /** How far the stones of the row of [cell] have opened: 0 closed, 1 open (also when the keyboard does not open). */
+    private fun open(cell: BlockGeometry.Cell): Float {
+        if (riseAt < 0) return 1f
+        val row = rowTops.indexOf(cell.top)
+        val fromBottom = if (row < 0) 0 else rowTops.size - 1 - row
+        val delay = BlockMotion.RISE_DELAY + fromBottom * BlockMotion.RISE_ROW_STEP
+        return BlockMotion.EASE.getInterpolation(BlockMotion.progress(elapsed(riseAt) - delay, BlockMotion.RISE_OPEN))
+    }
+
+    /**
+     * A stone of [cell] while the keyboard opens, [f] of the way: [stone] is larger by up to [BlockStyle.RISE_OUTSET] units on
+     * every side, its corners [BlockStyle.RISE_RADIUS] units (those of the plate keep theirs). Changes [stone] and [radii].
+     */
+    private fun closeUp(stone: RectF, cell: BlockGeometry.Cell, f: Float) {
+        if (f >= 1f) return
+        val out = BlockStyle.RISE_OUTSET * unit * (1f - f)
+        stone.inset(-out, -out)
+        val plate = booleanArrayOf(cell.topRow && cell.first, cell.topRow && cell.last, cell.bottomRow && cell.last, cell.bottomRow && cell.first)
+        for (i in 0 until 4) {
+            val closed = if (plate[i]) BlockStyle.OUTER_RADIUS * unit else BlockStyle.RISE_RADIUS * unit
+            val r = BlockMotion.lerp(closed, radii[2 * i], f)
+            radii[2 * i] = r
+            radii[2 * i + 1] = r
+        }
     }
 
     fun onKeyboardChanged(old: Keyboard?, new: Keyboard) {
@@ -277,7 +317,9 @@ class BlockKeyPainter(
             morphFrom.clear()
             oldStones.clear()
         }
-        return waveAt >= 0 || morphAt >= 0 || presses.values.any {
+        // rows are counted when the stones are drawn; until then a keyboard of up to eight rows is assumed
+        if (riseAt >= 0 && t - riseAt > BlockMotion.RISE_DELAY + maxOf(rowTops.size, 8) * BlockMotion.RISE_ROW_STEP + BlockMotion.RISE_OPEN) riseAt = -1L
+        return waveAt >= 0 || morphAt >= 0 || riseAt >= 0 || presses.values.any {
             !it.pressed || it.key.code == KeyCode.DELETE || elapsed(it.at) < (if (it.char) BlockMotion.CAP_IN else BlockMotion.ROUND_IN)
         }
     }
@@ -321,18 +363,22 @@ class BlockKeyPainter(
         val kind = kindOf(key, keyboard)
         val press = presses[key]
         val morph = morphStone(key, cell)
+        val open = open(cell)
         if (morph == null && kind == Kind.CHAR &&
             BlockGeometry.mainStone(cell, key.x.toFloat(), (key.x + key.width).toFloat(), unit, other) != null) {
             // the outer key of a short row: a half stone at the edge and a whole stone around the letter
             // the half stone lies at the edge of the plate and takes its corners there
-            fill.color = palette.functionalKey
+            fill.color = BlockMotion.mix(palette.key, palette.functionalKey, open)
             BlockGeometry.halfStone(cell, other, unit, rect)
             BlockGeometry.radii(cell, unit, 0f, radii, 0f, rect.width(), rect.height())
+            closeUp(rect, cell, open)
             path.reset()
             path.addRoundRect(rect.left - dx, rect.top - dy, rect.right - dx, rect.bottom - dy, radii, Path.Direction.CW)
             canvas.drawPath(path, fill)
             fill.color = BlockMotion.mix(palette.key, palette.pressed, press?.let { pressedBg(it) } ?: 0f)
-            drawRound(canvas, other, dx, dy, BlockStyle.INNER_RADIUS * unit)
+            val out = BlockStyle.RISE_OUTSET * unit * (1f - open)
+            other.inset(-out, -out)
+            drawRound(canvas, other, dx, dy, BlockMotion.lerp(BlockStyle.RISE_RADIUS, BlockStyle.INNER_RADIUS, open) * unit)
             return true
         }
         val stone = morph ?: BlockGeometry.stone(cell, unit, rect)
@@ -346,13 +392,14 @@ class BlockKeyPainter(
             progress = round(press)
         }
         BlockGeometry.radii(cell, unit, round, radii, progress, stone.width(), stone.height())
+        closeUp(stone, cell, open)
         path.reset()
         path.addRoundRect(stone.left - dx, stone.top - dy, stone.right - dx, stone.bottom - dy, radii, Path.Direction.CW)
-        fill.color = when (kind) {
+        fill.color = BlockMotion.mix(palette.key, when (kind) {
             Kind.ENTER, Kind.SHIFT_ON -> palette.lit
             Kind.CHAR -> BlockMotion.mix(restColor(kind, cell), palette.pressed, press?.let { pressedBg(it) } ?: 0f)
             else -> restColor(kind, cell)
-        }
+        }, open)
         canvas.drawPath(path, fill)
         // the light of a function key runs out from the finger
         val light = if (kind == Kind.CHAR || kind == Kind.SHIFT_ON || press == null) 0f else light(press)
@@ -503,7 +550,19 @@ class BlockKeyPainter(
 
     /** Text colour of [key]: dark on a lit stone, [themeColor] otherwise. */
     fun labelColor(key: Key, keyboard: Keyboard?, themeColor: Int): Int =
-        if (keyboard == null) themeColor else BlockMotion.mix(themeColor, palette.onLit, inkOf(key, keyboard))
+        if (keyboard == null) themeColor else rising(key, keyboard, BlockMotion.mix(themeColor, palette.onLit, inkOf(key, keyboard)))
+
+    /**
+     * While the keyboard opens, Enter and an active shift are still key-coloured stones: their label is light (ink) until their
+     * row opens, then [colour], the dark one of a lit stone.
+     */
+    private fun rising(key: Key, keyboard: Keyboard, colour: Int): Int {
+        if (riseAt < 0 || popup) return colour
+        val kind = kindOf(key, keyboard)
+        if (kind != Kind.ENTER && kind != Kind.SHIFT_ON) return colour
+        val cell = cellOf(key, keyboard) ?: return colour
+        return BlockMotion.mix(palette.ink, colour, open(cell))
+    }
 
     /**
      * Gives the icon of a lit stone (Enter, active shift, a pressed function key) the dark colour
@@ -513,10 +572,11 @@ class BlockKeyPainter(
     fun tintIcon(key: Key, keyboard: Keyboard?, icon: Drawable, themeColor: Int) {
         if (keyboard == null) return
         val ink = inkOf(key, keyboard)
-        if (ink <= 0f) return
+        val colour = rising(key, keyboard, BlockMotion.mix(themeColor, palette.onLit, ink))
+        if (ink <= 0f && colour == themeColor) return
         tintedIcon = icon
         tintedIconFilter = icon.colorFilter
-        icon.colorFilter = PorterDuffColorFilter(BlockMotion.mix(themeColor, palette.onLit, ink), PorterDuff.Mode.SRC_IN)
+        icon.colorFilter = PorterDuffColorFilter(colour, PorterDuff.Mode.SRC_IN)
     }
 
     fun restoreIcon() {
@@ -612,6 +672,8 @@ class BlockKeyPainter(
             cellsWidth = keyboard.mOccupiedWidth
             cellsHeight = keyboard.mOccupiedHeight
             unit = keyboard.mOccupiedWidth / BlockStyle.UNIT_WIDTH
+            rowTops.clear()
+            rowTops.addAll(cells.values.mapTo(HashSet()) { it.top }.sorted())
         }
         return cells[key]
     }

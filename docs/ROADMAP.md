@@ -18,9 +18,9 @@ allen animationen ohne flackern“. Vorlage: Artefakt „SecondHand: Block“ de
 - **115c Leiste, Flächen, Einstellungen**: Teil 1 gebaut (Leiste: Steine der fünf Plätze, linke Taste mit Kreuz und Pfeil,
   Mikrofon-Kreis, mittleres Wort auf dem Stein, Wörter tauschen mit den Werkzeugen, angetipptes Wort und Chip einer
   Korrektur leuchten auf); Teil 2 gebaut (Werkzeug-Raster, Zwischenablage und untere Emoji-Reihe als Steine, Druck mit Licht
-  vom Finger). Offen: Diktat-Balken und Öffnen der Tastatur (Teil 3), Startseite und „Tippen & Korrektur“ im Block-Look
-  (Kacheln, Farbwechsel als Kreis, Schalter, Stufen; Teil 4), Wechsel zwischen Tasten und Flächen mit sich schließenden und
-  öffnenden Fugen.
+  vom Finger); Teil 3 gebaut (Tastatur öffnet sich Reihe für Reihe, Diktat-Balken mit Lautstärke im Panel). Offen:
+  Startseite und „Tippen & Korrektur“ im Block-Look (Kacheln, Farbwechsel als Kreis, Schalter, Stufen; Teil 4), Wechsel
+  zwischen Tasten und Flächen mit sich schließenden und öffnenden Fugen, Diktat-Balken in der Leiste statt im Panel.
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 

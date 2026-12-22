@@ -313,6 +313,61 @@ class BlockStyleRenderTest {
         assertFalse(view.blockPainter!!.needsNextFrame())
     }
 
+    @Test fun theKeyboardOpensRowByRowFromTheBottom() {
+        animations(true)
+        val (keyboard, view) = build(KeyboardElement.ALPHABET)
+        val rest = draw(view)
+        view.blockPainter!!.rise()
+        val closed = draw(view, "keyboard-rise-closed.png")
+        fun key(label: String) = keyboard.sortedKeys.single { it.label == label }
+        fun at(picture: Bitmap, x: Float, y: Float) = hex(picture.getPixel(x.toInt(), y.toInt()))
+        // closed: one plate in the key colour, the joints shut, the labels there all the time
+        val q = key("q")
+        val w = key("w")
+        val qy = q.y + q.height - 12f
+        val qw = (q.x + q.width + w.x) / 2f
+        assertEquals(hex(palette.key), at(closed, qw, qy), "joint between q and w shut")
+        val one = key("1")
+        val two = key("2")
+        val y12 = one.y + one.height / 2f
+        val j12 = (one.x + one.width + two.x) / 2f
+        assertEquals(hex(palette.key), at(closed, j12, y12), "joint between 1 and 2 shut")
+        assertEquals(hex(palette.key), at(closed, one.x + one.width / 2f, one.y + one.height - 6f), "number row in the key colour")
+        val shift = keyboard.sortedKeys.single { it.code == KeyCode.SHIFT }
+        assertEquals(hex(palette.key), at(closed, shift.x + 12f, shift.y + shift.height - 12f), "function key in the key colour")
+        assertTrue(colourCount(closed, q.x, q.y + 35, q.width, q.height - 35, palette.ink) > 150, "label on q")
+        // Enter is still a key-coloured stone: its arrow light, not the dark ink of a lit stone
+        val enter = keyboard.sortedKeys.single { it.code == Constants.CODE_ENTER }
+        assertEquals(hex(palette.key), at(closed, enter.x + enter.width / 2f, enter.y + 8f), "Enter in the key colour")
+        assertTrue(colourCount(closed, enter.x, enter.y, enter.width, enter.height, palette.ink) > 100, "light arrow on the closed Enter")
+        assertTrue(colourCount(closed, enter.x, enter.y, enter.width, enter.height, palette.onLit) < 20, "no dark arrow on the closed Enter")
+        // the bottom row opens first: after 300 ms its joints are open, the number row (346 ms later) is still shut
+        val bottom = keyboard.sortedKeys.filter { !it.isSpacer && it.y == keyboard.sortedKeys.maxOf { k -> k.y } }.sortedBy { it.x }
+        val b0 = bottom[0]
+        val b1 = bottom[1]
+        val jb = (b0.x + b0.width + b1.x) / 2f
+        val yb = b0.y + b0.height / 2f
+        assertEquals(hex(palette.ground), at(rest, jb, yb), "a joint in the bottom row at rest")
+        advance(300)
+        val mid = draw(view, "keyboard-rise-mid.png")
+        assertEquals(hex(palette.ground), at(mid, jb, yb), "the bottom row is open")
+        assertEquals(hex(palette.key), at(mid, j12, y12), "the number row is still shut")
+        // in the end it looks as if it had never moved
+        advance(1000)
+        assertTrue(draw(view).sameAs(rest), "the keyboard at rest")
+        assertFalse(view.blockPainter!!.needsNextFrame())
+    }
+
+    // Only the result: with animations off, a rise that skipped its guard would look the same in this frame as no rise at all.
+    // BlockOpenAndListenWiringTest covers that the window really starts it.
+    @Test fun withoutAnimationsTheKeyboardIsOpenAtOnce() {
+        val (_, view) = build(KeyboardElement.ALPHABET)
+        val rest = draw(view)
+        view.blockPainter!!.rise()
+        assertFalse(view.blockPainter!!.needsNextFrame())
+        assertTrue(draw(view).sameAs(rest))
+    }
+
     @Test fun animationsOffShowsEveryStateAtOnce() {
         val (keyboard, view) = build(KeyboardElement.ALPHABET)
         val delete = keyboard.sortedKeys.single { it.code == KeyCode.DELETE }
