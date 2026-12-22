@@ -368,18 +368,24 @@ internal object BlockStrip {
         dividers.forEach { it.alpha = 0f } // the stones need no dividers
     }
 
-    /** A tapped word lights up where it was, also when the strip already shows the next words in its place. */
-    fun flashTap(word: TextView, host: ViewGroup, p: BlockStyle.Palette) {
-        if (!motion(word.context) || word.width == 0 || word.text.isNullOrEmpty()) return
-        Flash(word, host, p, TAP_FLASH, TAP_HOLD, 1f).start()
+    /**
+     * A tapped word lights up where it was, also when the strip already shows the next words in its place; a word that stays in the strip
+     * takes its light along ([BlockWordFlow.flash]).
+     */
+    fun flashTap(word: TextView, host: ViewGroup, p: BlockStyle.Palette): Flash? {
+        if (!motion(word.context) || word.width == 0 || word.text.isNullOrEmpty()) return null
+        return Flash(word, host, p, TAP_FLASH, TAP_HOLD, 1f).also { it.start() }
     }
 
     /**
      * Draws the lit word over [host] for [duration] ms: lit for the first [hold] of it ([scale] shrinking to 1 meanwhile), then
      * the light fades away. Its own copy of the text, so the view below can show something else already.
      */
-    private class Flash(word: TextView, private val host: ViewGroup, p: BlockStyle.Palette, private val duration: Long,
-                        private val hold: Float, private val scale: Float) : Drawable() {
+    class Flash(word: TextView, private val host: ViewGroup, p: BlockStyle.Palette, private val duration: Long,
+                private val hold: Float, private val scale: Float) : Drawable() {
+        val text = word.text.toString()
+        /** How far the word has moved from where it was tapped, in pixels. */
+        var shift = 0f
         private val unit = px(word.context, 1f)
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.lit }
         private val textPaint = TextPaint(word.paint).apply { color = p.onLit }
@@ -416,6 +422,7 @@ internal object BlockStrip {
             if (fade > 0f) {
                 val alpha = (fade * 255f + 0.5f).toInt()
                 canvas.save()
+                canvas.translate(shift, 0f)
                 canvas.scale(s, s, box.centerX(), box.centerY())
                 fill.alpha = alpha
                 canvas.drawRoundRect(box, WORD_RADIUS * unit, WORD_RADIUS * unit, fill)

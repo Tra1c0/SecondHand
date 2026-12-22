@@ -7,6 +7,9 @@ import android.util.AttributeSet
 import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
+import helium314.keyboard.keyboard.BlockPanel
+import helium314.keyboard.keyboard.MainKeyboardView
+import helium314.keyboard.latin.R
 
 /**
  * Overlays follow the engine's measured size and never enlarge the IME. They end above the
@@ -60,7 +63,22 @@ class AgentKeyboardFrame(context: Context, attrs: AttributeSet?) : FrameLayout(c
         RgbLighting.setOverlayOpen(false) // a new frame reports its own overlays when it is attached
     }
 
+    private var shownOverlays = emptyList<View>()
+
+    /**
+     * Stage 131: a page that opens over the keys comes up, and the keys open their joints again when the last one is gone (Block look,
+     * animations on). The tool grid brings its rows in itself; the wheel lives only while a finger is down.
+     */
+    private fun moveOverlays() {
+        val shown = (1 until childCount).map(::getChildAt).filter { it.visibility == View.VISIBLE && it !is AgentWheelView }
+        val before = shownOverlays
+        shownOverlays = shown
+        shown.filter { it !in before && it !is ToolGridView }.forEach { BlockPanel.enter(it) }
+        if (before.isNotEmpty() && shown.isEmpty()) findViewById<MainKeyboardView>(R.id.keyboard_view)?.takeIf { it.isShown }?.blockPainter?.rise(0L)
+    }
+
     fun updateOverlayAccessibility() {
+        moveOverlays()
         // every shown overlay covers the keys and the strip, so the light has no frames to draw while one is open
         // (stage 70, A1); the flat menu covers only the key area below the strip (N1)
         if (isAttachedToWindow) {

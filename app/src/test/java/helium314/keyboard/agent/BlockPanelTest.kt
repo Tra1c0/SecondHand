@@ -200,8 +200,8 @@ class BlockPanelTest {
     }
 
     @Test fun aPressedToolRoundsAndTheLightRunsOutFromTheFinger() {
+        val g = grid() // opened without animations: this is about the pressed stone, not the way the grid comes up (stage 131, BlockStripTest)
         animations(true)
-        val g = grid()
         val pill = g.grid.pill(ToolbarKey.UNDO)!!
         val stone = pill.background as BlockPanel.Stone
         val b = boxOf(g.frame, pill)

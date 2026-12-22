@@ -1,5 +1,20 @@
 # Prüfnachweise
 
+## Etappe 131: Leiste und Flächen bewegen sich im Block-Stil (2026-12-22)
+
+Auftrag des Besitzers: „Die vorschlägeleiste ist noch nicht ganz ausgereift und mir fehlen ein paar Animationen. Dahingehend möchte ich, dass du
+auf dem aktuellen design aufbaust und wie in den Einstellungen die übergänge lebendig und verspielt gestaltest.“
+
+- **Automatische Tests:** 978 Tests in 40 Testdateien (alles, was Leiste, Flächen, Fenster oder Tippen berührt), 1 Fehler: der alte Hangul-Test, den
+  auch das Ursprungsprojekt hat. Beim ersten Lauf fielen sechs Tests in `BarEditModeTest` durch, weil sie das Raster ohne das Fenster (`InputView`)
+  berühren, während die Reihen noch aufsteigen; sie rufen jetzt `BlockPanel.settle` auf wie das Fenster und sind grün.
+- **Bilder:** `BlockStripTest` zeichnet das Gleiten Bild für Bild (`flow-0.png` bis `flow-end.png`). Daran gesehen und behoben: „können“ stieg auf,
+  während „schreiben“ noch darüber glitt; die nächsten Wörter warten jetzt 70 ms.
+- **Prüfer (nur lesend):** ein mittlerer und zwei kleine Befunde, alle behoben. Mittel: Ein Tipp während der Bewegung traf das vorbeigleitende Wort; jetzt stellt der
+  Finger zuerst alles an seinen Platz (`dispatchTouchEvent` in der Leiste und in `InputView`). Der neue Test mit echter Berührung schlägt ohne diese
+  Änderung fehl. Klein: Der erste getippte Buchstabe stieg auf, statt zu stehen; zwei Änderungen vor einem Bild starteten von nie gezeigten Plätzen.
+- **Nicht geprüft:** auf keinem Telefon; wie flüssig es läuft, zeigt nur das Gerät.
+
 ## Etappe 130: Hauptwort nach dem Artikel, Zusammensetzungen (2026-12-22)
 
 Auftrag des Besitzers: „Leiste wurde hier btw gerade nicht groß geschrieben. Ich verstehe aber den Konflikt bei "ich leiste viel" und schlage vor, dass

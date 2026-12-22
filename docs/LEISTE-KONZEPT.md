@@ -179,3 +179,25 @@ Fenster einer Tastatur ist nicht fokussierbar und liegt neben dem App-Fenster; d
 Fenster unter dem Finger und kann es dort verwerfen; auf dem Gerät des Owners folgte der Schatten dem Finger und schnappte
 zurück, ohne dass ein Ablegen ankam (Build 41). Das Ziehen mit der eigenen Berührungsverarbeitung braucht kein anderes
 Fenster und läuft in einem Behälter.
+
+## 7. Bewegung im Block-Look (Etappe 131)
+
+Owner, 2026-12-22: „Die vorschlägeleiste ist noch nicht ganz ausgereift und mir fehlen ein paar Animationen. Dahingehend möchte ich, dass du
+auf dem aktuellen design aufbaust und wie in den Einstellungen die übergänge lebendig und verspielt gestaltest.“
+
+**Eine Regel für alles:** Was bleibt, gleitet an seinen neuen Platz. Was neu ist, steigt auf. Beides mit derselben Feder wie in den
+Einstellungen, nichts blinkt, nichts verschiebt sich von selbst. Ein Tipp wirkt sofort: Sobald ein Finger aufsetzt, steht alles an seinem Platz.
+Sonst träfe er das Wort, das gerade vorbeigleitet (Android sucht die berührte Fläche dort, wo sie gezeichnet ist).
+
+| Was passiert | Bewegung |
+|---|---|
+| Wort gewählt oder Wort zu Ende | Das gewählte Wort gleitet samt Licht nach links (260 ms); die nächsten Wörter steigen danach eins nach dem anderen auf |
+| Beim Tippen | Das getippte Wort steht still, auch beim ersten Buchstaben. Neue Vorschläge steigen nur 4 Einheiten in 140 ms und sind vom ersten Bild an lesbar |
+| Dieselben Wörter noch einmal | Die Bewegung läuft weiter, sie beginnt nicht neu |
+| Chip statt Wörtern | Er steigt auf wie ein neues Wort |
+| Raster, Emojis, Zwischenablage, Agent, Prompts, Rechner, Zeichenbilder öffnen | Die Fläche steigt auf (280 ms), im Raster Reihe für Reihe, in der Zwischenablage auch die Kopfzeile Teil für Teil |
+| Zurück zu den Tasten | Die Tastenplatte öffnet ihre Fugen Reihe für Reihe wie beim Öffnen der Tastatur, die Werkzeuge der Leiste federn ein |
+
+**Grenzen:** Wörter, Chips und Werkzeuge bewegen sich erst ab Android 10 (`transitionAlpha`), Flächen auf jedem Android. Ohne Systemanimationen
+springt alles. Verworfen: ein Kreis, der die Fläche vom angetippten Werkzeug aus aufdeckt; zusammen mit den aufsteigenden Reihen wären das
+zwei Bewegungen auf einmal.

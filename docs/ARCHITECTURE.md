@@ -2974,6 +2974,13 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Hervorhebung der Autokorrektur (129): Statt des Rahmens um das Wort trägt im Block-Look der Stein die Aussage „die
   Leertaste setzt dieses Wort ein“: `SuggestionStripView` gibt `styleWords` den mittleren Platz nur, wenn
   `mWillAutoCorrect` und `mReactiveStripHighlight` gelten, sonst -1. Vorher stand das mittlere Wort immer auf dem Stein.
+- `K/latin/suggestions/BlockWordFlow.kt` (131, Konzept: `docs/LEISTE-KONZEPT.md` → 7): Bewegung der Wörter, wenn ihre Liste wechselt.
+  `SuggestionStripView.applyNeutralOrWords` ruft `remember` vor dem Leeren und `play` nach dem Füllen; die Plätze stehen erst vor dem nächsten
+  Zeichnen fest (`OneShotPreDrawListener`). Gleicher Text = gleiten, getipptes Wort = still, sonst aufsteigen;
+  dieselbe Liste noch einmal lässt die Bewegung laufen, eine andere setzt zuerst alles in Ruhe (`settle`). Läuft gerade `Switch`, bewegt
+  sich hier nichts, denn beide fassen dieselben Ansichten an. `flash` schiebt das Licht des angetippten Worts mit (`Flash.shift`).
+  Ein aufsetzender Finger beendet jede Bewegung vor der Suche nach der berührten Ansicht (`SuggestionStripView.dispatchTouchEvent`,
+  für Flächen `InputView.dispatchTouchEvent` → `BlockPanel.settle`), sonst träfe er, was gerade vorbeigleitet.
 - Grenzen: Das fett gesetzte Korrekturwort bleibt fett. Beim Wechsel zurück zu den Werkzeugen verschwinden die Wörter
   sofort (die Leiste leert sie, bevor sie weiß, was kommt).
 - Tests: `BlockStripTest` (echte Leiste mit 1200 px, native Grafik, Choreographer angehalten und Bild für Bild: Steine,
@@ -3008,8 +3015,11 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `layoutPosition`), `ClipboardHistoryView` (Seiten- und Oberabstand der Liste, `cornerKeeper`), `BlockKeyPainter.forView` (auch die untere
   Reihe der Emoji-Fläche: eine Platte aus einer Reihe), `BlockStyle.face` (Mona Sans in beliebigem Gewicht und Breite, je
   Paar einmal gebaut), IDs `block_panel_*` in `agent_ids.xml`.
-- Grenzen: Der Wechsel zwischen Tasten und Flächen ist noch ein harter Schnitt (die Vorlage schließt die Fugen zur Platte und
-  öffnet sie vom Finger aus); im Raster zeigt sich ein Druck wie bei jeder scrollbaren Liste erst nach der Tipp-Wartezeit
+- Flächen kommen auf (131): `BlockPanel.enter` (Reihen oder ganze Fläche, ein `ValueAnimator` für alle, der auch bei einer verborgenen
+  Ansicht zu Ende läuft: nie halb durchsichtig) aus `ToolGridView.open`, `KeyboardSwitcher.setEmojiKeyboard`/`setClipboardKeyboard` (mit
+  `enterHeader`) und `AgentKeyboardFrame.moveOverlays` (Agent, Prompts, Rechner, Zeichenbilder; nicht das Rad). Kommen die Tasten wieder,
+  ruft derselbe Weg `BlockKeyPainter.rise(0)`, nach Emojis und Zwischenablage auch `SuggestionStripView.onKeysComeBack`.
+- Grenzen: Im Raster zeigt sich ein Druck wie bei jeder scrollbaren Liste erst nach der Tipp-Wartezeit
   des Systems (100 ms), ein kurzer Tipp sofort beim Loslassen. Vor Android 13 sind Bilder in Karten rundum 22 Einheiten
   rund, auch an Innenecken (dort zeigt sich etwas Stein). Rechts nach links: im Block-Look liegt die Lücke zwischen Icon
   und Text auf der richtigen Seite, im Flat-Look (vorbestehend) nicht.

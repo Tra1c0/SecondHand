@@ -376,7 +376,8 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   deine Leiste und die Zahlenreihe bleiben, wie du sie hattest. Deine eigenen Designs werden nicht mehr gelesen.
   Tasten sind Steine einer Platte, gedrückte Buchstaben steigen als helle Kappe auf. Auch die Leiste trägt
   Steine: die linke Taste zeigt ein Kreuz, solange das Raster offen ist, und einen Pfeil, solange Wörter stehen;
-  ein angetipptes Wort leuchtet kurz auf. Das Wort in der Mitte steht nur dann auf einem Stein, wenn die
+  ein angetipptes Wort leuchtet kurz auf und gleitet nach links, die nächsten Wörter steigen daneben auf. Auch
+  Werkzeug-Raster, Emojis, Zwischenablage und die Seiten über den Tasten steigen auf; du kannst sofort tippen. Das Wort in der Mitte steht nur dann auf einem Stein, wenn die
   Leertaste es statt deines getippten Worts einsetzt (Schalter: Tippen & Korrektur → „Aktive Korrektur
   hervorheben“); ohne Stein bleibt dein Wort, wie es ist. Werkzeug-Raster und Zwischenablage zeigen ihre Werkzeuge und
   Karten als Steine in zwei Spalten; „Anpassen“ ist ein heller Knopf; was du drückst, füllt sich vom

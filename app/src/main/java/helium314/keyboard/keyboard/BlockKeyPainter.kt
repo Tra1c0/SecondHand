@@ -103,6 +103,7 @@ class BlockKeyPainter(
     private val morphFrom = IdentityHashMap<Key, RectF?>()
     // opening the keyboard: when it began, and the tops of the rows (from the top) to find how far a row is from the bottom
     private var riseAt = -1L
+    private var riseDelay = BlockMotion.RISE_DELAY
     private val rowTops = ArrayList<Float>()
 
     /** The overlay that draws the caps, set by [MainKeyboardView]. */
@@ -185,10 +186,13 @@ class BlockKeyPainter(
     /**
      * The keyboard opens (stage 115c): its keys start as one closed plate in the key colour, and row by row from the bottom the
      * joints open and the stones take their colours ([BlockMotion.RISE_DELAY]). The labels are there all the time; nothing
-     * waits for this. Without system animations nothing happens.
+     * waits for this. Without system animations nothing happens. [delay]: until the first row opens; none when the keys come back
+     * from the emoji page, the clipboard or the tools (stage 131), where no window slides in first.
      */
-    fun rise() {
+    @JvmOverloads
+    fun rise(delay: Long = BlockMotion.RISE_DELAY) {
         if (!motion || popup) return
+        riseDelay = delay
         riseAt = now()
         requestFrame()
     }
@@ -198,7 +202,7 @@ class BlockKeyPainter(
         if (riseAt < 0) return 1f
         val row = rowTops.indexOf(cell.top)
         val fromBottom = if (row < 0) 0 else rowTops.size - 1 - row
-        val delay = BlockMotion.RISE_DELAY + fromBottom * BlockMotion.RISE_ROW_STEP
+        val delay = riseDelay + fromBottom * BlockMotion.RISE_ROW_STEP
         return BlockMotion.EASE.getInterpolation(BlockMotion.progress(elapsed(riseAt) - delay, BlockMotion.RISE_OPEN))
     }
 
@@ -329,7 +333,7 @@ class BlockKeyPainter(
             oldStones.clear()
         }
         // rows are counted when the stones are drawn; until then a keyboard of up to eight rows is assumed
-        if (riseAt >= 0 && t - riseAt > BlockMotion.RISE_DELAY + maxOf(rowTops.size, 8) * BlockMotion.RISE_ROW_STEP + BlockMotion.RISE_OPEN) riseAt = -1L
+        if (riseAt >= 0 && t - riseAt > riseDelay + maxOf(rowTops.size, 8) * BlockMotion.RISE_ROW_STEP + BlockMotion.RISE_OPEN) riseAt = -1L
         return waveAt >= 0 || morphAt >= 0 || riseAt >= 0 || presses.values.any {
             !it.pressed || it.key.code == KeyCode.DELETE || elapsed(it.at) < (if (it.char) BlockMotion.CAP_IN else BlockMotion.ROUND_IN)
         }

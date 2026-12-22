@@ -42,7 +42,7 @@ import java.util.Locale
  * the strip above stays visible and usable, touches there pass through this view (as with [FlatMenuView], whose
  * layout it follows: pills 48 dp high in two columns, 24 dp side margins, 8 dp gaps). A tap on a pill closes the
  * panel first and then reports the tool, so the tool runs exactly like its key in the bar. A tool that the field
- * does not allow is dimmed and does not react. Nothing is animated.
+ * does not allow is dimmed and does not react. In the Block look its rows come up one after the other (stage 131).
  *
  * Stage 86: a button "Anpassen" at the top starts the edit mode of the bar ([onEditRequested]). While [editListener] is
  * set, the panel shows the hint "Zum Personalisieren halten und ziehen" instead, a tap on a pill adds the tool to the
@@ -172,6 +172,7 @@ class ToolGridView(context: Context, attrs: AttributeSet?) : FrameLayout(context
         scroll.scrollTo(0, 0)
         scroll.requestLayout()
         visibility = VISIBLE
+        if (block != null) BlockPanel.enter((0 until content.childCount).map(content::getChildAt)) // stage 131
     }
 
     fun close() {

@@ -669,7 +669,9 @@ public final class KeyboardSwitcher {
             mClipboardHistoryView.setVisibility(View.GONE);
             mEmojiPalettesView.startEmojiPalettes(mKeyboardView.getKeyVisualAttribute(),
                 mLatinIME.getCurrentInputEditorInfo(), mLatinIME.mKeyboardActionListener);
+            final boolean opens = mEmojiPalettesView.getVisibility() != View.VISIBLE; // fork, stage 131: comes up in place of the keys
             mEmojiPalettesView.setVisibility(View.VISIBLE);
+            if (opens) BlockPanel.enter(mEmojiPalettesView);
         }
 
         @Override
@@ -692,7 +694,10 @@ public final class KeyboardSwitcher {
             mEmojiPalettesView.setVisibility(View.GONE);
             mClipboardHistoryView.startClipboardHistory(mLatinIME.getClipboardHistoryManager(), mKeyboardView.getKeyVisualAttribute(),
                 mLatinIME.getCurrentInputEditorInfo(), mLatinIME.mKeyboardActionListener);
+            final boolean opens = mClipboardHistoryView.getVisibility() != View.VISIBLE; // fork, stage 131: comes up in place of the keys
             mClipboardHistoryView.setVisibility(View.VISIBLE);
+            if (opens) BlockPanel.enter(mClipboardHistoryView);
+            if (opens) BlockPanel.enterHeader(mClipboardStripScrollView.findViewById(R.id.clipboard_strip));
         }
 
         @Override
@@ -769,6 +774,7 @@ public final class KeyboardSwitcher {
             if (mKeyboardView == null) return;
 
             // Make {@link MainKeyboardView} visible and hide {@link EmojiPalettesView}.
+            final boolean keysComeBack = isShowingEmojiPalettes() || isShowingClipboardHistory(); // fork, stage 131
             SettingsValues currentSettingsValues = Settings.getValues();
             setMainKeyboardFrame(currentSettingsValues, toggleState);
             // TODO: pass this object to setKeyboard instead of getting the current values.
@@ -776,6 +782,9 @@ public final class KeyboardSwitcher {
             Keyboard oldKeyboard = keyboardView.getKeyboard();
             Keyboard newKeyboard = mKeyboardLayoutSet.getKeyboard(keyboardElement);
             keyboardView.setKeyboard(newKeyboard);
+            // fork, stage 131: the keys open their joints again when they come back (Block look, animations on)
+            if (keysComeBack && keyboardView.getBlockPainter() != null) keyboardView.getBlockPainter().rise(0L);
+            if (keysComeBack && mSuggestionStripView != null) mSuggestionStripView.onKeysComeBack();
             // fork, stage 23b: the Flat strip shows recent emojis on the symbol pages
             if (mSuggestionStripView != null) mSuggestionStripView.showRecentEmojis(
                     keyboardElement == KeyboardElement.SYMBOLS || keyboardElement == KeyboardElement.SYMBOLS_SHIFTED);

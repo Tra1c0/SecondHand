@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.keyboard
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -13,8 +16,10 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.LayoutDirection
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.AnimationUtils
 import androidx.core.graphics.drawable.DrawableCompat
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.suggestions.BlockStrip
 import kotlin.math.hypot
 import kotlin.math.max
@@ -52,6 +57,53 @@ internal object BlockPanel {
         if (lastRow && column == columns - 1) c = c or BOTTOM_END
         return c
     }
+
+    // stage 131: a panel comes up in place of the keys, its rows one after the other from the top
+    const val ENTER = 280L
+    const val ENTER_FADE = 130L
+    const val ENTER_STEP = 24L
+    const val ENTER_RISE = 14f
+    private const val ENTER_ROWS = 8
+    private val entering = mutableSetOf<Animator>()
+
+    /** Panels that are still coming up are in place at once: a finger is down, and the touched view is looked for where it is drawn. */
+    @JvmStatic fun settle() = entering.toList().forEach { it.cancel() }
+
+    /**
+     * The [rows] of a panel that has just opened come up one after the other; at once with system animations off. One animator for all of
+     * them, on its own clock: a panel that is hidden or taken out half way never stays see-through.
+     */
+    @JvmStatic fun enter(rows: List<View>) {
+        val first = rows.firstOrNull() ?: return
+        (first.getTag(R.id.block_panel_enter) as? Animator)?.cancel()
+        if (!BlockStrip.motion(first.context)) return
+        val rise = BlockStrip.px(first.context, ENTER_RISE)
+        fun show(time: Float) = rows.forEachIndexed { i, row ->
+            val t = time.toLong() - min(i, ENTER_ROWS) * ENTER_STEP
+            row.alpha = BlockMotion.progress(t, ENTER_FADE)
+            row.translationY = rise * (1f - BlockMotion.spring(BlockMotion.progress(t, ENTER)))
+        }
+        val total = (ENTER + min(rows.lastIndex, ENTER_ROWS) * ENTER_STEP).toFloat()
+        val animator = ValueAnimator.ofFloat(0f, total).setDuration(total.toLong())
+        animator.interpolator = null
+        animator.addUpdateListener { show(it.animatedValue as Float) }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                entering.remove(animation)
+                rows.forEach { it.alpha = 1f; it.translationY = 0f; it.setTag(R.id.block_panel_enter, null) }
+            }
+        })
+        first.setTag(R.id.block_panel_enter, animator)
+        entering += animator
+        show(0f)
+        animator.start()
+    }
+
+    /** The keys and the title of the [header] over a panel come up one after the other (Block look only). */
+    @JvmStatic fun enterHeader(header: ViewGroup) { if (BlockStrip.palette() != null) enter((0 until header.childCount).map(header::getChildAt)) }
+
+    /** The whole [panel] comes up in place of the keys (Block look only). */
+    @JvmStatic fun enter(panel: View) { if (BlockStrip.palette() != null) enter(listOf(panel)) }
 
     private fun now() = AnimationUtils.currentAnimationTimeMillis()
     private const val STILL_DOWN = Long.MAX_VALUE

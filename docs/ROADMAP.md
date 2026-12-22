@@ -40,7 +40,8 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   klein; „Ich verstehe aber den Konflikt bei ‚ich leiste viel‘ und schlage vor, dass die Abhängigkeit von Artikeln und Satzbau mit in
   die Korrektur einfließt.“ Auf Build 63 mit der echten Engine gemessen: „die arbeit“ und „das wort“ gingen schon, „die ganze leiste“, „beim
   schreiben“, „eine neue tastenreihe“ und „Vorschlägeleiste“ nicht. Nur der Rest ist gebaut (Regel R7, `docs/NACHKORREKTUR-KONZEPT.md`).
-- **131 Leiste lebendig** (offen): Übergänge der Leiste im Stil der Einstellungen, bei Bedarf ganze Flächen neu.
+- **131 Leiste lebendig** (gebaut): Wörter gleiten oder steigen auf, Flächen kommen auf, die Tasten öffnen danach wieder ihre Fugen
+  (`docs/LEISTE-KONZEPT.md` → 7). Ganz neue Flächen: 132 (Emojis).
 - **132 Emoji-Seite neu in Block** (offen): „Bei emojis ist die untere leiste meine frühere Idee, die ich verwerfe und dir die Freiheit gebe,
   die komplette Emoji-page neu in Block zu denken, inkl. buttons und verhalten beim neu öffnen. Denk da wie ein Mensch der möglichst wenig
   tun möchte um bei emojis den richtigen zu finden und trotzdem das Menü behalten will. Bedenke, dass die aktuelle Tastatur sehr flach ist

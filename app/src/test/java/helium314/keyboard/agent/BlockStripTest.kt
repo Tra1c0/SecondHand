@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
@@ -379,6 +380,159 @@ class BlockStripTest {
         advance(300)
         assertTrue(tools.all { it.scaleX == 1f && it.transitionAlpha == 1f })
     }
+
+    /** The words of the strip as they are drawn: the strip's own pre-draw step starts their movement (this view is in no window). */
+    private fun shown(h: Harness): List<TextView> {
+        layout(h)
+        h.strip.findViewById<View>(R.id.suggestions_strip).viewTreeObserver.dispatchOnPreDraw()
+        return wordViews(h).filter { !it.text.isNullOrEmpty() }
+    }
+    private fun centre(view: View) = view.left + view.width / 2f
+
+    /** Stage 131: "schreiben", picked in the middle, glides to the left; the next words come up beside it one after the other. */
+    @Test fun aWordThatStaysGlidesToItsNewPlace() {
+        animations(true)
+        val h = build()
+        h.strip.setSuggestions(correction("schrei", "schreiben", "schreibe", correct = false), false)
+        advance(500)
+        val old = shown(h).first { it.text.toString() == "schreiben" }.let(::centre)
+        h.strip.setSuggestions(CurrentWordShown.besidePredictions(words("können", "kann"), "schreiben"), false)
+        val words = shown(h)
+        val picked = words.first { it.text.toString() == "schreiben" }
+        assertTrue(old - centre(picked) > unit(60f), "it was in the middle and is on the left now")
+        assertEquals(old, centre(picked) + picked.translationX, 1f, "the first frame draws it where it was")
+        assertEquals(1f, picked.transitionAlpha)
+        val next = words.filter { it !== picked }
+        assertTrue(next.all { it.translationY > 0f && it.transitionAlpha < 0.05f })
+        draw(h, "flow-0.png")
+        advance(64)
+        draw(h, "flow-64.png")
+        assertTrue(picked.translationX > 0f && picked.translationX < old - centre(picked))
+        assertTrue(next.all { it.transitionAlpha == 0f }, "the next words wait until it is past")
+        // the strip is set twice for one tap: the same words go on where they are
+        h.strip.setSuggestions(CurrentWordShown.besidePredictions(words("können", "kann"), "schreiben"), false)
+        shown(h)
+        assertTrue(picked.translationX > 0f && next.all { it.transitionAlpha == 0f })
+        advance(64)
+        draw(h, "flow-128.png")
+        assertTrue(next[0].transitionAlpha > next[1].transitionAlpha, "one after the other")
+        advance(336)
+        draw(h, "flow-end.png")
+        assertTrue(words.all { it.translationX == 0f && it.translationY == 0f && it.transitionAlpha == 1f })
+    }
+
+    /** While a word is typed: the typed word stands still, only what is new comes up a short way, readable from the first frame. */
+    @Test fun theTypedWordStandsStillWhileItGrows() {
+        animations(true)
+        val h = build()
+        h.strip.setSuggestions(correction("Hau", "Haus", "Haut", correct = false), false)
+        advance(500)
+        shown(h)
+        h.strip.setSuggestions(correction("Haus", "Hause", "Hauses", correct = false), false)
+        val words = shown(h)
+        val typed = words.first { it.text.toString() == "Haus" }
+        assertEquals(0f, typed.translationX); assertEquals(0f, typed.translationY); assertEquals(1f, typed.transitionAlpha)
+        val fresh = words.first { it.text.toString() == "Hauses" }
+        assertTrue(fresh.translationY > 0f && fresh.translationY <= unit(4f) && fresh.transitionAlpha > 0.3f, "${fresh.translationY} ${fresh.transitionAlpha}")
+        // the next key before the end: everything is at rest at once
+        h.strip.setSuggestions(correction("Hausb", "Hausboot", "Hausbau", correct = false), false)
+        assertTrue(words.all { it.translationX == 0f && it.translationY == 0f && it.transitionAlpha == 1f })
+        shown(h)
+        advance(300)
+        assertTrue(wordViews(h).all { it.translationY == 0f && it.transitionAlpha == 1f })
+    }
+
+    /**
+     * Review of stage 131: Android looks for the touched view where it is drawn. A tap on the way acts at the final places, as if nothing
+     * moved: the word that is passing by is not put in instead.
+     */
+    @Test fun aTapWhileWordsMoveHitsTheWordAtItsFinalPlace() {
+        animations(true)
+        val h = build()
+        h.strip.setSuggestions(correction("schrei", "schreiben", "schreibe", correct = false), false)
+        advance(500)
+        shown(h)
+        h.strip.setSuggestions(CurrentWordShown.besidePredictions(words("können", "kann"), "schreiben"), false)
+        shown(h)
+        advance(48)
+        val words = wordViews(h).filter { !it.text.isNullOrEmpty() }
+        val (moving, still) = words.first { it.text.toString() == "schreiben" } to words.first { it.text.toString() == "können" }
+        assertTrue(moving.translationX > still.left - moving.left - moving.width / 2f, "it still covers the place of its neighbour")
+        press(h, still.leftIn(h.strip) + still.width / 2f, still.topIn(h.strip) + still.height / 2f)
+        assertTrue(still.isPressed && !moving.isPressed)
+        assertTrue(words.all { it.translationX == 0f && it.translationY == 0f && it.transitionAlpha == 1f })
+
+        // the same for the tools while they spring back in: the edge of a slot already belongs to it
+        h.strip.setSuggestions(SuggestedWords.getEmptyInstance(), false)
+        var waited = 0L
+        while (h.strip.findViewById<View>(R.id.toolbar_container).visibility != View.VISIBLE && waited < 2000) { advance(FRAME); waited += FRAME }
+        val tool = slots(h).first()
+        assertTrue(tool.scaleX < 0.8f)
+        press(h, tool.leftIn(h.strip) + unit(1f), tool.topIn(h.strip) + tool.height / 2f)
+        assertTrue(slots(h).all { it.scaleX == 1f && it.transitionAlpha == 1f })
+    }
+
+    private fun press(h: Harness, x: Float, y: Float) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val event = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0)
+        h.strip.dispatchTouchEvent(event) // in this test's window the keys lie over the strip
+        event.recycle()
+    }
+
+    /** The first letter after next-word suggestions: what is typed stands there at once, only the suggestions around it come up. */
+    @Test fun theFirstLetterOfAWordStandsAtOnce() {
+        animations(true)
+        val h = build()
+        h.strip.setSuggestions(words("und", "ist", "war"), false)
+        advance(500)
+        shown(h)
+        h.strip.setSuggestions(correction("H", "Haus", "Hof", correct = false), false)
+        val words = shown(h)
+        val typed = words.first { it.text.toString() == "H" }
+        assertEquals(0f, typed.translationY); assertEquals(1f, typed.transitionAlpha)
+        assertTrue(words.first { it.text.toString() == "Hof" }.translationY > 0f)
+    }
+
+    /** Two changes before one drawing: the movement starts from the words that were seen, not from the ones in between. */
+    @Test fun wordsThatWereNeverDrawnAreNoStart() {
+        animations(true)
+        val h = build()
+        h.strip.setSuggestions(correction("schrei", "schreiben", "schreibe", correct = false), false)
+        advance(500)
+        val old = shown(h).first { it.text.toString() == "schreiben" }.let(::centre)
+        h.strip.setSuggestions(words("eins", "zwei", "drei"), false)
+        h.strip.setSuggestions(CurrentWordShown.besidePredictions(words("können", "kann"), "schreiben"), false)
+        val picked = shown(h).first { it.text.toString() == "schreiben" }
+        assertEquals(old, centre(picked) + picked.translationX, 1f)
+    }
+
+    @Test fun withoutSystemAnimationsNoWordMoves() {
+        val h = build()
+        h.strip.setSuggestions(correction("schrei", "schreiben", "schreibe", correct = false), false)
+        shown(h)
+        h.strip.setSuggestions(CurrentWordShown.besidePredictions(words("können", "kann"), "schreiben"), false)
+        assertTrue(shown(h).all { it.translationX == 0f && it.translationY == 0f && it.transitionAlpha == 1f })
+    }
+
+    /** The tools come up row by row from the top; with animations off they stand at once. */
+    @Test fun theToolGridComesUpRowByRow() {
+        fun rows(h: Harness) = h.grid.descendants().filterIsInstance<LinearLayout>().first { it.childCount > 2 && it.getChildAt(1) is LinearLayout }.let { c -> (0 until c.childCount).map(c::getChildAt) }
+        animations(true)
+        val h = build()
+        h.grid.open(STRIP, listOf(ToolbarKey.SETTINGS, ToolbarKey.CLIPBOARD, ToolbarKey.UNDO, ToolbarKey.REDO, ToolbarKey.DICTATE, ToolbarKey.SELECT_ALL).map { ToolGridView.Tool(it) })
+        advance(32)
+        val rows = rows(h)
+        assertTrue(rows.size >= 3)
+        assertTrue(rows.first().alpha > rows.last().alpha && rows.last().translationY > 0f)
+        advance(600)
+        assertTrue(rows.all { it.alpha == 1f && it.translationY == 0f })
+        animations(false)
+        h.grid.close()
+        h.grid.open(STRIP, listOf(ToolbarKey.SETTINGS, ToolbarKey.CLIPBOARD, ToolbarKey.UNDO, ToolbarKey.REDO).map { ToolGridView.Tool(it) })
+        assertTrue(rows(h).all { it.alpha == 1f && it.translationY == 0f })
+    }
+
+    private fun View.descendants(): List<View> = listOf(this) + ((this as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { g.getChildAt(it).descendants() } } ?: emptyList())
 
     /** Review of build 62: the strip is updated after nearly every key; the stones and the left key's icon stay the same objects. */
     @Test fun anotherUpdateOfTheStripKeepsStonesAndIcon() {

@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 import androidx.core.view.ViewKt;
 
 import helium314.keyboard.accessibility.AccessibilityUtils;
+import helium314.keyboard.keyboard.BlockPanel;
 import helium314.keyboard.keyboard.MainKeyboardView;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.settings.Settings;
@@ -89,6 +90,14 @@ public final class InputView extends FrameLayout {
             return true;
         }
         return super.dispatchHoverEvent(event);
+    }
+
+    // fork, stage 131: a panel that is still coming up is in place before the touched view is looked for
+    @Override
+    public boolean dispatchTouchEvent(final MotionEvent me) {
+        if (me.getActionMasked() == MotionEvent.ACTION_DOWN || me.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)
+            BlockPanel.settle();
+        return super.dispatchTouchEvent(me);
     }
 
     @Override

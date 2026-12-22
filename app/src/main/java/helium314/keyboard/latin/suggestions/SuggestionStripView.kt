@@ -261,6 +261,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val blockMorph by lazy { BlockStrip.MorphIcon(Math.round(BlockStrip.px(context, BlockStrip.ICON)), context) }
     private val blockLeftStone by lazy { BlockStrip.leftStone(context, block!!) }
     private val blockSwitch by lazy { BlockStrip.Switch(this) }
+    /** Stage 131: the words glide and come up when their list changes. */
+    private val wordFlow by lazy { BlockWordFlow(suggestionsStrip) }
     /** What the strip tells the diagnose card ([helium314.keyboard.agent.LastField.onStripView]); tests read it. */
     internal var stripReporter: (newContent: Boolean, wordsOffered: Boolean, external: Boolean, toolbar: Boolean, emojis: Boolean) -> Unit =
         { newContent, words, external, toolbar, emojis -> helium314.keyboard.agent.LastField.onStripView(newContent, words, external, toolbar, emojis) }
@@ -475,6 +477,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun applyNeutralOrWords(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
+        if (block != null) wordFlow.remember() // stage 131
         clear()
         cancelRestore()
         for (word in wordViews) word.setOnTouchListener(restoreTouch) // stage 96, replaced by the bin icon of a long press elsewhere
@@ -493,6 +496,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         reportToLastField(newContent = true)
         updateKeys()
+        // stage 131: not while tools and words still change places, that moves the same words
+        if (block != null) { if (suggestions.isEmpty || blockSwitch.running) wordFlow.settle() else wordFlow.play(wordViews, if (suggestions.isPrediction) null else suggestions.mTypedWordInfo?.mWord.orEmpty()) }
         if (fixedBar) noteShown()
     }
 
@@ -501,6 +506,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun setExternalSuggestionView(view: View?, addCloseButton: Boolean, selection: Boolean = false) {
         helium314.keyboard.agent.TypingPerf.work(helium314.keyboard.agent.TypingPerf.Work.STRIP_EXTERNAL) // fork, stage 84
         if (fixedBar) { cancelHeldWords(); updateCalm() }
+        // stage 131: chips that take the place of words come up like the next words (tools have their own change, [applyBarState])
+        val replacesWords = block != null && !isExternalSuggestionVisible && suggestionsStrip.isVisible && suggestionsStrip.childCount > 0 && BlockStrip.canSwitch(context)
+        if (block != null) wordFlow.settle()
         clear()
         isExternalSuggestionVisible = true
         reportToLastField(newContent = true)
@@ -525,7 +533,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         // The fixed bar: chips and every other external view replace the tools (the left key brings them back).
-        if (fixedBar) { barState.onContent(selection); applyBarState(); reportToLastField(newContent = false); noteShown(); return }
+        if (fixedBar) {
+            barState.onContent(selection); applyBarState(); reportToLastField(newContent = false); noteShown()
+            if (replacesWords && !blockSwitch.running) blockSwitch.toWords(listOfNotNull(view))
+            return
+        }
         // In the Flat style the left key opens the menu and cannot collapse the toolbar, so an external
         // suggestion (inline autofill, clipboard) always takes its place.
         if (Settings.getValues().mAutoHideToolbar || flatStyle) setToolbarVisibility(false)
@@ -577,6 +589,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         return true
     }
 
+    /** Fork, stage 131: a finger on the strip puts moving words and tools at their places before the touched view is looked for. */
+    override fun dispatchTouchEvent(motionEvent: MotionEvent): Boolean {
+        if (block != null && (motionEvent.actionMasked == MotionEvent.ACTION_DOWN || motionEvent.actionMasked == MotionEvent.ACTION_POINTER_DOWN)) {
+            blockSwitch.cancel()
+            wordFlow.settle()
+        }
+        return super.dispatchTouchEvent(motionEvent)
+    }
+
     override fun onInterceptTouchEvent(motionEvent: MotionEvent): Boolean {
         // Detecting sliding up finger to show MoreSuggestionsView.
         return moreSuggestionsView.shouldInterceptTouchEvent(motionEvent)
@@ -623,7 +644,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             // user taps one after the other (the pause ran from the last key only)
             cancelPause()
             if (barState.calmWriting) calmHandler.postDelayed(writingPause, BarState.WRITING_PAUSE_MS)
-            if (block != null && view is TextView) BlockStrip.flashTap(view, this, block)
+            if (block != null && view is TextView) wordFlow.flash = BlockStrip.flashTap(view, this, block)
             listener.pickSuggestionManually(wordInfo)
         }
     }
@@ -960,7 +981,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         cancelPause()
         barState.reset()
         applyBarState()
-        if (block != null) blockSwitch.cancel() // hidden: the next time starts at rest
+        if (block != null) { blockSwitch.cancel(); wordFlow.settle() } // hidden: the next time starts at rest
     }
 
 
@@ -1043,6 +1064,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun movingSlots(circle: Boolean): List<View> {
         val slots = FixedBar.slots(toolbar)
         return if (circle) slots.dropLast(1) else slots
+    }
+
+    /** Stage 131: the strip is back from the emoji page or the clipboard: its tools spring in where they are (Block look, animations on). */
+    fun onKeysComeBack() {
+        if (fixedBar && block != null && toolbarContainer.isVisible && BlockStrip.canSwitch(context)) blockSwitch.toTools(movingSlots(false))
     }
 
     private fun applyBarState() {

@@ -11,8 +11,8 @@ gehören nach `docs/ARCHITECTURE.md`, nicht hierher.
 ### Stand 2026-12-22, Neuanfang des Owners auf Build 63: Zweig `claude/admiring-carson-zs66kv`
 
 Der Zweig ist Build 63 (`3e3952c6`, Spitze von `claude/pensive-goldberg-ak19pl`) plus je ein Commit für 127 (nur noch Block), 128
-(gewähltes Wort links), 129 (Stein nur bei einer Korrektur) = Build 64 und 130 (Hauptwort nach dem Artikel) = Build 66 (Nummer 65 abgebrochen). **Nächster Schritt:**
-je Build eine Etappe mit kurzer Prüfliste: 131, 132, dann 133 und 134 (`docs/ROADMAP.md`). Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
+(gewähltes Wort links), 129 (Stein nur bei einer Korrektur) = Build 64 130 (Hauptwort nach dem Artikel) = Build 66 (Nummer 65 abgebrochen) und 131 (Bewegung) = Build 67. **Nächster Schritt:**
+je Build eine Etappe mit kurzer Prüfliste: 132, dann 133 und 134 (`docs/ROADMAP.md`). Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
 
 - Vor jedem Build `git fetch` und prüfen, welcher Commit den höchsten Build trägt (`gh api repos/Tra1c0/SecondHand/releases`): 127 war zuerst auf
   Build 62 gebaut, während Build 63 schon beim Owner lag.

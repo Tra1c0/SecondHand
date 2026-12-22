@@ -4,10 +4,16 @@ package helium314.keyboard.agent
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.core.view.children
+import androidx.core.view.isVisible
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowProximityInfo
+import helium314.keyboard.keyboard.BlockPanel
 import helium314.keyboard.keyboard.BlockStyle
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.InputAttributes
@@ -22,6 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadow.api.Shadow
@@ -37,6 +44,7 @@ import kotlin.test.assertTrue
 /** An input method whose input view counts as shown, as on a device when the keyboard window appears. */
 class ShownLatinIME : LatinIME() {
     override fun isInputViewShown() = true
+    override fun getCurrentInputEditorInfo(): EditorInfo = super.getCurrentInputEditorInfo() ?: EditorInfo()
 }
 
 /**
@@ -76,6 +84,9 @@ class BlockOpenAndListenWiringTest {
         return view
     }
 
+    /** The input view in a window: only there a page or the keys count as shown. */
+    private fun shownInputView() = inputView().also { Robolectric.buildActivity(android.app.Activity::class.java).setup().get().setContentView(it) }
+
     @Test fun theKeyboardWindowAppearingOpensThePlate() {
         inputView()
         val painter = assertNotNull(KeyboardSwitcher.getInstance().mainKeyboardView?.blockPainter, "Block look")
@@ -84,6 +95,55 @@ class BlockOpenAndListenWiringTest {
         assertTrue(painter.needsNextFrame(), "the plate opens")
         ShadowSystemClock.advanceBy(Duration.ofMillis(1000))
         assertFalse(painter.needsNextFrame(), "and comes to rest")
+    }
+
+    /** Stage 131: the emoji page and the clipboard come up in place of the keys, and the keys open their joints again when they are back. */
+    @Test fun aPageComesUpAndTheKeysOpenAgain() {
+        val view = shownInputView()
+        val switcher = KeyboardSwitcher.getInstance()
+        val painter = assertNotNull(switcher.mainKeyboardView?.blockPainter, "Block look")
+        fun entering(page: View) = page.alpha < 0.05f && page.translationY > 0f
+        fun atRest(page: View) = page.alpha == 1f && page.translationY == 0f
+        val header = view.findViewById<ViewGroup>(R.id.clipboard_strip)
+        for ((id, open) in listOf(R.id.emoji_palettes_view to switcher::setEmojiKeyboard, R.id.clipboard_history_view to switcher::setClipboardKeyboard)) {
+            val page = view.findViewById<View>(id)
+            ShadowSystemClock.advanceBy(Duration.ofMillis(1000))
+            assertFalse(painter.needsNextFrame())
+            open()
+            assertTrue(page.isVisible && entering(page), "the page starts below and see-through")
+            if (id == R.id.clipboard_history_view) assertTrue(entering(header.getChildAt(0)) && entering(header.getChildAt(1)))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
+            assertTrue(atRest(page) && header.children.all(::atRest))
+            // review of stage 131: a finger puts a page that is still coming up in place before its rows are looked for
+            BlockPanel.enter(page)
+            assertTrue(entering(page))
+            val down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 1f, 1f, 0)
+            view.dispatchTouchEvent(down)
+            down.recycle()
+            assertTrue(atRest(page))
+            open() // already open: nothing moves again
+            assertTrue(atRest(page))
+            switcher.resetKeyboardStateToAlphabet()
+            assertFalse(page.isVisible)
+            assertTrue(painter.needsNextFrame(), "the keys open their joints")
+        }
+    }
+
+    /** A page over the keys (agent, prompts, calculator, characters) moves the same way; without system animations nothing does. */
+    @Test fun aPageOverTheKeysComesUpAndTheKeysOpenAgain() {
+        val view = shownInputView()
+        val painter = assertNotNull(KeyboardSwitcher.getInstance().mainKeyboardView?.blockPainter, "Block look")
+        val page = view.findViewById<View>(R.id.agent_calculator)
+        page.visibility = View.VISIBLE
+        assertTrue(page.alpha < 0.05f && page.translationY > 0f)
+        page.visibility = View.GONE // closed half way
+        assertTrue(painter.needsNextFrame())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
+        assertTrue(page.alpha == 1f && page.translationY == 0f, "never left see-through")
+        assertFalse(painter.needsNextFrame())
+        animations(false)
+        page.visibility = View.VISIBLE
+        assertEquals(1f, page.alpha)
     }
 
     @Test fun theControllerPassesTheLoudnessToTheBars() {

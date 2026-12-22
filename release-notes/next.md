@@ -1,3 +1,11 @@
+# Neu: Leiste und Flächen bewegen sich
+
+- **Wörter gleiten**: Wählst du „schreiben“ in der Mitte, gleitet es samt Licht nach links, daneben steigen die nächsten Wörter auf. Beim Tippen steht dein Wort still, nur neue Vorschläge steigen kurz auf.
+- **Flächen steigen auf**: Werkzeug-Raster (Reihe für Reihe), Emojis, Zwischenablage, Agent, Prompts, Rechner und Zeichenbilder. Kommst du zurück, öffnen die Tasten ihre Fugen, und die Werkzeuge federn ein.
+- **Sofort bedienbar**: Setzt dein Finger auf, steht alles schon an seinem Platz. Abschalten: Systemanimationen von Android aus.
+
+Mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Neu: Hauptwörter nach dem Artikel groß
 
 - **Artikel und Satzbau zählen**: „die ganze leiste“, „beim schreiben“ und „mein leben“ bekommen beim Leerzeichen den großen Buchstaben. Kann es noch ein Verb werden, entscheidet das nächste Wort: „die Leiste ist“, aber „die leiste ich mir“. „ich leiste viel“ bleibt klein.

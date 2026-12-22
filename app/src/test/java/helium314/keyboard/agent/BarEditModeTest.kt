@@ -19,6 +19,7 @@ import android.widget.ImageButton
 import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowProximityInfo
+import helium314.keyboard.keyboard.BlockPanel
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -136,6 +137,7 @@ class BarEditModeTest {
     private fun idle(ms: Long) = ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
 
     private fun send(h: Harness, action: Int, x: Float, y: Float): Boolean {
+        if (action == MotionEvent.ACTION_DOWN) BlockPanel.settle() // as InputView does for every finger: the rows may still be coming up (stage 131)
         val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
         return try { h.grid.dispatchTouchEvent(event) } finally { event.recycle() }
     }
