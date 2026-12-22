@@ -16,7 +16,8 @@ import java.nio.charset.StandardCharsets;
  * How the host script reads the screen: "adb shell content read --uri content://dev.personal.secondhand.devicetest.dump/now"
  * returns the nodes of all windows as JSON, taken at that moment by {@link ProbeAccessibilityService}.
  * Exported on purpose (the adb shell is another user); the app exists only in the test emulator. Stage 100: ".../ink" returns
- * the timing of the last drawn gesture, and the method "ink" draws one ({@link InkProbe}).
+ * the timing of the last drawn gesture, and the method "ink" draws one ({@link InkProbe}). Stage 124: ".../strip/3500" watches the
+ * suggestion strip for 3500 ms and returns every change ({@link StripWatch}).
  */
 public class DumpProvider extends ContentProvider {
     @Override
@@ -30,11 +31,14 @@ public class DumpProvider extends ContentProvider {
         try {
             final ProbeAccessibilityService service = ProbeAccessibilityService.instance;
             if ("ink".equals(uri.getLastPathSegment())) json = InkProbe.report(); // stage 100: timing of a drawn gesture
+            else if (uri.getPathSegments().size() == 2 && "strip".equals(uri.getPathSegments().get(0))) // stage 124: ".../strip/3500"
+                json = StripWatch.watch(Math.min(20_000, Long.parseLong(uri.getLastPathSegment())));
             else json = service == null ? "{\"error\":\"the accessibility probe is not connected\"}" : service.dump();
         } catch (Exception e) {
             json = "{\"error\":\"" + e.getClass().getSimpleName() + "\"}";
         }
-        final File file = new File(getContext().getCacheDir(), "dump.json");
+        // one file per answer: a strip watch runs while the host asks for dumps
+        final File file = new File(getContext().getCacheDir(), "dump-" + Thread.currentThread().getId() + ".json");
         try (FileOutputStream out = new FileOutputStream(file)) {
             out.write(json.getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {

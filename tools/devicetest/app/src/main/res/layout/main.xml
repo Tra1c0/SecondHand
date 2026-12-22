@@ -70,6 +70,13 @@
         android:visibility="gone"
         android:textSize="15sp" />
 
+    <!-- Stage 124: the web or Compose field of the web_ and compose_ scenarios (MainActivity puts it here) -->
+    <FrameLayout
+        android:id="@+id/other_field"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:visibility="gone" />
+
     <EditText
         android:id="@+id/field_password"
         android:layout_width="match_parent"
@@ -133,6 +140,20 @@
         android:layout_height="wrap_content"
         android:visibility="gone"
         android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/mirror_compose"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/mirror_web"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="12sp"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/mirror_password"

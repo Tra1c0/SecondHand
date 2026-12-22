@@ -677,6 +677,39 @@ def describe(screen):
         len(screen.nodes), ",".join(packages), len(keyboard), " ".join(parts)))[:1100]
 
 
+class StripWatch(threading.Thread):
+    """Stage 124: reads the strip on the device for a while (StripWatch.java: every few milliseconds, every change noted) while the
+    scenario goes on typing. A dump takes about a second and cannot see a word that stands there only for a moment."""
+
+    def __init__(self, seconds):
+        super().__init__(daemon=True)
+        self.millis = int(seconds * 1000)
+        self.answer = ""
+        self.start()
+        time.sleep(0.7)  # "content read" needs a moment to start; the key must fall into the watch
+
+    def run(self):
+        try:
+            self.answer = adb("shell", "content read --uri %s/strip/%d" % (DUMP_URI.rsplit("/", 1)[0], self.millis),
+                              timeout=self.millis / 1000 + 40, check=False).strip()
+        except DeviceError as error:
+            self.answer = str(error)
+
+    def result(self):
+        """(strip, fields): [(ms, [text, ...] or None)] and [(ms, field, text)], each in the order of time."""
+        self.join(self.millis / 1000 + 45)
+        try:
+            data = json.loads(self.answer)
+            self.end = data["end"]
+            strip = [(at, texts) for at, texts in data["strip"]]
+            fields = [tuple(change) for change in data["fields"]]
+        except (ValueError, KeyError, TypeError):
+            raise DeviceError("the strip could not be watched: %r" % self.answer[:160])
+        if data["reads"] < self.millis / 1000 * 4:  # fewer than four looks a second would miss what this is for
+            raise DeviceError("the strip was read only %d times in %d ms" % (data["reads"], self.millis))
+        return strip, fields
+
+
 def foreground_info(why):
     """INFO lines for a test app that is not in front (flaky runs of clipboard_pill and prompt_folders):
     the resumed activity and the last activity starts of the ActivityTaskManager, as component names only.
@@ -2463,6 +2496,280 @@ def retro_send_single_line(d):
     d.expect_field("chat", "Und komme morgen vorbei")
 
 
+# ------------------------------------------------------------------- stage 124: the owner's examples of 2026-12-22
+# The strip is read on the device every few milliseconds (StripWatch), not with a dump: "only for milliseconds" is what was reported.
+
+def _at(strip, moment):
+    """What the strip showed at this moment (ms on the clock of the watch)."""
+    shown = None
+    for at, texts in strip:
+        if at > moment:
+            break
+        shown = texts
+    return shown
+
+
+def _has(texts, word):
+    return any(t.lower() == word.lower() for t in texts or [])
+
+
+def _word_stays(d, what, strip, start, word, before, never=()):
+    """From the change of the field on, the strip always shows the typed word (or, until the new words are there, the one before
+    the last key), and it shows the word itself 0.3, 1 and 3 seconds later."""
+    log("STRIP %s: field changed at %d ms; %s" % (what, start, " ".join("%d:%s" % (at - start, "|".join(t) if t is not None else "none")
+                                                                        for at, t in strip)[:1500]))
+    first = next((at - start for at, texts in strip if at >= start and _has(texts, word)), None)
+    if first is None and _has(_at(strip, start), word):
+        first = 0
+    d.expect_equal("%s: the word came into the strip" % what, first is not None, True)
+    d.notes.append("%s: the word was there after %d ms" % (what, first))
+    readings = [(at, texts) for at, texts in strip if at >= start] + [(start, _at(strip, start))]
+    d.expect_equal("%s: moments without the word" % what,
+                   [(at - start, texts) for at, texts in sorted(readings, key=lambda r: r[0])
+                    if not _has(texts, word) and not (before and at - start < 300 and _has(texts, before))], [])
+    for moment in (300, 1000, 3000):
+        d.expect_equal("%s: %d ms later the strip has the word" % (what, moment), _has(_at(strip, start + moment), word), True)
+    for other in never:
+        d.expect_equal("%s: %r is never offered" % (what, other), [t for _, t in strip if _has(t, other)], [])
+
+
+def _watch_last_key(d, field, word, never=()):
+    """Types all but the last letter, then the last one under the watch."""
+    d.type(word[:-1])
+    time.sleep(0.8)
+    watch = StripWatch(4.6)
+    d.type(word[-1])
+    strip, fields = watch.result()
+    changes = [at for at, name, _ in fields if name == field]
+    if changes and watch.end - changes[0] < 3000:
+        raise DeviceError("the key came too late for the watch: %d of %d ms" % (changes[0], watch.end))
+    if not changes:
+        raise CheckFailed("the last letter of %r did not reach the field during the watch; fields: %s" % (word, fields[:5]))
+    _word_stays(d, repr(word), strip, changes[0], word, word[:-1], never)
+
+
+def strip_keeps_typed_word(d):
+    """The owner's example 3 and 4: the word being typed stands in the strip and stays there, read directly, after 0.3, 1 and 3 seconds;
+    a compound word is not offered in two pieces."""
+    for word, never in (("testing", ()), ("agent", ()), ("arbeitgeberrechte", ("arbeitgeber rechte",)), ("angehangen", ())):
+        d.start("strip_keeps_typed_word")
+        d.focus("text")
+        d.type("und ")
+        d.wait_for_suggestions()
+        _watch_last_key(d, "text", word, never)
+        shot(d, "strip_" + word)
+
+
+def strip_word_after_tap(d):
+    """The owner's screenshots of "Testing": the cursor is put into the word again with a tap, the word stands in the strip and stays."""
+    d.start("strip_word_after_tap")
+    d.focus("text")
+    d.type("testing")
+    d.wait_for_suggestions()
+    d.type(" ")
+    d.expect_field("text", "Testing ")
+    time.sleep(1.2)
+    node = dump().by_id("field_text")
+    watch = StripWatch(4.4)
+    tap(node.left + int(24 * d.density()), node.center[1])  # in the letters of "Testing": 15 sp, the word is about 50 dp wide
+    strip, _ = watch.result()
+    came = next((at for at, texts in strip if _has(texts, "Testing")), None)
+    log("STRIP tap into the word: %s" % " ".join("%d:%s" % (at, "|".join(t) if t is not None else "none") for at, t in strip)[:1500])
+    d.expect_equal("a tap into the word brings it into the strip", came is not None, True)
+    d.expect_equal("it stays there for the rest of the watch", [(at - came, t) for at, t in strip if at > came and not _has(t, "Testing")], [])
+    d.expect_equal("the watch saw at least 3 seconds of it (%d ms)" % (4400 - came), 4400 - came >= 3000, True)
+    d.type("x")
+    time.sleep(0.8)
+    text = d.field("text")
+    d.expect_equal("the cursor was inside the word (%r)" % text, "x" in text[1:-2] and text.replace("x", "") == "Testing ", True)
+    shot(d, "strip_after_tap")
+
+
+def strip_after_field_change(d):
+    """No word of a field is left in the strip of the next one, least of all of a password field; back in the field its word shows again."""
+    d.start("strip_after_field_change")
+    d.focus("text")
+    d.type("testing")
+    d.wait_for_suggestions()
+    watch = StripWatch(3.5)
+    d.focus("password")
+    strip, _ = watch.result()
+    after = [t for at, t in strip][-1]
+    d.expect_equal("the password field shows no word", [t for t in after or [] if t not in STRIP_FIXED], [])
+    d.type("ab")
+    time.sleep(1.0)
+    d.expect_equal("nor while typing", [t for t in dump().strip_texts() if t not in STRIP_FIXED and len(t) > 1 and "Spracheingabe" not in t], [])
+    d.focus("text")
+    texts = d.strip_until(lambda shown: _has(shown, "Testing"))
+    d.expect_equal("back in the text field its word shows (%s)" % texts, _has(texts, "Testing"), True)
+    d.type("s")
+    d.expect_field("text", "Testings")
+    d.expect_field("password", "ab")
+
+
+EMOJI_WHILE_TYPING = (("ghost", 3, ("\U0001F47B",)), ("chain", 5, ("\u26D3",)), ("cat", 3, ("\U0001F408", "\U0001F431")),
+                      ("katze", 5, ("\U0001F408", "\U0001F431")))
+
+
+def emoji_while_typing(d):
+    """The owner's example 2 on the German layout: "ghost", "chain", "cat" and "Katze" show their emoji, it stays while the word is typed
+    on, and a tap replaces exactly the word."""
+    for word, since, emojis in EMOJI_WHILE_TYPING:
+        d.start("emoji_while_typing")
+        d.focus("text")
+        d.type("und ")
+        d.wait_for_suggestions()
+        for i, char in enumerate(word, 1):
+            d.type(char)
+            if i < since:
+                continue
+            shown = d.strip_until(lambda texts: any(e in t for t in texts for e in emojis), limit=2.5)
+            d.expect_equal("%r shows its emoji (%s)" % (word[:i], shown), any(e in t for t in shown for e in emojis), True)
+        tapped = d.tap_in_strip(emojis)
+        d.expect_field("text", "Und " + tapped)
+
+
+def emoji_search_inline(d):
+    """The emoji search in the text field: ":katze" offers the cat, a tap replaces the search; ":)" stays and the next word is corrected."""
+    d.start("emoji_search_inline")
+    d.focus("text")
+    d.type("und ")
+    d.wait_for_suggestions()
+    d.type(":katze")
+    tapped = d.tap_in_strip(("\U0001F408", "\U0001F431"))
+    d.expect_field("text", "Und " + tapped)
+    d.start("emoji_search_inline")
+    d.focus("text")
+    d.type("und :) nciht ")
+    d.expect_field("text", "Und :) nicht ")
+
+
+def _emoji_search_field(screen):
+    """The text field of the emoji search: the only editable view of the keyboard app."""
+    fields = [n for n in screen.nodes if n.package == KEYBOARD_PACKAGE and n.cls.endswith("EditText") and n.visible]
+    return fields[0] if fields else None
+
+
+def _open_emoji_search(d):
+    """Comma key held: the emoji view; its key "Emojis suchen": the search."""
+    d.refresh_keys()
+    d.hold_and_choose(",", ("Emoji",))
+    deadline = time.time() + 10
+    while True:
+        screen = dump()
+        keys = [n for n in screen.nodes if n.package == KEYBOARD_PACKAGE and n.visible
+                and any(w in (n.desc or n.text) for w in ("Emojis suchen", "Suchen", "Suche", "Search"))]
+        if keys:
+            break
+        if time.time() > deadline:
+            raise CheckFailed("the emoji view has no search key; it shows %s" % _kb_labels(screen)[:24])
+        time.sleep(0.8)
+    tap(*keys[0].center)
+    return d.wait(lambda s: _emoji_search_field(s) is not None and len(s.keys()) >= 10, "the emoji search with the keyboard")
+
+
+def emoji_search_starts_empty(d):
+    """The owner's example 1: the word searched last is not in the field when the emoji search is opened again."""
+    d.start("emoji_search_starts_empty")
+    d.focus("text")
+    d.type("und ")
+    d.wait_for_suggestions()
+    screen = _open_emoji_search(d)
+    d.keymap = screen.keys()
+    d.type("katze")
+    time.sleep(1.5)
+    screen = dump()
+    typed = _emoji_search_field(screen).text
+    d.expect_equal("the search holds the typed word", typed.strip().lower(), "katze")
+    shot(d, "emoji_search")
+    back = [n for n in screen.nodes if n.package == KEYBOARD_PACKAGE and n.visible and n.desc in ("Zurück", "Previous")
+            and not n.cls.endswith(".Key")]
+    if back:
+        tap(*back[0].center)
+    else:
+        shell("input keyevent KEYCODE_BACK", check=False)
+    d.wait(lambda s: _emoji_search_field(s) is None and s.by_id("field_text") is not None, "the test app after the search")
+    time.sleep(1.5)
+    d.focus("text")
+    screen = _open_emoji_search(d)
+    again = _emoji_search_field(screen).text
+    d.expect_equal("opened again the search is empty", "katze" in again.lower(), False)
+    d.keymap = screen.keys()
+    d.type("herz")
+    time.sleep(1.5)
+    d.expect_equal("and takes the next word alone", _emoji_search_field(dump()).text.strip().lower(), "herz")
+    shell("input keyevent KEYCODE_BACK", check=False)
+    time.sleep(1.0)
+    shell("input keyevent KEYCODE_BACK", check=False)
+
+
+def reported_words(d):
+    """The owner's example 4 and 5 with real touches: correct words stay, a noun gets its capital, the slips are corrected."""
+    _retro_cases(d, "reported_words", [
+        ("ist mir angehangen ", "ist mir angehangen "),
+        ("die arbeitgeberrechte ", "die Arbeitgeberrechte "),
+        ("der agent ", "der Agent "),
+        ("das desing ", "das Design "),
+        ("ser bildschirm ", "der Bildschirm "),
+        ("danke, dass reicht ", "danke, das reicht "),
+    ])
+
+
+def _other_field(d, name, field):
+    """A field that is no EditText: typing with a correction, the strip while typing, deleting, an emoji for the word."""
+    d.start(name)
+    d.wait(lambda s: s.by_id("field_" + field) is not None and s.by_id("mirror_" + field) is not None, "the field " + field)
+    time.sleep(1.5)  # a web page needs a moment before it takes a tap
+    d.focus(field)
+    d.type("und ")
+    d.wait_for_suggestions()
+    _watch_last_key(d, field, "testing")
+    d.type(" nciht ")
+    d.expect_field(field, "Und testing nicht ")
+    d.press("delete")
+    time.sleep(1.0)
+    d.expect_equal("Backspace takes the correction back or deletes one character (%r)" % d.field(field),
+                   d.field(field) in ("Und testing nciht", "Und testing nicht"), True)
+    d.start(name)
+    time.sleep(1.5)
+    d.focus(field)
+    d.type("und ghost")
+    tapped = d.tap_in_strip(("\U0001F47B",))
+    d.expect_field(field, "Und " + tapped)
+    shot(d, name)
+
+
+def web_field(d):
+    """A text area in a web page (WebView): the strip keeps the word, the correction and the emoji go in, nothing is doubled."""
+    _other_field(d, "web_field", "web")
+
+
+def compose_field(d):
+    """A Jetpack Compose text field: the same."""
+    _other_field(d, "compose_field", "compose")
+
+
+def rotation_keeps_typing(d):
+    """The screen is turned in the middle of a word and back: the text stays, the word shows again, the next letters go on with it."""
+    d.start("rotation_keeps_typing")
+    d.focus("text")
+    d.type("und testin")
+    d.wait_for_suggestions()
+    try:
+        shell("settings put system accelerometer_rotation 0")
+        shell("settings put system user_rotation 1")
+        time.sleep(4.0)
+    finally:
+        shell("settings put system user_rotation 0")
+    time.sleep(4.0)
+    d.expect_field("text", "Und testin")
+    d.focus("text")
+    d.type("g")
+    d.expect_field("text", "Und testing")
+    texts = d.strip_until(lambda shown: _has(shown, "testing"))
+    d.expect_equal("the word shows after turning (%s)" % texts, _has(texts, "testing"), True)
+
+
 # ------------------------------------------------------------------- measurement (stages 104/105, numbers only)
 LATENCY_TAG = "SHLatency"  # KeyLatency.TAG in the keyboard: on only while this run sets the log property
 # lower case, no noun, no clause that the sentence check or the punctuation would touch: the field must hold what was typed
@@ -3220,7 +3527,10 @@ SCENARIOS = [keyboard_is_secondhand, key_positions_reported, typing_text, delete
              # stage 102: screenshots in the clipboard, with real touches; the second needs the first
              screenshot_shelf_bundles, screenshot_shelf_drag, screenshot_shelf_while_off,
              # stages 104/105: the sentence corrected afterwards, punctuation, key latency and frames (METRIC lines)
-             retro_examples, retro_keeps_correct, retro_undo, retro_punctuation, retro_send_single_line, typing_latency]
+             retro_examples, retro_keeps_correct, retro_undo, retro_punctuation, retro_send_single_line, typing_latency,
+             # stage 124: the owner's examples, the strip read every few milliseconds, a web and a Compose field
+             strip_keeps_typed_word, strip_word_after_tap, strip_after_field_change, emoji_while_typing, emoji_search_inline,
+             emoji_search_starts_empty, reported_words, web_field, compose_field, rotation_keeps_typing]
 
 
 # Scenarios that fail because the keyboard does not do what was expected of it, found by these tests

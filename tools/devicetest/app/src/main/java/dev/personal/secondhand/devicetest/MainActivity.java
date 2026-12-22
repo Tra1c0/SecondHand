@@ -1,6 +1,5 @@
 package dev.personal.secondhand.devicetest;
 
-import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -8,15 +7,19 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.webkit.ValueCallback;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.TextView;
+
+import androidx.activity.ComponentActivity;
 
 /**
  * Four input fields (text, password, e-mail, number). Under them one mirror line per field shows the
  * field's real content, which is what the host script (devicetest.py) compares. The extra "scenario"
  * of the start intent is shown as a headline so the recording says which scenario is running.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity { // stage 124: a Compose field needs its life cycle
     /** What the three copy buttons put on the clipboard; devicetest.py knows the same texts. */
     static final String[] CLIP_TEXTS = {"Aus der Zwischenablage", "Noch ein kopierter Text", "Der dritte kopierte Text"};
 
@@ -41,6 +44,35 @@ public class MainActivity extends Activity {
         mirror(R.id.field_chat, R.id.mirror_chat);
         showAutofillFields(getIntent());
         showChatField(getIntent());
+        showOtherFields(getIntent());
+    }
+
+    /**
+     * Stage 124: a text field of a web page and one of Jetpack Compose, each only in the scenarios that start with its name: they
+     * talk to the keyboard differently from an EditText (other text around the cursor, other reports of the cursor).
+     */
+    private void showOtherFields(Intent intent) {
+        final String name = intent == null ? null : intent.getStringExtra("scenario");
+        if (name == null) return;
+        final boolean web = name.startsWith("web_");
+        if (!web && !name.startsWith("compose_")) return;
+        final FrameLayout slot = findViewById(R.id.other_field);
+        final TextView mirror = findViewById(web ? R.id.mirror_web : R.id.mirror_compose);
+        final String field = web ? "web" : "compose";
+        final ValueCallback<String> changed = text -> runOnUiThread(() -> {
+            mirror.setText(field + "=[" + text + "]");
+            StripWatch.onFieldChanged(field, text);
+        });
+        final View view = web ? WebField.create(this, changed) : ComposeFieldKt.composeField(this, changed);
+        view.setId(web ? R.id.field_web : R.id.field_compose);
+        slot.addView(view);
+        slot.setVisibility(View.VISIBLE);
+        mirror.setVisibility(View.VISIBLE);
+        changed.onReceiveValue("");
+        // room for it above the keyboard
+        for (int id : new int[]{R.id.field_email, R.id.field_number, R.id.mirror_email, R.id.mirror_number}) {
+            findViewById(id).setVisibility(View.GONE);
+        }
     }
 
     /**
@@ -97,6 +129,7 @@ public class MainActivity extends Activity {
                 // brackets make leading and trailing spaces visible
                 mirror.setText(name + "=[" + s + "]");
                 InkProbe.onFieldChanged(name, s); // stage 100: when the field changed, for the drawn-symbol timing
+                StripWatch.onFieldChanged(name, s); // stage 124: the same for the suggestion strip
             }
         };
         field.addTextChangedListener(watcher);
