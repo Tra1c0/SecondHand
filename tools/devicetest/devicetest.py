@@ -882,11 +882,11 @@ def swipe_delete_word(d):
     d.start("swipe_delete_word")
     d.focus("text")
     d.type("hallo welt und")
-    d.expect_field("text", "Hallo welt und")
+    d.expect_field("text", "Hallo Welt und")  # the space after "welt" lets autocorrect write the noun with a capital
     d.path_on("delete", [(-20, 0), (-20, -64), (-52, -64)])  # letters, then the step "word" (47 dp above the key), then one word of 26 dp
-    d.expect_field("text", "Hallo welt ")
+    d.expect_field("text", "Hallo Welt ")
     d.type("x")
-    d.expect_field("text", "Hallo welt x")
+    d.expect_field("text", "Hallo Welt x")
 
 
 def swipe_delete_cancel(d):
