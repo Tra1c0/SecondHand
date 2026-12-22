@@ -1415,7 +1415,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
     auf den Cursor im Wort.
     `SuggestedWords.java`: eine nicht mehr benutzte Methode entfernt.
   - `InputLogic.java`, `RichInputConnection.java`, `LatinIME.java`: Wort am Cursor (P513), Suche „:herz“ (117), Einfügen wird
-    zurückgelesen (P515), Androids Zurück-Knopf (P521), Schreibmarke nach dem Wiederöffnen (P516), Angebot des Rückgängig-Chips nur, wo die Rücktaste dasselbe täte.
+    zurückgelesen (P515), Androids Zurück-Knopf (P521), Schreibmarke nach dem Wiederöffnen (P516), späte Vorschläge (P522), Angebot des Rückgängig-Chips nur, wo die Rücktaste dasselbe täte.
   - `KeyboardActionListener.java`: `onPrivateTextInput` sagt, ob das Feld ein Geheimnis angenommen hat (119).
     `KeyboardActionListenerImpl.kt`: eine Cursorbewegung im Wort baut die Chips neu (120).
   - `DictionaryFacilitatorImpl.kt`, `ExpandableBinaryDictionary.java`: Fragen vor dem Lesen der Verlaufsdatei liefern „unbekannt“ statt
@@ -6288,8 +6288,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   are composing a word“, `InputLogic.java:2225` „revertCommit check failed“, `WordComposer.java:233`
   „Wrong cursor position“ (je `RuntimeException`) und `LatinIME.java:1044` Null-`EditorInfo` in
   `onStartInputView` (`NullPointerException`; ohne Debug-Modus kehrt die Methode still zurück). (2) `Constants.GET_SUGGESTED_WORDS_TIMEOUT` ist
-  200 statt 500 ms (der Upstream-Wert eines normalen Builds; ein langsames Telefon kann dadurch
-  Vorschläge verpassen, gemessen ist nichts). (3) Die Debug-Einstellungen (`AgentAreaSystemScreen`,
+  200 statt 500 ms (der Upstream-Wert eines normalen Builds; was später kommt, zeigt seit 126 P522). (3) Die Debug-Einstellungen (`AgentAreaSystemScreen`,
   `AboutScreen`, `AdvancedScreen`, `DebugScreen`) erscheinen nur, wenn „Debug-Einstellungen zeigen“
   (`PREF_SHOW_DEBUG_SETTINGS`) an ist: fünf Tipps auf die Versionszeile unter Über; dort lässt sich
   auch der Debug-Modus wieder einschalten. (4) `App.onCreate` ruft `upgradeToolbarPrefs` nicht mehr
@@ -7251,6 +7250,11 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   kannten `LatinIME` nicht. Androids Zurück-Knopf unter der Tastatur (Gestensteuerung, `KeyButtonView`) fragt
   `getContext() instanceof InputMethodService` und tat deshalb nichts. `LatinIME.getSystemService` gibt den Inflater mit dem Dienst als
   Kontext; Test `SystemBackButtonTest`, Emulator `android_back_button`.
+- **P522** Der Hauptthread wartet höchstens `Constants.GET_SUGGESTED_WORDS_TIMEOUT` auf die Vorschläge (200 ms, mit Debug-Modus 500 ms). Ein
+  späteres Ergebnis wurde verworfen (126, schon in HeliBoard): Die Leiste zeigte bis zur nächsten Taste die Wörter des kürzeren Worts, und
+  die Leertaste korrigierte nichts (Emulator, Lauf 51045303562: „nciht“ blieb). `InputLogic.LateSuggestions` merkt sich Wort und Cursor der
+  Anfrage: Kommt das Ergebnis spät und stimmen beide noch, geht es in die Leiste (nicht über eine offene Wortliste oder einen neuen Chip); vor dem Festschreiben wartet `waitForLateSuggestions` noch
+  einmal. Test `SlowSuggestionsTest` (`TypingRig.beforeAnswer` hält die Engine an).
 
 ## Datei-Inventar
 

@@ -357,6 +357,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var startIndexOfMoreSuggestions = 0
     var isExternalSuggestionVisible = false // Required to disable the more suggestions if other suggestions are visible
         private set // fork (stage 70, Z6): LatinIME reads it
+    /** Stage 126: the view in the strip while [isExternalSuggestionVisible], a new one with every call of [setExternalSuggestionView]. */
+    val externalSuggestion: View? get() = if (isExternalSuggestionVisible) suggestionsStrip.getChildAt(0) else null
     private val layoutHelper = SuggestionStripLayoutHelper(context, attrs, defStyle, wordViews, dividerViews, debugInfoViews)
     private val moreSuggestionsView = moreSuggestionsContainer.findViewById<MoreSuggestionsView>(R.id.more_suggestions_view).apply {
         val slidingListener = object : SimpleOnGestureListener() {

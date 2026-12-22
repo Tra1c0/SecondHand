@@ -41,6 +41,8 @@ class TypingRig(val ime: LatinIME) {
     var typos: Map<String, String> = mapOf("teh" to "the", "adn" to "and", "helo" to "hello", "wrold" to "world", "taht" to "that", "wiht" to "with")
     /** Stage 89: next-word predictions the stub offers when no word is being typed (empty: none, as before). */
     var predictions: List<String> = emptyList()
+    /** Stage 126: runs on the suggestion thread before the engine answers for a typed word; a test makes the engine wait there (a busy phone). */
+    @Volatile var beforeAnswer: (String) -> Unit = {}
     /** Look-ups of the dictionary (every suggestion computation, from any thread). */
     val lookups = AtomicInteger()
 
@@ -118,6 +120,7 @@ class TypingRig(val ime: LatinIME) {
             else if (method.name == "getSuggestionResults") {
                 lookups.incrementAndGet()
                 val typed = (args!![0] as ComposedData).mTypedWord
+                beforeAnswer(typed)
                 when {
                     typed.isEmpty() && predictions.isNotEmpty() -> suggestionResults(predictions.map { suggestion(it, 400_000) })
                     typed in known -> suggestionResults(listOf(suggestion(typed, 1_500_000)))
@@ -187,7 +190,7 @@ class TypingRig(val ime: LatinIME) {
         val logicHandler = ime.mInputLogic.javaClass.getDeclaredField("mInputLogicHandler").apply { isAccessible = true }.get(ime.mInputLogic)!!
         logicHandler.javaClass.getDeclaredField("mNonUIThreadHandler").apply { isAccessible = true }.get(logicHandler) as android.os.Handler
     }
-    private fun suggestionThreadDone() {
+    fun suggestionThreadDone() {
         val done = java.util.concurrent.CountDownLatch(1)
         if (suggestionHandler.post(done::countDown)) done.await(10, java.util.concurrent.TimeUnit.SECONDS)
     }

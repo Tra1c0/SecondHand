@@ -21,6 +21,7 @@ import android.text.style.BackgroundColorSpan;
 import android.text.style.SuggestionSpan;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.inputmethod.CorrectionInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -408,6 +409,7 @@ public final class InputLogic {
         if (suppressHistory) mAgentHistorySuppressed = true;
         mLatinIME.mHandler.cancelResumeSuggestions();
         mLatinIME.mHandler.cancelUpdateSuggestionStrip();
+        mLateSuggestions = null; // fork, stage 126
         final ApplyOutcome outcome = commit.run();
         if (outcome == ApplyOutcome.REJECTED) {
             mAgentHistorySuppressed = previouslySuppressed;
@@ -482,6 +484,7 @@ public final class InputLogic {
         mWordBeforeDelete.clear(); // fork, stage 96
         mFieldCorrections.start(); // fork, stage 49
         mRetroCorrections.fieldStarted(); // fork, stages 104/105
+        mLateSuggestions = null; // fork, stage 126
         mConnection.onStartInput();
         if (!mWordComposer.getTypedWord().isEmpty()) {
             // For messaging apps that offer send button, the IME does not get the opportunity
@@ -543,6 +546,7 @@ public final class InputLogic {
         }
         resetComposingState(true);
         mInputLogicHandler.reset();
+        mLateSuggestions = null; // fork, stage 126
         mSpaceState = SpaceState.NONE;
     }
 
@@ -2271,6 +2275,7 @@ public final class InputLogic {
             startTimeMillis = SystemClock.elapsedRealtime();
             Log.d(TAG, "performUpdateSuggestionStripSync()");
         }
+        mLateSuggestions = null; // fork, stage 126: the answer to an older request is not wanted any more
         // Check if we have a suggestion engine attached.
         if (!settingsValues.needsToLookupSuggestions()) {
             if (mWordComposer.isComposingWord()) {
@@ -2296,33 +2301,98 @@ public final class InputLogic {
         }
 
         final AsyncResultHolder<SuggestedWords> holder = new AsyncResultHolder<>("Suggest");
+        final LateSuggestions request = new LateSuggestions(holder, mWordComposer.getTypedWord(),
+                mConnection.getExpectedSelectionStart(), mConnection.getExpectedSelectionEnd());
         mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(
             inputStyle, SuggestedWords.NOT_A_SEQUENCE_NUMBER,
             suggestedWords -> {
                 // fork, stage 113 (owner: "Arbeitgeber rechte" under "Arbeitgeberrechte"): the suggestions of an earlier
                 // part of the word are not kept when the engine has none for it; the typed word stands alone
                 holder.set(suggestedWords);
+                if (request.mGivenUp) mLatinIME.mHandler.post(() -> showLateSuggestions(request)); // fork, stage 126
             }
         ));
         // This line may cause the current thread to wait.
-        final SuggestedWords suggestedWords = holder.get(null,
+        SuggestedWords suggestedWords = holder.get(null,
                 Constants.GET_SUGGESTED_WORDS_TIMEOUT);
+        if (suggestedWords == null) { // fork, stage 126
+            mLateSuggestions = request;
+            request.mChip = mLatinIME.getStripChip();
+            request.mGivenUp = true;
+            suggestedWords = holder.get(null, 0); // it came just now, before the engine could see that nobody waits
+        }
         if (suggestedWords != null) {
-            // Prefer clipboard suggestions (if available and setting is enabled) over beginning of sentence predictions.
-            if (!showOnStrip) {
-                setSuggestedWords(suggestedWords); // fork, stage 84: what LatinIME.setSuggestions does first, without the strip
-            } else if (!(suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_BEGINNING_OF_SENTENCE_PREDICTION
-                    && mLatinIME.tryShowClipboardSuggestion())) {
-                mSuggestionStripViewAccessor.setSuggestions(suggestedWords);
-            }
-            if (!suggestedWords.isEmpty() && settingsValues.mSuggestionsEnabled && isInlineEmojiSearchAction()) {
-                mSuggestionStripViewAccessor.showSuggestionStrip();
-            }
+            mLateSuggestions = null;
+            showSuggestedWords(suggestedWords, settingsValues, showOnStrip);
         }
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;
             Log.d(TAG, "performUpdateSuggestionStripSync() : " + runTimeMillis + " ms to finish");
         }
+    }
+
+    private void showSuggestedWords(final SuggestedWords suggestedWords, final SettingsValues settingsValues, final boolean showOnStrip) {
+        // Prefer clipboard suggestions (if available and setting is enabled) over beginning of sentence predictions.
+        if (!showOnStrip) {
+            setSuggestedWords(suggestedWords); // fork, stage 84: what LatinIME.setSuggestions does first, without the strip
+        } else if (!(suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_BEGINNING_OF_SENTENCE_PREDICTION
+                && mLatinIME.tryShowClipboardSuggestion())) {
+            mSuggestionStripViewAccessor.setSuggestions(suggestedWords);
+        }
+        if (!suggestedWords.isEmpty() && settingsValues.mSuggestionsEnabled && isInlineEmojiSearchAction()) {
+            mSuggestionStripViewAccessor.showSuggestionStrip();
+        }
+    }
+
+    /**
+     * Fork, stage 126: suggestions the main thread stopped waiting for, with the word and the cursor they were asked for. Their
+     * answer was thrown away: the strip kept the words of the letters before, and the space after the word corrected nothing.
+     */
+    private static final class LateSuggestions {
+        final AsyncResultHolder<SuggestedWords> mHolder;
+        final String mTypedWord;
+        final int mSelectionStart, mSelectionEnd;
+        /** The chip in the strip when the main thread gave up: a later one stays, this one goes like with an answer in time. */
+        @Nullable View mChip;
+        /** Set by the main thread, read by the suggestion thread after it has set the answer. */
+        volatile boolean mGivenUp;
+
+        LateSuggestions(final AsyncResultHolder<SuggestedWords> holder, final String typedWord, final int selectionStart, final int selectionEnd) {
+            mHolder = holder;
+            mTypedWord = typedWord;
+            mSelectionStart = selectionStart;
+            mSelectionEnd = selectionEnd;
+        }
+    }
+
+    /** The late suggestions that are still wanted; null: none. Main thread only. */
+    @Nullable private LateSuggestions mLateSuggestions;
+
+    /** Whether [late] is the answer to the last request and the word and the cursor are still those it was asked for. */
+    private boolean isStillWanted(@Nullable final LateSuggestions late) {
+        return late != null && late == mLateSuggestions && late.mTypedWord.equals(mWordComposer.getTypedWord())
+                && late.mSelectionStart == mConnection.getExpectedSelectionStart()
+                && late.mSelectionEnd == mConnection.getExpectedSelectionEnd();
+    }
+
+    /** On the main thread, once the engine is done with suggestions nobody waited for any more. */
+    private void showLateSuggestions(final LateSuggestions late) {
+        // a bar in use stays as it is; the words are kept for the correction when the word is committed
+        if (!isStillWanted(late) || mLatinIME.isStripInUse(late.mTypedWord.isEmpty(), late.mChip)) return;
+        mLateSuggestions = null;
+        final SuggestedWords suggestedWords = late.mHolder.get(null, 0);
+        if (suggestedWords != null && !mLatinIME.mHandler.hasPendingUpdateSuggestions())
+            showSuggestedWords(suggestedWords, Settings.getValues(), true);
+    }
+
+    /** Before a word is committed: its late suggestions, waited for once more when a correction can come from them. */
+    private void waitForLateSuggestions(final SettingsValues settingsValues, final boolean showOnStrip) {
+        final LateSuggestions late = mLateSuggestions;
+        if (!isStillWanted(late)) return;
+        final SuggestedWords suggestedWords = late.mHolder.get(null,
+                settingsValues.mAutoCorrectEnabled ? Constants.GET_SUGGESTED_WORDS_TIMEOUT : 0);
+        mLateSuggestions = null;
+        if (suggestedWords != null) showSuggestedWords(suggestedWords, settingsValues, showOnStrip);
     }
 
     /**
@@ -2528,6 +2598,7 @@ public final class InputLogic {
     }
 
     private void restartSuggestions(final TextRange range) {
+        mLateSuggestions = null; // fork, stage 126: a word the user went back to is not corrected
         final int numberOfCharsInWordBeforeCursor = range.getNumberOfCharsInWordBeforeCursor();
         final int expectedCursorPosition = mConnection.getExpectedSelectionStart();
         if (numberOfCharsInWordBeforeCursor > expectedCursorPosition) return;
@@ -3086,6 +3157,7 @@ public final class InputLogic {
             // INPUT_STYLE_TYPING.
             performUpdateSuggestionStripSync(settingsValues, SuggestedWords.INPUT_STYLE_TYPING, showPendingSuggestions);
         }
+        waitForLateSuggestions(settingsValues, showPendingSuggestions); // fork, stage 126
         final String typedWord = mWordComposer.getTypedWord();
         final SuggestedWordInfo candidate = mWordComposer.getAutoCorrectionOrNull();
         final int start = mConnection.getExpectedSelectionEnd() - typedWord.length();

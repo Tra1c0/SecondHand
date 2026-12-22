@@ -1883,6 +1883,22 @@ public class LatinIME extends InputMethodService implements
         return null != mSuggestionStripView;
     }
 
+    /**
+     * Fork, stage 126: whether words that come late would take the strip out of the user's hands: the list of more words is open or,
+     * for next-word predictions, a chip other than [chipBefore] has taken the place meanwhile.
+     */
+    public boolean isStripInUse(final boolean predictions, @Nullable final View chipBefore) {
+        if (!hasSuggestionStripView()) return false;
+        final View chip = getStripChip();
+        return mSuggestionStripView.isShowingMoreSuggestionPanel() || predictions && chip != null && chip != chipBefore;
+    }
+
+    /** Fork, stage 126: the chip (or other view that is no word) in the strip; null: none. */
+    @Nullable
+    public View getStripChip() {
+        return hasSuggestionStripView() ? mSuggestionStripView.getExternalSuggestion() : null;
+    }
+
     private void setSuggestedWords(final SuggestedWords suggestedWords) {
         setSuggestedWords(suggestedWords, false);
     }
