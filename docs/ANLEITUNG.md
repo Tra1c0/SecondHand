@@ -367,7 +367,10 @@ Wie die Seite „KI-Anbieter“ lässt sie keine Bildschirmfotos zu. Bei gesperr
   (oder lange auf eine eigene Kachel drücken). „Alle … Designs“ öffnet die Design-Seite mit allen
   Kacheln und Farbsätzen. Unter „Vorlagen“ stehen neben „Flacher Look“ die vier Block-Looks
   („Block · Wein“, „Tinte“, „Tanne“, „Bernstein“): Tasten als Steine einer Platte, gedrückte Buchstaben
-  steigen als helle Kappe auf. Die Block-Farben gibt es nur als Vorlage, nicht im Farbwähler.
+  steigen als helle Kappe auf. Auch die Leiste trägt Steine: die linke Taste zeigt ein Kreuz, solange das
+  Raster offen ist, und einen Pfeil, solange Wörter stehen; das mittlere Wort steht auf einem Stein, ein
+  angetipptes Wort leuchtet kurz auf. Die Hervorhebung der Autokorrektur (Rahmen) entfällt dort, das
+  mittlere Wort hat immer seinen Stein. Die Block-Farben gibt es nur als Vorlage, nicht im Farbwähler.
 - „RGB-Licht“: Schalter rechts schaltet das Licht an oder aus, die Karte antippen öffnet die
   RGB-Seite.
 - Größe & Form, Schrift & Emoji, Hintergrund & Farben: rechts steht der aktuelle Wert; antippen

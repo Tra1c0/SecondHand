@@ -2901,7 +2901,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Schrift: `assets/fonts/MonaSans-Variable.ttf` (Google-Fonts-Ausgabe, unverändert; SIL OFL 1.1 mit reserviertem Namen „Mona“,
   daher nicht verkleinert, Lizenz daneben in `MonaSans-OFL.txt`), Breiten- und Gewichtsachse über `Typeface.Builder` ab
   Android 8; davor `sans-serif-medium`.
-- Grenzen: Leiste und Flächen sehen noch aus wie im Flat-Stil (115c); RGB-Licht färbt die Steine nicht (Beschriftungen ja).
+- Grenzen: Flächen und Einstellungen sehen noch aus wie im Flat-Stil (115c, Teile 2 bis 4); RGB-Licht färbt die Steine
+  nicht (Beschriftungen ja).
   Der Bewegungsschalter wird beim Bau der Ansicht gelesen (wie die Farben); eine geänderte Systemanimation wirkt beim
   nächsten Neuaufbau. Kontrast Stein zu Grund etwa 1,4:1 (geschätzt), so in der Vorlage; die Beschriftungen tragen die
   Tasten.
@@ -2911,6 +2912,43 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   nach dem Loslassen, Kappe, Licht vom Finger Bild für Bild auf der Schattenuhr, Kappe fällt ohne Bild ohne Buchstaben,
   Umschalt-Welle, Seitenwechsel endet wie ohne Bewegung, ohne Systemanimationen alles sofort). Bilder unter
   `app/build/reports/block-style/`, nicht versioniert.
+
+### Block-Look: Leiste (Etappe 115c, Teil 1)
+
+> Die feste Leiste (`FixedBar`, ab Etappe 86) bleibt in Aufbau und Verhalten; im Block-Look zeichnet `BlockStrip` sie wie
+> die Vorlage. Eine Einheit der Vorlage sind `BlockStrip.DP_PER_UNIT` dp (1200-px-Maße mal 0,325, 3,25 px je dp).
+
+- `K/latin/suggestions/BlockStrip.kt`: `palette()` (nur im Block-Look nicht null), `MorphIcon` (vier runde Quadrate der 24er-Box,
+  je Quadrat Verschieben, Drehen, Stauchen wie das CSS der Vorlage; Formen `GRID`, `CLOSE` (Raster offen), `BACK` (Wörter
+  oder Chips, Pfeil zum Anfang), `FORWARD` (Werkzeuge verdecken Inhalt), 300 ms Feder von der gerade gezeigten Form aus),
+  `Stone` (zustandsabhängiges Drawable: Farbe 200 ms CSS-`ease` vormultipliziert gemischt, Breite und Ecke 260 ms Feder;
+  `leftStone` (Stein, offen hell und 11 Einheiten rund), `midStone` (nur gedrückt, 46 Einheiten breit), `micStone`
+  (heller Kreis, gedrückt weiß und breit), `wordStone` (mittleres Wort auf dem Stein, 34 Einheiten hoch, gedrückt dunkler,
+  180 ms)), `styleLeftKey`, `unclip` (gedrückte Steine sind breiter als ihre Zelle: `clipChildren` aus bis zur Leiste),
+  `styleWords`, `flashTap` (Overlay-Drawable mit eigener Kopie des Worts: hell bis 40 %, dann aus, 360 ms; das nächste Wort
+  darf den Platz schon haben), `flashCorrection` (Chip der Korrektur: hell und 1,06-fach, zurück bis 55 %, dann zur
+  Ruhefarbe, 620 ms; ein noch laufendes Blitzen endet zuerst), `Switch` (Werkzeuge zu Wörtern: Bilder der Werkzeuge im
+  Overlay schrumpfen auf 0,55 und blenden in 130 ms aus, die Wörter steigen 10 Einheiten mit 30 ms Versatz auf; zurück
+  federn die Werkzeuge aus 0,55 ein; ein neuer Wechsel setzt zuerst alles in Ruhe). Ausblenden über `transitionAlpha`
+  (die Leiste setzt `alpha` selbst, `FixedBar.setAvailable`), daher nur ab Android 10 (`canSwitch`); darunter wechseln
+  Werkzeuge und Wörter ohne Bewegung. Die Animationseinstellung des Systems wird bei jedem Wechsel gelesen; ohne
+  Systemanimationen springt alles.
+- Haken: `SuggestionStripView` (`block`, `blockMorph`, `blockLeftStone`, `blockSwitch`; `updateLeftKey` mit Block-Zweig;
+  `applyBarState` nimmt vor dem Wechsel die Bilder, danach die Bewegung, nicht beim ersten Erscheinen (`isLaidOut`); der
+  letzte Platz zieht nur mit, wenn kein Kreis neben den Wörtern für ihn steht; `onKeyboardHidden` setzt alles in Ruhe;
+  `onClick` lässt das Wort aufleuchten), `SuggestionStripLayoutHelper` (`getCenterPositionInStrip`, `setBlockTypefaces`: die
+  Wörter in Mona Sans, das mittlere kräftig, und in genau dieser Schrift gemessen, damit ein langes Wort gestaucht oder
+  gekürzt statt abgeschnitten wird; eine eigene Tastaturschrift und Emojis behalten ihre), `FixedBar` (`styleSlot`:
+  `midStone`; `circle`: heller Kreis mit dunklem Icon, `micStone`), `KeyboardCommands` (Chips: Stein-Farbe, Tinte, Mona
+  Sans; `chipFill`), `CorrectionUndoChip` (`flash` einmal je Angebot, `clear` vergisst es), IDs `block_strip_*` in
+  `agent_ids.xml`.
+- Grenzen: Die Hervorhebung der Autokorrektur (Rahmen um das Wort) entfällt im Block-Look, das mittlere Wort hat immer
+  seinen Stein; das fett gesetzte Korrekturwort bleibt fett. Beim Wechsel zurück zu den Werkzeugen verschwinden die Wörter
+  sofort (die Leiste leert sie, bevor sie weiß, was kommt).
+- Tests: `BlockStripTest` (echte Leiste mit 1200 px, native Grafik, Choreographer angehalten und Bild für Bild: Steine,
+  Kreis, gedrückter Platz über die Zelle hinaus, mittleres Wort auf dem Stein, langes Wort passt, Kreuz und Raster,
+  Wechsel Bild für Bild, Verstecken mitten im Wechsel, Aufleuchten von Wort und Chip, ohne Systemanimationen alles
+  sofort; Flat unberührt), `InputLogicTest` „correction undo chip lights up once per correction“.
 
 - Etappe 70 (A5, A6): `FlatStyle.scrollWhenTooLong` lässt den Lauftext `MARQUEE_REPEATS` = 3 Mal
   laufen (vorher endlos). Der Lade-Puls von `FlatPanelStyle` hält an, sobald das Panel nicht
@@ -7152,7 +7190,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (844 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (845 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7195,24 +7233,24 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (138): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (139): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
-  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockStyleRenderTest, BundledEmojiDictTest,
-  CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest, ClipCachesTest, ClipCommandTest,
-  ClipVaultTest, CommandReplaceTest, CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest,
-  CorrectionMemoryTest, CurrentWordShownTest, CursorGestureTrackerTest, CursorTrackDiagTest,
-  CursorTrackpadReasonTest, DatePlaceCommandsTest, DebugPrivacyTest, DesignEditorTest,
-  DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest, DictationSessionTest,
-  DictationUiTest, EmojiMixPaletteTest, EmojiMixRecentsTest, EncryptedActionRunStoreTest,
-  EncryptedCredentialStoreTest, FieldCorrectionMemoryTest, FieldSuggestionChipsTest, FixedBarTest,
-  FlatClipboardTest, FlatMenuTest, FlatPanelTest, FlatStyleRenderTest, FlatStyleTest,
-  ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest, GridPillsTest, HapticChainTest,
-  HardeningClipHistoryTest, InformalWordsStoreTest, InlineAutofillCardTest,
-  InlineAutofillGenerationTest, InlineAutofillResponseTest, InlineAutofillSizingTest,
-  InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest, KeyNodePositionTest,
-  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest,
-  LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
+  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockStripTest, BlockStyleRenderTest,
+  BundledEmojiDictTest, CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest,
+  ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest, CommandTemplatesTest,
+  ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest, CurrentWordShownTest,
+  CursorGestureTrackerTest, CursorTrackDiagTest, CursorTrackpadReasonTest, DatePlaceCommandsTest,
+  DebugPrivacyTest, DesignEditorTest, DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest,
+  DictationSessionTest, DictationUiTest, EmojiMixPaletteTest, EmojiMixRecentsTest,
+  EncryptedActionRunStoreTest, EncryptedCredentialStoreTest, FieldCorrectionMemoryTest,
+  FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest, FlatMenuTest, FlatPanelTest,
+  FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest,
+  GridPillsTest, HapticChainTest, HardeningClipHistoryTest, InformalWordsStoreTest,
+  InlineAutofillCardTest, InlineAutofillGenerationTest, InlineAutofillResponseTest,
+  InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest,
+  KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest,
+  LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
   ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
   MyDataStoreTest, MyDesignsTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
   PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,

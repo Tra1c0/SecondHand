@@ -28,6 +28,14 @@ object CorrectionUndoChip {
     )
 
     @Volatile private var current: Offer? = null
+    /** The offer whose chip lit up already (stage 115c): a strip update that shows it again does not flash it again. */
+    @Volatile private var flashed: Offer? = null
+    /** Lights the chip up (stage 115c, Block look only); tests count the calls. */
+    internal var flash: (View) -> Unit = { row ->
+        helium314.keyboard.latin.suggestions.BlockStrip.palette()?.let {
+            helium314.keyboard.latin.suggestions.BlockStrip.flashCorrection(row, it, KeyboardCommands.chipFill(muted = true))
+        }
+    }
 
     /** Record an undoable correction for the current editor session [generation]. */
     @JvmStatic
@@ -40,6 +48,7 @@ object CorrectionUndoChip {
     @JvmStatic
     fun clear() {
         current = null
+        flashed = null // keeps no words beyond the offer
     }
 
     @JvmStatic
@@ -90,6 +99,12 @@ object CorrectionUndoChip {
                 )
             )
         }
-        return KeyboardCommands.rowFor(parent, listOf(chip))
+        val row = KeyboardCommands.rowFor(parent, listOf(chip))
+        // stage 115c: in the Block look the chip of a correction lights up once as it appears, as the corrected word of the preview
+        if (flashed !== offer) {
+            flashed = offer
+            flash(row)
+        }
+        return row
     }
 }

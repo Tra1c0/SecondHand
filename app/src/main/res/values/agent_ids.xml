@@ -67,4 +67,8 @@
     <item type="id" name="agent_strip_emojis" />
     <item name="agent_rgb_original" type="id" />
     <item name="agent_rgb_strip_views" type="id" />
+    <!-- stage 115c: the strip of the Block look (BlockStrip) -->
+    <item name="block_strip_ink" type="id" />
+    <item name="block_strip_stone" type="id" />
+    <item name="block_strip_flash" type="id" />
 </resources>

@@ -1119,16 +1119,22 @@ object KeyboardCommands {
     /** The background of a chip in the strip (stage 52: the command colours are chosen for it). */
     fun chipBackground(): Int {
         val colors = Settings.getValues()?.mColors ?: return 0xFF191919.toInt()
+        helium314.keyboard.keyboard.BlockStyle.paletteOf(colors)?.let { return it.key } // stage 115c: chips are stones
         return if (FlatStyle.isActive(colors)) 0xFF191919.toInt() else colors.get(ColorType.KEY_BACKGROUND)
     }
+
+    /** The fill of a chip that is not a template: a muted one at half the strength. */
+    internal fun chipFill(chipColor: Int = chipBackground(), muted: Boolean) =
+        if (muted) ColorUtils.setAlphaComponent(chipColor, Color.alpha(chipColor) / 2) else chipColor
 
     internal fun chipRow(parent: ViewGroup, chips: List<Chip>): View {
         rowsBuilt++
         val context = parent.context
         val colors = Settings.getValues().mColors
         val flat = FlatStyle.isActive(colors)
+        val block = helium314.keyboard.keyboard.BlockStyle.paletteOf(colors)
         val chipColor = chipBackground()
-        val textColor = if (flat) FlatStyle.LABEL else colors.get(ColorType.KEY_TEXT)
+        val textColor = if (block != null) block.ink else if (flat) FlatStyle.LABEL else colors.get(ColorType.KEY_TEXT)
         fun dp(value: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.resources.displayMetrics).toInt()
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1137,7 +1143,7 @@ object KeyboardCommands {
             setPadding(dp(4f), 0, dp(4f), 0)
             id = R.id.agent_command_chips
         }
-        val accent = if (flat) FlatStyle.ACCENT else colors.get(ColorType.ACTION_KEY_BACKGROUND)
+        val accent = if (block != null) block.lit else if (flat) FlatStyle.ACCENT else colors.get(ColorType.ACTION_KEY_BACKGROUND)
         for (chip in chips) {
             val muted = chip.kind == Chip.Kind.MUTED
             val template = chip.kind == Chip.Kind.TEMPLATE
@@ -1150,7 +1156,8 @@ object KeyboardCommands {
                 setTextColor(if (muted) ColorUtils.setAlphaComponent(textColor, 0x99)
                     else if (template) ColorUtils.setAlphaComponent(textColor, 0xCC) else textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
-                if (flat) typeface = FlatStyle.labelTypeface
+                if (block != null) typeface = helium314.keyboard.keyboard.BlockStyle.textTypeface()
+                else if (flat) typeface = FlatStyle.labelTypeface
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL // centred single lines do not draw in render tests (P40)
             }
             val view: View = if (chip.kind == Chip.Kind.LOADING) LinearLayout(context).apply {
@@ -1170,7 +1177,7 @@ object KeyboardCommands {
                     if (template) {
                         setColor(Color.TRANSPARENT)
                         setStroke(dp(1f), ColorUtils.setAlphaComponent(textColor, 0x66))
-                    } else setColor(if (muted) ColorUtils.setAlphaComponent(chipColor, Color.alpha(chipColor) / 2) else chipColor)
+                    } else setColor(chipFill(chipColor, muted))
                 }
                 if (chip.kind != Chip.Kind.LOADING) {
                     isClickable = true

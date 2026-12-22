@@ -7943,3 +7943,35 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
   „revert …“ und die drei neuen (17). Ganze Unit-Suite: 2406 Tests, 7 rot, nur die bekannten
   (`InputLogicTest.insertLetterIntoWordHangulFails`, `StringUtilsTest.detectEmojisAtEndFails`, `XLinkTest` ×5 ohne Netz).
 - Nicht geprüft: auf einem Telefon.
+
+## Etappe 115c Teil 1: Leiste im Block-Look, 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ (Leiste: Plätze, Steine 36 und gedrückt 46 Einheiten, Morph der linken Taste,
+  Wort-Steine, Aufleuchten, Wechsel Werkzeuge/Wörter mit Zeiten und Kurven aus dem CSS).
+- Prüfer (read-only) fand: 🔴 `transitionAlpha` erst ab API 29 öffentlich, `minSdk` 21 (behoben: nur ab Android 10,
+  `canSwitch`; darunter Wechsel ohne Bewegung; Lint ohne `NewApi`), Wörter in Mona Sans, aber in der Systemschrift
+  gemessen, langes Wort abgeschnitten (behoben: `setBlockTypefaces`, gemessen in der gezeichneten Schrift; Test mit
+  Gegenprobe: ohne die Änderung 325 px auf 300 px Platz), Test des Chip-Aufleuchtens umging die Einmal-Regel (behoben:
+  `InputLogicTest` „correction undo chip lights up once per correction“ über `createChipView`), Kreis-Prüfung hinter einem
+  `if` (behoben: Sichtbarkeit fest geprüft), Bild eines gedrückten Platzes nahm den Stein mit (behoben: `atRest`),
+  laufendes Aufleuchten bei wiederverwendetem Chip (behoben: endet zuerst; Test), `flashed` behielt das Angebot nach
+  `clear` (behoben), Animationsschalter nur beim Bau gelesen (behoben: bei jedem Wechsel), Rahmen der Autokorrektur
+  entfällt (so gewollt, ANLEITUNG), schwache Bildvergleiche (behoben: ganze Fläche des Zahnrads verglichen, Gegenprobe
+  über 100 Pixel).
+- `BlockStripTest` 11/11 grün (echte Leiste 1200 px, native Grafik, Choreographer angehalten, Bild für Bild): Stein links,
+  Werkzeug ohne Stein, heller Kreis mit dunklem Mikrofon; gedrückter Platz 2,5 Einheiten über die Zelle hinaus, nicht
+  weiter; Kreis gedrückt weiß; mittleres Wort auf dem Stein (Ränder, Höhe 34 Einheiten, Schrift auf dem Stein), Nachbarn
+  ohne; offenes Raster: hell, Ecke 11 Einheiten, Kreuz; Morph vom Raster zum Kreuz nach 320 ms fertig; Wechsel: Bild der
+  Werkzeuge steht zuerst pixelgleich (±6), Wörter nach 80 ms teils oben, das dritte später, nach 480 ms in Ruhe;
+  Werkzeuge federn aus 0,55 zurück; Verstecken mitten im Wechsel lässt alles in Ruhe; langes Wort passt (Gegenprobe rot);
+  angetipptes Wort leuchtet über dem nächsten Wort, nach 400 ms weg; Chip leuchtet, zweites Aufleuchten mittendrin endet
+  in Ruhe (Farbe, Füllung, Größe); ohne Systemanimationen nichts bewegt, nichts leuchtet; Flat ohne Steine. Bilder
+  angesehen (Werkzeuge, gedrückt, Wörter, offen, Morph, Wechsel Anfang und Ende, Aufleuchten).
+- Gezielt grün nach den Befunden: `FixedBarTest` 37, `BarIconVisibilityTest` 13, `BlockStyleRenderTest` 10,
+  `FlatStyleRenderTest` 6, `KeyboardCommandsTest` 5, `UpdatePromptsTest` 8, `InputLogicTest` (Rückgängig-Chip) 2. Vor den
+  Befunden ganzes Paket `helium314.keyboard.agent.*` und `StripCalmLogTest`: 1669 Tests, 0 rot. Lint
+  (`lintDebugNoMinify`): keine Fehler, in den neuen Dateien nur `UseKtx`-Hinweise.
+- Vorbestehend, offen: Die Wortleiste ist versteckt, solange die Werkzeuge stehen; hatte sie noch nie Platz, wird die erste
+  Wortliste nach dem Öffnen nicht eingepasst (Breite 0), erst die nächste (nach dem Code auch im Flat-Look, dort nicht
+  getestet).
+- Nicht geprüft: auf einem Telefon (Flackern, Bildrate), Rechts-nach-links, Android unter 10.

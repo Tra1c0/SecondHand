@@ -193,7 +193,9 @@ internal object FixedBar {
         // the glyph is scaled into one box for every tool, so that they all look equally big
         view.setPadding((width - s.glyph) / 2, (s.height - s.glyph) / 2, (width - s.glyph) / 2, (s.height - s.glyph) / 2)
         view.scaleType = if (s.centred) ImageView.ScaleType.CENTER else ImageView.ScaleType.FIT_CENTER
-        if (flat) view.background = null else colors.setBackground(view, ColorType.STRIP_BACKGROUND)
+        val block = BlockStrip.palette(colors) // stage 115c: a stone under the finger
+        if (block != null) view.background = BlockStrip.midStone(view.context, block)
+        else if (flat) view.background = null else colors.setBackground(view, ColorType.STRIP_BACKGROUND)
         view.setTag(R.id.agent_bar_circle, null)
         view.setTag(R.id.agent_bar_tint, tint)
         view.setTag(R.id.agent_bar_icon_bg, stripBackground)
@@ -220,13 +222,15 @@ internal object FixedBar {
     }
 
     private fun circle(button: ImageButton, flat: Boolean, colors: Colors, s: Sizes, tint: ColorStateList) {
-        val fill = if (flat) FlatStyle.STRIP_CIRCLE else colors.get(ColorType.ACTION_KEY_BACKGROUND)
+        val block = BlockStrip.palette(colors)
+        val fill = if (block != null) block.lit else if (flat) FlatStyle.STRIP_CIRCLE else colors.get(ColorType.ACTION_KEY_BACKGROUND)
         // an icon on the accent circle is a large graphic object: 3:1 is the rule here (the design's white on a pink accent stays white)
         // the badge paints its colour OPAQUE (its paint alpha is forced to 0xFF, see CircleBadge): what is seen is the RGB of the colour, whatever
         // alpha the design gave it (checked against pixels in BarIconVisibilityTest, stage 88c review B)
         val drawn = fill or RgbColors.BLACK
-        val icon = StripIconColors.ensureContrast(if (flat) FlatStyle.STRIP_CIRCLE_ICON else colors.get(ColorType.ACTION_KEY_ICON), Seen.of(drawn), StripIconColors.MIN_CONTRAST)
-        button.background = CircleBadge(fill, s.circle)
+        val icon = StripIconColors.ensureContrast(if (block != null) block.onLit else if (flat) FlatStyle.STRIP_CIRCLE_ICON else colors.get(ColorType.ACTION_KEY_ICON), Seen.of(drawn), StripIconColors.MIN_CONTRAST)
+        // stage 115c: the Block look's lit circle turns white and wide under the finger
+        button.background = if (block != null) BlockStrip.micStone(button.context, block) else CircleBadge(fill, s.circle)
         button.setTag(R.id.agent_bar_circle, s.circle)
         button.setTag(R.id.agent_bar_tint, ColorStateList.valueOf(icon))
         button.setTag(R.id.agent_bar_icon_bg, drawn)

@@ -340,7 +340,7 @@ final class SuggestionStripLayoutHelper {
         final int stripWidth = stripView.getWidth();
         final int centerWidth = getSuggestionWidth(mCenterPositionInStrip, stripWidth);
         if (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
-                centerWordView.getPaint()) < MIN_TEXT_XSCALE) {
+                centerWordView.getPaint(), measureFace(centerWordView)) < MIN_TEXT_XSCALE) {
             // Layout only the most relevant suggested word at the center of the suggestion strip
             // by consolidating all slots in the strip.
             final int countInStrip = 1;
@@ -414,7 +414,7 @@ final class SuggestionStripLayoutHelper {
                     ? context.getResources().getString(R.string.spoken_empty_suggestion)
                     : word.toString());
         final CharSequence text = getEllipsizedTextWithSettingScaleX(
-                word, width, wordView.getPaint());
+                word, width, wordView.getPaint(), measureFace(wordView));
         final float scaleX = wordView.getTextScaleX();
         wordView.setText(text); // TextView.setText() resets text scale x to 1.0.
         wordView.setTextScaleX(scaleX);
@@ -438,6 +438,28 @@ final class SuggestionStripLayoutHelper {
         debugInfoView.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         final int infoWidth = debugInfoView.getMeasuredWidth();
         ViewLayoutUtils.placeViewAt(debugInfoView, x - infoWidth, 0, infoWidth, debugInfoView.getMeasuredHeight());
+    }
+
+    /** Fork, stage 115c: the place of the middle word, which the Block look puts on a stone. */
+    public int getCenterPositionInStrip() {
+        return mCenterPositionInStrip;
+    }
+
+    // Fork, stage 115c: the Block look writes the words in its own face, the middle one strong. They are measured in the face
+    // they are drawn with (also a custom keyboard font then), so that a long word is scaled or shortened instead of cut off.
+    @Nullable private Typeface mBlockText;
+    @Nullable private Typeface mBlockStrong;
+
+    /** The faces of the Block look (normal, strong), or nulls for every other look. */
+    public void setBlockTypefaces(@Nullable final Typeface text, @Nullable final Typeface strong) {
+        mBlockText = text;
+        mBlockStrong = strong;
+    }
+
+    /** The face a word is measured with: its own in the Block look, else null (the system face, as upstream). */
+    @Nullable
+    private Typeface measureFace(final TextView wordView) {
+        return mBlockText == null ? null : wordView.getTypeface();
     }
 
     private int getSuggestionWidth(final int positionInStrip, final int maxWidth) {
@@ -508,6 +530,10 @@ final class SuggestionStripLayoutHelper {
                 wordView.setBackground(pill);
             }
             KeyboardTypeface.applyToTextView(wordView);
+            // fork, stage 115c: the Block face where the system face would be (a custom keyboard font and emojis keep theirs)
+            if (mBlockText != null && wordView.getTypeface() == Typeface.DEFAULT) {
+                wordView.setTypeface(positionInStrip == mCenterPositionInStrip ? mBlockStrong : mBlockText);
+            }
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
                 mDebugInfoViews.get(positionInStrip).setText(suggestedWords.getDebugString(indexInSuggestedWords));
             }
@@ -553,9 +579,10 @@ final class SuggestionStripLayoutHelper {
         }
     }
 
-    private static float getTextScaleX(@Nullable final CharSequence text, final int maxWidth, final TextPaint paint) {
+    private static float getTextScaleX(@Nullable final CharSequence text, final int maxWidth, final TextPaint paint,
+            @Nullable final Typeface face) {
         paint.setTextScaleX(1.0f);
-        final int width = getTextWidth(text, paint);
+        final int width = getTextWidth(text, paint, face);
         if (width <= maxWidth || maxWidth <= 0) {
             return 1.0f;
         }
@@ -564,11 +591,11 @@ final class SuggestionStripLayoutHelper {
 
     @Nullable
     private static CharSequence getEllipsizedTextWithSettingScaleX(
-            @Nullable final CharSequence text, final int maxWidth, @NonNull final TextPaint paint) {
+            @Nullable final CharSequence text, final int maxWidth, @NonNull final TextPaint paint, @Nullable final Typeface face) {
         if (text == null) {
             return null;
         }
-        final float scaleX = getTextScaleX(text, maxWidth, paint);
+        final float scaleX = getTextScaleX(text, maxWidth, paint, face);
         if (scaleX >= MIN_TEXT_XSCALE) {
             paint.setTextScaleX(scaleX);
             return text;
@@ -608,7 +635,8 @@ final class SuggestionStripLayoutHelper {
         text.setSpan(style, 0, text.length(), Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
     }
 
-    private static int getTextWidth(@Nullable final CharSequence text, final TextPaint paint) {
+    /** [face]: the face to measure with (fork, stage 115c), or null for the system face of the text's style. */
+    private static int getTextWidth(@Nullable final CharSequence text, final TextPaint paint, @Nullable final Typeface face) {
         if (TextUtils.isEmpty(text)) {
             return 0;
         }
@@ -617,7 +645,7 @@ final class SuggestionStripLayoutHelper {
         final int count;
         final Typeface savedTypeface = paint.getTypeface();
         try {
-            paint.setTypeface(getTextTypeface(text));
+            paint.setTypeface(face != null ? face : getTextTypeface(text));
             count = paint.getTextWidths(text, 0, length, widths);
         } finally {
             paint.setTypeface(savedTypeface);

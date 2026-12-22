@@ -1,3 +1,13 @@
+# Neu: Leiste im Block-Look
+
+- **Steine in der Leiste**: Im Block-Look ist die linke Taste ein Stein. Öffnest du das Werkzeug-Raster, wird sie hell und ihre vier Quadrate drehen sich zu einem Kreuz; stehen Wörter in der Leiste, werden sie zu einem Pfeil. Das Mikrofon rechts ist ein heller Kreis. Drückst du ein Werkzeug, bekommt es einen breiten Stein.
+- **Wörter**: Das mittlere Wort steht auf einem Stein und ist kräftiger geschrieben. Tippst du ein Wort an, leuchtet es kurz auf; erscheint nach einer Korrektur der Rückgängig-Chip, leuchtet er einmal auf. Lange Wörter werden in der neuen Schrift eingepasst statt abgeschnitten.
+- **Wechsel**: Kommen Wörter, schrumpfen die Werkzeuge weg und die Wörter steigen nacheinander auf; danach federn die Werkzeuge wieder ein (ab Android 10, sonst ohne Bewegung). Sind die Systemanimationen aus, springt alles.
+- **Anders als vorher**: Der Rahmen um das Wort, das die Autokorrektur einsetzt, entfällt im Block-Look; das Wort bleibt fett.
+- **Noch nicht**: die Flächen für Werkzeuge und Zwischenablage, der Diktat-Balken, das Öffnen der Tastatur und die Einstellungen im Block-Look.
+
+Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Behoben: drei Fehler der neuen Autokorrektur
 
 - **Richtige Wörter bleiben**: Die Korrektur zu deinen eigenen Wörtern änderte auch richtige Wörter, wenn ein eigenes Wort nur einen Buchstaben anders war (aus „nein“ wurde „nen“). Sie ändert jetzt nur noch Wörter, die kein Wörterbuch kennt.
