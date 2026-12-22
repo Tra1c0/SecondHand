@@ -61,6 +61,7 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   irgendwie zu unübersichtlich und überladen was das frühere design angeht. Vielleicht kannst du das selbst nochmal nachvollziehen statt
   dort zu raten. Zudem gibt es gerade 3 unterschiedliche Designs. Das alte, das neue block und das erste unter ‚weitere Einstellungen‘.“
   Zuerst jede Seite öffnen und auszählen, dann die neue Ordnung vorschlagen.
+  Vorschlag mit bedienbarem Entwurf und Zuordnung aller Einstellungen: `docs/EINSTELLUNGEN-KONZEPT.md`. Wartet auf die Wahl des Owners.
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 
