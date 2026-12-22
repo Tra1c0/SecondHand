@@ -223,6 +223,9 @@ public final class WordComposer {
         mAutoCorrection = null;
     }
 
+    /** Fork, stage 114: the cursor inside the word, in code points. */
+    public int getCursorPositionWithinWord() { return mCursorPositionWithinWord; }
+
     public void setCursorPositionWithinWord(final int posWithinWord) {
         mCursorPositionWithinWord = posWithinWord;
         // TODO: compute where that puts us inside the events

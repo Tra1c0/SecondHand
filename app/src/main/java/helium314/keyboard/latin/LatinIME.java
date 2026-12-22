@@ -457,6 +457,12 @@ public class LatinIME extends InputMethodService implements
             }
         }
 
+        /** Fork, stage 114: like [postResumeSuggestions], after [delayMillis]. */
+        public void postResumeSuggestionsIn(final long delayMillis) {
+            removeMessages(MSG_RESUME_SUGGESTIONS);
+            sendMessageDelayed(obtainMessage(MSG_RESUME_SUGGESTIONS), delayMillis);
+        }
+
         public void postResetCaches(final boolean tryResumeSuggestions, final int remainingTries) {
             removeMessages(MSG_RESET_CACHES);
             sendMessage(obtainMessage(MSG_RESET_CACHES, tryResumeSuggestions ? 1 : 0,
@@ -816,6 +822,11 @@ public class LatinIME extends InputMethodService implements
     // TODO: make sure the current settings always have the right locales, and read from them.
     private void resetDictionaryFacilitator(@NonNull final Locale locale) {
         final SettingsValues settingsValues = mSettings.getCurrent();
+        // fork, stage 113: the spelling lexicons of the enabled languages, before the first word needs them
+        final java.util.Set<String> languages = new java.util.HashSet<>();
+        languages.add(locale.getLanguage());
+        for (final Locale enabled : helium314.keyboard.agent.ForeignWords.getEnabledLocales().invoke()) languages.add(enabled.getLanguage());
+        helium314.keyboard.agent.SpellingGuard.preload(this, languages);
         try {
             mDictionaryFacilitator.resetDictionaries(this, locale,
                 settingsValues.mUseContactsDictionary, settingsValues.mUseAppsDictionary,
@@ -1150,13 +1161,16 @@ public class LatinIME extends InputMethodService implements
         // this case we will need to call loadKeyboard() later, when it's accessible, so that we
         // can go into the correct mode, so we need to do some housekeeping here.
         final boolean needToCallLoadKeyboardLater;
+        boolean keepStrip = false; // fork, stage 114: the same field, not readable for a moment: its words stay until it is
         final Suggest suggest = mInputLogic.mSuggest;
         if (!isImeSuppressedByHardwareKeyboard()) {
             // The app calling setText() has the effect of clearing the composing
             // span, so we should reset our state unconditionally, even if restarting is true.
             // We also tell the input logic about the combining rules for the current subtype, so
             // it can adjust its combiners if needed.
+            final SuggestedWords shownWords = mInputLogic.mSuggestedWords; // fork, stage 114
             mInputLogic.startInput(mRichImm.getCombiningRulesExtraValueOfCurrentSubtype(), currentSettingsValues);
+            mInputLogic.selectionReported(editorInfo.initialSelStart, editorInfo.initialSelEnd); // fork, stage 114
 
             resetDictionaryFacilitatorIfNecessary();
 
@@ -1168,7 +1182,10 @@ public class LatinIME extends InputMethodService implements
                 // connected to it and that means we can't refresh the cache. In this case, schedule
                 // a refresh later.
                 // We try resetting the caches up to 5 times before giving up.
-                mHandler.postResetCaches(isDifferentTextField, 5 /* remainingTries */);
+                // fork, stage 114: also in the same field started again, else the word at the cursor never comes back to the strip
+                mHandler.postResetCaches(true /* tryResumeSuggestions */, 5 /* remainingTries */);
+                keepStrip = restarting && !isDifferentTextField;
+                if (keepStrip) mInputLogic.setSuggestedWords(shownWords);
                 // mLastSelection{Start,End} are reset later in this method, no need to do it here
                 needToCallLoadKeyboardLater = true;
             } else {
@@ -1207,7 +1224,7 @@ public class LatinIME extends InputMethodService implements
             switcher.updateShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         }
         // Set neutral suggestions and show the toolbar if the "Auto show toolbar" setting is enabled.
-        if (!mHandler.hasPendingResumeSuggestions()) {
+        if (!mHandler.hasPendingResumeSuggestions() && !keepStrip) {
             mHandler.cancelUpdateSuggestionStrip();
             setNeutralSuggestionStrip();
             // stage 70 (Z6): chips that setNeutralSuggestionStrip has just shown stay; a second call must not replace them
@@ -1986,6 +2003,12 @@ public class LatinIME extends InputMethodService implements
         if (tryShowSelectionChips()) return; // stage 82
         if (tryShowCorrectionUndoChip()) return;
         if (tryShowEmailDomainChips()) return;
+        // fork, stage 114 (owner): while the cursor is at a word the strip is not emptied, whoever asks for the neutral strip
+        final SuggestedWords touchedWord = mInputLogic.touchedWordForStrip();
+        if (touchedWord != null) {
+            setSuggestedWords(touchedWord, true);
+            return;
+        }
         if (tryShowClipboardSuggestion()) {
             // clipboard suggestion has been set
             if (hasSuggestionStripView() && currentSettings.mAutoHideToolbar)

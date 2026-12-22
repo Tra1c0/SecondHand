@@ -134,6 +134,15 @@ public final class InputLogic {
     private int mDeleteCount;
     /** Fork, stage 94: the last key was the delete key (read by the suggestion thread). */
     private volatile boolean mLastKeyWasDelete;
+    /** Fork, stage 114: the app reported a cursor that did not fit our composition, which it may have ended; see [restoreComposition]. */
+    private boolean mCompositionDoubtful;
+    /** Fork, stage 114: see [readAgainAfterFailure]. */
+    private static final int MAX_READS_AFTER_FAILURE = 5;
+    private static final long FIRST_READ_AFTER_FAILURE_MILLIS = 100;
+    private static final int MAX_TOUCHED_WORD = 48;
+    private int mReportedSelectionStart = -1;
+    private int mReportedSelectionEnd = -1;
+    private int mReadsAfterFailure;
     private boolean mAgentHistorySuppressed;
     // fork, stage 84: the strip work of a separator waits until the batch edit of the key has ended
     private boolean mCodeInputBatchOpen;
@@ -162,14 +171,9 @@ public final class InputLogic {
         // a long run of deletes (the key held) is no editing of one word; it also keeps this off the app once the connection's
         // cache has run short in a long text (review: one read per delete in a slow app)
         if (mConnection.hasSelection() || mDeleteCount > 24) return "";
-        final CharSequence before = mConnection.getTextBeforeCursor(48, 0);
+        final CharSequence before = mConnection.getTextBeforeCursor(MAX_TOUCHED_WORD, 0);
         if (before == null) return "";
-        int start = before.length();
-        while (start > 0) {
-            final int codePoint = Character.codePointBefore(before, start);
-            if (!Character.isLetter(codePoint) && codePoint != '\'' && codePoint != '’') break;
-            start -= Character.charCount(codePoint);
-        }
+        final int start = wordStartIn(before);
         return before.subSequence(start, before.length()).toString();
     }
 
@@ -527,6 +531,7 @@ public final class InputLogic {
      */
     public InputTransaction onTextInput(SettingsValues settingsValues, Event event, CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
         mLatinIME.invalidateAgentEditor();
+        restoreComposition();
         String rawText = event.getTextToCommit().toString();
         InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
@@ -585,9 +590,10 @@ public final class InputLogic {
             CapsMode keyboardCapsMode, String currentKeyboardScript, LatinIME.UIHandler handler) {
         mLatinIME.invalidateAgentEditor();
         mFieldCorrections.ownEdit(mConnection.getExpectedSelectionStart()); // fork, stage 49 review N1: the user's pick
+        restoreComposition();
         if (isInlineEmojiSearchAction()) {
             deleteTextReplacedByEmoji();
-        }
+        } else composeTouchedWordForPick(settingsValues, currentKeyboardScript);
 
         SuggestedWords suggestedWords = mSuggestedWords;
         String suggestion = suggestionInfo.mWord;
@@ -714,6 +720,7 @@ public final class InputLogic {
      */
     public boolean onUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart,
              int newSelEnd, int composingSpanStart, int composingSpanEnd, SettingsValues settingsValues) {
+        selectionReported(newSelStart, newSelEnd);
         boolean expectCursorMove = mightBeExpectedCursorMove(); // reset the timer
         if (mConnection.isBelatedExpectedUpdate(oldSelStart, newSelStart, oldSelEnd, newSelEnd, composingSpanStart, composingSpanEnd)) {
             // return whether we expect a user-initiated explicit cursor move (i.e. not as result of other input, but e.g. space swipe)
@@ -777,6 +784,7 @@ public final class InputLogic {
             // position so that it can update its caches.
             mConnection.resetCachesUponCursorMoveAndReturnSuccess(
                     newSelStart, newSelEnd, false /* shouldFinishComposition */);
+            mCompositionDoubtful = mWordComposer.isComposingWord(); // fork, stage 114
         }
 
         // fork, stage 96: a cursor that left the word (or a selection) ends the deleting at it
@@ -827,6 +835,7 @@ public final class InputLogic {
     public InputTransaction onCodeInput(SettingsValues settingsValues, @NonNull Event event,
             CapsMode keyboardCapsMode, String currentKeyboardScript, LatinIME.UIHandler handler) {
         mLatinIME.invalidateAgentEditor();
+        restoreComposition();
         if (mConnection.hasSelection()) mFieldCorrections.untrusted(); // fork, stage 49: typing over a selection
         else if (event.getCodePoint() > 0 || event.getKeyCode() == KeyCode.DELETE) // stage 49 review N1: the user's own edit
             mFieldCorrections.ownEdit(mConnection.getExpectedSelectionStart());
@@ -933,6 +942,7 @@ public final class InputLogic {
     public void onStartBatchInput(final SettingsValues settingsValues,
             final KeyboardSwitcher keyboardSwitcher, final LatinIME.UIHandler handler) {
         mLatinIME.invalidateAgentEditor();
+        restoreComposition();
         mWordBeingCorrectedByCursor = null;
         mInputLogicHandler.onStartBatchInput();
         handler.showGesturePreviewAndSetSuggestions(SuggestedWords.getEmptyBatchInstance(), false);
@@ -2237,6 +2247,14 @@ public final class InputLogic {
             return;
         }
 
+        // fork, stage 114: with the cursor at a word its own word is shown, not the next one ("agent|": "darf"); a picked word is done
+        final SuggestedWords touched = mWordComposer.isComposingWord() || inputStyle == SuggestedWords.INPUT_STYLE_NONE || !showOnStrip
+                ? null : touchedWordForStrip();
+        if (touched != null) {
+            mSuggestionStripViewAccessor.setSuggestions(touched);
+            return;
+        }
+
         if (!mWordComposer.isComposingWord() && !settingsValues.mBigramPredictionEnabled) {
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
             return;
@@ -2246,19 +2264,9 @@ public final class InputLogic {
         mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(
             inputStyle, SuggestedWords.NOT_A_SEQUENCE_NUMBER,
             suggestedWords -> {
-                final String typedWordString = mWordComposer.getTypedWord();
-                final SuggestedWordInfo typedWordInfo = new SuggestedWordInfo(
-                    typedWordString, "", SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_TYPED,
-                    Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE
-                );
-                // Show new suggestions if we have at least one. Otherwise keep the old
-                // suggestions with the new typed word. Exception: if the length of the
-                // typed word is <= 1 (after a deletion typically) we clear old suggestions.
-                if (suggestedWords.size() > 1 || typedWordString.length() <= 1) {
-                    holder.set(suggestedWords);
-                } else {
-                    holder.set(retrieveOlderSuggestions(typedWordInfo, mSuggestedWords));
-                }
+                // fork, stage 113 (owner: "Arbeitgeber rechte" under "Arbeitgeberrechte"): the suggestions of an earlier
+                // part of the word are not kept when the engine has none for it; the typed word stands alone
+                holder.set(suggestedWords);
             }
         ));
         // This line may cause the current thread to wait.
@@ -2291,6 +2299,7 @@ public final class InputLogic {
     public void restartSuggestionsOnWordTouchedByCursor(final SettingsValues settingsValues,
             // TODO: remove this argument, put it into settingsValues
             final String currentKeyboardScript) {
+        if (readAgainAfterFailure(settingsValues)) return;
         // HACK: We may want to special-case some apps that exhibit bad behavior in case of
         // recorrection. This is a temporary, stopgap measure that will be removed later.
         // TODO: remove this.
@@ -2356,6 +2365,124 @@ public final class InputLogic {
         restartSuggestions(range);
     }
 
+    /**
+     * Fork, stage 114 (owner: the word stands left in the strip, a moment later the strip is empty): an app that rebuilds its field
+     * (Compose) does not answer for a moment. The connection then forgets the cursor, and nothing asked again before the next key. Here
+     * the text is read again at the cursor the app reported last, at most [MAX_READS_AFTER_FAILURE] times with growing pauses (0.1
+     * to 1.6 seconds; the five tries of [retryResetCachesAndReturnSuccess] follow each other without a pause).
+     *
+     * @return whether the text still cannot be read and a further try is waiting (the strip stays as it is until then)
+     */
+    private boolean readAgainAfterFailure(final SettingsValues settingsValues) {
+        if (mConnection.getExpectedSelectionStart() >= 0 || !settingsValues.needsToLookupSuggestions()) {
+            mReadsAfterFailure = 0;
+            return false;
+        }
+        if (findCursorAgain() || ++mReadsAfterFailure > MAX_READS_AFTER_FAILURE) {
+            mReadsAfterFailure = 0;
+            return false;
+        }
+        mLatinIME.mHandler.postResumeSuggestionsIn(FIRST_READ_AFTER_FAILURE_MILLIS << (mReadsAfterFailure - 1));
+        return true;
+    }
+
+    /** Reads the text at the cursor the app reported last when the connection has forgotten it; whether the cursor is known now. */
+    private boolean findCursorAgain() {
+        if (mConnection.getExpectedSelectionStart() >= 0) return true;
+        if (mReportedSelectionStart < 0 || !mConnection.resetCachesUponCursorMoveAndReturnSuccess(
+                mReportedSelectionStart, mReportedSelectionEnd, false)) return false;
+        mConnection.tryFixIncorrectCursorPosition();
+        return mConnection.getExpectedSelectionStart() >= 0;
+    }
+
+    /**
+     * Fork, stage 114: some apps end the composition on their own (Compose fields). The word is taken up again 100 ms later
+     * ([restartSuggestions]), but the next key, pick or swipe can be faster and would write the whole word a second time behind the first
+     * ("TestingTestings"). So before any input the region is set again when the text at the cursor is our word; otherwise our side of the
+     * composition ends too.
+     */
+    private void restoreComposition() {
+        if (!mCompositionDoubtful) return;
+        mCompositionDoubtful = false;
+        if (!mWordComposer.isComposingWord()) return;
+        final String word = mWordComposer.getTypedWord();
+        final int before = word.offsetByCodePoints(0, mWordComposer.isCursorFrontOrMiddleOfComposingWord()
+                ? mWordComposer.getCursorPositionWithinWord() : word.codePointCount(0, word.length()));
+        if (findCursorAgain() && !mConnection.hasSelection() && mConnection.getExpectedSelectionStart() >= before
+                && TextUtils.equals(word.substring(0, before), before == 0 ? "" : mConnection.getTextBeforeCursor(before, 0))
+                && TextUtils.equals(word.substring(before), before == word.length() ? "" : mConnection.getTextAfterCursor(word.length() - before, 0))) {
+            final int start = mConnection.getExpectedSelectionStart() - before;
+            mConnection.setComposingRegion(start, start + word.length());
+            return;
+        }
+        mConnection.finishComposingText();
+        resetComposingState(true /* alsoResetLastComposedWord */);
+    }
+
+    /** Fork, stage 114: the cursor the app reported (start of input, selection update); the connection forgets it when a read fails. */
+    public void selectionReported(final int start, final int end) {
+        mReportedSelectionStart = start;
+        mReportedSelectionEnd = end;
+        mReadsAfterFailure = 0;
+    }
+
+    /**
+     * Fork, stage 114: the word that ends at or contains the cursor while no composition runs, or "". Only for the strip and only where
+     * suggestions are allowed: none for a selection, a private text, a part of an address, or a word just picked or swiped (its space is
+     * still to come, the next word is suggested). Reads the connection's cache; the app is asked only when a word ends at the cursor.
+     */
+    @NonNull private String touchedWord(final SettingsValues settingsValues) {
+        if (!settingsValues.needsToLookupSuggestions() || !settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                || mWordComposer.isComposingWord() || mInputLogicHandler.isInBatchInput() || mConnection.hasSelection()
+                || mConnection.getExpectedSelectionStart() < 0 || mSpaceState == SpaceState.PHANTOM || isInlineEmojiSearchAction()) return "";
+        final CharSequence before = mConnection.getTextBeforeCursor(MAX_TOUCHED_WORD, 0);
+        final int start = before == null ? 0 : wordStartIn(before);
+        if (before == null || start == before.length() || privateTextAtCursor(before.length() - start, 0)) return "";
+        if (start > 0 && (Character.isDigit(before.charAt(start - 1)) || "@/_#\\".indexOf(before.charAt(start - 1)) >= 0)) return "";
+        final String word = before.subSequence(start, before.length()).toString();
+        if (mConnection.hasSlowInputConnection()) return word;
+        final CharSequence after = mConnection.getTextAfterCursor(MAX_TOUCHED_WORD, 0);
+        int end = 0;
+        while (after != null && end < after.length() && isWordLetter(Character.codePointAt(after, end)))
+            end += Character.charCount(Character.codePointAt(after, end));
+        return end == 0 ? word : word + after.subSequence(0, end);
+    }
+
+    private static boolean isWordLetter(final int codePoint) {
+        return Character.isLetter(codePoint) || codePoint == '\'' || codePoint == '’';
+    }
+
+    private static int wordStartIn(final CharSequence before) {
+        int start = before.length();
+        while (start > 0 && isWordLetter(Character.codePointBefore(before, start)))
+            start -= Character.charCount(Character.codePointBefore(before, start));
+        return start;
+    }
+
+    /** Fork, stage 114: the strip for the word at the cursor that is not composed (yet), or null when there is none. */
+    @Nullable public SuggestedWords touchedWordForStrip() {
+        final String word = touchedWord(Settings.getValues());
+        return word.isEmpty() ? null
+                : helium314.keyboard.agent.CurrentWordShown.arrange(SuggestedWords.getEmptyInstance(), word, word, null);
+    }
+
+    /**
+     * Fork, stage 114: the strip shows words for the word at the cursor, but the app has ended the composition: a picked word must replace
+     * that word, not follow it ("TestingTesting").
+     */
+    private void composeTouchedWordForPick(final SettingsValues settingsValues, final String script) {
+        final SuggestedWordInfo typed = mSuggestedWords.mTypedWordInfo;
+        if (typed == null || mSuggestedWords.isPrediction() || mWordComposer.isComposingWord() || !findCursorAgain()
+                || !typed.mWord.equals(touchedWord(settingsValues))) return;
+        final TextRange range = mConnection.getWordRangeAtCursor(settingsValues.mSpacingAndPunctuations, script);
+        if (range == null || !typed.mWord.contentEquals(range.mWord) || range.mHasUrlSpans) return;
+        final int cursor = mConnection.getExpectedSelectionStart();
+        final int[] codePoints = StringUtils.toCodePointArray(typed.mWord);
+        mWordComposer.setComposingWord(codePoints, mLatinIME.getCoordinatesForCurrentKeyboard(codePoints));
+        mWordComposer.setCursorPositionWithinWord(typed.mWord.codePointCount(0, range.getNumberOfCharsInWordBeforeCursor()));
+        mConnection.setComposingRegion(cursor - range.getNumberOfCharsInWordBeforeCursor(), cursor + range.getNumberOfCharsInWordAfterCursor());
+    }
+
     private void restartSuggestions(final TextRange range) {
         final int numberOfCharsInWordBeforeCursor = range.getNumberOfCharsInWordBeforeCursor();
         final int expectedCursorPosition = mConnection.getExpectedSelectionStart();
@@ -2390,6 +2517,7 @@ public final class InputLogic {
         mWordComposer.setCursorPositionWithinWord(typedWordString.codePointCount(0, numberOfCharsInWordBeforeCursor));
         mConnection.setComposingRegion(wordStart,
                 expectedCursorPosition + range.getNumberOfCharsInWordAfterCursor());
+        mCompositionDoubtful = false; // fork, stage 114
         if (suggestions.size() <= 1) {
             // If there weren't any suggestion spans on this word, suggestions#size() will be 1
             // if shouldIncludeResumedWordInSuggestions is true, 0 otherwise. In this case, we
@@ -2405,16 +2533,12 @@ public final class InputLogic {
                     null /* rawSuggestions */, typedWordInfo, false /* typedWordValid */,
                     false /* willAutoCorrect */, false /* isObsoleteSuggestions */,
                     SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER);
-            if (Settings.getValues().mReactiveDeleteLiveWord) {
-                final String original = mWordComposer.isCursorFrontOrMiddleOfComposingWord() ? null
-                        : mWordBeforeDelete.originalFor(wordStart, typedWordString);
-                final String left = original != null ? typedWordString : typedFirst != null ? typedFirst : typedWordString;
-                doShowSuggestionsAndClearAutoCorrectionIndicator(
-                        helium314.keyboard.agent.CurrentWordShown.arrange(suggestedWords, typedWordString, left, typedFirst));
-            } else {
-                doShowSuggestionsAndClearAutoCorrectionIndicator(typedFirst == null ? suggestedWords
-                        : helium314.keyboard.agent.TypedWordFirst.arrange(suggestedWords, typedFirst));
-            }
+            // fork, stages 96/114: the word at the cursor stands left here too
+            final String original = mWordComposer.isCursorFrontOrMiddleOfComposingWord() ? null
+                    : mWordBeforeDelete.originalFor(wordStart, typedWordString);
+            final String left = original != null ? typedWordString : typedFirst != null ? typedFirst : typedWordString;
+            doShowSuggestionsAndClearAutoCorrectionIndicator(
+                    helium314.keyboard.agent.CurrentWordShown.arrange(suggestedWords, typedWordString, left, typedFirst));
         }
     }
 
@@ -2714,30 +2838,10 @@ public final class InputLogic {
      */
     private void resetComposingState(final boolean alsoResetLastComposedWord) {
         mWordComposer.reset();
+        mCompositionDoubtful = false; // fork, stage 114
         if (alsoResetLastComposedWord) {
             mLastComposedWord = LastComposedWord.NOT_A_COMPOSED_WORD;
         }
-    }
-
-    /**
-     * Make a {@link helium314.keyboard.latin.SuggestedWords} object containing a typed word
-     * and obsolete suggestions.
-     * See {@link helium314.keyboard.latin.SuggestedWords#getTypedWordAndPreviousSuggestions(
-     *      SuggestedWordInfo, helium314.keyboard.latin.SuggestedWords)}.
-     * @param typedWordInfo The typed word as a SuggestedWordInfo.
-     * @param previousSuggestedWords The previously suggested words.
-     * @return Obsolete suggestions with the newly typed word.
-     */
-    static SuggestedWords retrieveOlderSuggestions(final SuggestedWordInfo typedWordInfo,
-            final SuggestedWords previousSuggestedWords) {
-        final SuggestedWords oldSuggestedWords = previousSuggestedWords.isPunctuationSuggestions()
-                ? SuggestedWords.getEmptyInstance() : previousSuggestedWords;
-        final ArrayList<SuggestedWords.SuggestedWordInfo> typedWordAndPreviousSuggestions =
-                SuggestedWords.getTypedWordAndPreviousSuggestions(typedWordInfo, oldSuggestedWords);
-        return new SuggestedWords(typedWordAndPreviousSuggestions, null /* rawSuggestions */,
-                typedWordInfo, false /* typedWordValid */, false /* hasAutoCorrectionCandidate */,
-                true /* isObsoleteSuggestions */, oldSuggestedWords.mInputStyle,
-                SuggestedWords.NOT_A_SEQUENCE_NUMBER);
     }
 
     /**
@@ -2892,6 +2996,7 @@ public final class InputLogic {
      * @param separatorString the separator that's causing the commit, or NOT_A_SEPARATOR if none.
      */
     public void commitTyped(final SettingsValues settingsValues, final String separatorString) {
+        restoreComposition(); // fork, stage 114
         if (!mWordComposer.isComposingWord()) return;
         final String typedWord = mWordComposer.getTypedWord();
         if (typedWord.length() > 0) {
@@ -3154,13 +3259,14 @@ public final class InputLogic {
                     : mTypedWordFirst.typedFor(composer.getTypedWord(), composer.isResumed());
             // fork, stage 96 (replaces 94): while the word is resumed or edited with delete, the old word stands left (the typed form
             // of a corrected word, else the word); once characters of it were deleted, the word as it stands
-            if (!composer.isBatchMode() && composer.isComposingWord() && (composer.isResumed() || mLastKeyWasDelete)) {
+            // stage 114 (owner): a freshly typed word stands there too, as long as the cursor is at it
+            if (!composer.isBatchMode() && composer.isComposingWord()) {
                 final String current = composer.getTypedWord();
                 final String original = composer.isCursorFrontOrMiddleOfComposingWord() ? null
                         : mWordBeforeDelete.originalFor(cursor - current.length(), current);
                 final String left = original != null ? current : typedFirst != null ? typedFirst : current;
                 suggestedWords = helium314.keyboard.agent.CurrentWordShown.arrange(suggestedWords, current, left, typedFirst);
-            } else if (typedFirst != null) suggestedWords = helium314.keyboard.agent.TypedWordFirst.arrange(suggestedWords, typedFirst);
+            }
             callback.onGetSuggestedWords(suggestedWords);
         } catch (Exception e) {
             // better go without suggestions than have the keyboard crash

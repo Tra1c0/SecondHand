@@ -339,7 +339,7 @@ final class SuggestionStripLayoutHelper {
         final TextView centerWordView = mWordViews.get(mCenterPositionInStrip);
         final int stripWidth = stripView.getWidth();
         final int centerWidth = getSuggestionWidth(mCenterPositionInStrip, stripWidth);
-        if (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
+        if (wordCountToShow == 1 || !showsTypedWordBesideCenter(suggestedWords) && getTextScaleX(centerWordView.getText(), centerWidth,
                 centerWordView.getPaint()) < MIN_TEXT_XSCALE) {
             // Layout only the most relevant suggested word at the center of the suggestion strip
             // by consolidating all slots in the strip.
@@ -455,11 +455,17 @@ final class SuggestionStripLayoutHelper {
         return (1.0f - mCenterSuggestionWeight) / (mSuggestionsCountInStrip - 1);
     }
 
+    /** Fork, stage 114: a long word in the centre is shortened there, it must not push out the typed word beside it. */
+    private boolean showsTypedWordBesideCenter(final SuggestedWords suggestedWords) {
+        final Integer index = (Integer)mWordViews.get(mTypedWordPositionWhenAutocorrect).getTag();
+        return index != null && index < suggestedWords.size() && suggestedWords.getInfo(index).isKindOf(SuggestedWordInfo.KIND_TYPED);
+    }
+
     private int setupWordViewsAndReturnStartIndexOfMoreSuggestions(
             final SuggestedWords suggestedWords, final int maxSuggestionInStrip) {
         final SettingsValues settingsValues = Settings.getValues();
-        final boolean suppressDuplicateCenter = settingsValues.mReactiveDeleteLiveWord
-                && !suggestedWords.mWillAutoCorrect
+        // stage 114: always (was a switch): with no other word the centre stays empty instead of repeating the word at the left
+        final boolean suppressDuplicateCenter = !suggestedWords.mWillAutoCorrect
                 && suggestedWords.size() >= 3
                 && suggestedWords.getInfo(1).isKindOf(SuggestedWordInfo.KIND_TYPED)
                 && suggestedWords.getInfo(2).isKindOf(SuggestedWordInfo.KIND_TYPED)

@@ -13,7 +13,7 @@ import helium314.keyboard.latin.dictionary.Dictionary
  * While a word is resumed or edited with the delete key, the strip shows [left] at index 2 (left of the centre, right in RTL
  * scripts): the caller passes the old word (the typed form of a corrected word, stage 48, or the word itself) when nothing of the
  * word was deleted, and the word as it stands ("lösch") when characters were deleted. The centre (index 1) and the right side get
- * the engine's other candidates. If there are none, index 1 is the word as it stands, so that the strip is never empty and [left]
+ * the engine's other candidates. Stage 114: also for a freshly typed word. If there are none, index 1 is the word as it stands, so that the strip is never empty and [left]
  * is still shown left (a list of two would be laid out as one word over the whole strip). Index 0 stays the word in the editor
  * (never shown in the typing style). A pending autocorrection keeps its own order (the correction in the centre, the typed word
  * left of it, see Suggest).
@@ -31,6 +31,8 @@ object CurrentWordShown {
         if (current.isEmpty() || left.isEmpty() || words.mWillAutoCorrect || words.isPunctuationSuggestions
             || (!words.isEmpty && words.mInputStyle != SuggestedWords.INPUT_STYLE_TYPING && words.mInputStyle != SuggestedWords.INPUT_STYLE_RECORRECTION))
             return if (typedFirst != null) TypedWordFirst.arrange(words, typedFirst) else words
+        // "Mittleren Vorschlag übernehmen" has the typed word in the centre already
+        if (current == left && words.size() > 1 && words.getWord(1) == current && words.getInfo(1).isKindOf(SuggestedWordInfo.KIND_TYPED)) return words
         val infos = (0 until words.size()).map { words.getInfo(it) }
         val inEditor = infos.firstOrNull()?.takeIf { it.mWord == current } ?: typed(current)
         val others = infos.filter { it.mWord != current && it.mWord != left }.distinctBy { it.mWord }
@@ -38,7 +40,11 @@ object CurrentWordShown {
         list.add(inEditor)
         list.add(others.firstOrNull() ?: typed(current))
         list.add(typed(left))
-        list.addAll(others.drop(1))
+        // stage 114: an emoji of the word keeps its place at the right, it is what three places have room for besides the word
+        val rest = others.drop(1)
+        val emoji = rest.take(2).firstOrNull { it.isEmoji }
+        if (emoji != null) list.add(emoji)
+        list.addAll(rest.filter { it !== emoji })
         return SuggestedWords(list, words.mRawSuggestions, words.mTypedWordInfo ?: inEditor, words.mTypedWordValid, false,
             words.mIsObsoleteSuggestions, SuggestedWords.INPUT_STYLE_TYPING, words.mSequenceNumber)
     }

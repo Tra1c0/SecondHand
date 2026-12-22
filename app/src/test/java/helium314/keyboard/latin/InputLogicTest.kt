@@ -8227,9 +8227,9 @@ class InputLogicTest {
         org.robolectric.Shadows.shadowOf(keyguard).setIsDeviceLocked(false)
     }
 
-    private fun selectionStripWithPrefs(vararg prefs: Pair<String, Any>): helium314.keyboard.latin.suggestions.SuggestionStripView {
+    private fun selectionStripWithPrefs(vararg prefs: Pair<String, Any>, content: String = "hello world"): helium314.keyboard.latin.suggestions.SuggestionStripView {
         latinIME.prefs().edit { prefs.forEach { (key, value) -> if (value is Boolean) putBoolean(key, value) else putString(key, value as String) } }
-        return selectionStrip() // setText loads the settings
+        return selectionStrip(content) // setText loads the settings
     }
 
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
@@ -8256,7 +8256,7 @@ class InputLogicTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test fun theChipsReplaceTheToolsOfTheFixedBarAndTheLeftKeyBringsTheToolsBack() {
         val strip = selectionStripWithPrefs(Settings.PREF_TOOLBAR_MODE to helium314.keyboard.latin.utils.ToolbarMode.EXPANDABLE.name,
-            Settings.PREF_AUTO_SHOW_TOOLBAR to false)
+            Settings.PREF_AUTO_SHOW_TOOLBAR to false, content = "hello  world ")
         assertTrue(Settings.getValues().mFixedBar)
         val left = strip.findViewById<android.widget.ImageButton>(R.id.suggestions_strip_toolbar_key)
         assertTrue(toolbarOf(strip).isVisible) // nothing typed, nothing selected: the tools
@@ -8277,7 +8277,7 @@ class InputLogicTest {
         assertFalse(toolbarOf(strip).isVisible)
         repeat(5) { setCursorPosition(1, 3 + it) }
         assertFalse(toolbarOf(strip).isVisible)
-        setCursorPosition(3)
+        setCursorPosition(6) // between the words (stage 114: with the cursor at a word that word is shown instead)
         assertEquals(emptyList(), selectionLabels(strip))
         assertTrue(toolbarOf(strip).isVisible)
     }
@@ -8287,7 +8287,7 @@ class InputLogicTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test fun theToolsChosenForASelectionStayWhileItLastsAndTheLeftKeyTogglesBetweenToolsAndChips() {
         val strip = selectionStripWithPrefs(Settings.PREF_TOOLBAR_MODE to helium314.keyboard.latin.utils.ToolbarMode.EXPANDABLE.name,
-            Settings.PREF_AUTO_SHOW_TOOLBAR to false)
+            Settings.PREF_AUTO_SHOW_TOOLBAR to false, content = "hello  world")
         val left = strip.findViewById<android.widget.ImageButton>(R.id.suggestions_strip_toolbar_key)
         selectAllBySpaceHold()
         assertEquals(listOf("Copy", "Cut", "Delete"), selectionLabels(strip)) // the chips replace the tools
@@ -8310,7 +8310,7 @@ class InputLogicTest {
         assertTrue(toolbarOf(strip).isVisible)
 
         // the selection ends: the tools (the neutral strip); the next selection starts with the chips again
-        setCursorPosition(3)
+        setCursorPosition(6) // between the words (stage 114: at a word that word is shown)
         assertTrue(toolbarOf(strip).isVisible)
         assertEquals(emptyList(), selectionLabels(strip))
         selectAllBySpaceHold()
@@ -8358,7 +8358,7 @@ class InputLogicTest {
         assertNotNull(grid.editListener)
         val before = latinIME.prefs().getString(AgentPreferences.BAR_TOOLS, null)
         // the next field starts without the keyboard having been hidden (no hideWindow in between)
-        startField("another.app", content = "x")
+        startField("another.app", content = "x ") // the cursor at no word (stage 114: there the word is shown)
         assertFalse(grid.isOpen)
         assertEquals(null, grid.editListener)
         assertEquals(latinIME.getString(R.string.agent_bar_all_tools), left.contentDescription)
