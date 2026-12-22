@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.JniUtils
@@ -100,7 +101,11 @@ class SettingsAreaGesturesTest {
     private fun toggle(key: String) = row(key).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
     private fun selected(tag: String) = compose.onNodeWithTag(CHOICE_TAG + tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected)
 
+    /** Stage 133: a look without the rail (Block is the default): the page speaks of the four directions as before. */
+    private fun withoutRail() = app.prefs().edit().putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_MATERIAL).commit()
+
     @Test fun pageHasTheMockupStructure() {
+        withoutRail()
         page()
         compose.onNodeWithTag(AREA_TAG + SettingsArea.GESTURES.route).assertExists()
         compose.onNodeWithTag(HERO_TAG).assert(hasText("04")).assert(hasText("Gesten & Gefühl"))
@@ -133,6 +138,7 @@ class SettingsAreaGesturesTest {
     }
 
     @Test fun gestureGridShowsTheRealActionsAndOpensTheirLists() {
+        withoutRail()
         val prefs = app.prefs()
         SpaceGestures.write(prefs, SpaceGesture.SWIPE_LEFT, SpaceAction.UNDO)
         SpaceGestures.write(prefs, SpaceGesture.SWIPE_UP, SpaceAction.COMMAND_LIST)
@@ -329,6 +335,43 @@ class SettingsAreaGesturesTest {
         compose.onNodeWithText(TouchCalibration.TEXT).assertDoesNotExist()
     }
 
+    /** Stage 133: in the Block look the page speaks of the rail and the fan. */
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun inTheBlockLookTheActionsAreInTheFanAndTheWordsHaveASwitch() {
+        FlatPreset(app, helium314.keyboard.keyboard.BlockStyle.Look.WEIN.theme).apply()
+        for (g in SpaceGesture.entries) SpaceGestures.write(app.prefs(), g, SpaceAction.NONE)
+        SpaceGestures.write(app.prefs(), SpaceGesture.HOLD, SpaceAction.CLIPBOARD)
+        page()
+        fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithTag(SPACE_BAR_TAG).assertDoesNotExist() // the picture with the points where an action runs
+        assertTrue(shows("Wischen tut nichts"))
+        gesture(SpaceGesture.HOLD).assert(hasText("Halten"))
+        compose.runOnIdle { SpaceGestures.write(app.prefs(), SpaceGesture.SWIPE_LEFT, SpaceAction.MOVE_CURSOR) }
+        gesture(SpaceGesture.DOUBLE_TAP).performScrollTo()
+        // open a list and choose: the page reads the settings again
+        gesture(SpaceGesture.SWIPE_UP).performClick()
+        compose.onAllNodesWithText("Fächer ↑").fetchSemanticsNodes().let { assertEquals(2, it.size, "the button and the title of its list") }
+        compose.onNodeWithText("Alles auswählen").performClick()
+        compose.waitForIdle()
+        assertEquals(SpaceAction.SELECT_ALL, SpaceGestures.read(app.prefs())[SpaceGesture.SWIPE_UP])
+        assertTrue(shows("Halten öffnet den Fächer"))
+        gesture(SpaceGesture.HOLD).assert(hasText("Fächer ↗"))
+        assertTrue(shows("werden beim Wischen zur Schiene"))
+        assertEquals(ToggleableState.On, toggle(AgentPreferences.SWIPE_WORDS))
+        row(AgentPreferences.SWIPE_WORDS).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse(app.prefs().getBoolean(AgentPreferences.SWIPE_WORDS, true))
+        assertEquals(ToggleableState.Off, toggle(AgentPreferences.SWIPE_WORDS))
+        gesture(SpaceGesture.SWIPE_LEFT).performScrollTo()
+        capture("settings-area_gestures-rail")
+        // without the trackpad there is no rail either
+        app.prefs().edit().putBoolean(AgentPreferences.CURSOR_TRACKPAD, true).commit()
+        row(AgentPreferences.CURSOR_TRACKPAD).performScrollTo().performClick()
+        compose.waitForIdle()
+        row(AgentPreferences.SWIPE_WORDS).assertDoesNotExist()
+        compose.onNodeWithTag(SPACE_BAR_TAG).assertExists()
+    }
+
     @Test fun everyClickableIsAtLeast48dp() {
         app.prefs().edit().putBoolean(Settings.PREF_VIBRATE_ON, true).putBoolean(Settings.PREF_SOUND_ON, true).commit()
         page()
@@ -341,6 +384,7 @@ class SettingsAreaGesturesTest {
     /** The whole page as in the mockup (390 dp wide), with its state: vibration on, drawn symbols chosen. */
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun renderGesturePage() {
+        withoutRail()
         val prefs = app.prefs()
         prefs.edit().putBoolean(Settings.PREF_VIBRATE_ON, true).putBoolean(AgentPreferences.SYMBOL_DRAWING, true).commit()
         SpaceGestures.write(prefs, SpaceGesture.SWIPE_LEFT, SpaceAction.UNDO)

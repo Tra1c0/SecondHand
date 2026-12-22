@@ -649,6 +649,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
                 getBlockPainter().touchAt(id, event.getX(index) - getPaddingLeft(), event.getY(index) - getPaddingTop());
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
                 getBlockPainter().touchEnded(id);
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                for (int i = 0; i < event.getPointerCount(); i++) getBlockPainter().touchEnded(event.getPointerId(i));
             }
         }
         // When a popup keys panel is showing, we should ignore other fingers' single touch events
@@ -894,7 +896,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             paint.clearShadowLayer();
         }
         paint.setColor(mLanguageOnSpacebarTextColor);
-        paint.setAlpha(mLanguageOnSpacebarAnimAlpha);
+        paint.setAlpha(getBlockPainter() == null ? mLanguageOnSpacebarAnimAlpha
+                : (int) (mLanguageOnSpacebarAnimAlpha * getBlockPainter().labelShare(key))); // fork: the rail of a swipe (stage 133)
         if (mRgbPainter != null) paint.setColor(mRgbPainter.labelColor(paint.getColor())); // fork: readable with the alpha actually drawn
         if (!fitsTextIntoWidth(width, spaceText, paint)) {
             final float textWidth = TypefaceUtils.getStringWidth(spaceText, paint);

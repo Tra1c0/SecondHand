@@ -1,5 +1,23 @@
 # Prüfnachweise
 
+## Etappe 133: Leer- und Löschtaste werden beim Wischen zur Schiene (2026-12-22)
+
+Auftrag des Besitzers: „dass sich Leertaste und Löschtaste […] beim wischen ‚ausfahren‘ und man mehr Fläche und kontrollspielraum hat“, dann zum Entwurf:
+„Mix so einbauen“. Konzept und Entscheidungen beim Bau: `docs/WISCH-KONZEPT.md` → 5 und 6.
+
+- **Automatische Tests:** 811 Tests (alles, was Wischen, Tasten, Zeichnung oder Einstellungen berührt, `InputLogicTest` vollständig), 1 Fehler: der alte Hangul-Test, den auch das Ursprungsprojekt hat. Dazu 72 Tests des reinen Kerns
+  (`SwipeRailTest`, `TextUnitsTest`, `CursorTrackTest`), 0 Fehler. `InputLogicTest` `rail133*` (27 Fälle) spielt Finger durch den echten `PointerTracker` und Listener: Buchstaben,
+  Wörter, Sätze, Alles davor, Abbruch, Weiterlaufen an den Enden, Fächer, Passwortfeld, zwei Finger.
+- **Bilder:** `BlockRailTest` zeichnet jeden Zustand (hoch, quer, Tablet; Fächer, Stufen, Abbruch, Zusammenfallen), je angesehen. Daran behoben: gestauchte
+  Beschriftungen der weichenden Reihe, überlappende Steine im Fächer, Symbole am Rand niedriger Tasten, ein Absturz beim Öffnen.
+- **Prüfer (nur lesend):** elf Befunde und eine Frage. Zwei hoch, behoben: Nahm Android die Berührung weg (Bildschirm aus, Systemgeste) oder startete dasselbe Feld neu, löschte das
+  Ende des Wischs die Markierung, auch „Alles davor“. Weitere behoben: Der Tipp eines zweiten Fingers galt als Loslassen; eine späte Meldung des Feldes konnte mehr löschen
+  als markiert; ein Abbruch ohne Schritt nahm dem Wort die Autokorrektur; am Textanfang zitterten die Balken; Stufen öffneten bei hoch liegender Löschtaste zu früh;
+  Schutz bei verdrehter Auswahl, geteiltem Emoji und neuem Feld. Sieben Verhaltenstests decken die ersten Punkte ab; ohne die Behebung schlagen sie fehl (ausprobiert).
+- **Gerätetest:** drei neue Szenarien (`swipe_delete_word`, `swipe_delete_cancel`, `swipe_space_fan`); Ergebnis siehe `docs/HANDOFF.md`, Build-Log.
+- **Nicht getestet:** Rechts-nach-links in der Zeichnung, TalkBack, geteilte Tastatur mit zwei Leertasten.
+- **Nicht geprüft:** auf keinem Telefon; Tempo, Vibration und Flüssigkeit zeigt nur das Gerät.
+
 ## Überschrift „Autokorrektur“ stand senkrecht (2026-12-22)
 
 Bei der Bestandsaufnahme für Etappe 134 gefunden: Passt keine der drei Stufen (auch mit den Standardwerten), stand der Hinweis „Eigene Einstellung …“

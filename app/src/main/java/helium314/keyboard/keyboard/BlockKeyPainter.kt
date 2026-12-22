@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
@@ -106,6 +107,11 @@ class BlockKeyPainter(
     private var riseDelay = BlockMotion.RISE_DELAY
     private val rowTops = ArrayList<Float>()
 
+    /** The rail of a swipe on the space bar or the delete key, its steps and the fan (stage 133). */
+    val rail: BlockRailPainter? = if (popup) null else BlockRailPainter(view, palette, motion, this)
+    /** How much of the key being drawn is there while the rail is open. */
+    private var veil = 1f
+
     /** The overlay that draws the caps, set by [MainKeyboardView]. */
     var capView: BlockCapPreview? = null
 
@@ -127,6 +133,33 @@ class BlockKeyPainter(
         touchX[pointer] = x
         touchY[pointer] = y
     }
+
+    /** Where finger [pointer] was last, in keyboard coordinates; null if it is not down here. */
+    fun finger(pointer: Int): PointF? =
+        if (pointer !in 0 until MAX_POINTERS || touchX[pointer].isNaN()) null else PointF(touchX[pointer], touchY[pointer])
+
+    /** The rows of the keyboard shown now, for the rail of the key with [code]. */
+    class Rows(val tops: FloatArray, val bottom: Float, val width: Float, val row: Int, val unit: Float)
+
+    fun rowsOf(code: Int): Rows? {
+        val keyboard = view.keyboard ?: return null
+        val key = keyboard.sortedKeys.firstOrNull { it.code == code && !it.isSpacer } ?: return null
+        val cell = cellOf(key, keyboard) ?: return null
+        val row = rowTops.indexOf(cell.top)
+        if (row < 0) return null
+        return Rows(rowTops.toFloatArray(), cells.values.maxOf { it.bottom }, keyboard.mOccupiedWidth.toFloat(), row, unitOf(keyboard))
+    }
+
+    /** The rail takes the place of the key with [code]: its stone goes to [out], its press ends without a movement of its own. */
+    fun takeKey(code: Int, out: RectF) {
+        val keyboard = view.keyboard ?: return
+        val key = keyboard.sortedKeys.firstOrNull { it.code == code && !it.isSpacer } ?: return
+        BlockGeometry.stone(cellOf(key, keyboard) ?: return, unitOf(keyboard), out)
+        presses.keys.removeAll { it.code == code }
+    }
+
+    /** Something of the rail changed: draw again. */
+    fun changed() { if (motion) requestFrame() else view.invalidateAllKeys() }
 
     fun touchEnded(pointer: Int) {
         if (pointer !in 0 until MAX_POINTERS) return
@@ -163,6 +196,7 @@ class BlockKeyPainter(
         moved.clear()
         morphAt = -1L
         waveAt = -1L
+        rail?.drop()
         view.removeCallbacks(nextFrame)
         frameRequested = false
         capView?.invalidate()
@@ -225,6 +259,7 @@ class BlockKeyPainter(
 
     fun onKeyboardChanged(old: Keyboard?, new: Keyboard) {
         if (old == null || old === new) return
+        rail?.onKeyboardChanged(old.mOccupiedWidth == new.mOccupiedWidth && old.mOccupiedHeight == new.mOccupiedHeight && old.mId.element.isAlphabet == new.mId.element.isAlphabet)
         // a key still under a finger keeps its press on the key at the same place of the new keyboard
         // (shift turns "a" into "A"); its release comes with the old key
         val held = presses.values.filter { it.pressed }
@@ -324,6 +359,7 @@ class BlockKeyPainter(
     /** True while something moves. */
     fun needsNextFrame(): Boolean {
         presses.values.removeAll { settled(it) }
+        val railMoves = rail?.needsFrame() == true
         if (!motion) return false
         val t = now()
         if (waveAt >= 0 && t - waveAt > BlockMotion.WAVE + maxDelay(BlockMotion.WAVE_DELAY_PER_UNIT)) waveAt = -1L
@@ -334,7 +370,7 @@ class BlockKeyPainter(
         }
         // rows are counted when the stones are drawn; until then a keyboard of up to eight rows is assumed
         if (riseAt >= 0 && t - riseAt > riseDelay + maxOf(rowTops.size, 8) * BlockMotion.RISE_ROW_STEP + BlockMotion.RISE_OPEN) riseAt = -1L
-        return waveAt >= 0 || morphAt >= 0 || riseAt >= 0 || presses.values.any {
+        return railMoves || waveAt >= 0 || morphAt >= 0 || riseAt >= 0 || presses.values.any {
             !it.pressed || it.key.code == KeyCode.DELETE || elapsed(it.at) < (if (it.char) BlockMotion.CAP_IN else BlockMotion.ROUND_IN)
         }
     }
@@ -375,24 +411,46 @@ class BlockKeyPainter(
         if (popup) return keyboard != null && drawPopupStone(key, canvas, keyboard)
         val cell = cellOf(key, keyboard) ?: return false
         unit = unitOf(keyboard!!)
+        val open = open(cell)
+        val rail = rail?.takeIf { it.active } ?: return drawStone(key, canvas, keyboard, cell, open)
+        // stage 133: the rail is open: the row is lower, or the key gives way
+        val veil = rail.veil(key, cell)
+        if (veil <= 0f) return true
+        val place = rail.place(cell)
+        val size = rail.size(cell, veil)
+        val count = canvas.save()
+        if (size != 1f) canvas.scale(size, size, (place.left + place.right) / 2 - key.drawX, (place.top + place.bottom) / 2 - key.y)
+        this.veil = veil
+        drawStone(key, canvas, keyboard, place, open)
+        this.veil = 1f
+        canvas.restoreToCount(count)
+        return true
+    }
+
+    /** Colour of the next stone, as far as its key is there. */
+    private fun tint(colour: Int) {
+        fill.color = colour
+        if (veil < 1f) fill.alpha = (fill.alpha * veil).toInt()
+    }
+
+    private fun drawStone(key: Key, canvas: Canvas, keyboard: Keyboard, cell: BlockGeometry.Cell, open: Float): Boolean {
         val dx = key.drawX.toFloat()
         val dy = key.y.toFloat()
         val kind = kindOf(key, keyboard)
         val press = presses[key]
         val morph = morphStone(key, cell)
-        val open = open(cell)
         if (morph == null && kind == Kind.CHAR &&
             BlockGeometry.mainStone(cell, key.x.toFloat(), (key.x + key.width).toFloat(), unit, other) != null) {
             // the outer key of a short row: a half stone at the edge and a whole stone around the letter
             // the half stone lies at the edge of the plate and takes its corners there
-            fill.color = BlockMotion.mix(palette.key, palette.functionalKey, open)
+            tint(BlockMotion.mix(palette.key, palette.functionalKey, open))
             BlockGeometry.halfStone(cell, other, unit, rect)
             BlockGeometry.radii(cell, unit, 0f, radii, 0f, rect.width(), rect.height())
             closeUp(rect, cell, open)
             path.reset()
             path.addRoundRect(rect.left - dx, rect.top - dy, rect.right - dx, rect.bottom - dy, radii, Path.Direction.CW)
             canvas.drawPath(path, fill)
-            fill.color = BlockMotion.mix(palette.key, palette.pressed, press?.let { pressedBg(it) } ?: 0f)
+            tint(BlockMotion.mix(palette.key, palette.pressed, press?.let { pressedBg(it) } ?: 0f))
             val out = BlockStyle.RISE_OUTSET * unit * (1f - open)
             other.inset(-out, -out)
             drawRound(canvas, other, dx, dy, BlockMotion.lerp(BlockStyle.RISE_RADIUS, BlockStyle.INNER_RADIUS, open) * unit)
@@ -412,16 +470,18 @@ class BlockKeyPainter(
         closeUp(stone, cell, open)
         path.reset()
         path.addRoundRect(stone.left - dx, stone.top - dy, stone.right - dx, stone.bottom - dy, radii, Path.Direction.CW)
-        fill.color = BlockMotion.mix(palette.key, when (kind) {
-            Kind.ENTER, Kind.SHIFT_ON -> palette.lit
+        val hushed = rail?.hushed() ?: 0f // the fan is open: nothing else is lit
+        tint(BlockMotion.mix(palette.key, when (kind) {
+            Kind.ENTER, Kind.SHIFT_ON -> BlockMotion.mix(palette.lit, palette.functionalKey, hushed)
+            Kind.SPACE -> BlockMotion.mix(palette.key, palette.functionalKey, hushed)
             Kind.CHAR -> BlockMotion.mix(restColor(kind, cell), palette.pressed, press?.let { pressedBg(it) } ?: 0f)
             else -> restColor(kind, cell)
-        }, open)
+        }, open))
         canvas.drawPath(path, fill)
         // the light of a function key runs out from the finger
         val light = if (kind == Kind.CHAR || kind == Kind.SHIFT_ON || press == null) 0f else light(press)
         if (light > 0f) {
-            fill.color = if (kind == Kind.ENTER) WHITE else palette.lit
+            tint(if (kind == Kind.ENTER) WHITE else palette.lit)
             if (light >= 1f) canvas.drawPath(path, fill)
             else {
                 val l = stone.left - dx
@@ -515,6 +575,37 @@ class BlockKeyPainter(
     fun beginLabel(key: Key, canvas: Canvas, params: KeyDrawParams): Int {
         if (popup) return -1
         val keyboard = view.keyboard ?: return -1
+        val rail = rail?.takeIf { it.active } ?: return beginOwnLabel(key, keyboard, canvas, params)
+        // stage 133: the label goes with its stone; it is not squeezed, only smaller where the key gives way
+        val cell = cellOf(key, keyboard) ?: return -1
+        val veil = rail.veil(key, cell)
+        val place = rail.place(cell)
+        val dx = (place.left + place.right - cell.left - cell.right) / 2
+        val dy = (place.top + place.bottom - cell.top - cell.bottom) / 2
+        val size = rail.size(cell, veil) * rail.labelSize(cell, place)
+        val count = canvas.save()
+        canvas.translate(dx, dy)
+        if (size != 1f) canvas.scale(size, size, key.drawWidth / 2f, key.height / 2f)
+        beginOwnLabel(key, keyboard, canvas, params)
+        params.mAnimAlpha = (params.mAnimAlpha * veil * rail.labelShare(cell, place) * (1f - rail.hushed())).toInt()
+        return count
+    }
+
+    /** The label of [key] is not there at all now: it gave way to the rail, or the fan is open. */
+    fun hidesLabel(key: Key): Boolean {
+        val rail = rail?.takeIf { it.active } ?: return false
+        val cell = cellOf(key, view.keyboard) ?: return false
+        return rail.hushed() > 0.95f || rail.veil(key, cell) < 0.05f
+    }
+
+    /** Share of the alpha a label drawn outside of the key's own way (the language on the space bar) has left. */
+    fun labelShare(key: Key): Float {
+        val rail = rail?.takeIf { it.active } ?: return 1f
+        val cell = cellOf(key, view.keyboard) ?: return 1f
+        return rail.veil(key, cell) * (1f - rail.hushed())
+    }
+
+    private fun beginOwnLabel(key: Key, keyboard: Keyboard, canvas: Canvas, params: KeyDrawParams): Int {
         val t = now()
         val cx = key.x + key.width / 2f
         val cy = key.y + key.height / 2f
@@ -556,7 +647,16 @@ class BlockKeyPainter(
     }
 
     /** The hint letter hides while the cap is up. */
-    fun hidesHint(key: Key): Boolean = presses[key]?.let { it.cap && capAlpha(it) > 0f } ?: false
+    fun hidesHint(key: Key): Boolean = presses[key]?.let { it.cap && capAlpha(it) > 0f } ?: false || rail?.hidesHints == true
+
+    /** Draws what lies over the keys: the rail, its steps and the fan (stage 133). */
+    fun drawOver(canvas: Canvas) {
+        val rail = rail?.takeIf { it.active } ?: return
+        val count = canvas.save()
+        canvas.translate(view.paddingLeft.toFloat(), view.paddingTop.toFloat())
+        rail.draw(canvas)
+        canvas.restoreToCount(count)
+    }
 
     /** Horizontal offset of the icon of [key] in pixels (the delete key nudges). */
     fun iconShift(key: Key): Float {

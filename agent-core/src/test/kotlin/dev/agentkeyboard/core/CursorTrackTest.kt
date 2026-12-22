@@ -9,6 +9,7 @@ import kotlin.math.cos
 import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -479,5 +480,36 @@ class CursorTrackTest {
         t.magnetism = -2f
         assertEquals(0f, t.magnetism)
         assertEquals(0.35f, CursorTrack.magnetismOfPercent(35))
+    }
+
+    // ---- stage 133: automatic steps for a finger that rests at the end of the rail
+
+    @Test fun anAutomaticStepMovesOneClusterAndLeavesTheTravelAlone() {
+        val t = CursorTrack(horizontalOnly = true, magnetism = 0f)
+        t.begin(0)
+        t.setText("Hallo e\u0301", "", atStart = true, atEnd = true)
+        assertEquals(-2, t.auto(-1)?.chars) // the letter and its accent
+        assertEquals(-1, t.auto(-1)?.chars)
+        assertEquals(1, t.auto(1)?.chars)
+        assertEquals(0.0, t.pendingStep)
+        // the finger then moves one step from where the cursor is now
+        var chars = 0
+        for (i in 1..30) chars += t.moveTo(-14.0 * i / 30, 0.0, i * 8L).sumOf { it.chars }
+        assertEquals(-1, chars)
+        assertTrue(t.pendingStep < 0 && t.pendingStep > -0.5)
+    }
+
+    @Test fun automaticStepsStopAtTheEndOfTheTextAndOfTheAllowedRange() {
+        val t = CursorTrack(horizontalOnly = true)
+        t.begin(0)
+        assertNull(t.auto(-1), "no text yet")
+        t.setText("ab", "cd", atStart = true, atEnd = true)
+        t.forwardLimitChars = 1
+        assertEquals(1, t.auto(1)?.chars)
+        assertNull(t.auto(1), "the delete slider never passes the end of its marking")
+        repeat(3) { assertEquals(-1, t.auto(-1)?.chars) }
+        assertNull(t.auto(-1))
+        t.setTextUnavailable()
+        assertEquals(CursorTrack.Step(CursorTrack.Axis.HORIZONTAL, -1), t.auto(-1))
     }
 }

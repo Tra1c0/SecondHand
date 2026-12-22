@@ -558,6 +558,38 @@ class Driver:
         time.sleep(0.8)
         self.notes.append("dragged on %s by (%d, %d) dp in %d moves, the first %d dp" % (name, dx_dp, dy_dp, len(marks), first))
 
+    def path_on(self, name, points, hold=0.0, step_dp=8.0):
+        """One finger on a named key, held for [hold] seconds, then along [points] (dp from the touch-down point), then lifted (stage 133).
+        Without a hold the first move is 16 dp long and comes at once, as in drag_on, so that no hold and no key repeat gets in first."""
+        node = self.find_key(KEY_NAMES[name])
+        if node is None:
+            self.refresh_keys()
+            node = self.find_key(KEY_NAMES[name])
+        if node is None:
+            raise CheckFailed("no key %r on the keyboard; keys: %s" % (name, self.key_list()))
+        x, y = node.center
+        px = self.density()
+        marks = []
+        at = (0.0, 0.0)
+        for i, to in enumerate(points):
+            way = math.hypot(to[0] - at[0], to[1] - at[1])
+            first = min(way, 16.0) if i == 0 and not hold else 0.0
+            steps = int(math.ceil((way - first) / step_dp))
+            shares = ([first / way] if first else []) + [(first + (way - first) * n / steps) / way for n in range(1, steps + 1)]
+            marks += [(at[0] + (to[0] - at[0]) * share, at[1] + (to[1] - at[1]) * share) for share in shares]
+            at = to
+        shell("input motionevent DOWN %d %d" % (x, y), timeout=30)
+        tx, ty = x, y
+        try:
+            time.sleep(hold)
+            for dx, dy in marks:
+                tx, ty = int(round(x + dx * px)), int(round(y + dy * px))
+                shell("input motionevent MOVE %d %d" % (tx, ty), timeout=30)
+        finally:
+            shell("input motionevent UP %d %d" % (tx, ty), timeout=30, check=False)
+        time.sleep(0.8)
+        self.notes.append("a finger on %s went %s dp in %d moves after %.1f s" % (name, points, len(marks), hold))
+
     def tap_keyboard_text(self, wanted, outside_strip=True):
         """Taps the node of the keyboard (not a key) whose text or description contains the wanted string."""
         deadline = time.time() + 8
@@ -843,6 +875,42 @@ def cursor_trackpad_vertical(d):
     time.sleep(1.0)
     lines = d.field("text").replace("\r", "").split("\n")
     d.expect_equal("two lines with the letter in the first (%r)" % lines, len(lines) == 2 and "x" in lines[0].lower() and "x" not in lines[1].lower(), True)
+
+
+def swipe_delete_word(d):
+    """Stage 133: the delete key becomes a rail; pulled up above it, the finger takes a whole word, and the lift deletes it."""
+    d.start("swipe_delete_word")
+    d.focus("text")
+    d.type("hallo welt und")
+    d.expect_field("text", "Hallo welt und")
+    d.path_on("delete", [(-20, 0), (-20, -64), (-52, -64)])  # letters, then the step "word" (47 dp above the key), then one word of 26 dp
+    d.expect_field("text", "Hallo welt ")
+    d.type("x")
+    d.expect_field("text", "Hallo welt x")
+
+
+def swipe_delete_cancel(d):
+    """Stage 133: pulled down below the rail the finger cancels: nothing is deleted, and the key works as before."""
+    d.start("swipe_delete_cancel")
+    d.focus("text")
+    d.type("hallo welt")
+    d.expect_field("text", "Hallo welt")
+    d.path_on("delete", [(-70, 0), (-70, 62)])
+    d.expect_field("text", "Hallo welt")
+    d.press("delete")
+    d.expect_field("text", "Hallo wel")
+
+
+def swipe_space_fan(d):
+    """Stage 133: holding the space bar opens the actions of its gestures; the one the finger is on runs when it lifts. The owner has
+    "Alles auswaehlen" on the hold, which lies up to the right. Control run: the finger lifts where it held."""
+    owner_settings()
+    d.start("swipe_space_fan")
+    d.focus("text")
+    d.type("hallo welt")
+    d.path_on("space", [(4, 0)] if d.control else [(50, -40)], hold=1.2)
+    d.press("delete")
+    d.expect_field("text", "")
 
 
 def _open_settings_and_switch_on(d, path, switch):
@@ -2526,7 +2594,9 @@ OWNER_SETTINGS = {  # docs/HANDOFF.md, where they differ from the defaults; the 
     "agent_autocorrect_keep_umlaut_variants": True, "agent_autocorrect_swapped_letters": True,
     "agent_autocorrect_sentence_context": True, "agent_autocorrect_learn_typos": True, "agent_autocorrect_remember_rejected": True,
     "use_personalized_dicts": True, "add_to_personal_dictionary": True, "next_word_prediction": True, "suggest_emojis": True,
-    "agent_adapt_touch": True}
+    "agent_adapt_touch": True,
+    "agent_space_swipe_left": "MOVE_CURSOR", "agent_space_swipe_right": "MOVE_CURSOR", "agent_space_swipe_up": "UNDO",
+    "agent_space_swipe_down": "REDO", "agent_space_hold": "SELECT_ALL"}
 _owner_settings_done = False
 
 
@@ -2555,6 +2625,10 @@ def owner_settings():
     lines = []
     for key, value in OWNER_SETTINGS.items():
         text = re.sub(r'\s*<(?:boolean|float) name="%s" value="[^"]*" />' % re.escape(key), "", text)
+        text = re.sub(r'\s*<string name="%s">[^<]*</string>' % re.escape(key), "", text)
+        if isinstance(value, str):
+            lines.append('    <string name="%s">%s</string>' % (key, value))
+            continue
         kind, shown = ("boolean", str(value).lower()) if isinstance(value, bool) else ("float", str(value))
         lines.append('    <%s name="%s" value="%s" />' % (kind, key, shown))
     text = text.replace("</map>", "\n".join(lines) + "\n</map>")
@@ -3640,6 +3714,8 @@ SCENARIOS = [keyboard_is_secondhand, key_positions_reported, typing_text, delete
              autocorrect_noun, swapped_letters_keep_nouns, swapped_letters_keep_caps, slang_stays, emoji_suggestion, language_switch, clipboard_pill,
              clipboard_not_readable_in_password, learning_not_in_password, prompt_store, prompt_folders, autofill_inline,
              cursor_trackpad, cursor_trackpad_vertical,
+             # stage 133: the swiped key is a rail (the Block look is the default look)
+             swipe_delete_word, swipe_delete_cancel,
              # stage 88: the bar with real touches; each leaves the standard bar behind
              bar_icons_visible, bar_edit_drag_in, bar_edit_reorder, bar_edit_drag_out, bar_edit_scroll_then_drag, bar_edit_undo, bar_shots,
              # stage 89: the quiet bar while writing
@@ -3652,7 +3728,9 @@ SCENARIOS = [keyboard_is_secondhand, key_positions_reported, typing_text, delete
              retro_examples, retro_keeps_correct, retro_undo, retro_punctuation, retro_send_single_line, typing_latency,
              # stage 124: the owner's examples, the strip read every few milliseconds, a web and a Compose field
              strip_keeps_typed_word, strip_word_after_tap, strip_after_field_change, emoji_while_typing, emoji_search_inline,
-             emoji_search_starts_empty, android_back_button, reported_words, web_field, compose_field, rotation_keeps_typing]
+             emoji_search_starts_empty, android_back_button, reported_words, web_field, compose_field, rotation_keeps_typing,
+             # stage 133: the fan of the space bar; with the owner's settings, so after the scenarios of the default ones
+             swipe_space_fan]
 
 
 # Scenarios that fail because the keyboard does not do what was expected of it, found by these tests

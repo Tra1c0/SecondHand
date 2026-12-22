@@ -148,11 +148,20 @@ public interface KeyboardActionListener {
     int onCursorTrack(int pointerId, int code, int dx, int dy, long eventTime, long downTime);
     /** Fork (stage 87): the touch of [pointerId] is over (up, cancel, tracking dropped); frees the track it owned. -1: every touch (a field starts or the keyboard hides). */
     void onCursorTrackEnd(int pointerId);
+    /**
+     * Fork (stage 133): finger [pointerId] holds the space bar. True: its actions open around the finger, which keeps the touch: its moves go to
+     * [onCursorTrack], its end to [onCursorTrackEnd] and, only when it really lifted, to [onSpaceFanLift]. False: the hold does what it did before.
+     */
+    default boolean onSpaceFan(int pointerId) { return false; }
+    default void onSpaceFanLift(int pointerId) {}
     void toggleLayout(LayoutDirective.Utility layout, int autoCapsFlags, @Nullable RecapitalizeMode recapitalizeMode);
     void onLongPressAlphaSymbolForNumpad();
 
     void onMoveDeletePointer(int steps);
     void onUpWithDeletePointerActive();
+
+    /** Fork, stage 133: the delete swipe ends without a lift of its finger. True: it was on a rail; the marking is given up and nothing is deleted. */
+    boolean onDeleteSwipeCancelled();
     void resetMetaState();
 
     KeyboardActionListener EMPTY_LISTENER = new Adapter();
@@ -214,6 +223,8 @@ public interface KeyboardActionListener {
         public void onMoveDeletePointer(int steps) {}
         @Override
         public void onUpWithDeletePointerActive() {}
+        @Override
+        public boolean onDeleteSwipeCancelled() { return false; }
         @Override
         public void resetMetaState() {}
     }

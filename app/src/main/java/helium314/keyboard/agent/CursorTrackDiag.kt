@@ -3,10 +3,13 @@ package helium314.keyboard.agent
 
 import android.content.Context
 import android.content.SharedPreferences
+import helium314.keyboard.keyboard.BlockStyle
+import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
 import helium314.keyboard.settings.screens.labelResource
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
 
 /**
  * Stage 87b: what the cursor trackpad (stage 87) decided on the space bar and the delete key since the process started:
@@ -186,9 +189,16 @@ object CursorTrackVerdict {
 
     fun trackpadOn(prefs: SharedPreferences) = prefs.getBoolean(AgentPreferences.CURSOR_TRACKPAD, true)
 
-    fun space(prefs: SharedPreferences): Verdict {
+    /** Stage 133: the keyboard shows a swipe as a rail (the Block look in the flat style; the listener asks the keyboard itself). */
+    fun rail(context: Context): Boolean {
+        val prefs = context.prefs()
+        return prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == KeyboardTheme.STYLE_FLAT &&
+            BlockStyle.look(KeyboardTheme.currentThemeName(context)) != null
+    }
+
+    fun space(prefs: SharedPreferences, rail: Boolean = false): Verdict {
         val gestures = SpaceGestures.read(prefs)
-        val reason = CursorTrackpad.spaceReason(gestures, trackpadOn(prefs))
+        val reason = CursorTrackpad.spaceReason(gestures, trackpadOn(prefs), rail)
         val why = when (reason) {
             CursorTrackpad.SpaceReason.NOT_SETTING_OFF -> Why.SWITCH_OFF
             CursorTrackpad.SpaceReason.NOT_NO_CURSOR_DIRECTION -> Why.NO_CURSOR_DIRECTION
@@ -234,6 +244,7 @@ object CursorTrackText {
     /** The part after "Leertaste: aktiv – " and "nicht aktiv – ": what the space bar does now, from the settings. */
     private fun spaceDetail(context: Context, verdict: CursorTrackVerdict.Verdict): String = when (verdict.reason) {
         CursorTrackpad.SpaceReason.QUALIFIES_ALL_AXES -> context.getString(R.string.agent_trackdiag_detail_all)
+        CursorTrackpad.SpaceReason.QUALIFIES_RAIL -> context.getString(R.string.agent_rail_trackdiag_detail)
         CursorTrackpad.SpaceReason.QUALIFIES_START_DECIDES -> startDecides(context, verdict.gestures ?: SpaceGestureSettings(emptyMap()))
         CursorTrackpad.SpaceReason.NOT_NO_CURSOR_DIRECTION -> context.getString(R.string.agent_trackdiag_detail_none)
         else -> context.getString(R.string.agent_trackdiag_off_both)

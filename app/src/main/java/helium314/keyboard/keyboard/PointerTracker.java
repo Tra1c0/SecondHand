@@ -168,6 +168,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
     // true if this pointer is no longer triggering any action because it has been canceled.
     private boolean mIsTrackingForActionDisabled;
+    // fork (stage 133): the up comes from another finger or a cancelled touch, this finger has not lifted.
+    private boolean mInPhantomUp;
 
     // the popup keys panel currently being shown. equals null if no panel is active.
     private PopupKeysPanel mPopupKeysPanel;
@@ -1226,7 +1228,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (DEBUG_EVENT) {
             printTouchEvent("onPhntEvent:", mLastX, mLastY, eventTime);
         }
+        mInPhantomUp = true; // fork (stage 133)
         onUpEventInternal(mLastX, mLastY, eventTime);
+        mInPhantomUp = false;
         cancelTrackingForAction();
     }
 
@@ -1244,7 +1248,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         setReleasedKeyGraphics(currentKey, true);
 
         if (mInHorizontalSwipe && currentKey.getCode() == KeyCode.DELETE) {
-            sListener.onUpWithDeletePointerActive();
+            // fork (stage 133): a cancelled touch, or the up of another finger, is no lift: a rail deletes nothing then
+            if (!mInPhantomUp && !mIsTrackingForActionDisabled || !sListener.onDeleteSwipeCancelled())
+                sListener.onUpWithDeletePointerActive();
         }
 
         if (isShowingPopupKeysPanel()) {
@@ -1277,6 +1283,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 mInHorizontalSwipe = false;
                 mInVerticalSwipe = false;
                 sListener.onEndSpaceSwipe();
+                // fork (stage 133): never for a cancelled touch, nor for the up of another finger
+                if (!mIsTrackingForActionDisabled && !mInPhantomUp) sListener.onSpaceFanLift(mPointerId);
                 return;
             }
         }
@@ -1335,6 +1343,13 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             sListener.onPressKey(popupKeyCode, 0, 1, HapticEvent.NO_HAPTICS);
             sListener.onCodeInput(popupKeyCode, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
             sListener.onReleaseKey(popupKeyCode, false);
+            return;
+        }
+        if (code == Constants.CODE_SPACE && key.getPopupKeys() == null && mKeySwipeAllowed
+                && getActivePointerTrackerCount() == 1 && sListener.onSpaceFan(mPointerId)) {
+            // fork (stage 133): the finger goes on as in a swipe; up ends it like one, no space typed
+            sTimerProxy.cancelKeyTimersOf(this);
+            mInHorizontalSwipe = true;
             return;
         }
         if (code == Constants.CODE_SPACE && key.getPopupKeys() == null

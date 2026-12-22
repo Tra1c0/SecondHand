@@ -27,17 +27,29 @@ object CursorTrackpad {
     @JvmStatic fun claims(sidewaysOnly: Boolean, dx: Double, dy: Double, claim: Double = CLAIM_DP): Boolean =
         Math.abs(dx) >= claim || !sidewaysOnly && Math.abs(dy) >= claim && Math.abs(dx) < Math.abs(dy)
 
+    /**
+     * Whether a drag from the delete key is a swipe where it becomes a rail (stage 133): sideways as before, or up or down after a longer way,
+     * which opens the steps or cancels. Not up or down while the key [repeats]: a finger that holds the key drifts.
+     */
+    @JvmStatic fun claimsRail(dx: Double, dy: Double, claim: Double, repeats: Boolean): Boolean =
+        Math.abs(dx) >= claim || !repeats && Math.abs(dy) >= claim * RAIL_UP
+
+    /** How much further than sideways a finger goes up or down from the delete key before that is a swipe. */
+    private const val RAIL_UP = 1.6
+
     /** Why the space bar is, or is not, a cursor trackpad now (stage 87c; the diagnose text of stage 87b can say it). */
     enum class SpaceReason {
         /** Every direction is "Cursor bewegen" or nothing (and at least one is the cursor): the trackpad takes every swipe, as in stage 87. */
         QUALIFIES_ALL_AXES,
         /** At least one direction is "Cursor bewegen", another has an action: the START direction of a swipe decides (the cursor's direction: free cursor, the action's direction: that action). */
         QUALIFIES_START_DECIDES,
+        /** Stage 133: the Block look shows the swipe as a rail: every swipe moves the cursor, the actions are in the fan of the hold. */
+        QUALIFIES_RAIL,
         NOT_SETTING_OFF,
         /** No direction of the space bar is "Cursor bewegen": nothing would start the trackpad; bind one direction to it (Gesten & Gefühl, Leertaste). */
         NOT_NO_CURSOR_DIRECTION;
 
-        val qualifies: Boolean get() = this == QUALIFIES_ALL_AXES || this == QUALIFIES_START_DECIDES
+        val qualifies: Boolean get() = this == QUALIFIES_ALL_AXES || this == QUALIFIES_START_DECIDES || this == QUALIFIES_RAIL
     }
 
     private val directions = listOf(SpaceGesture.SWIPE_LEFT, SpaceGesture.SWIPE_RIGHT, SpaceGesture.SWIPE_UP, SpaceGesture.SWIPE_DOWN)
@@ -45,9 +57,11 @@ object CursorTrackpad {
     /**
      * Whether the space bar is a trackpad for [gestures] ([enabled]: the switch). It is when at least one direction is "Cursor bewegen"
      * (stage 87c; stage 87 needed left and right and free up and down). A selection does not matter here: the trackpad collapses it.
+     * [rail] (stage 133): the swipe is shown as a rail; then one direction with any action is enough, only "nothing" on all four keeps swiping off.
      */
-    @JvmStatic fun spaceReason(gestures: SpaceGestureSettings, enabled: Boolean = true): SpaceReason = when {
+    @JvmStatic fun spaceReason(gestures: SpaceGestureSettings, enabled: Boolean = true, rail: Boolean = false): SpaceReason = when {
         !enabled -> SpaceReason.NOT_SETTING_OFF
+        rail && gestures.hasSwipe() -> SpaceReason.QUALIFIES_RAIL
         directions.none { gestures[it] == SpaceAction.MOVE_CURSOR } -> SpaceReason.NOT_NO_CURSOR_DIRECTION
         directions.all { isFree(gestures, it) } -> SpaceReason.QUALIFIES_ALL_AXES
         else -> SpaceReason.QUALIFIES_START_DECIDES

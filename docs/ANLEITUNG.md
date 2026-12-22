@@ -415,8 +415,30 @@ Optional: Die Leertaste kann das Rad öffnen, z. B. beim Halten (siehe „Leerta
 ## Leertaste
 
 Einstellungen → Gesten & Gefühl → Karte **Leertaste** (die bisherige Seite gibt es weiter unter
-System & Daten → Alle erweiterten Einstellungen → „Leertaste“ und Tastaturprofile → Gesten). Für jede Geste wählst du
-eine Aktion:
+System & Daten → Alle erweiterten Einstellungen → „Leertaste“ und Tastaturprofile → Gesten).
+
+### Wischen im Block-Design: die Schiene (seit Etappe 133)
+
+Wischst du auf der Leertaste oder der Löschtaste, wird ihre Reihe zu einer breiten, hohen Schiene. Dein Finger führt den hellen Stein, die
+Balken sind die Wörter um den Cursor (ohne Text; abschalten: Gesten & Gefühl → Treffen & Wischen → „Wörter auf der Schiene“).
+
+- **An den Enden läuft es weiter:** Zieh ganz nach links oder rechts und bleib dort. Der Cursor läuft von selbst und wird schneller; ein
+  Stück zurück hält ihn an.
+- **Leertaste:** Jeder Wisch bewegt den Cursor. Nach oben wächst die Schiene mit, und der Cursor wechselt die Zeile (nur in mehrzeiligen Feldern).
+- **Aktionen der Leertaste:** Leertaste halten. Um deinen Finger öffnen sich die Aktionen, die auf den vier Richtungen und dem Halten liegen. Zieh auf eine
+  und lass los. Loslassen in der Mitte tut nichts. Belegen: Gesten & Gefühl → Leertaste; der Pfeil neben „Fächer“ zeigt den Platz. „Cursor bewegen“
+  und „Nichts“ lassen ihren Platz frei. Hat nur das Halten eine Aktion, läuft sie sofort, ohne Fächer.
+- **Löschtaste:** Nach links ziehen markiert Buchstaben, Loslassen löscht das Markierte. **Hochziehen** über die Schiene öffnet die Stufen Wort, Satz und
+  Alles davor; auf der Stufe nach links ziehen nimmt mehr, nach rechts gibt zurück. **Nach unten ziehen**, bis dort „Nichts löschen“ steht, bricht ab: Die
+  Markierung ist weg, Loslassen löscht nichts. Ohne Absetzen wieder hoch holt sie zurück.
+- In Passwortfeldern gibt es keine Balken und keine Stufen.
+- **Aus:** Gesten & Gefühl → Treffen & Wischen → „Cursor als Trackpad“. Dann wischt es wie früher, ohne Schiene.
+
+Alles Weitere in diesem Abschnitt zu Richtungen und Rastpunkten gilt für andere Designs und ohne „Cursor als Trackpad“; Tempo und Magnetismus gelten auch auf der Schiene.
+
+### Gesten der Leertaste belegen
+
+Für jede Geste wählst du eine Aktion:
 
 - **Nach links / rechts / oben / unten wischen**: Wische auf der Leertaste los. Die Richtung des
   ersten Stücks entscheidet. „Cursor bewegen“, „Sprache wechseln“ und „Touchpad-Modus“ laufen

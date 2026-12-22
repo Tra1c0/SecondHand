@@ -11,8 +11,8 @@ gehören nach `docs/ARCHITECTURE.md`, nicht hierher.
 ### Stand 2026-12-22, Neuanfang des Owners auf Build 63: Zweig `claude/admiring-carson-zs66kv`
 
 Der Zweig ist Build 63 (`3e3952c6`, Spitze von `claude/pensive-goldberg-ak19pl`) plus je ein Commit für 127 (nur noch Block), 128
-(gewähltes Wort links), 129 (Stein nur bei einer Korrektur) = Build 64, 130 (Hauptwort nach dem Artikel) = Build 66 (Nummer 65 abgebrochen), 131 (Bewegung) = Build 67 und 132 (Emoji-Seite) = Build 68.
-**Nächster Schritt:** je Build eine Etappe mit kurzer Prüfliste: 133, dann 134 (`docs/ROADMAP.md`). Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
+(gewähltes Wort links), 129 (Stein nur bei einer Korrektur) = Build 64, 130 (Hauptwort nach dem Artikel) = Build 66 (Nummer 65 abgebrochen), 131 (Bewegung) = Build 67, 132 (Emoji-Seite) = Build 68 und 133 (Schiene beim Wischen) = Build 69.
+**Nächster Schritt:** je Build eine Etappe mit kurzer Prüfliste. Offen: 134 (Einstellungen), zuerst ein Vorschlag mit Bildern, dann seine Wahl (`docs/ROADMAP.md`). Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
 
 - Vor jedem Build `git fetch` und prüfen, welcher Commit den höchsten Build trägt (`gh api repos/Tra1c0/SecondHand/releases`): 127 war zuerst auf
   Build 62 gebaut, während Build 63 schon beim Owner lag.
@@ -459,6 +459,7 @@ Leseoffset nutzen) und die Zusammenfassung des Docs-Checks. Er blockiert nie ein
   Projekt-Repositories). Einem Agenten wurde das Anlegen verweigert; der Owner hat es dem Lead am 2026-11-19 erlaubt.
 
 ## Build-Log (eine Zeile pro Build, neueste zuerst)
+- Build 66 (Test, `claude/admiring-carson-zs66kv` 4f0f59cf, nicht auf `main`): 130. Grün: „SecondHand Tests“ 51112285808, APK-Lauf 51136112352; Zertifikat des Owners. Gerätetests 51112286033: in beiden Versuchen 55 von 56, jedes Mal scheiterte ein anderes Szenario mit Zeitgrenze (`symbol_draw_latency`, dann `web_field`); jedes Szenario war mindestens einmal grün. Wiederholung dieser beiden (51132238131) grün, dabei ein Emulator im ersten Anlauf ohne Ergebnis. Nummer 65 abgebrochen. Nicht auf einem Telefon.
 - Build 64 (Test, `claude/admiring-carson-zs66kv` 142d5d7f, nicht auf `main`): Neuanfang auf Build 63 plus 127, 128, 129. Für 142d5d7f grün: „SecondHand Tests“ 51098581654 (fünf Jobs), Gerätetests 51098581691 (56/56), APK-Lauf 51106517931; Zertifikat des Owners. Nicht auf einem Telefon.
 - Build 63 (Test, `claude/pensive-goldberg-ak19pl` 3e3952c6, nicht auf `main`): Vollprüfung 113–126 der anderen Sitzung, `docs/PRUEFUNG-2026-12-22.md`; Build 61 und 62 sind darin enthalten.
 - 104/105 auf `main` (Branch `claude/etappe-104-105-nachkorrektur` 7b7a3672 + main 72e3cfe2): Nachkorrektur im Satz (R1–R6: Kongruenz inkl. „Er habe“, seit→seid, das→dass nach Teilsatzende, Artikel/Großschreibung nach Präposition mit Genus aus dem Lexikon, Zusammenschreibung „Polen Zeit“→„Polizei“) und Satzzeichen (Nebensatzkomma, Punkt/Fragezeichen bei Enter in mehrzeiligen Feldern), synchron im Batch-Edit der Taste, Rücktaste/Undo nimmt zurück. Lexikon UniMorph/Wiktionary (CC BY-SA). Für fae7ca54 grün: „SecondHand Tests“ 45876825739 (vier Jobs), Gerätetests 45876825753 (45/45), Kontrolllauf 45881454366. Leertaste Median +0,66 ms, p95 +1,3 ms (Emulator). Opus-Prüfer für InputLogic, Lead hat den InputLogic-Diff gelesen. Offen: „einen Gefallen“, „keinen Sinn“, „seit gestern“ (nicht eindeutig ohne Wortpaar-Daten), Prüferbefunde N2/N3 dokumentiert. Nicht auf einem Telefon.

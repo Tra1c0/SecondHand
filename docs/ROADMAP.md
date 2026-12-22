@@ -55,7 +55,8 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   als Designer eigene Vorschläge treffen. Vielleicht mehrere Ideen und Artefakte wären meine Idee.“ Klarstellung am selben Tag:
   „Nicht ALLE anderen Tasten, sondern alle tasten wo man wischen kann wie bei leer- und Löschtaste.“ Erst Analyse und Entwürfe zum
   Anfassen, dann seine Wahl, dann der Bau.
-  Stand 2026-12-22: Er hat aus drei Ideen einen Mix gewählt (Schiene ohne Text, beim Löschen nach oben Stufen); der Entwurf dazu liegt vor, siehe `docs/WISCH-KONZEPT.md`. Gebaut wird nach seinem Ja.
+  Gebaut nach seiner Wahl („Mix so einbauen“): Schiene ohne Text mit Enden, die weiterlaufen; beim Löschen nach oben Stufen, nach unten Abbruch; Fächer
+  beim Halten der Leertaste (`docs/WISCH-KONZEPT.md`). Offen: seine Prüfung am Telefon (Tempo an den Enden, Höhe der Stufen).
 - **134 Einstellungen neu geordnet**: „komplettes Settings restructering bis auf die fertige Main page im block style. Settings sind mir
   irgendwie zu unübersichtlich und überladen was das frühere design angeht. Vielleicht kannst du das selbst nochmal nachvollziehen statt
   dort zu raten. Zudem gibt es gerade 3 unterschiedliche Designs. Das alte, das neue block und das erste unter ‚weitere Einstellungen‘.“

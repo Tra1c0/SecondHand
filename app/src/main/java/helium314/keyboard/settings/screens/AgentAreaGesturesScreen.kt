@@ -61,6 +61,7 @@ import helium314.keyboard.agent.CursorTrackpad
 import helium314.keyboard.agent.SpaceAction
 import helium314.keyboard.agent.SpaceGesture
 import helium314.keyboard.agent.SpaceGestures
+import helium314.keyboard.agent.SwipeRailControl
 import helium314.keyboard.agent.SymbolDrawing
 import helium314.keyboard.agent.TouchModel
 import helium314.keyboard.keyboard.KeyboardSwitcher
@@ -117,14 +118,16 @@ private fun GesturesContent(onNavigate: (String) -> Unit, onClickBack: () -> Uni
         ) {
             BackHeader(onClickBack)
             AreaHero(area)
-            SpaceCard(prefs) { dialog = it.key }
+            SpaceCard(prefs, rail = CursorTrackVerdict.trackpadOn(prefs) && CursorTrackVerdict.rail(context)) { dialog = it.key }
             SwipeChoice(prefs, onNavigate) { written++ }
             SymbolSection(context, prefs, area, onNavigate, ::write) { dialog = it }
             FeelSection(context, prefs, area, ::write) { dialog = it }
             TouchSection(context, prefs, area, ::write) { dialog = it }
         }
         dialog?.let { open ->
-            SpaceGesture.entries.firstOrNull { it.key == open }?.let { GestureDialog(prefs, it, close) }
+            SpaceGesture.entries.firstOrNull { it.key == open }?.let {
+                GestureDialog(prefs, it, rail = CursorTrackVerdict.trackpadOn(prefs) && CursorTrackVerdict.rail(context), close)
+            }
             GestureSlider.entries.firstOrNull { it.key == open }?.let { SliderSettingDialog(it, close) }
             if (open == TOUCH_CALIBRATION) CalibrationDialog(onDone = close)
         }
@@ -135,15 +138,24 @@ private fun GesturesContent(onNavigate: (String) -> Unit, onClickBack: () -> Uni
 // reads the preferences itself: must not be skipped when only the counters above changed
 @NonSkippableComposable
 @Composable
-private fun SpaceCard(prefs: SharedPreferences, onOpen: (SpaceGesture) -> Unit) {
+private fun SpaceCard(prefs: SharedPreferences, rail: Boolean, onOpen: (SpaceGesture) -> Unit) {
+    val gestures = SpaceGestures.read(prefs)
+    // an action of the hold alone runs at once, without the fan
+    val fan = rail && SwipeRailControl.hasFan(gestures)
+    val caption = when {
+        !rail -> R.string.agent_gestures_space_caption
+        !gestures.hasSwipe() -> R.string.agent_rail_caption_off
+        fan -> R.string.agent_rail_caption
+        else -> R.string.agent_rail_caption_hold
+    }
     FeatureCard(stringResource(R.string.agent_gestures_space), spaced = true, gap = 14.dp) {
-        SpaceDetentBar(spaceLanguage(prefs))
-        Text(stringResource(R.string.agent_gestures_space_caption), style = AgentSettingsType.Small, color = AgentSettingsTokens.Muted)
+        if (!rail) SpaceDetentBar(spaceLanguage(prefs)) // stage 133: no action runs at a detent of a swipe there
+        Text(stringResource(caption), style = AgentSettingsType.Small, color = AgentSettingsTokens.Muted)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SpaceGesture.entries.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { gesture ->
-                        GestureButton(stringResource(gesture.keyLabel()), gestureValue(prefs, gesture), { onOpen(gesture) },
+                        GestureButton(stringResource(gesture.keyLabel(if (gesture == SpaceGesture.HOLD) fan else rail)), gestureValue(prefs, gesture), { onOpen(gesture) },
                             Modifier.weight(1f).fillMaxHeight().testTag(GESTURE_TAG + gesture.name))
                     }
                 }
@@ -199,10 +211,10 @@ private fun GestureButton(key: String, value: String, onClick: () -> Unit, modif
 
 /** The list of the old space bar page: same choices, same "Standard" (removes the own value). */
 @Composable
-private fun GestureDialog(prefs: SharedPreferences, gesture: SpaceGesture, onDone: () -> Unit) {
+private fun GestureDialog(prefs: SharedPreferences, gesture: SpaceGesture, rail: Boolean, onDone: () -> Unit) {
     val items = SpaceGestures.choices(gesture).map { stringResource(it.labelResource()) to it.name }
     val selected = items.firstOrNull { it.second == getPrefOfType(prefs, gesture.key, SpaceGestures.inherited(prefs, gesture).name) }
-    val title = stringResource(gesture.titleResource())
+    val title = stringResource(if (rail && gesture.isSwipe) gesture.keyLabel(true) else gesture.titleResource())
     ListPickerDialog(
         onDismissRequest = onDone,
         items = items,
@@ -333,16 +345,19 @@ private fun TouchSection(context: Context, prefs: SharedPreferences, area: Setti
         // stage 87: the trackpad cursor of the space bar and the delete slider
         val trackpad = prefs.getBoolean(AgentPreferences.CURSOR_TRACKPAD, true)
         SettingSwitchRow(stringResource(R.string.agent_gestures_trackpad),
-            stringResource(R.string.agent_gestures_trackpad_summary), area.dot, // one explanation in every case; the status line below says the current state (stage 87b)
+            stringResource(if (CursorTrackVerdict.rail(context)) R.string.agent_rail_trackpad_summary else R.string.agent_gestures_trackpad_summary), area.dot, // one explanation in every case; the status line below says the current state (stage 87b)
             trackpad, { putBoolean(AgentPreferences.CURSOR_TRACKPAD, it) }, area.from, area.to, Modifier.testTag(ROW_TAG + AgentPreferences.CURSOR_TRACKPAD))
         // stage 87b: whether the space bar and the delete key qualify right now, and what to change if not (the listener's own rules)
-        val spaceLine = CursorTrackText.spaceLine(context, CursorTrackVerdict.space(prefs))
+        val spaceLine = CursorTrackText.spaceLine(context, CursorTrackVerdict.space(prefs, CursorTrackVerdict.rail(context)))
         val deleteLine = CursorTrackText.deleteLine(context, CursorTrackVerdict.delete(prefs))
         Text(spaceLine, style = AgentSettingsType.Small, color = AgentSettingsTokens.Muted, modifier = Modifier.testTag(TRACKPAD_SPACE_TAG))
         // with the switch off both keys say the same: one statement
         if (deleteLine != spaceLine) Text(deleteLine, style = AgentSettingsType.Small, color = AgentSettingsTokens.Muted, modifier = Modifier.testTag(TRACKPAD_DELETE_TAG))
         if (trackpad) SettingRow(stringResource(R.string.agent_gestures_magnetism), stringResource(R.string.agent_gestures_magnetism_summary), area.dot,
             { onDialog(GestureSlider.MAGNETISM.key) }, Modifier.testTag(ROW_TAG + GestureSlider.MAGNETISM.key), GestureSlider.MAGNETISM.value(prefs))
+        if (trackpad && CursorTrackVerdict.rail(context)) SettingSwitchRow(stringResource(R.string.agent_rail_words_setting),
+            stringResource(R.string.agent_rail_words_setting_summary), area.dot, prefs.getBoolean(AgentPreferences.SWIPE_WORDS, true),
+            { putBoolean(AgentPreferences.SWIPE_WORDS, it) }, area.from, area.to, Modifier.testTag(ROW_TAG + AgentPreferences.SWIPE_WORDS))
         SettingSwitchRow(stringResource(R.string.agent_gestures_delete_swipe), stringResource(R.string.agent_gestures_delete_swipe_summary), area.dot,
             prefs.getBoolean(Settings.PREF_DELETE_SWIPE, Defaults.PREF_DELETE_SWIPE), { putBoolean(Settings.PREF_DELETE_SWIPE, it) },
             area.from, area.to, Modifier.testTag(ROW_TAG + Settings.PREF_DELETE_SWIPE))
@@ -454,12 +469,13 @@ private fun SpaceAction.shortLabel() = when (this) {
     else -> labelResource()
 }
 
-private fun SpaceGesture.keyLabel() = when (this) {
-    SpaceGesture.SWIPE_LEFT -> R.string.agent_gestures_key_left
-    SpaceGesture.SWIPE_RIGHT -> R.string.agent_gestures_key_right
-    SpaceGesture.SWIPE_UP -> R.string.agent_gestures_key_up
-    SpaceGesture.SWIPE_DOWN -> R.string.agent_gestures_key_down
-    SpaceGesture.HOLD -> R.string.agent_gestures_key_hold
+/** [rail] (stage 133): the action has a place in the fan of the hold instead of a direction of the swipe. */
+private fun SpaceGesture.keyLabel(rail: Boolean) = when (this) {
+    SpaceGesture.SWIPE_LEFT -> if (rail) R.string.agent_fan_key_left else R.string.agent_gestures_key_left
+    SpaceGesture.SWIPE_RIGHT -> if (rail) R.string.agent_fan_key_right else R.string.agent_gestures_key_right
+    SpaceGesture.SWIPE_UP -> if (rail) R.string.agent_fan_key_up else R.string.agent_gestures_key_up
+    SpaceGesture.SWIPE_DOWN -> if (rail) R.string.agent_fan_key_down else R.string.agent_gestures_key_down
+    SpaceGesture.HOLD -> if (rail) R.string.agent_fan_key_hold else R.string.agent_gestures_key_hold
     SpaceGesture.DOUBLE_TAP -> R.string.agent_gestures_key_double_tap
 }
 

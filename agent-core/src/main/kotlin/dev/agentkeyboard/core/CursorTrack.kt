@@ -274,22 +274,45 @@ class CursorTrack(
                 sticky = false
                 continue
             }
-            val target = if (dir > 0) w.nextBoundary() else w.previousBoundary()
-            val chars = if (target < 0) 0 else target - w.pos
-            val blocked = target < 0 || (dir > 0 && forwardLimitChars?.let { chars > it } == true)
-            if (blocked) {
+            val step = take(w, dir)
+            if (step == null) {
                 // the end of the text (or of the allowed range): no wind-up, the finger can come straight back
                 h.u = 0.0; h.y = h.x
                 break
             }
             h.u -= dir * cost
-            w.pos = target
-            forwardLimitChars = forwardLimitChars?.minus(chars)
-            val onEdge = w.isBoundary(target)
-            sticky = onEdge
-            out += Step(Axis.HORIZONTAL, dir, chars, boundary = onEdge, detent = onEdge && magnetism > 0f && detentFactor(speed) >= DETENT_FELT_FROM)
+            sticky = step.boundary
+            out += step.copy(detent = step.boundary && magnetism > 0f && detentFactor(speed) >= DETENT_FELT_FROM)
         }
     }
+
+    /** Moves the place in the text by one cluster; null at the end of the text or of the allowed range. */
+    private fun take(w: Window, dir: Int): Step? {
+        val target = if (dir > 0) w.nextBoundary() else w.previousBoundary()
+        if (target < 0) return null
+        val chars = target - w.pos
+        if (dir > 0 && forwardLimitChars?.let { chars > it } == true) return null
+        w.pos = target
+        forwardLimitChars = forwardLimitChars?.minus(chars)
+        return Step(Axis.HORIZONTAL, dir, chars, boundary = w.isBoundary(target))
+    }
+
+    /**
+     * Stage 133: one step in [dir] without travel, for a finger that rests at the end of the rail. The travel of the finger is not touched.
+     * Null at the end of the text, or while the place of the cursor is not known (after a vertical step, see [moveTo]).
+     */
+    fun auto(dir: Int): Step? {
+        if (!begun) return null
+        sticky = false // running past a word edge costs nothing
+        val w = text ?: return if (unavailable) Step(Axis.HORIZONTAL, dir) else null
+        return take(w, dir)
+    }
+
+    /** Stage 133: the cursor is somewhere the track cannot know, until the app has read the text again. */
+    val waitsForText: Boolean get() = begun && text == null && !unavailable
+
+    /** Stage 133: the part of the next horizontal step the finger has already gone, -1..1; the words on the rail glide by it. */
+    val pendingStep: Double get() = if (currentAxis == Axis.HORIZONTAL) h.u.coerceIn(-1.0, 1.0) else 0.0
 
     /** A cut at the stop; true if the track has a window and its position is on a cluster boundary. */
     private class Window(val text: String, var pos: Int, val atStart: Boolean, val atEnd: Boolean) {

@@ -2090,6 +2090,7 @@ class InputLogicTest {
             handleMessages()
         }
 
+        fun place(id: Int): FloatArray? = fingers[id]
         fun down(id: Int, x: Float, y: Float) { fingers[id] = floatArrayOf(x, y); send(if (fingers.size == 1) android.view.MotionEvent.ACTION_DOWN else android.view.MotionEvent.ACTION_POINTER_DOWN, id) }
         /** Moves one finger (a MOVE event carries all fingers, as Android sends it). */
         fun move(id: Int, x: Float, y: Float) { fingers[id] = floatArrayOf(x, y); send(android.view.MotionEvent.ACTION_MOVE, id) }
@@ -3284,6 +3285,449 @@ class InputLogicTest {
         assertEquals(TRACK_ACTIVE, trackDrag(Constants.CODE_SPACE, 500.0, 0.0, dps = 600.0, lift = false))
         assertTrue(cursor > 60, "went on past the 50 characters of the answers: $cursor")
         latinIME.mKeyboardActionListener.onCursorTrackEnd(0)
+    }
+
+    // ------- stage 133: the swiped key is a rail (Block look), with the real tracker and listener over a rail that only records -------
+
+    /** The keyboard of [TouchRig] with five rows of 50 px; the rig's finger at y = 200 lies in the middle of the key's row. */
+    private inner class RecordingRail(val rig: TouchRig) : helium314.keyboard.keyboard.RailStage {
+        var rail: dev.agentkeyboard.core.rail.SwipeRail? = null
+        var began = 0; var ended = 0
+        var spans = IntArray(0); var marked = 0
+        var stones: List<helium314.keyboard.keyboard.FanStone> = emptyList()
+        var chosen = -1
+        private var code = 0
+        override fun layout(code: Int): dev.agentkeyboard.core.rail.RailLayout? {
+            this.code = code
+            val delete = code == KeyCode.DELETE
+            return dev.agentkeyboard.core.rail.RailLayout.of(FloatArray(5) { it * 50f }, 250f, 360f, if (delete) 3 else 4, 360f / 390f, delete)
+        }
+        override fun finger(pointer: Int) = rig.place(pointer)?.let { android.graphics.PointF(it[0], it[1] + if (code == KeyCode.DELETE) -25f else 25f) }
+        override fun begin(rail: dev.agentkeyboard.core.rail.SwipeRail, x: Float, y: Float, mirrored: Boolean) { this.rail = rail; began++ }
+        override fun moved(x: Float, y: Float) = Unit
+        override fun words(spans: IntArray, marked: Int) { this.spans = spans; this.marked = marked }
+        override fun stepped(characters: Int) = Unit
+        override fun glide(steps: Float) = Unit
+        override fun openFan(stones: List<helium314.keyboard.keyboard.FanStone>, x: Float) { this.stones = stones; chosen = -1 }
+        override fun choose(index: Int) { chosen = index }
+        override fun end() { if (rail != null || stones.isNotEmpty()) ended++; rail = null; stones = emptyList() }
+    }
+
+    private fun withRail(block: (TouchRig, RecordingRail) -> Unit) = withRig { rig ->
+        val stage = RecordingRail(rig)
+        val listener = rig.listener as helium314.keyboard.keyboard.KeyboardActionListenerImpl
+        val before = listener.railStage
+        listener.railStage = { stage }
+        try { block(rig, stage) } finally { listener.onCursorTrackEnd(-1); listener.railStage = before }
+    }
+
+    /** The rail's own timer for [ms]: the test's handlers do not run posted code. */
+    private fun railTime(ms: Int) {
+        val control = org.robolectric.util.ReflectionHelpers.getField<Any>(latinIME.mKeyboardActionListener, "rail")
+        val tick = org.robolectric.util.ReflectionHelpers.getField<Runnable>(control, "tick")
+        for (i in 1..ms / 16) {
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(16))
+            tick.run()
+            delayedMessages.removeAll { it.callback === tick } // it asks to be called again
+            handleMessages()
+        }
+    }
+
+    private fun bind(vararg gestures: Pair<SpaceGesture, SpaceAction>) =
+        latinIME.prefs().edit { for ((g, a) in gestures) putString(g.key, a.name) }
+
+    @Test fun rail133EverySwipeOnTheSpaceBarMovesTheCursorAndNoActionRuns() {
+        bind(SpaceGesture.SWIPE_LEFT to SpaceAction.SELECT_ALL, SpaceGesture.SWIPE_UP to SpaceAction.SELECT_ALL)
+        withRail { rig, stage ->
+            setText("Hallo Welt und Reis")
+            rig.down(0, SPACE_X, SPACE_Y); rig.slide(0, SPACE_X - 45, SPACE_Y)
+            assertEquals(1, stage.began)
+            assertTrue(cursor in 15..17, "the cursor went to the left: $cursor")
+            rig.up(0)
+            assertEquals(1, stage.ended)
+            assertEquals("Hallo Welt und Reis", text)
+            assertEquals(selectionStart, selectionEnd, "nothing is selected")
+        }
+    }
+
+    @Test fun rail133NothingOnAllFourDirectionsKeepsSwipingOff() {
+        bind(SpaceGesture.SWIPE_LEFT to SpaceAction.NONE, SpaceGesture.SWIPE_RIGHT to SpaceAction.NONE,
+            SpaceGesture.SWIPE_UP to SpaceAction.NONE, SpaceGesture.SWIPE_DOWN to SpaceAction.NONE)
+        withRail { rig, stage ->
+            setText("Hallo Welt")
+            rig.down(0, SPACE_X, SPACE_Y); rig.slide(0, SPACE_X - 60, SPACE_Y, 600f); rig.up(0)
+            assertEquals(0, stage.began)
+            assertEquals("Hallo Welt ", text, "as before this stage: without any swipe the touch is a tap")
+        }
+    }
+
+    @Test fun rail133TheSwitchOfTheTrackpadAlsoTurnsTheRailOff() {
+        latinIME.prefs().edit { putBoolean(AgentPreferences.CURSOR_TRACKPAD, false) }
+        withRail { rig, stage ->
+            setText("Hallo Welt")
+            rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X - 40, SPACE_Y); rig.up(0)
+            rig.down(0, SPACE_X, SPACE_Y); rig.slide(0, SPACE_X - 40, SPACE_Y); rig.up(0)
+            assertEquals(0, stage.began)
+        }
+    }
+
+    @Test fun rail133ASlideOnDeleteMarksLettersAndTheLiftDeletesThem() = withRail { rig, stage ->
+        latinIME.prefs().edit { putInt(AgentPreferences.CURSOR_MAGNETISM, 0) }
+        setText("Hallo Welt")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X - 45, SPACE_Y)
+        assertEquals("elt", text.substring(selectionStart, selectionEnd))
+        assertEquals(dev.agentkeyboard.core.rail.RailLevel.LETTER, stage.rail!!.level)
+        rig.up(0)
+        assertEquals("Hallo W", text)
+        assertEquals(1, stage.ended)
+    }
+
+    @Test fun rail133PullingUpTakesWordsAndTheLiftDeletesThem() = withRail { rig, stage ->
+        setText("Hallo Welt, und Reis")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 60) // straight up: the steps open, nothing is marked yet
+        assertEquals(dev.agentkeyboard.core.rail.RailLevel.WORD, stage.rail!!.level)
+        assertEquals(selectionStart, selectionEnd)
+        rig.slide(0, DELETE_X - 28, SPACE_Y - 60)
+        assertEquals("Reis", text.substring(selectionStart, selectionEnd))
+        rig.slide(0, DELETE_X - 76, SPACE_Y - 60)
+        assertEquals("Welt, und Reis", text.substring(selectionStart, selectionEnd))
+        assertEquals(-3, stage.rail!!.count)
+        rig.slide(0, DELETE_X - 46, SPACE_Y - 60) // back: the last word is free again
+        assertEquals("und Reis", text.substring(selectionStart, selectionEnd))
+        rig.up(0)
+        assertEquals("Hallo Welt, ", text)
+        assertEquals(12, cursor)
+    }
+
+    @Test fun rail133LettersStayMarkedOnTheWayUpAndTheWordEndsThem() = withRail { rig, _ ->
+        latinIME.prefs().edit { putInt(AgentPreferences.CURSOR_MAGNETISM, 0) }
+        setText("Hallo Welt")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X - 31, SPACE_Y)
+        assertEquals("lt", text.substring(selectionStart, selectionEnd))
+        rig.slide(0, DELETE_X - 31, SPACE_Y - 60)
+        assertEquals("lt", text.substring(selectionStart, selectionEnd))
+        rig.slide(0, DELETE_X - 59, SPACE_Y - 60)
+        assertEquals("Welt", text.substring(selectionStart, selectionEnd))
+        rig.slide(0, DELETE_X - 59, SPACE_Y) // down to the letters again: from the word's start on
+        assertEquals("Welt", text.substring(selectionStart, selectionEnd))
+        rig.slide(0, DELETE_X - 90, SPACE_Y)
+        assertEquals("o Welt", text.substring(selectionStart, selectionEnd))
+        rig.up(0)
+        assertEquals("Hall", text)
+    }
+
+    @Test fun rail133TheSentenceAndEverythingBefore() = withRail { rig, stage ->
+        setText("Erster Satz. Zweiter Satz. Und Reis")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 105)
+        assertEquals(dev.agentkeyboard.core.rail.RailLevel.SENTENCE, stage.rail!!.level)
+        rig.slide(0, DELETE_X - 42, SPACE_Y - 105)
+        assertEquals("Und Reis", text.substring(selectionStart, selectionEnd))
+        rig.slide(0, DELETE_X - 42, SPACE_Y - 155)
+        assertEquals(dev.agentkeyboard.core.rail.RailLevel.ALL, stage.rail!!.level)
+        assertEquals("Und Reis", text.substring(selectionStart, selectionEnd), "the step alone marks nothing")
+        rig.slide(0, DELETE_X - 80, SPACE_Y - 155)
+        assertEquals(0, selectionStart)
+        rig.slide(0, DELETE_X - 40, SPACE_Y - 155) // to the right: nothing of it
+        assertEquals(selectionStart, selectionEnd)
+        rig.slide(0, DELETE_X - 80, SPACE_Y - 155)
+        rig.up(0)
+        assertEquals("", text)
+    }
+
+    @Test fun rail133PullingDownDeletesNothing() = withRail { rig, stage ->
+        setText("Hallo Welt und Reis")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X - 60, SPACE_Y)
+        val marked = selectionStart
+        assertTrue(marked < 17)
+        rig.slide(0, DELETE_X - 60, SPACE_Y + 50)
+        assertEquals(dev.agentkeyboard.core.rail.RailLevel.CANCEL, stage.rail!!.level)
+        assertEquals(19 to 19, selectionStart to selectionEnd, "the marking is gone while the finger is below")
+        rig.slide(0, DELETE_X - 60, SPACE_Y) // up again: it comes back
+        assertEquals(marked to 19, selectionStart to selectionEnd)
+        rig.slide(0, DELETE_X - 60, SPACE_Y + 50)
+        rig.up(0)
+        assertEquals("Hallo Welt und Reis", text)
+        assertEquals(19 to 19, selectionStart to selectionEnd)
+        checkConnectionConsistency()
+        functionalKeyPress(KeyCode.DELETE) // and the next tap deletes one character
+        assertEquals("Hallo Welt und Rei", text)
+    }
+
+    @Test fun rail133CancellingGivesASelectionBackAsItWas() = withRail { rig, _ ->
+        setText("Hallo Welt und Reis")
+        setCursorPosition(6, 10)
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X - 60, SPACE_Y)
+        assertTrue(selectionStart < 6)
+        rig.slide(0, DELETE_X - 60, SPACE_Y + 50); rig.up(0)
+        assertEquals("Hallo Welt und Reis", text)
+        assertEquals(6 to 10, selectionStart to selectionEnd)
+    }
+
+    @Test fun rail133AHeldDeleteKeyThatRepeatsDoesNotOpenTheStepsByDrifting() = withRail { rig, stage ->
+        val words = "Hallo Welt und Reis mit Linsen ".repeat(6)
+        setText(words)
+        rig.down(0, DELETE_X, SPACE_Y); rig.wait(600)
+        assertTrue(text.length < words.length - 1, "it repeats: $text")
+        rig.slide(0, DELETE_X + 3, SPACE_Y - 40)
+        assertEquals(0, stage.began)
+        rig.up(0)
+    }
+
+    @Test fun rail133APasswordFieldShowsNoWordsAndHasNoSteps() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        withRail { rig, stage ->
+            setText("ein geheimes Wort")
+            rig.down(0, SPACE_X, SPACE_Y); rig.slide(0, SPACE_X - 40, SPACE_Y)
+            assertEquals(1, stage.began)
+            assertEquals(0, stage.spans.size)
+            rig.up(0)
+            rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X - 30, SPACE_Y - 100)
+            assertEquals(0, stage.spans.size)
+            assertFalse(stage.rail!!.hasSteps)
+            assertEquals(dev.agentkeyboard.core.rail.RailLevel.LETTER, stage.rail!!.level)
+            rig.up(0)
+        }
+    }
+
+    @Test fun rail133TheWordsAreShownUnlessSwitchedOff() {
+        withRail { rig, stage ->
+            setText("Hallo Welt")
+            rig.down(0, SPACE_X, SPACE_Y); rig.slide(0, SPACE_X - 20, SPACE_Y)
+            assertTrue(stage.spans.isNotEmpty())
+            rig.up(0)
+        }
+        latinIME.prefs().edit { putBoolean(AgentPreferences.SWIPE_WORDS, false) }
+        withRail { rig, stage ->
+            setText("Hallo Welt")
+            rig.down(0, SPACE_X, SPACE_Y); rig.slide(0, SPACE_X - 20, SPACE_Y)
+            assertEquals(0, stage.spans.size)
+            rig.up(0)
+        }
+    }
+
+    @Test fun rail133AFingerAtTheEndRunsOnToTheStartAndStopsThere() = withRail { rig, stage ->
+        setText("Hallo Welt und Reis mit Linsen")
+        rig.down(0, SPACE_X, SPACE_Y); rig.slide(0, 10f, SPACE_Y)
+        assertEquals(-1, stage.rail!!.edge)
+        val before = cursor
+        railTime(500)
+        assertTrue(cursor in 1 until before, "the cursor runs without a move of the finger: $before, $cursor")
+        railTime(4000)
+        assertEquals(0, cursor)
+        rig.slide(0, SPACE_X, SPACE_Y)
+        assertTrue(cursor in 4..9, "and back by the finger's way only: $cursor")
+        rig.up(0)
+        assertEquals("Hallo Welt und Reis mit Linsen", text)
+    }
+
+    @Test fun rail133DeleteRunsOnAtTheLeftEndByLettersAndByWords() = withRail { rig, _ ->
+        setText("eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn fünfzehn")
+        val end = text.length
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, 10f, SPACE_Y)
+        val letters = selectionStart
+        railTime(600)
+        assertTrue(selectionStart < letters - 3, "letters: $letters, $selectionStart")
+        assertEquals(end, selectionEnd)
+        rig.slide(0, 10f, SPACE_Y - 60)
+        val words = selectionStart
+        railTime(1000)
+        assertTrue(selectionStart < words, "words: $words, $selectionStart")
+        assertTrue(selectionStart == 0 || text[selectionStart - 1] == ' ', "at the start of a word: ${text.substring(selectionStart)}")
+        railTime(6000)
+        assertEquals(0, selectionStart)
+        rig.up(0)
+        assertEquals("", text)
+    }
+
+    @Test fun rail133ANewFieldEndsTheRailAndTheLiftDeletesNothing() = withRail { rig, stage ->
+        setText("Hallo Welt")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X - 40, SPACE_Y)
+        assertEquals(1, stage.began)
+        setText("Ein anderes Feld")
+        assertEquals(1, stage.ended)
+        railTime(100)
+        rig.slide(0, 10f, SPACE_Y); rig.up(0)
+        assertEquals("Ein anderes Feld", text)
+    }
+
+    // ---- the review of stage 133: an end that is no lift deletes nothing
+
+    @Test fun rail133ATouchThatAndroidTakesAwayDeletesNothing() = withRail { rig, stage ->
+        setText("Hallo Welt und Reis")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 155); rig.slide(0, DELETE_X - 40, SPACE_Y - 155)
+        assertEquals(0 to 19, selectionStart to selectionEnd)
+        rig.cancel()
+        assertEquals("Hallo Welt und Reis", text)
+        assertEquals(19 to 19, selectionStart to selectionEnd, "the marking is given back")
+        assertEquals(1, stage.ended)
+        checkConnectionConsistency()
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("Hallo Welt und Rei", text)
+    }
+
+    @Test fun rail133AnotherFingersTapIsNoLift() = withRail { rig, _ ->
+        setText("Hallo Welt und Reis")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 155); rig.slide(0, DELETE_X - 40, SPACE_Y - 155)
+        assertEquals(0 to 19, selectionStart to selectionEnd)
+        rig.down(1, SPACE_X, 60f); rig.up(1)
+        assertEquals("Hallo Welt und Reisa", text, "the letter is typed at the cursor, nothing is lost")
+        rig.up(0)
+        assertEquals("Hallo Welt und Reisa", text)
+    }
+
+    @Test fun rail133AnotherFingersTapRunsNoActionOfTheFan() {
+        bind(SpaceGesture.SWIPE_UP to SpaceAction.COMMAND_LIST)
+        withRail { rig, stage ->
+            for (tap in listOf(false, true)) {
+                setText("Hallo ")
+                rig.down(0, SPACE_X, SPACE_Y); rig.wait(1200); rig.slide(0, SPACE_X, SPACE_Y - 50)
+                assertTrue(stage.chosen >= 0)
+                if (tap) { rig.down(1, SPACE_X, 60f); rig.up(1) }
+                rig.up(0)
+                assertEquals(if (tap) "Hallo a" else "Hallo @", text, "the action types the prefix of the commands, but only when its own finger lifts")
+            }
+        }
+    }
+
+    @Test fun rail133TheSameFieldStartingAgainEndsTheSwipeAndTheLiftDeletesNothing() = withRail { rig, stage ->
+        setText("Hallo Welt und Reis")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 60); rig.slide(0, DELETE_X - 30, SPACE_Y - 60)
+        assertEquals("Reis", text.substring(selectionStart, selectionEnd))
+        latinIME.mKeyboardActionListener.onCursorTrackEnd(-1) // LatinIME at every field start and when the keyboard hides; the settings stay the same object
+        assertEquals(1, stage.ended)
+        rig.slide(0, DELETE_X - 30, SPACE_Y + 50) // "delete nothing" cannot be asked for any more
+        rig.up(0)
+        assertEquals("Hallo Welt und Reis", text)
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 60); rig.slide(0, DELETE_X - 30, SPACE_Y - 60); rig.up(0)
+        assertEquals("Hallo Welt ", text.substring(0, 11)) // the next swipe deletes again
+        assertTrue(text.length < 19)
+    }
+
+    @Test fun rail133ALateReportOfTheEditorDoesNotMakeTheLiftDeleteMore() = withRail { rig, _ ->
+        setText("Hallo Welt und Reis")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 155); rig.slide(0, DELETE_X - 40, SPACE_Y - 155)
+        assertEquals(0 to 19, selectionStart to selectionEnd)
+        rig.slide(0, DELETE_X + 10, SPACE_Y - 155) // to the right: nothing is marked any more
+        assertEquals(19 to 19, selectionStart to selectionEnd)
+        org.robolectric.util.ReflectionHelpers.setField(connection, "mExpectedSelStart", 0) // the keyboard's idea falls back to the step before
+        rig.up(0)
+        assertEquals("Hallo Welt und Reis", text)
+    }
+
+    @Test fun rail133CancellingBeforeAnyStepLeavesTheWordBeingTypedAsItWas() = withRail { rig, _ ->
+        setText("")
+        chainInput("hallp")
+        assertTrue(inputLogic.hasActiveComposition())
+        val x = composer.inputPointers.xCoordinates.take(5)
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y + 55); rig.up(0)
+        assertEquals("hallp", text)
+        assertTrue(inputLogic.hasActiveComposition())
+        assertFalse(composer.isResumed, "a resumed word is not corrected")
+        assertEquals(x, composer.inputPointers.xCoordinates.take(5))
+    }
+
+    @Test fun rail133AtTheStartOfTheTextNothingRunsAnyMore() = withRail { rig, stage ->
+        setText("Hallo Welt und Reis mit Linsen")
+        rig.down(0, SPACE_X, SPACE_Y); rig.slide(0, 10f, SPACE_Y)
+        assertTrue(stage.rail!!.running)
+        railTime(4000)
+        assertEquals(0, cursor)
+        assertFalse(stage.rail!!.running, "the words would jump to and fro")
+        assertTrue(stage.rail!!.pending == 0f)
+        assertEquals(0, stage.rail!!.stage)
+        rig.up(0)
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 60); rig.slide(0, 10f, SPACE_Y - 60)
+        railTime(500)
+        assertFalse(stage.rail!!.running)
+        rig.up(0)
+        assertEquals("Hallo Welt und Reis mit Linsen", text)
+    }
+
+    @Test fun rail133AStepSaysThatSomethingIsMarkedAlready() = withRail { rig, stage ->
+        setText("Hallo Welt und Reis")
+        rig.down(0, DELETE_X, SPACE_Y); rig.slide(0, DELETE_X, SPACE_Y - 60)
+        assertFalse(stage.rail!!.marks)
+        rig.slide(0, DELETE_X, SPACE_Y - 155); rig.slide(0, DELETE_X - 40, SPACE_Y - 155)
+        assertTrue(stage.rail!!.marks)
+        rig.slide(0, DELETE_X - 40, SPACE_Y - 60)
+        assertEquals(dev.agentkeyboard.core.rail.RailLevel.WORD, stage.rail!!.level)
+        assertEquals(0, stage.rail!!.count)
+        assertTrue(stage.rail!!.marks, "everything is still marked, the lift deletes it")
+        rig.slide(0, DELETE_X - 40, SPACE_Y + 50)
+        assertFalse(stage.rail!!.marks)
+        rig.up(0)
+        assertEquals("Hallo Welt und Reis", text)
+    }
+
+    // ---- the fan of the space bar
+
+    private fun fanBindings() = bind(SpaceGesture.SWIPE_LEFT to SpaceAction.MOVE_CURSOR, SpaceGesture.SWIPE_RIGHT to SpaceAction.MOVE_CURSOR,
+        SpaceGesture.SWIPE_UP to SpaceAction.SELECT_ALL, SpaceGesture.SWIPE_DOWN to SpaceAction.NONE, SpaceGesture.HOLD to SpaceAction.HIDE_KEYBOARD)
+
+    @Test fun rail133HoldingOpensTheFanAndTheLiftRunsTheChosenAction() {
+        fanBindings()
+        withRail { rig, stage ->
+            setText("Hallo Welt")
+            rig.down(0, SPACE_X, SPACE_Y); rig.wait(1200)
+            assertEquals(listOf(90f, 38f), stage.stones.map { it.angle }, "up and hold; moving the cursor has no stone")
+            assertEquals(-1, stage.chosen)
+            assertEquals(10 to 10, selectionStart to selectionEnd)
+            rig.slide(0, SPACE_X, SPACE_Y - 50)
+            assertEquals(0, stage.chosen)
+            assertEquals(10 to 10, selectionStart to selectionEnd, "nothing runs before the lift")
+            rig.up(0)
+            assertEquals(0 to 10, selectionStart to selectionEnd)
+            assertEquals("Hallo Welt", text, "no space")
+            assertEquals(1, stage.ended)
+        }
+    }
+
+    @Test fun rail133LiftingWithoutAChoiceOrACancelledTouchDoesNothing() {
+        fanBindings()
+        withRail { rig, stage ->
+            setText("Hallo Welt")
+            rig.down(0, SPACE_X, SPACE_Y); rig.wait(1200)
+            rig.up(0)
+            assertEquals("Hallo Welt", text)
+            assertEquals(10 to 10, selectionStart to selectionEnd)
+            rig.down(0, SPACE_X, SPACE_Y); rig.wait(1200); rig.slide(0, SPACE_X, SPACE_Y - 50)
+            assertEquals(0, stage.chosen)
+            rig.slide(0, SPACE_X, SPACE_Y - 5) // back to the middle
+            assertEquals(-1, stage.chosen)
+            rig.up(0)
+            assertEquals(10 to 10, selectionStart to selectionEnd)
+            rig.down(0, SPACE_X, SPACE_Y); rig.wait(1200); rig.slide(0, SPACE_X, SPACE_Y - 50)
+            rig.cancel()
+            assertEquals(10 to 10, selectionStart to selectionEnd, "Android took the touch away: no action")
+            assertEquals("Hallo Welt", text)
+            assertEquals(3, stage.ended)
+        }
+    }
+
+    @Test fun rail133WhileTheFanIsOpenAnotherFingerSwipesNothing() {
+        fanBindings()
+        withRail { rig, stage ->
+            setText("Hallo Welt")
+            rig.down(0, SPACE_X, SPACE_Y); rig.wait(1200)
+            rig.down(1, DELETE_X, SPACE_Y); rig.slide(1, DELETE_X - 60, SPACE_Y)
+            assertEquals(0, stage.began)
+            assertEquals(2, stage.stones.size)
+            rig.up(1)
+            assertEquals("Hallo Welt", text)
+            rig.up(0)
+        }
+    }
+
+    @Test fun rail133AnActionOfTheHoldAloneRunsAtOnceAsBefore() {
+        bind(SpaceGesture.SWIPE_LEFT to SpaceAction.MOVE_CURSOR, SpaceGesture.SWIPE_RIGHT to SpaceAction.MOVE_CURSOR,
+            SpaceGesture.SWIPE_UP to SpaceAction.NONE, SpaceGesture.SWIPE_DOWN to SpaceAction.NONE, SpaceGesture.HOLD to SpaceAction.SELECT_ALL)
+        withRail { rig, stage ->
+            setText("Hallo Welt")
+            rig.down(0, SPACE_X, SPACE_Y); rig.wait(1200)
+            assertTrue(stage.stones.isEmpty())
+            assertEquals(0 to 10, selectionStart to selectionEnd)
+            rig.up(0)
+        }
     }
 
     // ------- helper functions ---------

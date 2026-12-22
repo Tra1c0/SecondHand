@@ -621,6 +621,9 @@ Engine-Einbindung (nur eng ändern, jede Änderung von einem Prüfer lesen lasse
   `TRACK_OFF` im `Adapter`), `KeyboardActionListenerImpl.kt` (Zustandsmaschine, siehe `A/CursorTrackpad.kt`; der Schwanz von
   `onMoveCursorHorizontally` als `applyHorizontalMove`, unverändert), `SettingsValues.java` (zwei Felder), `LatinIME.java` (zwei Zeilen `mKeyboardActionListener.onCursorTrackEnd(-1)` in `onStartInputViewInternal` und `onFinishInputViewInternal`). `InputLogic.java` und
   `RichInputConnection.java` sind unverändert.
+- Etappe 133 (Schiene, P523–P525): `PointerTracker.java` (Langdruck: `onSpaceFan` vor `SPACE_HOLD`; Wisch-Ende: `onSpaceFanLift` und
+  `onDeleteSwipeCancelled`; Feld `mInPhantomUp`), `KeyboardActionListener.java` (diese drei Methoden mit Vorgabe im `Adapter`), `KeyboardView.java` und `MainKeyboardView.java`
+  (`drawOver` nach den Tasten, `hidesLabel`, `touchEnded` beim Abbruch), `SettingsValues.java` (`mSwipeWords`). `InputLogic.java` und `RichInputConnection.java` sind unverändert.
 - `InputAttributes.java` (Nachprüfung 45, P180): `mNoLearning` auch für Felder mit
   `privateImeOptions` = `AgentPreferences.NO_LEARNING_FIELD` (die Felder von „Meine Daten“), in
   jeder Feldklasse und API-Stufe; daraus wird wie beim Flag `IME_FLAG_NO_PERSONALIZED_LEARNING`
@@ -1548,6 +1551,20 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   wirklich auslöst, `wait(ms)` schickt alle 8 ms ein MOVE; die `twoFingers*`-Tests benutzen nur alte Schnittstellen und laufen deshalb auch auf dem Code
   vor Etappe 87),
   `SettingsAreaGesturesTest` unverändert.
+- **Schiene beim Wischen (Etappe 133, Konzept `docs/WISCH-KONZEPT.md`)**, fünf Teile mit je einer Aufgabe:
+  - `C/rail/SwipeRail.kt`: rein, in Pixeln der Tastatur. `RailLayout.of` (Lage der Schiene, der gestauchten Reihen und der drei Stufen; `null` unter drei
+    Reihen), `SwipeRail` (Finger → `RailLevel`, Vorschau `peek`/`tuck`, Enden `edge`/`line`, `takeUnits`, `tick(jetzt)` = fällige Schritte am Ende),
+    `RailFan.choose` (Richtung → Stein). `C/rail/TextUnits.kt`: Anfang des Wortes oder Satzes vor einer Stelle und der Rückweg; `RailWords.spans` = nur Längen.
+  - `A/SwipeRailControl.kt`: verbindet Finger-Logik, Zeichnung (`RailStage`) und Editor (`Host`, vom Listener). Stufen, Abbruch (merkt sich
+    Auswahl vor dem Wisch und vor dem Abbruch), 16-ms-Takt für einen ruhenden Finger, Fächer (`fanSlots`, `hasFan`, `takeLifted`).
+  - `K/keyboard/BlockRailPainter.kt` (`RailStage`): zeichnet Schiene, Stufen, „Nichts löschen“ und Fächer in die Leinwand der Tastatur. `BlockKeyPainter` fragt ihn
+    je Taste nach Platz (`place`), Sichtbarkeit (`veil`) und Größe (`size`, `labelSize`) und lässt ihn in `drawOver` nach den Tasten zeichnen.
+  - `KeyboardActionListenerImpl`: Die Buchstaben bleiben bei der Spur aus Etappe 87 (`feedTrack`); `rail.move` sagt je Probe, ob sie den Buchstaben gehört
+    (`LETTERS`), neu beginnt (`LETTERS_AGAIN`) oder die Stufen sie nehmen (`TAKEN`). `railStage` ist die Naht für Tests; ohne Block-Look liefert sie `null` und alles
+    läuft wie in Etappe 87. `CursorTrack.auto(dir)` gibt einen Schritt ohne Weg (Enden), `waitsForText` sagt, ob ein Pfeil noch unbeantwortet ist.
+  - `PointerTracker`: `onSpaceFan` im Langdruck vor `SPACE_HOLD`, `onSpaceFanLift` nach dem Wisch-Ende nur bei echtem Loslassen.
+  - Texte in `agent_rail_strings.xml`, Zeichen des Fächers `block_ic_*.xml` (Phosphor). Einstellungen: `AgentAreaGesturesScreen` zeigt mit Schiene die Fächer-Texte.
+  - Tests: `CT/rail/*`, `AT/BlockRailTest.kt` (Bilder in `app/build/reports/block-rail`), `InputLogicTest` (`rail133*`, echter `PointerTracker` und Listener), Gerätetest `swipe_*`.
 - `K/settings/screens/AgentSpaceScreen.kt`: Seite „Leertaste“ (eine `ListPreference` je Geste,
   Vorgabe = geerbter Wert, „Standard“ entfernt den eigenen Wert), erreichbar über Erweitert und
   Tastaturprofile → Gesten. Texte in `agent_space_strings.xml`.
@@ -7398,13 +7415,20 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   die Leertaste korrigierte nichts (Emulator, Lauf 51045303562: „nciht“ blieb). `InputLogic.LateSuggestions` merkt sich Wort und Cursor der
   Anfrage: Kommt das Ergebnis spät und stimmen beide noch, geht es in die Leiste (nicht über eine offene Wortliste oder einen neuen Chip); vor dem Festschreiben wartet `waitForLateSuggestions` noch
   einmal. Test `SlowSuggestionsTest` (`TypingRig.beforeAnswer` hält die Engine an).
+- **P523** Ein Ende der Berührung ist nicht immer ein Loslassen (133): `onUpEventInternal` läuft auch für `ACTION_CANCEL` (dann ist
+  `mIsTrackingForActionDisabled` gesetzt) und für den Tipp eines zweiten Fingers (`onPhantomUpEvent`, seitdem `mInPhantomUp`). Wer beim Loslassen etwas
+  löscht oder ausführt, fragt beides ab; der Löschwisch gibt sonst `onDeleteSwipeCancelled` ab.
+- **P524** Startet dasselbe Feld neu (`restartInput`), bleibt `settings.current.mInputAttributes` dasselbe Objekt (133): Der Vergleich „neues Feld“ greift
+  nicht. `onCursorTrackEnd(-1)` macht einen laufenden Löschwisch deshalb ausdrücklich ungültig (`deleteSlideField = Any()`).
+- **P525** Mehrere `setSelection` kurz hintereinander: Eine späte Meldung des ersten Schritts gilt in `isBelatedExpectedUpdate` als Bewegung des Nutzers und setzt die erwartete
+  Auswahl zurück (133). Vor dem Löschen vergleicht `holdsMarking` mit dem, was der Wisch zuletzt markiert hat.
 
 ## Datei-Inventar
 
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (892 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (900 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7415,7 +7439,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (115): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (116): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, BlockListenBar,
   BlockLooks, CalculatorView, CharacterCommand, ClipVault, ClipVaultSection, ContactCommand,
@@ -7432,10 +7456,10 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip,
   SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel,
   SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures, SpellingGuard, SubtypeSwitchLog,
-  SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher,
-  TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer,
-  WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary,
-  WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
+  SwipeRailControl, SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView,
+  ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf,
+  UndoOffer, WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract,
+  WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7448,11 +7472,11 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (143): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (144): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
   BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest, BlockLooksTest,
-  BlockOpenAndListenWiringTest, BlockPanelTest, BlockStripTest, BlockStyleRenderTest,
+  BlockOpenAndListenWiringTest, BlockPanelTest, BlockRailTest, BlockStripTest, BlockStyleRenderTest,
   BundledEmojiDictTest, CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest,
   ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest, CommandTemplatesTest,
   ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest, CurrentWordShownTest,
@@ -7502,6 +7526,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   SmartPaste, TrackingNumbers
 - `C/format/` (5): DecimalHint, EmailCheck, FormatGuard, IbanCheck, PhoneFormat
 - `C/memory/` (4): OwnWords, PhraseMemory, ShortcutOffers, SnippetMatcher
+- `C/rail/` (2): SwipeRail, TextUnits
 - `C/sentence/` (8): AutoPunctuation, GermanNouns, GermanVerbs, GermanWords, NounRule, RetroCheck,
   SentenceRepair, SentenceText
 - `C/spelling/` (2): SpelledWord, Spelling
@@ -7525,6 +7550,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   SmartPasteTest
 - `CT/format/` (1): FormatGuardTest
 - `CT/memory/` (2): MemoryRulesTest, PhraseMemoryTest
+- `CT/rail/` (2): SwipeRailTest, TextUnitsTest
 - `CT/sentence/` (5): AutoPunctuationTest, GermanLexiconTest, NounRuleTest, RealLexicon,
   SentenceRepairTest
 - `CT/spelling/` (2): SpelledWordTest, SpellingTest
@@ -7603,30 +7629,31 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `app/src/main/res/mipmap-xhdpi/` (2): ic_launcher, ic_launcher_round
 - `app/src/main/res/mipmap-xxhdpi/` (2): ic_launcher, ic_launcher_round
 - `app/src/main/res/mipmap-xxxhdpi/` (2): ic_launcher, ic_launcher_round
-- `app/src/main/res/values-de/` (39): agent_ai_area_strings, agent_alarm_strings, agent_bar_strings,
+- `app/src/main/res/values-de/` (40): agent_ai_area_strings, agent_alarm_strings, agent_bar_strings,
   agent_bar_tools_strings, agent_barcalm_strings, agent_charart_strings, agent_clipvault_strings,
   agent_command_system_strings, agent_diagnose_strings, agent_emoji_mix_strings,
   agent_format_strings, agent_gestures_strings, agent_hardening_strings, agent_language_strings,
-  agent_memory_strings, agent_name_strings, agent_prompt_strings, agent_rgb_pattern_strings,
-  agent_rgb_strings, agent_selection_strings, agent_settings_keys_strings,
-  agent_settings_look_strings, agent_settings_strings, agent_settings_system_strings,
-  agent_shelf_strings, agent_slider_strings, agent_smart_paste_strings, agent_snippet_strings,
-  agent_space_strings, agent_strings, agent_suggest_strings, agent_symbol_strings,
-  agent_touch_strings, agent_trackdiag_strings, agent_typing_strings, agent_update_prompt_strings,
-  agent_update_strings, strings, strings-talkback-descriptions
-- `app/src/main/res/values/` (49): agent_ai_area_strings, agent_alarm_strings, agent_attrs,
+  agent_memory_strings, agent_name_strings, agent_prompt_strings, agent_rail_strings,
+  agent_rgb_pattern_strings, agent_rgb_strings, agent_selection_strings,
+  agent_settings_keys_strings, agent_settings_look_strings, agent_settings_strings,
+  agent_settings_system_strings, agent_shelf_strings, agent_slider_strings,
+  agent_smart_paste_strings, agent_snippet_strings, agent_space_strings, agent_strings,
+  agent_suggest_strings, agent_symbol_strings, agent_touch_strings, agent_trackdiag_strings,
+  agent_typing_strings, agent_update_prompt_strings, agent_update_strings, strings,
+  strings-talkback-descriptions
+- `app/src/main/res/values/` (50): agent_ai_area_strings, agent_alarm_strings, agent_attrs,
   agent_bar_strings, agent_bar_tools_strings, agent_barcalm_strings, agent_charart_ids,
   agent_charart_strings, agent_clipvault_strings, agent_command_system_strings,
   agent_diagnose_strings, agent_emoji_mix_strings, agent_format_strings, agent_gestures_strings,
   agent_hardening_strings, agent_ids, agent_language_strings, agent_memory_strings,
-  agent_name_strings, agent_prompt_strings, agent_prompts_ids, agent_rgb_pattern_strings,
-  agent_rgb_strings, agent_search_strings, agent_selection_strings, agent_settings_keys_strings,
-  agent_settings_look_strings, agent_settings_strings, agent_settings_system_strings,
-  agent_shelf_ids, agent_shelf_strings, agent_slider_strings, agent_smart_paste_strings,
-  agent_snippet_strings, agent_space_strings, agent_strings, agent_suggest_strings,
-  agent_symbol_strings, agent_touch_strings, agent_trackdiag_strings, agent_typing_strings,
-  agent_update_prompt_strings, agent_update_strings, attrs, clip_provider, donottranslate,
-  gesture_data, strings, themes-flat
+  agent_name_strings, agent_prompt_strings, agent_prompts_ids, agent_rail_strings,
+  agent_rgb_pattern_strings, agent_rgb_strings, agent_search_strings, agent_selection_strings,
+  agent_settings_keys_strings, agent_settings_look_strings, agent_settings_strings,
+  agent_settings_system_strings, agent_shelf_ids, agent_shelf_strings, agent_slider_strings,
+  agent_smart_paste_strings, agent_snippet_strings, agent_space_strings, agent_strings,
+  agent_suggest_strings, agent_symbol_strings, agent_touch_strings, agent_trackdiag_strings,
+  agent_typing_strings, agent_update_prompt_strings, agent_update_strings, attrs, clip_provider,
+  donottranslate, gesture_data, strings, themes-flat
 - `app/src/main/res/xml/` (4): agent_data_extraction_rules, agent_screen_reader,
   clipboard_provider_path, spellchecker
 - `app/src/test/java/helium314/keyboard/` (2): KeyboardParserTest, Shadows

@@ -1,3 +1,12 @@
+# Neu: Leertaste und Löschtaste fahren beim Wischen aus
+
+- **Schiene**: Wischst du auf der Leertaste oder Löschtaste, wird ihre Reihe breit und hoch. Balken zeigen die Wörter um den Cursor, ohne Text. Bleibst du am linken oder rechten Ende, läuft es von selbst weiter und wird schneller.
+- **Löschen in Stufen**: Zieh hoch, und Wort, Satz und „Alles davor“ springen heraus. Zieh nach unten bis „Nichts löschen“, und nichts passiert.
+- **Leertaste halten = Fächer**: Die Aktionen der vier Richtungen und des Haltens liegen jetzt um deinen Finger: auf eine ziehen, loslassen. Wischen bewegt immer den Cursor. Hat nur das Halten eine Aktion, läuft sie sofort wie bisher.
+- **Einstellen**: Gesten & Gefühl → Leertaste (Fächer) und Treffen & Wischen („Wörter auf der Schiene“). „Cursor als Trackpad“ aus = wischen wie früher.
+
+Mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Behoben: Überschrift „Autokorrektur“
 
 - **Tippen & Korrektur**: Die Überschrift stand Buchstabe für Buchstabe untereinander, wenn keine der drei Stufen passte. Jetzt steht der Hinweis darunter.

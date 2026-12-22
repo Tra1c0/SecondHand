@@ -60,6 +60,8 @@ object AgentPreferences {
     /** Stage 87: magnetism of the trackpad at word edges, 0..100 percent (int, default [CURSOR_MAGNETISM_DEFAULT]). */
     const val CURSOR_MAGNETISM = "agent_cursor_magnetism"
     const val CURSOR_MAGNETISM_DEFAULT = 35
+    /** Stage 133: bars for the words around the cursor on the rail of a swipe (boolean, default true). Lengths only, never in a password field. */
+    const val SWIPE_WORDS = "agent_swipe_words"
     /** Opt-in on top of [ADAPT_TOUCH]: short-term layer and scene profiles of the hit zones (stage 50). */
     const val ADAPT_TOUCH_DYNAMIC = "agent_adapt_touch_dynamic"
     const val SCREENSHOT_CHIP = "agent_screenshot_chip"

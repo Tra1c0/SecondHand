@@ -1,6 +1,6 @@
 # Wischgesten mit mehr Platz (Etappe 133)
 
-Stand 22.12.2026: zweiter Entwurf (Mix, Punkt 5) zur Abnahme, noch nichts gebaut. Bedienbar im Artefakt „SecondHand: Wischgesten“
+Stand 22.12.2026: gebaut ist der Mix (Punkt 5 und 6). Der Entwurf ist bedienbar im Artefakt „SecondHand: Wischgesten“
 (https://claude.ai/artifact/BF8bP7tZrYUkj6uRUXGzn8, nur für den Owner sichtbar).
 
 ## 1. Auftrag
@@ -56,10 +56,20 @@ oben ziehen löst lieblich animiert stufen aus.“ Vor dem Einbau wollte er dazu
 - **Bewegung:** Beim Hochziehen kommen die Kanten entgegen, dann federn sie um 48 ms versetzt in ihre Reihen, die Tasten weichen als Welle vom
   Finger aus, das Licht läuft vom Finger über den gewählten Stein. Beim Loslassen fällt alles in die Taste zurück. Ohne Systemanimationen
   springt es ohne Bewegung um.
-- **Eigene Zusätze, noch zu bestätigen:** die Wortspur (jedes Wort ein Balken, kein Text; im Entwurf abschaltbar) und der Fächer aus Punkt 4,
-  zu dem er sich noch nicht geäußert hat.
+- **Eigene Zusätze**, im Entwurf gezeigt und mit „Mix so einbauen“ bestellt: die Wortspur (jedes Wort ein Balken, kein Text; Schalter „Wörter auf der
+  Schiene“, anfangs an) und der Fächer aus Punkt 4.
 
-## 6. Offen
+## 6. Gebaut (22.12.2026), und was beim Bau entschieden wurde
 
-- Sein Ja zum Mix, Wortspur an oder aus, Fächer ja oder nein.
-- Danach: Was geschieht mit „Sprache wechseln“ und „Touchpad-Modus“ (beide laufen heute mit dem Wisch mit) und mit den drei Rastpunkten?
+- **Alte Wege:** Mit der Schiene läuft auf der Leertaste keine Aktion mehr beim Wischen, auch „Sprache wechseln“ nicht; sie wird ein Stein im Fächer. „Cursor
+  bewegen“, „Touchpad-Modus“ und „Nichts“ haben keinen Stein (das macht die Schiene). Die drei Rastpunkte entfallen dort.
+- **Belegung bleibt:** links und rechts an ihrem Platz, hoch oben, runter und Halten in den Lücken dazwischen. Der Fächer öffnet nur, wenn eine der vier
+  Richtungen eine Aktion hat; hat nur das Halten eine, läuft sie sofort wie bisher. „Nichts“ auf allen vier Richtungen lässt das Wischen aus.
+- **Kein Loslassen, kein Löschen:** Nimmt Android die Berührung weg, tippt ein zweiter Finger oder startet das Feld neu, wird nichts gelöscht und keine
+  Aktion ausgeführt.
+- **Abweichung von Punkt 4:** Die Stufen fehlen nur im Passwortfeld (dort verriete die Markierung die Wortgrenzen). Bei Inkognito und gesperrtem Gerät gibt
+  es sie, weil die gewählte Schiene keinen Text zeigt und nichts gespeichert wird.
+- **Stufe wechseln:** Was markiert ist, bleibt beim Wechsel der Stufe markiert; die neue Stufe sagt dann „Text markiert“.
+- **Grenzen:** nur im Block-Look, ab drei Tastenreihen, und nur mit „Cursor als Trackpad“ an. Löschtaste in der obersten Reihe: Schiene ohne Stufen. Auf der
+  unteren Reihe der Emoji-Seite gibt es keine Schiene.
+- **Offen:** Tempo an den Enden, Höhe der Stufen und die Vibration kann nur der Owner am Telefon beurteilen.

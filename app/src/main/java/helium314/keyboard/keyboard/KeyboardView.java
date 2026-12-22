@@ -352,6 +352,7 @@ public class KeyboardView extends View {
             }
         }
 
+        if (mBlockPainter != null) mBlockPainter.drawOver(canvas); // fork: the rail of a swipe (stage 133)
         mInvalidatedKeys.clear();
         mInvalidateAllKeys = false;
         if (mRgbPainter != null) mRgbPainter.endDraw(); // fork
@@ -378,7 +379,8 @@ public class KeyboardView extends View {
             if (mRgbPainter != null) mRgbPainter.restoreBackground(); // fork
         }
         final int blockSave = mBlockPainter == null ? -1 : mBlockPainter.beginLabel(key, canvas, params); // fork: Block wave and roll-in
-        onDrawKeyTopVisuals(key, canvas, paint, params);
+        if (mBlockPainter == null || !mBlockPainter.hidesLabel(key)) // fork: gave way to the rail (stage 133)
+            onDrawKeyTopVisuals(key, canvas, paint, params);
         if (blockSave >= 0) canvas.restoreToCount(blockSave); // fork
 
         canvas.translate(-keyDrawX, -keyDrawY);

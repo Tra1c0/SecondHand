@@ -38,6 +38,22 @@ class CursorTrackDiagTest {
         assertEquals("Löschtaste: aktiv", delete())
     }
 
+    private fun withoutRail() = prefs.edit()
+        .putString(helium314.keyboard.latin.settings.Settings.PREF_THEME_STYLE, helium314.keyboard.keyboard.KeyboardTheme.STYLE_MATERIAL).commit()
+
+    /** Stage 133: in the Block look the swipe is a rail and the actions are in the fan. */
+    @Test fun theBlockLookSaysThatEverySwipeMovesTheCursor() {
+        withoutRail()
+        assertEquals(false, CursorTrackVerdict.rail(app))
+        FlatPreset(app, helium314.keyboard.keyboard.BlockStyle.Look.WEIN.theme).apply()
+        assertEquals(true, CursorTrackVerdict.rail(app))
+        set(SpaceGesture.SWIPE_LEFT, SpaceAction.UNDO)
+        assertEquals("Leertaste: aktiv – jeder Wisch bewegt den Cursor (↑ und ↓ nur in mehrzeiligen Feldern); die Aktionen liegen im Fächer beim Halten",
+            CursorTrackText.spaceLine(app, CursorTrackVerdict.space(prefs, CursorTrackVerdict.rail(app))))
+        val rows = Diagnose.trackpad(app, prefs, CursorTrackCounters().snapshot()).rows.associate { it.label to it.value }
+        assertTrue(rows["Trackpad – Leertaste jetzt"]!!.contains("Fächer"))
+    }
+
     @Test fun oneActionDirectionNamesOnlyThatOne() {
         set(SpaceGesture.SWIPE_LEFT, SpaceAction.UNDO)
         assertEquals("Leertaste: aktiv – Start nach → oder ↑ oder ↓ bewegt den Cursor frei (↑ oder ↓ nur in mehrzeiligen Feldern); Start nach ← löst „Rückgängig“ aus", space())
@@ -87,6 +103,7 @@ class CursorTrackDiagTest {
     }
 
     @Test fun theCardShowsTheConfigurationBeforeAnyTouch() {
+        withoutRail()
         set(SpaceGesture.SWIPE_UP, SpaceAction.UNDO); set(SpaceGesture.SWIPE_DOWN, SpaceAction.REDO)
         val card = Diagnose.trackpad(app, prefs, CursorTrackCounters().snapshot())
         assertEquals(Diagnose.Part.TRACKPAD, card.part)

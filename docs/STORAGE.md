@@ -438,6 +438,13 @@ Prompts, Eingaben, Resultate, Zugangsdaten oder Editor-Tokens in irgendeinem Sub
   10 Minuten neu gelesen) und die Rücknahme des letzten Befehls (8 Sekunden, mit den alten Werten).
   Nichts davon wird protokolliert.
 
+## Schiene beim Wischen (133)
+
+- `agent_swipe_words` (Tastatur-Einstellungen, DE, wahr/falsch, Standard wahr): die Schiene zeigt die Wörter um den Cursor als Balken. Mit HeliBoards
+  Einstellungs-Sicherung wird sie wie alle Tastatur-Einstellungen mitgesichert.
+- Der Text um den Cursor wird beim Wischen gelesen wie seit Etappe 87. An die Zeichnung gehen nur Wortlängen, in Passwortfeldern nichts. Nichts davon wird
+  gespeichert, protokolliert oder gesendet.
+
 ## Emoji-Seite (132)
 
 - `agent_emoji_overview` (Tastatur-Einstellungen, DE, wahr/falsch, Standard falsch): die Seite zeigt mehr Reihen. Geschrieben nur

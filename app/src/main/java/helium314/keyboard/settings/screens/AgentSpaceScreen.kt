@@ -48,7 +48,7 @@ fun AgentSpaceScreen(onClickBack: () -> Unit) {
 
 fun createAgentSpaceSettings(context: Context) = SpaceGesture.entries.map { gesture ->
     Setting(context, gesture.key, gesture.titleResource(),
-        if (gesture == SpaceGesture.DOUBLE_TAP) R.string.agent_space_double_tap_description else null) { setting ->
+        gesture.descriptionResource()) { setting ->
         val prefs = LocalContext.current.prefs()
         val items = SpaceGestures.choices(gesture).map { stringResource(it.labelResource()) to it.name }
         ListPreference(setting, items, SpaceGestures.inherited(prefs, gesture).name,
@@ -60,6 +60,16 @@ fun createAgentSpaceSettings(context: Context) = SpaceGesture.entries.map { gest
         description = it.description,
         onClick = { SettingsDestination.navigateTo(SettingsDestination.AgentSpace) }
     ) { NextScreenIcon() }
+}
+
+/** Stage 133: where the action is when the Block look shows the swipe as a rail. */
+private fun SpaceGesture.descriptionResource() = when (this) {
+    SpaceGesture.SWIPE_LEFT -> R.string.agent_fan_place_left
+    SpaceGesture.SWIPE_RIGHT -> R.string.agent_fan_place_right
+    SpaceGesture.SWIPE_UP -> R.string.agent_fan_place_up
+    SpaceGesture.SWIPE_DOWN -> R.string.agent_fan_place_down
+    SpaceGesture.HOLD -> R.string.agent_fan_place_hold
+    SpaceGesture.DOUBLE_TAP -> R.string.agent_space_double_tap_description
 }
 
 internal fun SpaceGesture.titleResource() = when (this) {

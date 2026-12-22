@@ -11,6 +11,7 @@ import helium314.keyboard.agent.KeyboardCommands
 import helium314.keyboard.agent.SpaceAction
 import helium314.keyboard.agent.SpaceDetents
 import helium314.keyboard.agent.SpaceGesture
+import helium314.keyboard.agent.SwipeRailControl
 import helium314.keyboard.agent.SymbolInk
 import android.os.SystemClock
 import android.util.SparseArray
@@ -68,6 +69,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (latinIME.agentEditorController.isBlockingInput) return;
         helium314.keyboard.agent.SymbolDrawing.beforeOtherInput() // a waiting drawn symbol comes first (stage 27)
         spaceKeyDown = primaryCode == Constants.CODE_SPACE
+        if (primaryCode == KeyCode.DELETE) deleteRepeats = repeatCount > 0
         latinIME.invalidateAgentEditor()
         metaOnPressKey(primaryCode)
         keyboardSwitcher.onPressKey(primaryCode, pointerCount, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
@@ -477,6 +479,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (start > end) return
         gestureMoveBackHaptics()
         connection.setSelection(start, end)
+        markStart = start; markEnd = end
     }
 
     private fun actualSteps(steps: Int): Int {
@@ -485,13 +488,26 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         return moveStepsToCharCount(text, steps)
     }
 
-    override fun onUpWithDeletePointerActive() {
+    override fun onUpWithDeletePointerActive() = endDeleteSwipe(rail.cancelled) // stage 133: pulled down below the rail
+
+    override fun onDeleteSwipeCancelled(): Boolean {
+        if (!rail.isOpen) return false
+        if (!latinIME.agentEditorController.isBlockingInput) rail.giveUp()
+        endDeleteSwipe(cancelled = true)
+        return true
+    }
+
+    private fun endDeleteSwipe(cancelled: Boolean) {
         val tracked = deleteClaimed // stage 87b: a slide the trackpad took (counts only)
         deleteClaimed = false
         // the length of the selection is a partial fact about the field's text: not read at all in a protected field (the counters know it from the claim)
         val diag = CursorTrackCounters.shared
         val selected = if (tracked && !diag.isProtectedSwipe(CursorTrackCounters.Key.DELETE)) (connection.expectedSelectionEnd - connection.expectedSelectionStart).coerceAtLeast(0) else 0
-        val deleted = deleteAtLift()
+        val deleted = !cancelled && deleteAtLift()
+        if (cancelled) deleteSlideField = null
+        // the slide took the word at the cursor out of the suggestions: they come back where nothing was deleted (a word still being typed never left them)
+        if (!deleted && rail.isOpen && !connection.hasSelection() && !inputLogic.hasActiveComposition() && !latinIME.agentEditorController.isBlockingInput)
+            inputLogic.restartSuggestionsOnWordTouchedByCursor(settings.current, keyboardSwitcher.currentKeyboardScript)
         if (deleted) latinIME.onAgentTyped() // stage 89: the wipe-delete is a delete
         if (tracked) diag.onDeleteLift(selected, deleted)
     }
@@ -510,9 +526,24 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         deleteSlideField = null
         if (slideField != null && slideField !== settings.current.mInputAttributes) return false
         if (latinIME.agentEditorController.isBlockingInput) return false
+        if (rail.isOpen && !holdsMarking()) return false
         if (!connection.hasSelection()) return false
         inputLogic.finishInput()
         onCodeInput(KeyCode.DELETE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+        return true
+    }
+
+    /** What the delete swipe marked last. */
+    private var markStart = 0
+    private var markEnd = 0
+
+    /**
+     * Stage 133: the marking is still the one of the swipe. A late report of the editor about an earlier step may have set the keyboard's idea
+     * of it back (from "everything" to a word: the lift would delete everything): then it is marked again. False: the text has changed.
+     */
+    private fun holdsMarking(): Boolean {
+        if (connection.expectedSelectionEnd != markEnd) return false
+        if (connection.expectedSelectionStart != markStart) connection.setSelection(markStart, markEnd)
         return true
     }
 
@@ -659,11 +690,12 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         var field: Any? = null // the field the track started in: a new field ends it
         var suppressedLines = 0 // stage 87b (counters only): vertical steps a finger made in a field that is not multi-line
         var runsAction = false // stage 87c review: this finger's start direction decided an old action (OFF) and the finger is still down: no other finger takes the trackpad meanwhile
+        var rail = false // stage 133: the key becomes a rail (SwipeRailControl)
         var startDecides = false // stage 87c: some direction has an action: the start direction of the swipe decides between trackpad and that action
         fun begin(token: Long, code: Int) {
             this.token = token; this.code = code; mode = TrackMode.UNDECIDED; pending.clear()
             originX = 0.0; originY = 0.0; track = null; needsRestart = false; awaitSelection = false
-            pendingLines = 0; edgeUp = false; edgeDown = false; field = null; startDecides = false; runsAction = false; suppressedLines = 0
+            pendingLines = 0; edgeUp = false; edgeDown = false; field = null; rail = false; startDecides = false; runsAction = false; suppressedLines = 0
         }
     }
     private val spaceTrack = CursorTrack()
@@ -672,6 +704,9 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     private var trackOwner = -1
 
     override fun onCursorTrackEnd(pointerId: Int) {
+        // stage 133: the field starts again, perhaps the same one, while a finger is on the delete key's rail: it cannot cancel any more, so its lift must not delete
+        if (pointerId < 0 && rail.isOpen && deleteSlideField != null) deleteSlideField = Any()
+        rail.end(pointerId)
         if (pointerId < 0) { // -1: the field starts or the keyboard hides (LatinIME): a touch that ended without up or cancel must leave no owner
             trackOwner = -1
             deleteClaimed = false // a slide claimed in the old field: its lift must not count the selection of the new one (stage 87b)
@@ -690,6 +725,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCursorTrack(pointerId: Int, code: Int, dx: Int, dy: Int, eventTime: Long, downTime: Long): Int {
+        if (rail.fanPointer == pointerId) { rail.fanMoved(); return KeyboardActionListener.TRACK_ACTIVE } // stage 133
         val st = trackStates.getOrNull(pointerId) ?: return KeyboardActionListener.TRACK_OFF
         if (st.token != downTime || st.code != code) { // a new touch of this finger: whatever it had before is gone
             if (trackOwner == pointerId) trackOwner = -1
@@ -720,7 +756,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 legacy = start == CursorTrackpad.Start.LEGACY
                 // only a swipe that runs a bound action counts for the other fingers (one that is swallowed, "nothing" in a single-line field, does not)
                 st.runsAction = legacy && gestures[CursorTrackpad.startDirection(dx.toDouble(), dy.toDouble(), stepPx)] != SpaceAction.NONE
-            } else if (!CursorTrackpad.claims(code == KeyCode.DELETE, dx.toDouble(), dy.toDouble(), stepPx)) return KeyboardActionListener.TRACK_PENDING
+            } else if (!(if (st.rail && code == KeyCode.DELETE) CursorTrackpad.claimsRail(dx.toDouble(), dy.toDouble(), stepPx, deleteRepeats)
+                    else CursorTrackpad.claims(code == KeyCode.DELETE, dx.toDouble(), dy.toDouble(), stepPx))) return KeyboardActionListener.TRACK_PENDING
             // one finger owns the track, or another finger on the space bar is running an old action that began with its start direction (its
             // continuing action must not run beside a cursor drag): a swipe that would take the trackpad, or run an action, is dropped
             if (trackOwner != -1 && trackOwner != pointerId || code == Constants.CODE_SPACE && !legacy && otherFingerRunsAnAction(pointerId)) { // one finger owns the track: this one's touch is dropped, a swipe that would run an action included
@@ -741,13 +778,18 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             trackOwner = pointerId
             st.mode = TrackMode.ACTIVE
             st.field = settings.current.mInputAttributes
-            if (code == KeyCode.DELETE) { deleteSlideField = st.field; deleteClaimed = true }
+            if (code == KeyCode.DELETE) {
+                deleteSlideField = st.field; deleteClaimed = true
+                markStart = connection.expectedSelectionStart; markEnd = connection.expectedSelectionEnd
+            }
             trackKey(code)?.let { CursorTrackCounters.shared.onClaimed(it, settings.current.mInputAttributes?.mInputType, isProtectedField()) } // stage 87b: counts and flags only
             resetSpaceTap()
             val first = st.pending.first()
             if (code == Constants.CODE_SPACE && connection.hasSelection()) { collapseSelection(dx.toDouble(), dy.toDouble(), stepPx); CursorTrackCounters.shared.onCollapsed() } // (87b: counted)
             st.originX = first.dx; st.originY = first.dy
             startTrack(st, code, first.t, eventTime)
+            if (st.rail) rail.begin(pointerId, code, dx, dy, multiLine = st.track === spaceTrack, // stage 133
+                steps = st.track?.hasText == true && settings.current.mInputAttributes?.mIsPasswordField != true, mirrored = st.rtl)
             val replay = ArrayList(st.pending)
             st.pending.clear()
             for (s in replay) feedTrack(st, code, s)
@@ -771,11 +813,16 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             key?.let { diag.onRefused(it, CursorTrackCounters.RefusedWhy.OTHER_OWNER) }
             return TrackMode.REFUSED
         }
+        if (rail.fanPointer != -1) { // stage 133: a finger holds the space bar and chooses an action
+            key?.let { diag.onRefused(it, CursorTrackCounters.RefusedWhy.OTHER_ACTION) }
+            return TrackMode.REFUSED
+        }
         var startDecides = false
+        val onRail = rail.available(code)
         val candidate = when {
             // a selection does not matter here (stage 87c): the trackpad collapses it when it starts
             code == Constants.CODE_SPACE -> {
-                val reason = CursorTrackpad.spaceReason(values.mSpaceGestures, true)
+                val reason = CursorTrackpad.spaceReason(values.mSpaceGestures, true, onRail)
                 startDecides = reason == CursorTrackpad.SpaceReason.QUALIFIES_START_DECIDES
                 if (!reason.qualifies) diag.onOff(CursorTrackCounters.Key.SPACE, CursorTrackCounters.OffReason.NO_CURSOR_DIRECTION)
                 reason.qualifies
@@ -784,7 +831,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             else -> false
         }
         if (!candidate) return TrackMode.OFF
-        trackStates.getOrNull(pointerId)?.startDecides = startDecides
+        trackStates.getOrNull(pointerId)?.let { it.startDecides = startDecides; it.rail = onRail }
         return TrackMode.PENDING
     }
 
@@ -846,12 +893,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (before == null || after == null || selectedLength > 0 && selected?.length != selectedLength
             || before.isEmpty() && after.isEmpty() && selected.isNullOrEmpty()) {
             track.setTextUnavailable(time) // an app that gives no text: one cluster per step through the old path
+            if (st.rail) rail.words("", "", "", visible = false)
         } else {
             // a shorter answer than asked may be the real start or end or a cut: one more character is asked for; only if the editor has
             // nothing more (an empty answer for the further read) the window reaches the start/end of the field
             val atStart = before.isEmpty() || before.length < n && (connection.getTextBeforeCursor(before.length + 1, 0)?.length ?: 0) <= before.length
             val atEnd = after.isEmpty() || after.length < n && (connection.getTextAfterCursor(after.length + 1, 0)?.length ?: 0) <= after.length
             track.setText(before, (selected?.toString() ?: "") + after, atStart, atEnd, time)
+            // stage 133: only lengths go to the rail; in a password field not even those of its words
+            if (st.rail) rail.words(before, selected ?: "", after, settings.current.mSwipeWords && settings.current.mInputAttributes?.mIsPasswordField != true)
         }
         if (code == KeyCode.DELETE) track.forwardLimitChars = selectedLength
     }
@@ -866,9 +916,16 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (st.field !== settings.current.mInputAttributes) { // a new field (or the window closed): the touch has nothing to move any more
             if (trackOwner == trackStates.indexOf(st)) trackOwner = -1
             st.track = null
+            if (st.rail) rail.end(-1)
             return
         }
         if (latinIME.agentEditorController.isBlockingInput) { st.needsRestart = true; return }
+        if (st.rail) { // stage 133: on a step above the rail, or below it, the letters do not follow the finger
+            val density = latinIME.resources.displayMetrics.density
+            val way = rail.move((s.dx * density).toFloat(), (s.dy * density).toFloat())
+            if (way != SwipeRailControl.Way.LETTERS) st.needsRestart = true
+            if (way == SwipeRailControl.Way.TAKEN) return
+        }
         if (st.needsRestart) {
             // nothing was fed meanwhile: go on from where the finger is now, with no travel from before (never one lump)
             st.needsRestart = false; st.awaitSelection = false; st.pendingLines = 0
@@ -886,13 +943,22 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         val key = if (code == KeyCode.DELETE) CursorTrackCounters.Key.DELETE else CursorTrackCounters.Key.SPACE
         for (run in CursorTrackpad.runs(steps)) {
             if (run.detent) diag.onDetent(key)
-            if (code == KeyCode.DELETE) { if (moveDeleteRun(run)) diag.onSteps(key, run.count) else st.needsRestart = true } else moveCursorRun(st, run)
+            moveRun(st, code, run)
         }
+        if (st.rail) rail.glide(track.pendingStep.toFloat())
         if (code == Constants.CODE_SPACE && track === flatTrack) { // stage 87b: arrows a finger asked for in a field that is not multi-line (counted per 26 dp of vertical travel)
             val lines = (Math.abs(s.dy - st.originY) / CursorTrack.VERTICAL_STEP_DP).toInt()
             if (lines > st.suppressedLines) { diag.onSuppressedArrows(key, lines - st.suppressedLines); st.suppressedLines = lines }
         }
         pumpArrows(st, s.t)
+    }
+
+    /** [felt]: false for the letters the cursor runs through at an end of the rail (stage 133). */
+    private fun moveRun(st: TrackState, code: Int, run: CursorTrackpad.Run, felt: Boolean = true) {
+        if (code == KeyCode.DELETE) {
+            if (moveDeleteRun(run, felt)) CursorTrackCounters.shared.onSteps(CursorTrackCounters.Key.DELETE, run.count) else st.needsRestart = true
+        } else moveCursorRun(st, run, felt)
+        if (st.rail && run.axis == CursorTrack.Axis.HORIZONTAL && !st.needsRestart) rail.stepped(run.direction * run.count)
     }
 
     /**
@@ -937,9 +1003,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         st.track?.holdForEditor(time) // the text read before this arrow is out of date until the editor has answered it
         onCodeInput(if (dir < 0) KeyCode.ARROW_UP else KeyCode.ARROW_DOWN, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
         CursorTrackCounters.shared.onVerticalArrow(CursorTrackCounters.Key.SPACE)
+        if (st.rail) rail.waits() // the words on the rail are read anew also where the finger rests now
     }
 
-    private fun moveCursorRun(st: TrackState, run: CursorTrackpad.Run) {
+    private fun moveCursorRun(st: TrackState, run: CursorTrackpad.Run, felt: Boolean = true) {
         if (run.axis == CursorTrack.Axis.VERTICAL) {
             // the editor moves by visual line and scrolls by itself: the lines are asked for here and sent one arrow at a time (pumpArrows)
             st.pendingLines = (st.pendingLines + run.direction * run.count).coerceIn(-CursorTrackpad.MAX_PENDING_LINES, CursorTrackpad.MAX_PENDING_LINES)
@@ -951,22 +1018,103 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             return
         }
         if (st.awaitSelection) { st.needsRestart = true; return } // never from the old position while an arrow is on its way (the track holds these back; defensive)
-        trackTick(run, forward = run.direction > 0)
+        if (felt) trackTick(run, forward = run.direction > 0)
         applyHorizontalMove(run.chars)
         CursorTrackCounters.shared.onSteps(CursorTrackCounters.Key.SPACE, run.count)
     }
 
     /** Returns false when the step could not be applied (the track and the field disagree: the caller restarts the track). */
-    private fun moveDeleteRun(run: CursorTrackpad.Run): Boolean {
+    private fun moveDeleteRun(run: CursorTrackpad.Run, felt: Boolean = true): Boolean {
         if (run.chars == 0) { onMoveDeletePointer(run.direction * run.count); return true }
         // as onMoveDeletePointer: the selection start moves, the end stays; never past the end
         inputLogic.finishInput()
         val end = connection.expectedSelectionEnd
         val start = connection.expectedSelectionStart + run.chars
         if (start > end || start < 0) return false
-        trackTick(run, forward = false)
+        if (felt) trackTick(run, forward = false)
         connection.setSelection(start, end)
+        markStart = start; markEnd = end
         return true
+    }
+
+    // ---- stage 133: the swiped key becomes a rail (Block look), see SwipeRailControl
+
+    /** What shows the keyboard under the finger. The bottom row of the emoji page uses this listener too, but is not the main view: no rail there. */
+    internal var railStage: () -> RailStage? = { (keyboardSwitcher.visibleKeyboardView as? MainKeyboardView)?.blockPainter?.rail }
+
+    /** The delete key repeats because it is held. */
+    private var deleteRepeats = false
+
+    private val rail = SwipeRailControl(object : SwipeRailControl.Host {
+        override val stage get() = railStage()
+        override val selectionStart get() = connection.expectedSelectionStart
+        override val selectionEnd get() = connection.expectedSelectionEnd
+        override fun textBefore(n: Int) = connection.getTextBeforeCursor(n, 0)
+        override fun marked() = connection.getSelectedText(0)
+        override fun select(start: Int, end: Int) {
+            if (latinIME.agentEditorController.isBlockingInput) return
+            inputLogic.finishInput()
+            connection.setSelection(start, end)
+            markStart = start; markEnd = end
+        }
+        override val live get() = movingTrack() != null
+        override fun letters(n: Int) = runLetters(n)
+        override fun lines(n: Int): Boolean {
+            val st = movingTrack() ?: return false
+            moveCursorRun(st, CursorTrackpad.Run(CursorTrack.Axis.VERTICAL, if (n < 0) -1 else 1, abs(n), 0, false))
+            pumpArrows(st, SystemClock.uptimeMillis())
+            return !(if (n < 0) st.edgeUp else st.edgeDown)
+        }
+        override fun settle(): Boolean {
+            val st = movingTrack() ?: return false
+            val track = st.track ?: return false
+            val now = SystemClock.uptimeMillis()
+            if (st.awaitSelection) resolveArrow(st, now)
+            if (!st.awaitSelection && track.waitsForText && track.needsText(now)) provideTrackText(st, st.code, now)
+            pumpArrows(st, now)
+            return st.awaitSelection || st.pendingLines != 0 || track.waitsForText
+        }
+        override fun feel(what: SwipeRailControl.Feel) = when (what) {
+            SwipeRailControl.Feel.STEP -> performHapticFeedback(HapticEvent.GESTURE_MOVE)
+            SwipeRailControl.Feel.LEVEL -> HapticChain.play(latinIME, settings.current, HapticChain.Feel.DETENT)
+            SwipeRailControl.Feel.BIG -> performHapticFeedback(HapticEvent.KEY_LONG_PRESS)
+        }
+    })
+
+    /** The track of the finger on the rail, as long as it may move something (the rules of [feedTrack]). */
+    private fun movingTrack(): TrackState? = trackStates.getOrNull(trackOwner)
+        ?.takeIf { it.track != null && it.field === settings.current.mInputAttributes && !latinIME.agentEditorController.isBlockingInput }
+
+    /**
+     * The finger rests at an end of the rail: the cursor, or the start of the marking, runs on by [n] letters (negative: to the left on the
+     * screen). False: there is no further letter that way.
+     */
+    private fun runLetters(n: Int): Boolean {
+        val st = movingTrack() ?: return false
+        val track = st.track ?: return false
+        if (st.needsRestart || st.awaitSelection) return true
+        val now = SystemClock.uptimeMillis()
+        if (track.needsText(now)) provideTrackText(st, st.code, now)
+        val dir = if (n < 0 != st.rtl) -1 else 1
+        val steps = generateSequence { track.auto(dir) }.take(abs(n)).toList()
+        // a tick for every letter would be a buzz: only the word edges are felt
+        val felt = steps.any { it.boundary }
+        for (run in CursorTrackpad.runs(steps)) moveRun(st, st.code, run, felt)
+        return steps.isNotEmpty() || track.waitsForText
+    }
+
+    override fun onSpaceFan(pointerId: Int): Boolean {
+        if (!settings.current.mCursorTrackpad || latinIME.agentEditorController.isBlockingInput || trackOwner != -1) return false
+        if (!rail.openFan(pointerId, settings.current.mSpaceGestures)) return false
+        resetSpaceTap()
+        return true
+    }
+
+    override fun onSpaceFanLift(pointerId: Int) {
+        val (gesture, action) = rail.takeLifted() ?: return
+        // the list of keyboards opens as with the hold it replaces
+        val done = if (gesture == SpaceGesture.HOLD && action == SpaceAction.SWITCH_INPUT_METHOD) latinIME.showInputPickerDialog() else runSpaceAction(action)
+        if (done) HapticChain.play(latinIME, settings.current, HapticChain.Feel.STRETCH)
     }
 
     /** One tick per run, the stronger detent where a slow finger reached a word edge (the haptic settings decide whether it is felt). */

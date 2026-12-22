@@ -30,6 +30,42 @@ class CursorTrackpadReasonTest {
         assertEquals(false, CursorTrackpad.appliesToSpace(gestures(left = SpaceAction.NONE, right = SpaceAction.NONE)))
     }
 
+    /** Stage 133: where the swipe is a rail, an action of a direction no longer takes the swipe; only "nothing" on all four keeps it off. */
+    @Test fun onARailEverySwipeIsTheCursors() {
+        assertEquals(SpaceReason.QUALIFIES_RAIL, CursorTrackpad.spaceReason(gestures(), rail = true))
+        assertEquals(SpaceReason.QUALIFIES_RAIL, CursorTrackpad.spaceReason(gestures(left = SpaceAction.UNDO, right = SpaceAction.REDO, up = SpaceAction.UNDO), rail = true))
+        assertEquals(SpaceReason.NOT_NO_CURSOR_DIRECTION, CursorTrackpad.spaceReason(gestures(left = SpaceAction.NONE, right = SpaceAction.NONE), rail = true))
+        assertEquals(SpaceReason.NOT_SETTING_OFF, CursorTrackpad.spaceReason(gestures(), enabled = false, rail = true))
+        assertEquals(true, SpaceReason.QUALIFIES_RAIL.qualifies)
+    }
+
+    @Test fun theDeleteRailAlsoOpensUpAndDownAfterALongerWayButNotWhileTheKeyRepeats() {
+        assertEquals(true, CursorTrackpad.claimsRail(-10.0, 0.0, 10.0, repeats = false))
+        assertEquals(true, CursorTrackpad.claimsRail(-10.0, 0.0, 10.0, repeats = true))
+        assertEquals(false, CursorTrackpad.claimsRail(3.0, -12.0, 10.0, repeats = false))
+        assertEquals(true, CursorTrackpad.claimsRail(3.0, -16.0, 10.0, repeats = false))
+        assertEquals(true, CursorTrackpad.claimsRail(3.0, 16.0, 10.0, repeats = false))
+        assertEquals(false, CursorTrackpad.claimsRail(3.0, -40.0, 10.0, repeats = true))
+    }
+
+    /** Stage 133: which stones the fan has. */
+    @Test fun theFanHoldsTheActionsOfTheDirectionsAndTheHold() {
+        fun fan(vararg g: Pair<SpaceGesture, SpaceAction>) = SpaceGestureSettings(mapOf(*g))
+        val full = fan(SpaceGesture.SWIPE_LEFT to SpaceAction.UNDO, SpaceGesture.SWIPE_RIGHT to SpaceAction.REDO, SpaceGesture.SWIPE_UP to SpaceAction.EMOJI,
+            SpaceGesture.SWIPE_DOWN to SpaceAction.HIDE_KEYBOARD, SpaceGesture.HOLD to SpaceAction.SELECT_ALL, SpaceGesture.DOUBLE_TAP to SpaceAction.UNDO)
+        assertEquals(listOf(180f, 142f, 90f, 38f, 0f), SwipeRailControl.fanSlots(full).map { SwipeRailControl.angle(it.first) })
+        assertEquals(listOf(SpaceAction.UNDO, SpaceAction.HIDE_KEYBOARD, SpaceAction.EMOJI, SpaceAction.SELECT_ALL, SpaceAction.REDO), SwipeRailControl.fanSlots(full).map { it.second })
+        assertEquals(true, SwipeRailControl.hasFan(full))
+        // moving the cursor, the old touchpad mode and nothing have no stone
+        assertEquals(emptyList(), SwipeRailControl.fanSlots(fan(SpaceGesture.SWIPE_LEFT to cur, SpaceGesture.SWIPE_UP to SpaceAction.TOUCHPAD_MODE, SpaceGesture.SWIPE_DOWN to SpaceAction.NONE)))
+        // the hold alone is no fan
+        assertEquals(false, SwipeRailControl.hasFan(fan(SpaceGesture.SWIPE_LEFT to cur, SpaceGesture.HOLD to SpaceAction.UNDO)))
+        // every action has its own icon and name
+        val stones = SpaceAction.entries.filter { SwipeRailControl.hasStone(it) }
+        assertEquals(stones.size, stones.map { SwipeRailControl.icon(it) }.toSet().size)
+        assertEquals(stones.size, stones.map { SwipeRailControl.label(it) }.toSet().size)
+    }
+
     @Test fun theStartIsDecidedAtTheFirstReportOf10DpWithTheComparisonOfTheOldSwipe() {
         val g = gestures(up = SpaceAction.UNDO, down = SpaceAction.REDO)
         assertEquals(Start.UNDECIDED, CursorTrackpad.decideStart(g, -9.0, 0.0))
