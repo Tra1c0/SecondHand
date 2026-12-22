@@ -1409,7 +1409,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `…-symbols.txt`, `…-wall-clock.txt`) und beweist die Änderungen mit Zählern; `TypingEquivalenceTest` vergleicht 41 Tippfolgen mit
   `src/test/resources/stage84/typing-transcripts.txt` (vor der Änderung aufgenommen: Text, Schreibaufrufe mit Text, Leistenwörter nur wo sie nicht von der
   Reihenfolge zweier Nachrichten abhängen).
-- Build 60 und Vollprüfung (Etappen 113–125), je geänderter Upstream-Datei der Grund:
+- Build 60 und Vollprüfung (Etappen 113–126), je geänderter Upstream-Datei der Grund:
   - `Suggest.kt`: fragt das Rechtschreib-Lexikon (P512), eigene Regeln für Vertipper, ß, Kurzformen und Trennung, Emojis aller
     aktivierten Sprachen (P514). `NgramContext.java` (Build 60): Hash ohne Absturz bei fehlenden Wörtern. `WordComposer.java`: Lesezugriff
     auf den Cursor im Wort.
@@ -2915,7 +2915,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Icon dunkel). Popup des langen Drückens: Steinreihe in der Druckfarbe auf dem Grund, Enden rund (21 Einheiten), die
   gewählte Taste hell und rund.
 - `K/keyboard/BlockGeometry.kt` (reine Zahlen, getestet, ohne Allokation im Zeichnen): Zelle bis zur Fugenmitte, Randzellen
-  bis Seitenrand bzw. Reihenüberstand, Abstandhalter ohne Zelle (ihr Platz gehört den Nachbarn), Stein = Zelle minus halbe
+  bis Seitenrand bzw. Reihenüberstand, Abstandhalter ohne Zelle (ihr Platz gehört den Nachbarn, außer die Lücke der geteilten
+  Tastatur, `BlockStyle.SPLIT_GAP`, 126), Stein = Zelle minus halbe
   Fuge, Halbstein für a und l (trägt die Plattenecke), Eckradien mit Fortschritt (Ruhe → Rundung, Feder darf überschießen)
   und gemeinsamem Schrumpfen wie CSS. Zahlenreihe nur, wenn die oberste Reihe aus mindestens 7 Ziffern besteht (nicht der
   Ziffernblock).
@@ -2936,7 +2937,10 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   neue Stein wächst 240 ms aus dem alten Stein mit der größten Überdeckung, Beschriftungen rollen 15 Einheiten von unten ein
   (Verzögerung nach Abstand zur Wechseltaste). Solange etwas läuft, bittet `afterDraw` per `postOnAnimation` um das nächste
   Bild (Tastatur und Kappen), danach nicht mehr. Ohne Systemanimationen (`FlatStyle.animationsEnabled`) springt alles.
-- `K/keyboard/BlockCapPreview.kt`: `AbstractDrawingPreview` auf dem `DrawingPreviewPlacerView` (deckt die ganze Eingabeansicht,
+- Maß (126): `BlockStyle.unit(Breite, Zeilenhöhe)`, das kleinere aus Breite/390 und Zeilenhöhe/40; nur nach der Breite stieg eine
+  Kappe im Querformat über fast drei Zeilen. Die Verzögerung der Wellen zählt weiter nach der Breite (`delayUnit`).
+- `K/keyboard/BlockCapPreview.kt`: hält den Maler nur schwach, weil das Overlay nach dem Austausch der Eingabeansicht im Fenster
+  bleibt (126, sonst bliebe die alte Ansicht im Speicher); `BlockKeyPainter.onDetached` räumt Drücke und Kappen. `AbstractDrawingPreview` auf dem `DrawingPreviewPlacerView` (deckt die ganze Eingabeansicht,
   daher reicht die Kappe der oberen Reihe über die Leiste); ersetzt im Block-Look das Tastenvorschau-Popup. Gegen Flackern:
   derselbe Zustand entscheidet, ob die Tastatur die Beschriftung weglässt (`takesLabel`) und ob die Kappe sie zeichnet; bei
   einem Wechsel werden Taste und Kappe im selben Bild ungültig, die Kappe liegt im Fenster über der Tastatur und wird nach
@@ -7235,6 +7239,8 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   gesammelten Schreibvorgänge verschlucken einen Fehler, der Eintrag wäre nach einem Neustart wieder da. Das leere `commit()` wartet
   auf alles davor und schreibt nach, was noch fehlt. Ein gelernter Vertipper weicht nur einem Wort, nie einem bloßen Namen
   (`SpelledWord.protectsFromLearned`): Fast jeder Vertipper mit großem Anfangsbuchstaben ist in irgendeiner Sprache ein Nachname.
+  Der Schreibvorgang muss dabei auf demselben Faden vor der Nachfrage laufen (126): `Memory` gab ihn an den Hintergrund ab, die
+  Nachfrage kam zu früh und meldete Erfolg; Löschen geht dort über `Memory.deleted`.
 
 ## Datei-Inventar
 

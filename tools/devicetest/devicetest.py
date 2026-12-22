@@ -2534,9 +2534,14 @@ def owner_settings():
         adb("root", timeout=30)
         time.sleep(3)
         adb("wait-for-device", timeout=60)
-    path = "/data/user_de/0/%s/shared_prefs/%s_preferences.xml" % (KEYBOARD_PACKAGE, KEYBOARD_PACKAGE)
+    home = "/data/user_de/0/%s" % KEYBOARD_PACKAGE
+    path = "%s/shared_prefs/%s_preferences.xml" % (home, KEYBOARD_PACKAGE)
     shell("am force-stop %s" % KEYBOARD_PACKAGE, check=False)
     time.sleep(1.0)
+    if "yes" not in shell("[ -f %s ] && echo yes" % path, check=False):  # a keyboard that never ran has no file yet
+        shell("mkdir -p %s/shared_prefs && echo \"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map></map>\" > %s" % (home, path))
+        shell("chown -R $(stat -c %%u:%%g %s) %s/shared_prefs && chmod 771 %s/shared_prefs && chmod 660 %s && restorecon -R %s/shared_prefs"
+              % (home, home, home, path, home))
     text = shell("cat " + path)
     if "</map>" not in text:
         raise DeviceError("the preferences of the keyboard are not readable (%d characters)" % len(text))

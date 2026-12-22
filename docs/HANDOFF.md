@@ -8,17 +8,23 @@ gehören nach `docs/ARCHITECTURE.md`, nicht hierher.
 
 ## Aktueller Stand
 
-### Stand 2026-12-22: Vollprüfung der ganzen Tastatur (Etappen 113–125), Zweig `claude/pensive-goldberg-ak19pl`
+### Stand 2026-12-22: Vollprüfung der ganzen Tastatur (Etappen 113–126), Zweig `claude/pensive-goldberg-ak19pl`
 
 Auftrag des Owners: alles prüfen, jeden belegten Fehler beheben. Protokoll je Funktion, Offenes und nicht Angesehenes:
 **`docs/PRUEFUNG-2026-12-22.md`** (dort weitermachen), Nachweise: `docs/VALIDATION.md`, oberster Abschnitt. Basis `d3107b89` = Build 60 (beim Owner)
 plus `claude/admiring-carson-zs66kv`. Test-Build: siehe Build-Log. Nicht auf `main`: Der Owner hat den Test-Build bestellt, nicht das Einmischen;
 nach seinem Ja reicht ein Fast-Forward (`main` steht auf 049408b9, als Rückweg notiert).
 
+- **Parallele Sitzung:** `claude/admiring-carson-zs66kv` hat während der Prüfung Build 61 veröffentlicht (Block-Look 115a/b, Befunde N1–N3,
+  `2edd94e1`). Hier eingemischt, dort nichts verändert. Wer dort weiterbaut (115c), holt zuerst diesen Zweig; sonst nimmt der nächste Build die
+  Vollprüfung wieder weg. Die Etappen 113 bis 115 gibt es doppelt (Design dort, Korrektur und Emojis hier).
 - Der Owner tippte mit Build 60, als er die Beispiele meldete; seine Screenshots gehören dazu.
 - Fragen an den Owner (nichts davon still geändert): Rückgängig-Chip verdeckt Folgewort-Vorschläge; „200+19%“; Zeiträume in `@termin`;
   Bestätigung nach einer Sicherung; Tipp-Verlauf nach Verbesserungen aufräumen (löscht Gelerntes); Gedächtnis an für gelernte Umgangssprache.
-- Möglich beim Owner: „ser“ kann als gemerktes spanisches Wort auf dem deutschen Layout geschützt sein (Seite „Was ich mir gemerkt habe“).
+- „ser“ kann beim Owner als gemerktes spanisches Wort gelten (Seite „Was ich mir gemerkt habe“). Vor einem passenden deutschen Hauptwort wird es
+  seit 126 trotzdem zu „der“, sonst bleibt es.
+- Emulator: Artefakte (Bilder, logcat) sind aus einer Cloud-Sitzung nicht ladbar (Host gesperrt); was gebraucht wird, muss das Szenario als `INFO`
+  ins Log schreiben. `owner_settings()` in `devicetest.py` stellt die Schalter des Owners ein.
 
 ### Stand 2026-12-16 (Fortsetzung der Arbeit einer anderen Sitzung)
 
