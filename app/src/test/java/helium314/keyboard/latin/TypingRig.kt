@@ -180,8 +180,17 @@ class TypingRig(val ime: LatinIME) {
         settle()
     }
 
-    /** The delayed messages run until nothing is left; the real suggestion thread gets a moment between the rounds. */
-    fun settle() { repeat(4) { idle(); Thread.sleep(10) } }
+    /** The delayed messages run until nothing is left; the real suggestion thread finishes its work between the rounds, however slow the computer is. */
+    fun settle() { repeat(4) { idle(); suggestionThreadDone() } }
+
+    private val suggestionHandler: android.os.Handler by lazy {
+        val logicHandler = ime.mInputLogic.javaClass.getDeclaredField("mInputLogicHandler").apply { isAccessible = true }.get(ime.mInputLogic)!!
+        logicHandler.javaClass.getDeclaredField("mNonUIThreadHandler").apply { isAccessible = true }.get(logicHandler) as android.os.Handler
+    }
+    private fun suggestionThreadDone() {
+        val done = java.util.concurrent.CountDownLatch(1)
+        if (suggestionHandler.post(done::countDown)) done.await(10, java.util.concurrent.TimeUnit.SECONDS)
+    }
 
     fun symbolPage() { listener.onCodeInput(KeyCode.SYMBOL, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false); idle() }
 

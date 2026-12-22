@@ -30,6 +30,8 @@ internal class CloudTransport(
     private val calls: Call.Factory,
     /** The budget of one call including credential access and queue time; tests shorten it. */
     private val callTimeoutMillis: Long = ModelBudget.CALL_TIMEOUT_MS,
+    /** Stage 120: whether the body of an answer 400 says that the key is wrong. Only the fixed reason is read; nothing of the body is kept. */
+    private val keyRejected: ((String) -> Boolean)? = null,
 ) {
     private val active = AtomicBoolean(false)
 
@@ -85,6 +87,9 @@ internal class CloudTransport(
                 override fun onResponse(call: Call, response: Response) {
                     val outcome = runCatching {
                         response.use {
+                            if (it.code == 400 && keyRejected != null && runCatching {
+                                    keyRejected(it.body.byteStream().readBounded(MAX_ERROR_BYTES).toString(Charsets.UTF_8)) }.getOrDefault(false))
+                                throw CloudFailure(CloudError.AUTHENTICATION, it.code)
                             if (it.code !in 200..299) throw CloudFailure(when (it.code) {
                                 401, 403 -> CloudError.AUTHENTICATION
                                 429 -> CloudError.RATE_LIMIT
@@ -117,4 +122,6 @@ internal class CloudTransport(
             }
         }
     }
+
+    private companion object { const val MAX_ERROR_BYTES = 16_384 }
 }

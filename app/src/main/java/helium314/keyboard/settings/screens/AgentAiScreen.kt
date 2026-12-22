@@ -166,8 +166,10 @@ private fun AgentAiUnlockedScreen(onClickBack: () -> Unit) {
                     finally { busy = false }
                 }
             }) { Text(stringResource(R.string.agent_ai_delete_key)) }
+            val impossible = model.isNotEmpty() && !CloudProviders.validModel(provider, model) // stage 120: "Save model" was grey without a word
             OutlinedTextField(value = model, onValueChange = { if (it.length <= 100) model = it },
-                label = { Text(stringResource(R.string.agent_ai_model)) }, singleLine = true,
+                label = { Text(stringResource(R.string.agent_ai_model)) }, singleLine = true, isError = impossible,
+                supportingText = if (impossible) { { Text(stringResource(R.string.agent_ai_model_form)) } } else null,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth())
             if (ModelSettings.defaultModel(provider).isEmpty()) Text(stringResource(R.string.agent_ai_model_none),
                 style = MaterialTheme.typography.bodySmall)

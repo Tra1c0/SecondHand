@@ -24,7 +24,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import dev.agentkeyboard.core.BuiltinAction
 import dev.agentkeyboard.core.LocalTextAction
 import dev.agentkeyboard.core.SkillBinding
@@ -289,6 +293,22 @@ class SettingsAreaAiTest {
         listOf(AREA_ROW_TAG + SettingsDestination.AgentWorkflows, AI_ROW_TAG + NEW_WORKFLOW_ROW, AI_ROW_TAG + IMPORT_EXPORT_ROW, AI_ROW_TAG + RUNS_ROW)
             .forEach { compose.onNodeWithTag(it).performScrollTo().performClick() }
         assertEquals(List(3) { SettingsDestination.AgentWorkflows } + SettingsDestination.AgentAi, routes)
+    }
+
+    /** Stage 120: "Save model" stayed grey without a word when the ID could not be one. */
+    @Test fun aModelIdThatCannotBeOneIsExplained() {
+        ModelSettings(app).setProvider(WorkflowProvider.GEMINI)
+        initPreview(app)
+        compose.setContent { Theme(dark = true) { helium314.keyboard.settings.screens.AgentAiScreen {} } }
+        val explanation = app.getString(helium314.keyboard.latin.R.string.agent_ai_model_form)
+        val field = compose.onNodeWithText(app.getString(helium314.keyboard.latin.R.string.agent_ai_model))
+        compose.onNodeWithText(explanation).assertDoesNotExist() // an empty field is no mistake
+        field.performScrollTo().performTextInput("Gemini 3 Flash")
+        compose.onNodeWithText(explanation).assertExists()
+        compose.onNodeWithText(app.getString(helium314.keyboard.latin.R.string.agent_ai_save_model)).assertIsNotEnabled()
+        field.performTextReplacement("gemini-3-flash")
+        compose.onNodeWithText(explanation).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(helium314.keyboard.latin.R.string.agent_ai_save_model)).assertIsEnabled()
     }
 
     @Test fun dictationShowsTheRecognizerAndTheMicrophonePermission() {

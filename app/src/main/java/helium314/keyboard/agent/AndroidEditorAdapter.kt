@@ -63,6 +63,9 @@ class AndroidEditorAdapter(
         notifyInvalidation()
     }
 
+    /** Stage 120: the real cursor of the field that has just started, read from its text. */
+    fun cursorKnown(start: Int, end: Int) = selectionChanged(start, end, composingStart, composingEnd)
+
     fun selectionChanged(start: Int, end: Int, compositionStart: Int, compositionEnd: Int) {
         val changed = start != selectionStart || end != selectionEnd ||
             compositionStart != composingStart || compositionEnd != composingEnd

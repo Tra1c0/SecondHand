@@ -39,6 +39,8 @@ class SelectedTextCommitTest {
                 if (loseReply) error("lost reply")
                 return result
             }
+            override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int) = if (field.filters.isEmpty()) null
+                else android.view.inputmethod.ExtractedText().apply { selectionStart = field.selectionStart; selectionEnd = field.selectionEnd }
             override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? =
                 if (failRefresh) null else super.getTextBeforeCursor(length, flags)
         }
@@ -54,6 +56,16 @@ class SelectedTextCommitTest {
         assertEquals(11, rich.expectedSelectionStart)
         assertEquals(11, rich.expectedSelectionEnd)
         assertEquals(1, commitCount)
+    }
+
+    /** Stage 120: a field with a limit takes a part of the text and still answers true. */
+    @Test fun aCutReplacementIsToldAndTheCursorIsWhereTheFieldSays() {
+        field.filters = arrayOf(android.text.InputFilter.LengthFilter(20))
+        assertEquals(ApplyOutcome.SUBMITTED, rich.replaceSelectedTextIfUnchanged("Hallo", "Hallo Welt", 7, 12))
+        assertEquals("prefix Hallo W suffix".length, field.text.length + 1) // the filter kept 20 letters
+        assertTrue(rich.takeInsertWasCut())
+        assertEquals(field.selectionStart, rich.expectedSelectionStart)
+        assertFalse(rich.takeInsertWasCut())
     }
 
     @Test fun changedSelectionNeverRestoresOrDeletesAnOldRange() {

@@ -54,7 +54,8 @@ class WorkflowDefinition(val id: String, val revision: Int, val name: String, st
     }
 }
 
-enum class WorkflowError { INVALID_INPUT, INVALID_OUTPUT, TEXT_BUDGET, UNSUPPORTED_PROVIDER }
+/** [EMPTY_INPUT]: a step left no text for the model step after it. */
+enum class WorkflowError { INVALID_INPUT, EMPTY_INPUT, INVALID_OUTPUT, TEXT_BUDGET, UNSUPPORTED_PROVIDER }
 class WorkflowFailure(val error: WorkflowError) : Exception(error.name)
 
 class WorkflowResult(val text: String, val allowsReplacement: Boolean,
@@ -88,7 +89,7 @@ class WorkflowRunner(
             }
             val execute = step.condition?.matches(input.text) != false
             if (execute && step is WorkflowStep.Ai && input.text.length !in 1..policy.maxSelectionChars)
-                throw WorkflowFailure(WorkflowError.INVALID_INPUT)
+                throw WorkflowFailure(if (input.text.isEmpty()) WorkflowError.EMPTY_INPUT else WorkflowError.INVALID_INPUT)
             val text = if (!execute) input.text else when (step) {
                 is WorkflowStep.Local -> step.action.transform(input.text)
                 is WorkflowStep.Ai -> runAi(step, input.text)

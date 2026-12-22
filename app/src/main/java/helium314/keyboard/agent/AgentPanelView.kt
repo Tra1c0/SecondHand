@@ -287,6 +287,14 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
         visibility = View.VISIBLE
     }
 
+    /** Stage 120: the field took only a part of the result; the whole one stays readable and can be copied. */
+    fun showCut() {
+        status.setText(R.string.agent_insert_cut)
+        applyButton.isEnabled = false
+        copyButton.isEnabled = true
+        actionButtons.forEach { it.isEnabled = false }
+    }
+
     fun showExpired() {
         source.text = ""
         result.text = ""

@@ -419,6 +419,7 @@ public class LatinIME extends InputMethodService implements
                     if (latinIme.mInputLogic.retryResetCachesAndReturnSuccess(
                             msg.arg1 == ARG1_TRUE /* tryResumeSuggestions */,
                             msg.arg2 /* remainingTries */, this /* handler */)) {
+                        latinIme.tellAgentEditorTheCursor(); // fork, stage 120
                         // If we were able to reset the caches, then we can reload the keyboard.
                         // Otherwise, we'll do it when we can.
                         latinIme.mKeyboardSwitcher.reloadMainKeyboard();
@@ -968,6 +969,17 @@ public class LatinIME extends InputMethodService implements
         mHandler.onStartInput(editorInfo, restarting);
     }
 
+    /**
+     * Fork, stage 120: when the keyboard was closed with back and opens again in the same field, Android repeats the cursor of the first
+     * focus and the app reports nothing. The engine reads the real one from the text; without this the text actions kept the old one and
+     * refused everything they were to insert (dictation, clips, calculator, character pictures) until the next key.
+     */
+    private void tellAgentEditorTheCursor() {
+        final RichInputConnection connection = mInputLogic.mConnection;
+        if (connection.getExpectedSelectionStart() < 0 || connection.getExpectedSelectionEnd() < 0) return;
+        mAgentEditorController.cursorKnown(connection.getExpectedSelectionStart(), connection.getExpectedSelectionEnd());
+    }
+
     @Override
     public void onStartInputView(final EditorInfo editorInfo, final boolean restarting) {
         mAgentEditorController.startEditor(editorInfo);
@@ -1205,6 +1217,7 @@ public class LatinIME extends InputMethodService implements
                 }
                 needToCallLoadKeyboardLater = false;
             }
+            tellAgentEditorTheCursor(); // fork, stage 120
         } else {
             // If we have a hardware keyboard we don't need to call loadKeyboard later anyway.
             needToCallLoadKeyboardLater = false;
@@ -1335,6 +1348,7 @@ public class LatinIME extends InputMethodService implements
                 composingSpanStart, composingSpanEnd, settingsValues);
         // stage 82: chips of a selection that is gone (InputLogic can return before it rebuilds the strip)
         if (isInputViewShown()) helium314.keyboard.agent.SelectionChips.afterSelectionUpdate(this);
+        if (isInputViewShown()) helium314.keyboard.agent.KeyboardCommands.afterSelectionUpdate(this); // stage 120
         if (selectionHandled) {
             // we don't want to update a manually set shift state if selection changed towards one side
             // because this may end the manual shift, which is unwanted in case of shift + arrow keys for changing selection

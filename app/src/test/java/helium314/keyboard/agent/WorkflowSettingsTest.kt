@@ -90,6 +90,62 @@ class WorkflowSettingsTest {
         assertEquals(WorkflowInput.StepResult(definition.steps.first().id), definition.steps.last().input)
     }
 
+    private fun emptyWorkflowPage(): WorkflowStore {
+        val app: Application = RuntimeEnvironment.getApplication()
+        shadowOf(app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).setKeyguardLocked(false)
+        shadowOf(app.getSystemService(Context.USER_SERVICE) as UserManager).setUserUnlocked(true)
+        val file = File(credentialContext(app).noBackupFilesDir, "agent_workflows.json")
+        file.delete(); File(file.path + ".bak").delete()
+        compose.setContent { MaterialTheme { AgentWorkflowsScreen {} } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("No saved workflows.").fetchSemanticsNodes().isNotEmpty() }
+        return WorkflowStore(app)
+    }
+
+    /** Stage 120: a new workflow and a new step asked OpenAI, in English, whatever the AI settings said. */
+    @Test fun newWorkflowsAndStepsStartWithTheChosenProviderModelLanguageAndTone() {
+        val settings = ModelSettings(RuntimeEnvironment.getApplication())
+        settings.setModel(WorkflowProvider.GEMINI, "gemini-test-1.0")
+        settings.setProvider(WorkflowProvider.GEMINI)
+        settings.setTranslationLanguage(TranslationLanguage.SPANISH)
+        settings.setWritingTone(WritingTone.FRIENDLY)
+        val store = emptyWorkflowPage()
+        compose.onNodeWithText("Create workflow").performClick()
+        compose.onNodeWithText("Workflow name").performTextInput("Mine")
+        compose.onNodeWithText("Add step").performScrollTo().performClick()
+        compose.onAllNodesWithText("Clean spaces").onLast().performScrollTo().performClick()
+        compose.onAllNodesWithText("Translate with AI…").onLast().performClick()
+        compose.onNodeWithText("Save workflow").performClick()
+        compose.waitUntil(10_000) { store.read().isNotEmpty() }
+        val steps = store.read().single().steps.filterIsInstance<WorkflowStep.Ai>()
+        assertEquals(2, steps.size)
+        for (step in steps) {
+            assertEquals(WorkflowProvider.GEMINI, step.provider)
+            assertEquals("gemini-test-1.0", step.model)
+            assertEquals(TranslationLanguage.SPANISH, step.language)
+            assertEquals(WritingTone.FRIENDLY, step.tone)
+        }
+    }
+
+    /** Stage 120: a look into another app (for the name of a model, say) threw the half-written workflow away. */
+    @Test fun aHalfWrittenWorkflowIsStillThereAfterAnotherApp() {
+        val store = emptyWorkflowPage()
+        compose.onNodeWithText("Create workflow").performClick()
+        compose.onNodeWithText("Workflow name").performTextInput("Half written")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.waitForIdle()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Half written").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Save workflow").performClick()
+        compose.waitUntil(10_000) { store.read().isNotEmpty() }
+        assertEquals("Half written", store.read().single().name)
+        // saved: another app and back does not open it again
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Save workflow").fetchSemanticsNodes().isEmpty() }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.onNodeWithText("Save workflow").assertDoesNotExist()
+    }
+
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun conditionEditorStoresAValidatedRuleOnlyAfterSave() {
         val app: Application = RuntimeEnvironment.getApplication()

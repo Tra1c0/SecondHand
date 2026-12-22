@@ -17,7 +17,7 @@ class GeminiProvider(
     constructor(store: EncryptedCredentialStore, calls: Call.Factory) : this({ store.read(CredentialSlot.GEMINI) }, calls)
     override val id = "gemini"
     override val capabilities = ProviderCapabilities()
-    private val transport = CloudTransport(credentials, calls)
+    private val transport = CloudTransport(credentials, calls, keyRejected = ::rejectsKey)
 
     override suspend fun generate(request: ModelRequest, onTextDelta: (String) -> Unit): ModelResponse {
         // The model becomes a URL path segment: stricter than the general model pattern.
@@ -42,6 +42,10 @@ class GeminiProvider(
     }
 
     companion object {
+        /** Stage 120: a wrong key is answered with 400 and this fixed reason in the details (seen on 2026-12-22), not with 401. */
+        internal fun rejectsKey(body: String): Boolean = Json.parseToJsonElement(body).jsonObject["error"]?.jsonObject?.get("details")?.jsonArray
+            ?.any { it.jsonObject["reason"]?.jsonPrimitive?.content in setOf("API_KEY_INVALID", "API_KEY_EXPIRED") } == true
+
         fun validModel(model: String) = model.matches(Regex("[a-z0-9][a-z0-9.-]{0,99}")) && !model.contains("..")
 
         private val blockedReasons = setOf("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY")

@@ -60,6 +60,8 @@ class AgentEditorController @JvmOverloads constructor(
     private var prompts: helium314.keyboard.agent.prompts.PromptsView? = null
     private var snapshot: TextSnapshot? = null
     private var preparedResult: String? = null
+    /** Stage 120: a result the field took only in part; it can still be copied until the panel closes. */
+    private var cutResult: String? = null
     private var needsCursorRefresh = false
     private var canApply = false
     private var skillJob: Job? = null
@@ -94,7 +96,10 @@ class AgentEditorController @JvmOverloads constructor(
         || calculator?.visibility == View.VISIBLE || charArt?.visibility == View.VISIBLE || prompts?.visibility == View.VISIBLE
     val editor = AndroidEditorAdapter(
         connection = { ime.currentInputConnection },
+        // stage 120: what the engine takes for a password field (hint, label, name) and the keyboard's own private fields are closed too
         liveAccess = { access -> access.copy(
+            isPassword = access.isPassword || fieldAttributes?.mIsPasswordField == true,
+            forbidsLearning = access.forbidsLearning || fieldAttributes?.mNoLearning == true,
             isIncognito = ime.prefs().getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE),
             isLocked = isDeviceLocked(ime) || isUserLocked(ime),
             isComposing = inputLogic.hasActiveComposition(),
@@ -192,8 +197,12 @@ class AgentEditorController @JvmOverloads constructor(
             ime.mHandler.postUpdateSuggestionStrip(helium314.keyboard.latin.SuggestedWords.INPUT_STYLE_TYPING)
     }
 
+    /** Stage 120: how the engine reads the current field, from the same [EditorInfo] as [editor] (the settings are read later). */
+    private var fieldAttributes: helium314.keyboard.latin.InputAttributes? = null
+
     fun startEditor(info: EditorInfo) {
         close()
+        fieldAttributes = helium314.keyboard.latin.InputAttributes(info, false, ime.packageName)
         Memory.onFieldChanged(ime) // stage 46: no run of words carries over to another field
         Memory.preload(ime) // stage 64d (P11): read in the background, not at the first word on the main thread
         ForeignWords.onFieldChanged(ime) // stage 51: another place for a word of another language (and words used are written)
@@ -201,6 +210,8 @@ class AgentEditorController @JvmOverloads constructor(
         needsCursorRefresh = false
         editor.startEditor(info.inputType, info.imeOptions, info.initialSelStart, info.initialSelEnd)
     }
+    /** Stage 120: the cursor the engine read from the text, when the one the field was started with was wrong. */
+    fun cursorKnown(start: Int, end: Int) = editor.cursorKnown(start, end)
     fun invalidate() = editor.invalidate()
     /** Stage 46: the suggestions the engine holds for the strip now (the memory's chip row shows its predictions). */
     internal val suggestedWords: helium314.keyboard.latin.SuggestedWords get() = inputLogic.mSuggestedWords
@@ -1126,7 +1137,7 @@ class AgentEditorController @JvmOverloads constructor(
             val provider = settings.provider
             CloudApproval(provider, settings.model(provider), action, settings.translationLanguage, settings.writingTone)
         }.getOrNull()
-        if (approval == null) {
+        if (approval == null || !hasCredential(approval.provider)) { // stage 120: before "Send" is offered, not after it
             panel?.showStatus(R.string.agent_cloud_credentials, true)
             return
         }
@@ -1287,6 +1298,11 @@ class AgentEditorController @JvmOverloads constructor(
             panel?.showStatus(R.string.agent_workflow_model_invalid)
             return
         }
+        // stage 120: with a key missing for a later step the first one would be paid for nothing
+        if (definition.steps.filterIsInstance<WorkflowStep.Ai>().map { it.provider }.distinct().any { !hasCredential(it) }) {
+            panel?.showStatus(R.string.agent_cloud_credentials)
+            return
+        }
         pendingWorkflow = definition
         panel?.showWorkflowConfirmation(workflowApprovalSummary(ime, definition, source.text.length),
             definition.steps.any { it is WorkflowStep.Ai })
@@ -1304,7 +1320,11 @@ class AgentEditorController @JvmOverloads constructor(
         canApply = false
         editor.onInvalidated = null
         when (editor.apply(source, result)) {
-            ApplyOutcome.SUBMITTED -> close()
+            ApplyOutcome.SUBMITTED -> if (inputLogic.takeInsertWasCut()) { // stage 120: the field took a part of it
+                panel?.showCut()
+                snapshot = null
+                cutResult = result
+            } else close()
             ApplyOutcome.REJECTED -> discardStaleContext()
             ApplyOutcome.UNKNOWN -> {
                 needsCursorRefresh = true
@@ -1325,6 +1345,10 @@ class AgentEditorController @JvmOverloads constructor(
         if (dictation.isActive) {
             if (dictation.editorChanged()) { panel?.showExpired(); return }
             copyToClipboard(dictation.reviewText ?: return)
+            return
+        }
+        cutResult?.let {
+            if (editor.protection() == null) copyToClipboard(it) else close()
             return
         }
         val source = snapshot ?: return
@@ -1352,6 +1376,7 @@ class AgentEditorController @JvmOverloads constructor(
         editor.onInvalidated = null
         snapshot = null
         preparedResult = null
+        cutResult = null
         canApply = false
         panel?.clear()
         wheel?.visibility = View.GONE
@@ -1385,6 +1410,7 @@ private val WAITS_FOR_SELECTION = setOf(DenialReason.NO_SELECTION, DenialReason.
 private fun Throwable.workflowMessage(): Int = when (this) {
     is WorkflowFailure -> when (error) {
         WorkflowError.UNSUPPORTED_PROVIDER -> R.string.agent_workflow_provider_unavailable
+        WorkflowError.EMPTY_INPUT -> R.string.agent_workflow_nothing_left
         WorkflowError.INVALID_INPUT, WorkflowError.INVALID_OUTPUT, WorkflowError.TEXT_BUDGET -> R.string.agent_workflow_limits
     }
     is CloudFailure -> error.cloudMessage()
@@ -1442,6 +1468,7 @@ private fun DenialReason.messageResource() = when (this) {
     DenialReason.TOO_LARGE -> R.string.agent_panel_too_large
     DenialReason.COMPOSITION -> R.string.agent_panel_composing
     DenialReason.STALE_CONTEXT -> R.string.agent_panel_stale
+    DenialReason.INVALID_TEXT -> R.string.agent_panel_invalid_text
     else -> R.string.agent_panel_select_text
 }
 

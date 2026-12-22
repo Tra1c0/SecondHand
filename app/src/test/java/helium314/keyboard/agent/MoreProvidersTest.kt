@@ -166,6 +166,18 @@ class MoreProvidersTest {
         }
     }
 
+    /** Stage 120: Google answers a wrong key with 400, not 401 (seen with a real request on 2026-12-22). */
+    @Test fun geminiTellsAWrongKeyFromAWrongRequest() = runBlocking {
+        fun body(reason: String) = """{"error":{"code":400,"message":"API key not valid.","status":"INVALID_ARGUMENT","details":[
+            {"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"$reason","domain":"googleapis.com"}]}}"""
+        suspend fun error(body: String) = assertFailsWith<CloudFailure> {
+            GeminiProvider({ Secret("t".toByteArray()) }, answering(body, 400)).generate(request("model-1")) {} }.error
+        assertEquals(CloudError.AUTHENTICATION, error(body("API_KEY_INVALID")))
+        assertEquals(CloudError.AUTHENTICATION, error(body("API_KEY_EXPIRED")))
+        for (other in listOf(body("FIELD_INVALID"), "{}", "", "[broken", "{\"error\":\"API_KEY_INVALID\"}"))
+            assertEquals(CloudError.INVALID_REQUEST, error(other), other)
+    }
+
     @Test fun eachProviderHasItsOwnSlotModelAndNameAndLocalHasNone() {
         assertEquals(listOf(WorkflowProvider.OPENAI, WorkflowProvider.CLAUDE, WorkflowProvider.GEMINI), CloudProviders.SUPPORTED)
         assertEquals(3, CloudProviders.SUPPORTED.map { CloudProviders.slot(it) }.toSet().size)

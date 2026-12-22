@@ -25,7 +25,16 @@ data class ManualWorkflowStep(
     val language: TranslationLanguage = TranslationLanguage.ENGLISH,
     val tone: WritingTone = WritingTone.NEUTRAL,
     val condition: ManualWorkflowCondition? = null,
-)
+) {
+    companion object {
+        /** Stage 120: a new step with what the AI settings say now; the action is chosen afterwards. */
+        fun from(settings: ModelSettings) = runCatching {
+            val provider = settings.provider
+            ManualWorkflowStep(BuiltinAction.CLEAN_SPACES, provider = provider, model = settings.model(provider),
+                language = settings.translationLanguage, tone = settings.writingTone)
+        }.getOrDefault(ManualWorkflowStep(BuiltinAction.CLEAN_SPACES))
+    }
+}
 
 /** Editing configuration never captures an editor or runs a provider. */
 data class ManualWorkflowDraft(val id: String, val revision: Int, val name: String, val steps: List<ManualWorkflowStep>) {
@@ -48,9 +57,9 @@ data class ManualWorkflowDraft(val id: String, val revision: Int, val name: Stri
 
     companion object {
         fun new(model: String = ModelSettings.DEFAULT_MODEL, language: TranslationLanguage = TranslationLanguage.ENGLISH,
-                tone: WritingTone = WritingTone.NEUTRAL) = ManualWorkflowDraft(UUID.randomUUID().toString(), 1, "",
-            listOf(ManualWorkflowStep(BuiltinAction.CLEAN_SPACES),
-                ManualWorkflowStep(BuiltinAction.CORRECT, inputStepIndex = 0, model = model, language = language, tone = tone)))
+                tone: WritingTone = WritingTone.NEUTRAL, provider: WorkflowProvider = WorkflowProvider.OPENAI) =
+            ManualWorkflowDraft(UUID.randomUUID().toString(), 1, "", ManualWorkflowStep(BuiltinAction.CLEAN_SPACES, null, provider, model, language, tone)
+                .let { listOf(it, it.copy(action = BuiltinAction.CORRECT, inputStepIndex = 0)) })
 
         /** A generated proposal is new configuration, not an edit of a stored revision. */
         fun proposal(definition: WorkflowDefinition): ManualWorkflowDraft {

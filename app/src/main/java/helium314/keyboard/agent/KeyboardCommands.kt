@@ -23,6 +23,7 @@ import dev.agentkeyboard.core.CommandSyntax
 import dev.agentkeyboard.core.MathExpression
 import helium314.keyboard.keyboard.FlatStyle
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.SuggestedWords
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
@@ -807,13 +808,29 @@ object KeyboardCommands {
         }
         val chips = build(usePrefetch = true)
         if (chips.isNullOrEmpty()) return null
-        return rowFor(parent, chips).also { view = it }
+        return rowFor(parent, chips).also { view = it; rowCursor = position }
+    }
+
+    /** The cursor the command row [lastRow] was built for; [NO_ROW] when the last row was not one of a command. */
+    private var rowCursor = NO_ROW
+    private const val NO_ROW = -2
+
+    /**
+     * Stage 120, LatinIME.onUpdateSelection after the input logic: the chips of a command belong to one cursor. A move of the space bar inside
+     * the word being typed does not rebuild the strip; the chips stayed although their request had ended with the move ("Asking…" and
+     * "Cancel" for ever, an answer that could not be inserted) or named a question that no longer stood before the cursor.
+     */
+    @JvmStatic fun afterSelectionUpdate(ime: LatinIME) {
+        if (rowCursor == NO_ROW || rowCursor == ime.agentCommandCursor || lastRow?.view?.parent == null) return
+        if (!ime.mHandler.hasPendingUpdateSuggestions()) ime.mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING)
     }
 
     /** The row for [chips] in the strip [parent]: the one of the last update when nothing visible changed, else a new one. */
-    internal fun rowFor(parent: ViewGroup, chips: List<Chip>): HorizontalScrollView =
-        reusedRow(parent, chips)
+    internal fun rowFor(parent: ViewGroup, chips: List<Chip>): HorizontalScrollView {
+        rowCursor = NO_ROW
+        return reusedRow(parent, chips)
             ?: (chipRow(parent, chips) as HorizontalScrollView).also { lastRow = Built(java.lang.ref.WeakReference(parent), colorsNow(), signature(chips), it) }
+    }
 
     /**
      * Stage 64b (P8): the row of the last update, kept for the next one. What a strip update shows is often

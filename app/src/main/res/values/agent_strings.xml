@@ -147,6 +147,9 @@
     <string name="agent_workflow_running">Running workflow… Nothing is automatically inserted.</string>
     <string name="agent_workflow_loading">Loading workflows…</string>
     <string name="agent_workflow_provider_unavailable">This workflow requires a provider that is not available. No request was sent.</string>
+    <string name="agent_workflow_nothing_left">Workflow stopped: a step left no text, so there was nothing to send to the next one. Nothing was inserted.</string>
+    <string name="agent_panel_invalid_text">The selected text could not be read completely. Select it again, without half an emoji.</string>
+    <string name="agent_ai_model_form">Letters, digits, dots and hyphens, without spaces; for Gemini in small letters only. It is the model ID, not the name shown to people.</string>
     <string name="agent_workflow_limits">Workflow stopped: text or output exceeded its allowed limits (input 32,768, one result 65,536, all steps together 131,072 characters). No partial result was inserted.</string>
     <string name="agent_condition_non_empty">input is not empty</string>
     <string name="agent_condition_contains">input contains the literal “%1$s” (case sensitive)</string>

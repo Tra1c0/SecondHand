@@ -146,6 +146,9 @@
     <string name="agent_workflow_running">Workflow läuft… Es wird nichts automatisch eingefügt.</string>
     <string name="agent_workflow_loading">Workflows werden geladen…</string>
     <string name="agent_workflow_provider_unavailable">Dieser Workflow benötigt einen noch nicht verfügbaren Anbieter. Es wurde keine Anfrage gesendet.</string>
+    <string name="agent_workflow_nothing_left">Workflow gestoppt: Ein Schritt hat keinen Text übrig gelassen, für den nächsten gab es also nichts zu senden. Es wurde nichts eingefügt.</string>
+    <string name="agent_panel_invalid_text">Der markierte Text ließ sich nicht vollständig lesen. Markiere ihn neu, ohne ein Emoji zu teilen.</string>
+    <string name="agent_ai_model_form">Buchstaben, Ziffern, Punkte und Bindestriche, ohne Leerzeichen; bei Gemini nur klein geschrieben. Gemeint ist die Modell-ID, nicht der Anzeigename.</string>
     <string name="agent_workflow_limits">Workflow gestoppt: Text oder Ausgabe überschreitet die Grenzen (Eingabe 32.768, ein Ergebnis 65.536, alle Schritte zusammen 131.072 Zeichen). Es wurde kein Teilergebnis eingefügt.</string>
     <string name="agent_condition_non_empty">Eingabe ist nicht leer</string>
     <string name="agent_condition_contains">Eingabe enthält den Text „%1$s“ (Groß-/Kleinschreibung beachten)</string>

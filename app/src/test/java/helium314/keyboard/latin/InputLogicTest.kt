@@ -5468,6 +5468,43 @@ class InputLogicTest {
         return panel to journal
     }
 
+    // stage 120: a missing key showed only after "Send"; with two providers the first step was paid for nothing
+    @Test fun generatedCloudActionsWithoutAKeySayItBeforeSendIsOffered() {
+        val ai = dev.agentkeyboard.core.AiTextAction.CORRECT
+        val first = dev.agentkeyboard.core.WorkflowStep.Ai("first", dev.agentkeyboard.core.WorkflowInput.Selection, ai,
+            dev.agentkeyboard.core.WorkflowProvider.OPENAI, "model-1")
+        val second = dev.agentkeyboard.core.WorkflowStep.Ai("second", dev.agentkeyboard.core.WorkflowInput.StepResult("first"), ai,
+            dev.agentkeyboard.core.WorkflowProvider.GEMINI, "model-2")
+        val workflow = dev.agentkeyboard.core.WorkflowDefinition(java.util.UUID.randomUUID().toString(), 1, "Two providers", listOf(first, second))
+        val (panel, journal) = generatedWorkflowSurface(workflow) { error("nothing may be sent") }
+        val send = panel.findViewById<android.view.View>(R.id.agent_cloud_send)
+        assertEquals(android.view.View.VISIBLE, send.visibility)
+        latinIME.agentEditorController.credentialCheck = { it == dev.agentkeyboard.core.WorkflowProvider.OPENAI }
+        panel.onWorkflow?.invoke(workflow)
+        assertEquals(latinIME.getString(R.string.agent_cloud_credentials), panelText(panel, R.id.agent_status))
+        assertNotEquals(android.view.View.VISIBLE, send.visibility)
+        panel.onSendCloud?.invoke()
+        assertTrue(journal.states.isEmpty())
+        latinIME.agentEditorController.credentialCheck = { false }
+        panel.onPrepareCloud?.invoke(ai)
+        assertEquals(latinIME.getString(R.string.agent_cloud_credentials), panelText(panel, R.id.agent_status))
+        assertNotEquals(android.view.View.VISIBLE, send.visibility)
+    }
+
+    @Test fun generatedWorkflowSaysThatNothingWasLeftForTheNextStep() {
+        val workflow = dev.agentkeyboard.core.WorkflowDefinition(java.util.UUID.randomUUID().toString(), 1, "Only spaces", listOf(
+            dev.agentkeyboard.core.WorkflowStep.Local("clean", dev.agentkeyboard.core.WorkflowInput.Selection, dev.agentkeyboard.core.LocalTextAction.CLEAN_SPACES),
+            dev.agentkeyboard.core.WorkflowStep.Ai("correct", dev.agentkeyboard.core.WorkflowInput.StepResult("clean"),
+                dev.agentkeyboard.core.AiTextAction.CORRECT, dev.agentkeyboard.core.WorkflowProvider.OPENAI, "model-1")))
+        val (panel, _) = generatedWorkflowSurface(workflow) { error("nothing may be sent") }
+        setText("prefix       suffix"); setCursorPosition(7, 12)
+        latinIME.agentEditorController.startEditor(EditorInfo().apply { inputType = currentInputType; initialSelStart = 7; initialSelEnd = 12 })
+        latinIME.agentEditorController.open()
+        panel.onWorkflow?.invoke(workflow)
+        panel.findViewById<android.widget.Button>(R.id.agent_cloud_send).performClick()
+        awaitAgentUi { panelText(panel, R.id.agent_status) == latinIME.getString(R.string.agent_workflow_nothing_left) }
+    }
+
     @Test fun generatedCloudCorrectionNeedsSendAndThenSeparateEditorApply() {
         generatedCloudActionFlow(dev.agentkeyboard.core.AiTextAction.CORRECT)
     }
@@ -5739,6 +5776,7 @@ class InputLogicTest {
         val controller = helium314.keyboard.agent.AgentEditorController(latinIME, inputLogic,
             { helium314.keyboard.agent.TestRunJournal() })
         org.robolectric.util.ReflectionHelpers.setField(latinIME, "mAgentEditorController", controller)
+        controller.credentialCheck = { true } // stage 120: without a key nothing is offered for sending
         controller.startEditor(EditorInfo().apply { inputType = currentInputType; initialSelStart = 7; initialSelEnd = 12 })
         val root = android.widget.FrameLayout(latinIME)
         val panel = helium314.keyboard.agent.AgentPanelView(latinIME).apply { id = R.id.agent_panel }

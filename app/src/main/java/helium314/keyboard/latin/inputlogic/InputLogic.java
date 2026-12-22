@@ -277,6 +277,9 @@ public final class InputLogic {
         return applyGenerated(() -> mConnection.replaceSelectedTextIfUnchanged(expected, replacement, selectionStart, selectionEnd), true);
     }
 
+    /** Fork, stage 120: whether the field took only a part of what {@link #applyGeneratedText} wrote last; asking forgets it. */
+    public boolean takeInsertWasCut() { return mConnection.takeInsertWasCut(); }
+
     /**
      * Same guarantees as {@link #applyGeneratedText}, for text inserted at an unchanged cursor.
      * A pending automatic space (after a picked suggestion) is put in front under the same

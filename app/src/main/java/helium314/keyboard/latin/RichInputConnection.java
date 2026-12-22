@@ -350,8 +350,13 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             return ApplyOutcome.UNKNOWN;
         }
         try {
-            final int cursor = selectionStart + replacement.length();
-            if (!resetCachesUponCursorMoveAndReturnSuccess(cursor, cursor, false))
+            int cursor = selectionStart + replacement.length();
+            // stage 120: like insertTextIfCursorUnchanged, a field may take only a part of the text
+            if (!replacement.isEmpty() && Boolean.FALSE.equals(fieldShowsBeforeCursor(replacement))) {
+                mLastInsertWasCut = true;
+                cursor = editorCursor(connection);
+            }
+            if (cursor < 0 || !resetCachesUponCursorMoveAndReturnSuccess(cursor, cursor, false))
                 uncertain = true;
         } catch (RuntimeException ignored) {
             uncertain = true;

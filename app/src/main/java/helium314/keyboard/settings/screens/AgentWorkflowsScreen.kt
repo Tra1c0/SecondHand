@@ -38,6 +38,7 @@ fun AgentWorkflowsScreen(onClickBack: () -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val stateHolder = rememberSaveableStateHolder()
+    val kept = remember { KeptWorkflowDraft() }
     var accessible by remember { mutableStateOf(credentialAccessAllowed(context)) }
     DisposableEffect(lifecycle, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -51,11 +52,21 @@ fun AgentWorkflowsScreen(onClickBack: () -> Unit) {
         SearchSettingsScreen(onClickBack, stringResource(R.string.agent_workflows_title), emptyList()) {
             Text(stringResource(R.string.agent_ai_unlock), Modifier.padding(16.dp))
         }
-    } else stateHolder.SaveableStateProvider("workflow-settings") { AgentWorkflowsUnlockedScreen(onClickBack) }
+    } else stateHolder.SaveableStateProvider("workflow-settings") { AgentWorkflowsUnlockedScreen(onClickBack, kept) }
+}
+
+/**
+ * Stage 120: the user's own workflow while it is being written. The page is taken away whenever the settings are stopped (another app, screen
+ * off); the text was lost then. Kept in memory only, as long as the settings page is open; a draft of the AI is never kept.
+ */
+private class KeptWorkflowDraft {
+    var draft: ManualWorkflowDraft? = null
+    var revision: Int? = null
+    var generation = ""
 }
 
 @Composable
-private fun AgentWorkflowsUnlockedScreen(onClickBack: () -> Unit) {
+private fun AgentWorkflowsUnlockedScreen(onClickBack: () -> Unit, kept: KeptWorkflowDraft) {
     val context = LocalContext.current
     val store = remember { WorkflowStore(context) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -68,9 +79,9 @@ private fun AgentWorkflowsUnlockedScreen(onClickBack: () -> Unit) {
     var notice by remember { mutableIntStateOf(0) }
     var builder by remember { mutableStateOf<Pair<String, String>?>(null) }
     var reviewingProposal by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<ManualWorkflowDraft?>(null) }
-    var editRevision by remember { mutableStateOf<Int?>(null) }
-    var editGeneration by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf(kept.draft) }
+    var editRevision by remember { mutableStateOf(kept.revision) }
+    var editGeneration by remember { mutableStateOf(kept.generation) }
     var deleting by remember { mutableStateOf<Pair<WorkflowDefinition, String>?>(null) }
     var pendingImport by remember { mutableStateOf<Pair<List<WorkflowDefinition>, String>?>(null) }
     var importGeneration by rememberSaveable { mutableStateOf<String?>(null) }
@@ -142,8 +153,8 @@ private fun AgentWorkflowsUnlockedScreen(onClickBack: () -> Unit) {
             Button(enabled = !displayedBusy && displayedConfiguration != null && displayedConfiguration!!.definitions.size < WorkflowStore.MAX_WORKFLOWS,
                 onClick = {
                     editGeneration = displayedConfiguration!!.generation; editRevision = null; error = false; reviewingProposal = false
-                    val settings = ModelSettings(context)
-                    editing = ManualWorkflowDraft.new(settings.openAiModel, settings.translationLanguage, settings.writingTone)
+                    val start = ManualWorkflowStep.from(ModelSettings(context)) // stage 120: the chosen provider too
+                    editing = ManualWorkflowDraft.new(start.model, start.language, start.tone, start.provider)
                 }) { Text(stringResource(R.string.agent_workflow_create)) }
             OutlinedButton(enabled = !displayedBusy && displayedConfiguration != null && displayedConfiguration.definitions.size < WorkflowStore.MAX_WORKFLOWS,
                 onClick = {
@@ -216,10 +227,12 @@ private fun AgentWorkflowsUnlockedScreen(onClickBack: () -> Unit) {
         val generation = editGeneration
         val revision = editRevision
         WorkflowEditDialog(initial, displayedBusy, displayedError, isProposal,
-            onDismiss = { if (!busy && editing === initial) editing = null }, onSave = save@ { definition ->
+            onLeave = { if (!isProposal && !busy && editing === initial) { kept.draft = it; kept.revision = revision; kept.generation = generation } },
+            onDismiss = { if (!busy && editing === initial) { editing = null; kept.draft = null } }, onSave = save@ { definition ->
             if (busy || editing !== initial) return@save
             if (isProposal && !workflowDraftAllowed(context, lifecycle)) { editing = null; return@save }
             busy = true
+            kept.draft = null
             scope.launch {
                 try {
                     configuration = withContext(Dispatchers.IO) {
@@ -296,8 +309,9 @@ private fun WorkflowDescription(definition: WorkflowDefinition) {
 
 @Composable
 private fun WorkflowEditDialog(initial: ManualWorkflowDraft, busy: Boolean, error: Boolean, proposal: Boolean,
-                               onDismiss: () -> Unit, onSave: (WorkflowDefinition) -> Unit) {
+                               /** The dialog goes, for whatever reason, with what was written so far. */ onLeave: (ManualWorkflowDraft) -> Unit, onDismiss: () -> Unit, onSave: (WorkflowDefinition) -> Unit) {
     var draft by remember(initial) { mutableStateOf(initial) }
+    DisposableEffect(initial) { onDispose { onLeave(draft) } }
     val context = LocalContext.current
     // The user's own model for that provider, else the checked default; empty when neither exists.
     fun modelFor(provider: WorkflowProvider): String =
@@ -368,7 +382,7 @@ private fun WorkflowEditDialog(initial: ManualWorkflowDraft, busy: Boolean, erro
                 }
             }
             if (draft.steps.size < WorkflowDefinition.MAX_STEPS) TextButton(enabled = !busy, onClick = {
-                draft = draft.copy(steps = draft.steps + ManualWorkflowStep(BuiltinAction.CLEAN_SPACES, inputStepIndex = draft.steps.lastIndex))
+                draft = draft.copy(steps = draft.steps + ManualWorkflowStep.from(ModelSettings(context)).copy(inputStepIndex = draft.steps.lastIndex))
             }) { Text(stringResource(R.string.agent_workflow_add_step)) }
             if (draft.steps.size > 1) TextButton(enabled = !busy, onClick = { draft = draft.copy(steps = draft.steps.dropLast(1)) }) {
                 Text(stringResource(R.string.agent_workflow_remove_step))
