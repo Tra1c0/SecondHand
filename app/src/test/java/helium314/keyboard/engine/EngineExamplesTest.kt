@@ -84,6 +84,13 @@ class EngineExamplesTest {
         assertEquals("didnt ", typed("", "didnt "))
     }
 
+    // the main dictionary has some 4000 nouns only in lower case
+    @Test fun `a short noun gets its capital after a word that needs one`() {
+        for ((before, noun) in listOf("Das ist mein " to "auto", "Der " to "chat", "Ich habe einen " to "test"))
+            assertEquals(before + noun.replaceFirstChar { it.uppercase() } + " ", typed(before, "$noun "))
+        assertEquals("we have a chat ", typed("we have a ", "chat "))
+    }
+
     @Test fun `the usual slips inside a word are corrected`() {
         engine.setUp("de")
         fun typed(word: String): String { engine.field(" "); "$word ".forEach(engine::tap); return ShadowInputMethodService.text.trim() }

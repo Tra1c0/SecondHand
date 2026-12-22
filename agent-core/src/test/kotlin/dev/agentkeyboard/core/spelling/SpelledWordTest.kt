@@ -113,6 +113,18 @@ class SpelledWordTest {
         assertFalse(word("Kafee").isAsClose("Käfer"))
     }
 
+    @Test fun `a short noun gets its capital where only a noun can stand`() {
+        for ((typed, before) in listOf("auto" to "das ist mein", "chat" to "der", "bus" to "mit dem", "test" to "ich habe einen", "ball" to "den"))
+            assertEquals(typed.replaceFirstChar { it.uppercase() }, word(typed, before).capitalized, typed)
+        // elsewhere, and after a word that is English too, it is only offered
+        for ((typed, before) in listOf("auto" to "", "chat" to "in", "test" to "das ist")) {
+            assertNull(word(typed, before).capitalized, typed)
+            assertEquals(typed.replaceFirstChar { it.uppercase() }, word(typed, before).capitalizedOffer, typed)
+        }
+        for ((typed, before) in listOf("chat" to "yeah we have a", "war" to "das", "bar" to "ich habe", "auto" to "I need an")) assertNull(word(typed, before).capitalized, typed)
+        assertNull(word("chat", "yeah we have a").capitalizedOffer)
+    }
+
     @Test fun `an English contraction without its apostrophe`() {
         val english = { typed: String, before: String -> SpelledWord(typed, spelling("en"), listOf(spelling("de"), spelling("es")),
             before.split(' ').filter { it.isNotEmpty() }.reversed()) }

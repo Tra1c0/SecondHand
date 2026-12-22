@@ -83,6 +83,6 @@ abstract class EngineMeasure(private val part: Int, private val least: Counts) {
 private const val PARTS = 3
 /** Of 14 000: rare compounds of a foreign word ("Opinionleader"). */
 private const val MAX_CUT = 3
-class EngineMeasure0Test : EngineMeasure(0, Counts(right = 1093, wrong = 73, offered = 1247))
-class EngineMeasure1Test : EngineMeasure(1, Counts(right = 1139, wrong = 55, offered = 1249))
-class EngineMeasure2Test : EngineMeasure(2, Counts(right = 1097, wrong = 76, offered = 1232))
+class EngineMeasure0Test : EngineMeasure(0, Counts(right = 1097, wrong = 73, offered = 1251))
+class EngineMeasure1Test : EngineMeasure(1, Counts(right = 1140, wrong = 55, offered = 1250))
+class EngineMeasure2Test : EngineMeasure(2, Counts(right = 1099, wrong = 76, offered = 1234))

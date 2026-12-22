@@ -74,13 +74,13 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
 
     /** The typed noun with the capital it lacks ("der agent" -> "Agent"), when that is certain enough to be corrected, or null. */
     val capitalized: String? =
-        if (!foreignSentence && (verdict == SpellingVerdict.NEEDS_CAPITAL && isSure || verdict == SpellingVerdict.FORMED_NEEDS_CAPITAL && beforeNoun && !isTwoWords))
+        if (!foreignSentence && (verdict == SpellingVerdict.NEEDS_CAPITAL && (isSure || isShortNoun && onlyNounHere) || verdict == SpellingVerdict.FORMED_NEEDS_CAPITAL && beforeNoun && !isTwoWords))
             withCapital(typed) else null
 
     /** The noun with its capital to offer in the strip, also when only the owner can decide ("das leben": "Leben"), or null. */
     val capitalizedOffer: String? = when {
         foreignSentence -> null
-        verdict == SpellingVerdict.NEEDS_CAPITAL && isSure -> withCapital(typed)
+        verdict == SpellingVerdict.NEEDS_CAPITAL && (isSure || isShortNoun) -> withCapital(typed)
         verdict == SpellingVerdict.FORMED_NEEDS_CAPITAL && (typed.length >= MIN_SURE || beforeNoun) && !isTwoWords -> withCapital(typed)
         verdict == SpellingVerdict.CORRECT && typed[0].isLowerCase() && beforeNoun && spelling.isNoun(typed) -> withCapital(typed)
         else -> null
@@ -184,6 +184,10 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
     private fun isPlain(word: String) = spelling.isCommon(word) && spelling.check(word.lowercase()) == SpellingVerdict.CORRECT
 
     /** A word in common use, or one so long that no other word can be meant; a short one is too often a slip ("bor", "alk"). */
+    /** Stage 122: "auto", "chat", "bus": the main dictionary has them only in lower case, and in three or four letters they may be a slip elsewhere. */
+    private val isShortNoun: Boolean get() = typed.length >= 3 && spelling.isCommon(typed)
+    /** A noun must follow, and the word before is no English one as well ("in", "die"). */
+    private val onlyNounHere: Boolean get() = beforeNoun && previous.first().lowercase() !in ALSO_ENGLISH
     private val isSure: Boolean get() = typed.length >= MIN_SURE_COMMON && spelling.isCommon(typed)
         || typed.length >= MIN_SURE && !typed.endsWith("en") // "debuggen" may be the verb
 
@@ -218,6 +222,8 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
         private val BEFORE_NOUN = ("der die das den dem des ein kein mein dein sein ihr unser euer im am zum zur vom beim ins ans aufs in an auf aus bei " +
             "mit nach von vor für ohne gegen um durch über unter hinter neben zwischen seit trotz wegen pro hab habe hast hat haben habt hatte hatten " +
             "viel mehr wenig genug etwas").split(' ').toHashSet()
+
+        private val ALSO_ENGLISH = setOf("in", "an", "am", "die", "hat", "pro", "her")
 
         /** The words that [word] becomes with one of its single letters doubled or one of two equal neighbours left out. */
         internal fun redoublings(word: String): Set<String> {
