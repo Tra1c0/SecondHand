@@ -842,6 +842,15 @@ Folgende ist die Entscheidung des Leads.
 
 ## Eventuell später (nicht entschieden)
 
+Aus der Vollprüfung vom 2026-12-22 (Gründe: `docs/PRUEFUNG-2026-12-22.md`), jeweils erst nach einem Ja des Owners:
+
+- **V-1** Größere freie Liste ausländischer Vor- und Nachnamen für das Rechtschreib-Lexikon: Rund 5 % solcher Namen werden noch geändert. (M)
+- **V-2** Rechner: „200+19%“ als Aufschlag (238) und Tausenderpunkte („1.000“). (S)
+- **V-3** `@termin` mit Zeiträumen („12:00–13:30“, „10 bis 12 Uhr“) und „in 2 Stunden“. (M)
+- **V-4** Folgewort-Vorschläge neben dem Rückgängig-Chip statt darunter verdeckt. (S)
+- **V-5** Meldung nach einer gelungenen Sicherung. (S)
+- **V-6** Tipp-Verlauf nach einem Update um Wörter bereinigen, die das Lexikon als falsch kennt (löscht Gelerntes). (M)
+
 - **U1** Ein eigenes kleines Test-Editor-APK für reproduzierbare Gerätetests. (S)
 - **U2** Werkzeuge auch als Workflow-Schritt und auf Skill Keys. (M)
 - **U4** Diktiertes direkt an eine KI-Aktion weitergeben (z. B. diktieren und korrigieren). (M)

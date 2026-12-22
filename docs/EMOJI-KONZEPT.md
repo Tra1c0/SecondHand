@@ -78,3 +78,13 @@ Seitenanzeige (Balken unter der Leiste) zeigt den Fortschritt über die ganze Li
 | B6 | Emoji-Ansicht neu geöffnet | — | steht wieder bei der zuletzt gewählten Kategorie | immer ganz oben | Codeprüfung |
 | B7 | ~3.700 Emojis | schnell scrollen | flüssig | Ruckeln beim Wechsel | nur O |
 | B8 | Emoji-Mixer, Löschen-Taste, ABC-Taste | wie bisher | unverändert | — | vorhandene Tests |
+
+## 6. Nachtrag Vollprüfung (Etappen 115–118, 2026-12)
+
+- 115: Die Sprache eines Worts bestimmt nicht mehr das Hauptwörterbuch des Layouts, das „cat“ und „chain“ auch im Deutschen kennt; deutsche,
+  englische und spanische Stichwörter gelten auf jedem Layout. Ein Emoji, das keinen Platz in der Leiste hat, zählt nicht als gezeigt
+  (darum verschwand der Geist ab „ghos“). Nie eine Autokorrektur.
+- 116: Der Suchtext lebte im `companion object` der Suche und überstand das Schließen; jetzt gehört er zur Anzeige.
+- 117: Suche im Textfeld („:herz“) mit demselben Index, eigene Regeln in `InlineEmojiSearch.kt` (vorher: alles bis zum Zeilenende).
+- 118: volle Liste „Zuletzt benutzt“, Überschrift, Sprungmarken, Inkognito, Ziel-App.
+- Offen: In drei von rund 3 900 geprüften Vertippern verdrängt ein Emoji das richtige Wort aus den drei Plätzen („clar“, „Stund“, „falöe“).

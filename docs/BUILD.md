@@ -45,8 +45,16 @@ Nach Einführung der entsprechenden Module/Tests:
 ```bash
 python3 tools/dev.py core-tests
 python3 tools/dev.py agent-tests
+python3 tools/dev.py engine-tests
 python3 tools/dev.py lint
 ```
+
+`engine-tests` (Etappe 113) lässt die echte Vorschlags-Engine auf dem Rechner laufen: `scripts/host-dictionary-library.sh` baut dafür
+`libjni_latinime.so` aus den unveränderten C++-Quellen der App mit dem Compiler des Rechners (nur Linux, nicht in der APK). Ohne die
+Bibliothek werden die Klassen in `helium314.keyboard.engine` übersprungen, nicht bestanden; der Job `engine` in `agent-tests.yml` baut
+sie. Einzelne Klassen: `./gradlew :app:testDebugUnitTest --tests <voller Klassenname> -PhostDictionaryLibrary=<Datei>`, mehrere Klassen
+nebeneinander mit `-PtestForks=4`. Messen: `-PengineMeasure=<Liste>`, Nachspielen: `-PengineProbe=<Skript>` (Aufbau im Kopf von
+`EngineMeasureTest.kt` und `EngineProbeTest.kt`).
 
 ## Befunde beim Ausgangsbuild
 
@@ -229,7 +237,7 @@ nutzen einen Debug-Schlüssel, der in jeder neuen Umgebung anders ist; sie sind 
 - Job „Emulator <n>“: KVM freischalten (udev-Regel), `reactivecircus/android-emulator-runner` v2.38.0
   (per Commit festgelegt) mit API 34, `google_apis`, `x86_64`, Profil `pixel_6`, 4 Kernen, 4096 MB,
   dann `python3 -I tools/devicetest/devicetest.py --keyboard-apk … --test-apk … --out device-test-out`.
-  Der Emulator-Schritt hat 35 Minuten Zeit (seit 102; mit den drei Szenarien der Screenshot-Ablage dauert ein voller Lauf etwa 27 Minuten), der Emulator-Job 55. Der letzte Schritt „Results“ schreibt die Tabelle in die Job-Zusammenfassung und ins Log und scheitert,
+  Der Emulator-Schritt hat 60 Minuten Zeit, der Emulator-Job 85 (seit 124; mit 45 Szenarien dauerte ein voller Lauf etwa 29 Minuten, dazu kamen zehn). Der letzte Schritt „Results“ schreibt die Tabelle in die Job-Zusammenfassung und ins Log und scheitert,
   wenn `results.json` fehlt oder nicht `ok` ist.
 - Ergebnis lesen: im Job-Log die Zeilen `INFO …`, `RESULT PASS|FAIL|ERROR <szenario> …`, `PROBLEM …`,
   `CONTROL …`, `SUMMARY OK|FAILED passed= failed= total= expected= videos=`. `FAIL` ist eine nicht erfüllte
@@ -298,6 +306,26 @@ Hauptwörterbuch mit Häufigkeit ≥ 70 kennt, mit dieser Häufigkeit je Form. B
 Nach dem Download der beiden festgeschriebenen Dateien erzeugt `python3 -I tools/build_german_lexicon.py deu nouns.csv` beide;
 das Skript prüft die SHA-256-Summen. Geprüft und verworfen (Etappe 104): Bigramme aus den Wörterbüchern (`main_de.dict` enthält
 keine), UD German HDT (Text nur für akademische Nutzung), Wikipedia und Tatoeba über Hugging Face (Download vom Proxy gesperrt).
+
+## Rechtschreib-Lexikon (Etappen 113, 122, 123)
+
+`app/src/main/assets/agent/spelling_de.bin`, `spelling_en.bin`, `spelling_es.bin` (1,6, 0,6 und 0,6 MB) sagen, ob ein Wort richtig
+geschrieben ist. Sie enthalten Wortformen und Merkmale, keine Häufigkeiten, und schlagen nie selbst ein Wort vor. Gebaut mit
+`python3 -I tools/build_spelling_lexicon.py <Ordner> [de] [en] [es] [--report]`; das Skript nennt die Quellen mit Version, prüft ihre
+SHA-256-Summen und braucht `hunspell` und `unmunch` (Debian: `hunspell`, `hunspell-tools`) sowie das Python-Paket `msgpack`.
+
+| Quelle | Inhalt | Lizenz |
+| --- | --- | --- |
+| `dictionary-de` 3.0.0 (npm), igerman98 von Björn Jacke | deutsche Rechtschreibung | GPL-2.0 oder GPL-3.0 |
+| `dictionary-en` 4.0.0 und `dictionary-en-gb` 3.0.0 (npm), SCOWL von Kevin Atkinson | amerikanisches und britisches Englisch | MIT und BSD-artig |
+| `dictionary-es` 4.0.0 (npm), RLA-ES | Spanisch | GPL-3.0, LGPL-3.0 oder MPL-1.1 |
+| `german_nouns` 1.2.5 (PyPI), deutsches Wiktionary | Nomen | CC BY-SA 4.0 |
+| `wordfreq` 3.1.1 (PyPI) | Worthäufigkeiten, zur Auswahl und für „gebräuchlich“ | Daten CC BY-SA 4.0 |
+| `faker` 37.0.0, `names` 0.3.0 (PyPI) | Vor- und Nachnamen | MIT; Zensus 1990 gemeinfrei |
+
+Zusammen verteilt der Fork die Dateien unter GPL-3.0 (igerman98 und RLA-ES mit GPL-3.0; CC BY-SA 4.0 lässt die Weitergabe unter GPL-3.0
+zu). Die Prüfliste `app/src/test/resources/engine/correction_list.tsv` (nicht in der APK) enthält Vornamen aus `nam_dict` von Jörg
+Michael (GFDL). Nach einem neuen Bau: `./gradlew :agent-core:test --rerun` (Gradle merkt die geänderte Datei nicht) und `engine-tests`.
 
 ## Mitgelieferte Emoji-Wörterbücher
 

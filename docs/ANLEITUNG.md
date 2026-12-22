@@ -688,7 +688,7 @@ stehen unten. Noch auf keinem Gerät ausprobiert.
   ist er erst in der Kalender-App); `@ort Bahnhofstraße 1 Köln` oder `@ort zuhause` (Orte unter
   Einstellungen → Leiste & Befehle → Alle Befehls-Einstellungen → „Gespeicherte Orte“).
   `@termin` versteht Tage (`heute`, `morgen`, `übermorgen`, `+3`, `in 3 Tagen`, Wochentage,
-  `24.12.`, `24. Dezember`, `2026-12-24`) und Uhrzeiten (`18:30`, `18 Uhr`, `6pm`, `halb acht`,
+  auch `nächste Woche Mittwoch`, `24.12.`, `24. Dezember`, `2026-12-24`) und Uhrzeiten (`18:30`, `18 Uhr`, `6pm`, `halb acht`,
   `viertel nach acht`, `dreiviertel acht`, `zehn nach acht`, `Mittag`; eine nackte Zahl nur mit
   `um`/`gegen` davor oder `Uhr` dahinter), dazu `abends`/`nachmittags`. Auch Englisch und Spanisch.
   Der Rest wird der Titel. Ohne Uhrzeit ein Ganztagstermin, sonst eine Stunde lang.
@@ -700,7 +700,7 @@ stehen unten. Noch auf keinem Gerät ausprobiert.
   stellt immer das nächste Mal dieser Uhrzeit; ein anderer Tag (`@wecker Montag 7:00`) wird nicht
   übergeben, der Chip sagt dann „(Tag ignoriert)“.
 - `@timer 10 min Nudeln`, `@timer 90 s`, `@timer 1:30` (1 Minute 30), `@timer 1 h 20`,
-  `@timer halbe Stunde`: Chip „⏱ Timer …“ antippen, in der Uhr-App starten. Eine Zahl ohne
+  `@timer halbe Stunde`, `@timer 1 1/2 Stunden`, `@timer Viertelstunde`: Chip „⏱ Timer …“ antippen, in der Uhr-App starten. Eine Zahl ohne
   Einheit am Anfang sind Minuten (`@timer 10 Nudeln`); höchstens 24 Stunden. Achtung: Eine Zahl
   direkt nach der Dauer zählt mit (`@timer 5 min 3 Eier` sind 5 Minuten 3 Sekunden); der Chip
   zeigt die erkannte Dauer, bevor du tippst.
@@ -1629,13 +1629,25 @@ Korrektur-Einstellungen“). Für andere Sprachen gilt weiter der Hinweis mit de
 Die Emojis in der Leiste sind tolerant: „Katzen“, „KATZE“, „Katz“ und „Kaze“ zeigen 🐈, „Kaese“
 zeigt 🧀, „party“ beim deutschen Tippen 🎉, „geil“ 🔥. Wortanfänge und Tippfehler zählen erst ab
 4 Buchstaben und nur, wenn das Getippte kein richtiges Wort ist („habe“ zeigt keinen Hasen).
-Ein Wort, das ein Wörterbuch kennt, bekommt nur Emojis aus dessen Sprache („Tag“ zeigt beim
-deutschen Tippen kein Preisschild, „love“ mit englischem Wörterbuch trotzdem ❤️). Wörter wie „und“, „die“, „ich“ oder „alles“ bekommen nie ein Emoji. Es stehen höchstens zwei Emojis in der
+Englische Wörter zeigen ihr Emoji auch auf dem deutschen Layout und umgekehrt („chain“ ⛓️, „cat“ 🐈, „ghost“ 👻), solange das
+Wort nicht vor allem ein deutsches ist („Tag“ zeigt beim deutschen Tippen kein Preisschild). Das Emoji bleibt stehen, solange
+das Wort beim Weitertippen noch passt; ein Tipp ersetzt genau das Wort. Wörter wie „und“, „die“, „ich“ oder „alles“ bekommen nie ein Emoji. Es stehen höchstens zwei Emojis in der
 Leiste, rechts neben den Wortvorschlägen (das zweite oft erst unter dem Pfeil für weitere Vorschläge). Ein
 Emoji kommt nur durch deinen Tipp ins Feld. Aus mit „Emojis vorschlagen“; in Passwortfeldern,
 bei Inkognito und bei gesperrtem Gerät ohnehin nicht.
 
+Emoji-Suche im Textfeld: Tippst du einen Doppelpunkt und direkt dahinter ein Wort ab zwei Buchstaben, das ein Emoji findet
+(`:herz`, `:heart`, `:corazón`), zeigt die Leiste die Treffer. Ein Tipp ersetzt den Doppelpunkt und das Wort. Findet sich nichts
+mehr, endet die Suche von selbst; Smileys wie `:)`, `:D` oder `:-)` sind keine Suche. Das Suchfenster der Emoji-Ansicht beginnt
+bei jedem Öffnen leer.
+
 ## Autokorrektur
+
+Ein richtig geschriebenes Wort wird nicht ersetzt. Ob es richtig ist, sagt ein eingebautes Rechtschreib-Lexikon für Deutsch,
+Englisch und Spanisch; es kennt auch Beugungen, zusammengesetzte Wörter („Arbeitgeberrechte“), viele Namen und gebräuchliches
+Englisch im deutschen Satz. Fehlt einem Nomen nur der Großbuchstabe und ist das nach dem Wort davor sicher („der agent“), ergänzt
+die Tastatur ihn; sonst steht die großgeschriebene Form in der Leiste. Grenze: seltene ausländische Namen und neue Wörter
+kann das Lexikon nicht kennen. Hol sie einmal mit der Löschtaste zurück, dann bleiben sie.
 
 Einstellungen → Tippen & Korrektur → Wörter & Lernen → Gelernte Wörter → Abschnitt „Autokorrektur“ (drei
 der Schalter stehen auch direkt unter „Regeln“ auf der Seite Tippen & Korrektur):
@@ -1701,6 +1713,13 @@ später in das korrigierte Wort, steht dein getipptes Wort in der Leiste ganz li
 Groß-/Kleinschreibung), daneben ähnliche Wörter. Ein Tipp darauf setzt es ein; mit „Rückgängig
 gemachte Korrekturen merken“ gilt das wie die Löschtaste. Ein richtig geschriebenes Wort ändert die
 Autokorrektur nie nur in der Großschreibung („essen“ bleibt, „Essen“ steht als Vorschlag da).
+
+Wort am Cursor: Solange der Cursor am oder im Wort steht, steht es links in der Leiste. Ein Tipp darauf lässt das
+Wort, wie es ist. Nach vier Sekunden ohne Taste kommen die Werkzeuge; die nächste Taste bringt das Wort zurück.
+
+Rückgängig-Chip: Direkt nach einer Korrektur steht „↩“ mit deinem getippten Wort in der Leiste. Ein Tipp nimmt die Korrektur
+zurück wie die Löschtaste. Solange er da ist, fehlen die Vorschläge für das nächste Wort. Abschalten: Einstellungen → Tippen &
+Korrektur → Regeln → „Rückgängig-Chip nach Korrektur“.
 
 Wort beim Löschen: Gehst du in ein Wort zurück, steht es links in der Leiste (war es korrigiert, dein
 getipptes Wort). Löschst du Buchstaben daraus, steht links das Wort, wie es gerade ist („lösch“). Ein

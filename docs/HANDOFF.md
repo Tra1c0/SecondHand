@@ -8,6 +8,18 @@ gehören nach `docs/ARCHITECTURE.md`, nicht hierher.
 
 ## Aktueller Stand
 
+### Stand 2026-12-22: Vollprüfung der ganzen Tastatur (Etappen 113–125), Zweig `claude/pensive-goldberg-ak19pl`
+
+Auftrag des Owners: alles prüfen, jeden belegten Fehler beheben. Protokoll je Funktion, Offenes und nicht Angesehenes:
+**`docs/PRUEFUNG-2026-12-22.md`** (dort weitermachen), Nachweise: `docs/VALIDATION.md`, oberster Abschnitt. Basis `d3107b89` = Build 60 (beim Owner)
+plus `claude/admiring-carson-zs66kv`. Test-Build: siehe Build-Log. Nicht auf `main`: Der Owner hat den Test-Build bestellt, nicht das Einmischen;
+nach seinem Ja reicht ein Fast-Forward (`main` steht auf 049408b9, als Rückweg notiert).
+
+- Der Owner tippte mit Build 60, als er die Beispiele meldete; seine Screenshots gehören dazu.
+- Fragen an den Owner (nichts davon still geändert): Rückgängig-Chip verdeckt Folgewort-Vorschläge; „200+19%“; Zeiträume in `@termin`;
+  Bestätigung nach einer Sicherung; Tipp-Verlauf nach Verbesserungen aufräumen (löscht Gelerntes); Gedächtnis an für gelernte Umgangssprache.
+- Möglich beim Owner: „ser“ kann als gemerktes spanisches Wort auf dem deutschen Layout geschützt sein (Seite „Was ich mir gemerkt habe“).
+
 ### Stand 2026-12-16 (Fortsetzung der Arbeit einer anderen Sitzung)
 
 Zweig `claude/admiring-carson-zs66kv` = `claude/fix-runde-konsolidierung` (Etappen 112, 113 einer anderen Sitzung, ohne
@@ -16,7 +28,7 @@ eigenen Prüfer) + 64c (fertiggestellt und nachgeprüft) + 64d (P6, P11; P5 bewu
 Daten des Forks) und das Design-Konzept „Minimal-Smooth-Edge“. Hinweis: Der Owner hat „Meine Tippfehler lernen“ und „Rückgängig
 gemachte Korrekturen merken“ an (siehe unten), für ihn läuft der Wächter aus P5 also bei jedem Wort.
 
-### Nächste Sitzung: hier anfangen (Stand 2026-11-21, Build 44 beim Owner)
+### Einrichtung des Owners und Plan vom 2026-11-21 (Build 44; der Plan ist überholt, die Einrichtung gilt)
 
 Die Entwicklung ist nicht pausiert, nur unterbrochen (Kontingent des Owners). Sparsam arbeiten: wenige Agenten
 gleichzeitig, volle Tests nur auf GitHub. `main` = Arbeitsbranch = Build 44 (Code f898e9f). Alles Folgende liegt
@@ -312,6 +324,12 @@ Leseoffset nutzen) und die Zusammenfassung des Docs-Checks. Er blockiert nie ein
 4. Die APK laden, prüfen und dem Owner schicken; Zeile im Build-Log.
 
 ## Sackgassen (Prozess und Umgebung; Code-Sackgassen stehen in ARCHITECTURE.md)
+
+- **Gradle-Tests nie mit Platzhalter am Anfang (`--tests "*Foo"`):** Jede Klasse startet einen eigenen Prozess (`forkEvery = 1`), der Filter
+  lädt trotzdem alle. Volle Klassennamen und `-PtestForks=4` sind zehnmal schneller. `:agent-core:test` bemerkt geänderte Lexikon-Dateien
+  nicht: `--rerun`. Eine Messliste unter gleichem Dateinamen kommt aus dem Zwischenspeicher.
+- **Messliste aus denselben Quellen wie das Lexikon:** Sie zeigte null Fehler, wo ein Prüfer mit eigenen Wörtern Dutzende fand. Zum Messen immer
+  auch Wörter aus fremden Quellen nehmen.
 
 - **Emulator in einer Cloud-Umgebung ohne `/dev/kvm`:** nur Software-Emulation. Die Toolchain
   liegt in `/home/user/.toolchains` (flüchtig, pro Container neu aufzubauen: JDK 17 per `apt`,

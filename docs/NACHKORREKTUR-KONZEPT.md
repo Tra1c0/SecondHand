@@ -102,6 +102,11 @@ steht (ein Wort Vorlauf).
   wird ersetzt: „Ihr seit schon“ → „seid“. Nicht bei Ellipsen ohne passende Form („Wir seit gestern hier“ bleibt).
 - **R3 das/dass.** „das“ direkt gefolgt von einem Personalpronomen und vor sich ein kleingeschriebenes Verb oder Komma
   nach einem Verb (also weder Artikel noch Relativpronomen möglich), mit einem finiten Verb später im Nebensatz → „dass“.
+- **R3b dass/das (Etappe 113, Beispiel des Owners „Danke, dass reicht“).** „dass“ direkt vor einem finiten Verb ohne Subjekt davor
+  leitet keinen Nebensatz ein → „das“. Seit 123 nicht vor einem Adjektiv oder Adverb („dass fast alle“, „dass bestimmte Leute“).
+- **R4c Vertippter Artikel (Etappe 113, Beispiel des Owners „ser Bildschirm“).** Ein Nicht-Wort direkt vor einem Nomen, das von genau
+  einem Artikel eine Nachbartaste entfernt ist und dessen Artikel zu Genus und Fall des Nomens passt → dieser Artikel. Seit 123 nicht,
+  wenn das Nomen schon einen Artikel hat.
 - **R4 Kasus und Genus nach Präposition.** Präposition mit festem Kasus (mit, nach, bei, seit, von, zu, aus → Dativ; durch,
   für, gegen, ohne, um → Akkusativ; Wechselpräpositionen Dativ oder Akkusativ), danach Artikel und **direkt** das Nomen (kein
   Adjektiv dazwischen): passt der Artikel zu keiner Lesart des Nomens im verlangten Kasus und gibt es genau eine passende

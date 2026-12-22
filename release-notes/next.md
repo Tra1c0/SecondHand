@@ -1,3 +1,18 @@
+# Neu: Vollprüfung der ganzen Tastatur
+
+- **Richtige Wörter bleiben**: Die Tastatur hat jetzt ein Rechtschreib-Lexikon für Deutsch, Englisch und Spanisch. Zusammengesetzte Wörter („Arbeitgeberrechte“), Beugungen („angehangen“), Namen und Englisch im deutschen Satz werden nicht mehr ersetzt und nicht mehr zerlegt vorgeschlagen.
+- **Mehr Tippfehler richtig**: doppelte, fehlende und vertauschte Buchstaben („Kafee“), Umlaute („uberwacht“), ß („heisst“), englische Kurzformen („didnt“), „der agent“ → „der Agent“, „ser Bildschirm“ → „der Bildschirm“, „Danke, dass reicht“ → „das“.
+- **Dein Wort steht links**: Steht der Cursor am oder im Wort, bleibt es in der Leiste, auch frisch getippt und auch, wenn die App kurz nicht antwortet.
+- **Emojis**: „chain“, „cat“ und „ghost“ zeigen ihr Emoji auf jedem Layout, es bleibt beim Weitertippen stehen. Jede Emoji-Suche beginnt leer. „:herz“ sucht im Textfeld, ein Smiley „:)“ stört den Satz nicht mehr. „Zuletzt benutzt“ nimmt neue Emojis wieder auf und merkt bei Inkognito nichts.
+- **Leiste und Einfügen**: Der E-Mail-Chip ergänzt die Adresse, statt den Namen zu löschen. Der Rückgängig-Chip löscht nichts mehr nach einer Cursorbewegung. Nimmt ein Feld einen Text nicht oder nur gekürzt an, steht das da. Die Zwischenablage-Pille kommt sofort.
+- **Textaktionen, KI, Workflows**: Nach „Zurück“ und Wiederöffnen fügen Diktat, Ablage und Rechner wieder ein. Tote Chips „Fragt …“ verschwinden. Ein falscher Gemini-Schlüssel wird als solcher gemeldet. Ein angefangener Workflow übersteht den Wechsel in eine andere App.
+- **Einstellungen und Sicherung**: Gescheiterte Exporte, Sicherungen und Löschungen werden gemeldet. Schalter, die einen anderen brauchen, sagen es. Die Diagnosekarte „Korrektur & Sprache“ zeigt jetzt alle Schalter.
+- **Gelernte Tippfehler** ersetzen kein richtig geschriebenes Wort mehr.
+- **Nichts Getipptes geht verloren**: Drehst du das Handy in den Einstellungen oder tippst neben ein Fenster, bleiben Textbaustein, Workflow und Auftrag stehen.
+- **Termine und Timer**: „nächste Woche Mittwoch“ landet in der nächsten Woche, „@timer 1 1/2 Stunden“ sind 90 Minuten.
+
+Geprüft mit automatischen Tests (auch mit der echten Vorschlags-Engine und deinen Einstellungen) und im Emulator, noch nicht auf deinem Telefon. Alles einzeln: `docs/PRUEFUNG-2026-12-22.md`.
+
 # Neu: Autokorrektur, Prediction, Lösch-Wortstand & Blöcke 1–5
 
 - **Autokorrektur & Vorhersage repariert:** Prediction-Cache aktualisiert sich jetzt live, „Richtige Wörter nie ändern“ & Umlaut-Schutz werden nicht mehr vom Verlauf überschrieben, Satzanfänge nutzen Kontext, Rückgängigmachen verfälscht keine Gewichte mehr.

@@ -367,9 +367,23 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   `C/suggest/SmartFieldDetector.kt` (Tests: `CT/Blocks1To5Test.kt`): Akzent-zu-Apostroph-Normalisierung
   (`gibt´s` → `gibt's`), erweiterte DE/EN-Kurzformen, produktives Denglisch & Slang-Tippfehler-Recovery
   (`AUTOCORRECT_SLANG_LEARNING`), Gboard-Emoji-Phrasen & Nutzungs-Ranking (`REACTIVE_EMOJI_RANKING`),
-  eingebaute DE/EN-Bigramme & Worttrennung (`SMART_BIGRAM_PREDICTIONS`), sowie heuristische Passwort-/E-Mail-Erkennung
-  samt `@`-Domain-Chips (`SMART_FIELD_DETECTION`).
-  `InputLogicTest.kt` („revert swapped letters autocorrect on delete“).
+  eingebaute DE/EN-Bigramme & Worttrennung (`SMART_BIGRAM_PREDICTIONS`; die Trennung wirkt erst seit 122), sowie
+  heuristische Passwort-/E-Mail-Erkennung. `SMART_FIELD_DETECTION` schaltet nur die `@`-Domain-Chips (die Seite sagt es seit
+  121); die Passwort-Erkennung (`InputAttributes`) läuft immer.
+- Rechtschreib-Lexikon (Etappen 113, 122, 123, Fallstrick P512): die eine Stelle, die weiß, ob ein getipptes Wort richtig
+  geschrieben ist. `C/spelling/Spelling.kt`: `SpellingLexicon` (liest `app/src/main/assets/agent/spelling_de.bin`,
+  `spelling_en.bin`, `spelling_es.bin`: ein Automat aus 32-Bit-Kanten, sechs Merkmale je Wort) und `Spelling` (`check` →
+  `SpellingVerdict`: richtig, richtig gebildet, Großschreibung fehlt, Schreibweise unbekannt, kein Wort; zusammengesetzte
+  Nomen, „-in/-innen“, trennbare Verben mit Partizip). Schlägt nie selbst ein Wort vor. `C/spelling/SpelledWord.kt`: das
+  getippte Wort mit den Wörtern davor und den anderen aktivierten Sprachen: `isCorrect`, `protectsFrom` (darf dieser Kandidat
+  es ersetzen?), `protectsFromLearned` (strenger Rest für ein gelerntes Tippfehler-Paar), `capitalized`, `capitalizedOffer`, `cased`, `joined`
+  (nie zwei Stücke eines Worts anbieten), `prefers`, die Vertipper-Regeln aus 122 (`mended`, `unswapped`, `isWithoutSharpS`, `contraction`) und die
+  Ausnahmen aus 123 (`isDeliberate`, `isShortened`, `isNoSlipOf`, `isOtherForm`). `A/SpellingGuard.kt`: lädt je Sprache
+  einmal (Vorladen auf einem Hintergrund-Thread), `judge` für `Suggest` und `FieldCorrections`, `loaded` für die Diagnose; eine
+  nicht lesbare Datei heißt „keine Meinung“, dann gilt alles wie vor 113. Gebaut von `tools/build_spelling_lexicon.py` aus festen,
+  geprüften Quellen (`docs/BUILD.md` → Rechtschreib-Lexikon). Nutzer in `Suggest.kt`: `guardAllows`, `applyNounCapital`,
+  `applyMended`, `applySlip`, `applyLearnedCorrection`, `applyEnglishContraction`, `applyMergedWordSplit`, mit `isKeptByOwner` daneben. Tests:
+  `CT/spelling/SpelledWordTest.kt`, `CT/spelling/SpellingTest.kt` (mit den ausgelieferten Dateien), `Engine*Test` (unten).
 - `C/InformalWords.kt`, `A/InformalWordsStore.kt` und `app/src/main/assets/agent/informal_words.txt` (Etappe 71, P291–P293; 1.695 Wörter): die eingebaute Liste informeller Wörter, die `Suggest.guardAllows` nicht korrigieren lässt. `InformalWords` (rein): `normalize` (NFC, klein, gerader Apostroph), `parse`, `appliesTo` (nur `de`/`en`), `isExpressive` (gedehnt und Lacher), `protects`. `InformalWordsStore` lädt die Datei einmal aus den Assets (`@Volatile`, Fehler = leere Liste) und fragt mit Tastatursprache und Sprache der Korrektur. Die Liste macht `tools/build_informal_words.py`. Tests `CT/InformalWordsTest.kt` (liest die echte Datei und `agent-core/src/test/resources/informal_cases.tsv`), `AT/InformalWordsStoreTest.kt`, `SuggestTest` „stage 71“.
 - Autokorrektur nach den Fehlfällen des Owners (Etappe 101, Konzept `docs/AUTOKORREKTUR-101-KONZEPT.md`): rein in `C/`: `GermanVerbForms.kt` (regelmäßige Form eines Verbs der Liste), `OtherLanguageWord.kt` (Schutz eines gewöhnlichen Worts einer anderen aktivierten Sprache), `EnglishI.kt` („i“ → „I“), `NeighborKeys.kt` (eine Nachbartaste, QWERTZ/QWERTY), `SentenceLanguage.evidenceOfFrequencies` (Satzbeleg mit Vorsprung 60). `A/OtherLanguageDictionaries.kt`: Hauptwörterbücher der anderen aktivierten Sprachen nur lesend, geöffnet auf `ForeignWords.worker`, geschlossen mit `ForeignWords.closeDictionaries` (nicht mit dessen Leerlauf), `source` in Tests ersetzbar. `A/CorrectionGuards.blocksTarget` (Ziel nur aus Großbuchstaben, fremder Akzent) als Veto in `Suggest.shouldBeAutoCorrected`. In `Suggest.kt`: `isUnknownGermanVerbForm` (in `guardAllows` und `applySwappedLetters`), `isCommonWordOfOtherLanguage` (in `guardAllows` nach `passiveOnlyTarget`), `applyEnglishI` und `applyNeighborKey` (vor bzw. nach `applySwappedLetters`, an `mContextualAutocorrection`), Hilfen `activeLanguages`, `frequencyIn`, `sentenceLean`. Tests: `AutocorrectReportTest` „stage 101 …“, `CT/GermanVerbFormsTest`, `CT/NeighborKeysTest`, `CT/OtherLanguageWordTest`, `CT/EnglishITest`, `CT/SentenceLanguageTest`, `AT/CorrectionGuardsTest`.
 - Etappen 107/108 (Konzept Abschnitte 5 und 6): `C/RareWordWeights.kt` (Formel seltenes Wort → häufiger Nachbar: Häufigkeit ≤ 80, Kandidat ≥ 150, Verlauf ≥ 111 und 20 Punkte Vorsprung, ohne Verlauf Folgewort-Vorsprung 20, Ablehnung = nie), `C/GermanShortForms.kt` („gibts“ → „gibt's“), `NeighborKeys.candidate` mit eigener Schwelle, `A/RuleCorrections.kt` (zuletzt angebotene Regelpaare im Speicher, Zähler behalten/zurückgenommen für die Diagnose), `C/CorrectionWeights.kt` (Paar zurückgehalten, solange bestätigt < 3 × abgelehnt; Halbwertszeit 30 Tage, Ablehnung < 0,25 vergessen); `RejectedCorrections` (in `A/CorrectionMemory.kt`) speichert je Paar bestätigt/abgelehnt/Zeit (Schlüssel `weights`, alte Menge `rejected` wird als eine Ablehnung übernommen), `confirm` aus `Memory.onWordCommitted`, `remember` mit Doppelzählschutz 60 s, Regelpaare auch nur mit „Personalisierte Vorschläge“; `FieldCorrectionWatcher.checkpoint` zählt „Y → drittes Wort“ als Ablehnung von „X → Y“ (107b), `DictionaryFacilitatorImpl.historyFrequency`/`hasHistory` (Tipp-Verlauf nur lesend). In `Suggest.kt`: `applyShortForm` (vor den Buchstabendrehern), `applyRareWord` (nach `applyNeighborKey`, mit den Folgewort-Ergebnissen des Kontexts), Hilfen `ruleMayCorrect`, `sentenceLeansToOtherLanguage`, `putRuleCorrectionFirst`. Diagnose-Zeile `agent_diagnose_corr_rule_corrections`. Tests: `AutocorrectReportTest` „stage 107 …“/„stage 108 …“, `InputLogicTest` „stage 107 …“/„stage 107b …“, `CT/RareWordWeightsTest`, `CT/GermanShortFormsTest`, `CT/CorrectionWeightsTest`.
@@ -945,6 +959,11 @@ Speicher, Datenschutz und Identität:
   Upstream-Daten ausdrücklich den DE-Kontext. `SettingsActivity.kt` öffnet mit dem Extra
   `AgentPreferences.OPEN_AI_SETTINGS` direkt die KI-Einstellungen.
 - `ClipboardDao.kt` und `gesturedata/Share.kt`: teilen Dateien über `AgentFileProvider`.
+- `K/latin/database/Database.kt` (119): die Sicherung enthält auch, was noch im Write-Ahead-Log steht (`completeFile` vor dem
+  Kopieren); beim Wiederherstellen wird die fremde Datei bis zum Ende gelesen, bevor hier etwas geleert wird, denn das Zurückrollen der
+  Transaktion erreicht die Clips nicht, die `ClipboardDao` im Speicher hält. Test `app/src/test/java/helium314/keyboard/latin/database/DatabaseCopyTest.kt`.
+- Bilder in Felder ohne Bildtyp (119): der Umweg über die System-Zwischenablage hinterlässt nichts im Verlauf und überschreibt nichts,
+  was inzwischen kopiert wurde; wird ein Bild nicht angenommen, sagt es die Tastatur. Test `AT/ImagePasteTest.kt`.
 - `SettingsValues.java` (`mLearningPaused` aus `AgentPreferences.LEARNING_PAUSED`),
   `DictionaryFacilitatorImpl.kt` (`addToUserHistory` speichert bei Pause nichts; die beiden
   Sperrlisten-Fehlermeldungen loggen das Wort nicht mehr) und `ExpandableBinaryDictionary.java`
@@ -1361,6 +1380,15 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - `A/TypingPerf.kt` (84): `Work` (feste Namen der Arbeitsstellen: `SUGGEST_WAIT`, `STRIP_NEUTRAL`, `STRIP_WORDS`, `STRIP_EXTERNAL`,
   `CHIPS_*`, `CLIPBOARD_SERVICE`, `CLIP_VIEW_BUILT`) und `work(place)`, das nur etwas tut, wenn ein Test `workListener` gesetzt hat.
   Keine Zahlen im Gerät, nichts auf der Diagnose-Karte.
+- Tests mit der echten Vorschlags-Engine (Etappe 113, `app/src/test/java/helium314/keyboard/engine/`): `RealEngine.kt`
+  (`RealEngineRunner`, `RealEngine`: die native Bibliothek von HeliBoard für den Rechner, gebaut von
+  `scripts/host-dictionary-library.sh`, die ausgelieferten Wörterbücher und die Einrichtung des Owners aus `docs/HANDOFF.md`; ohne
+  Bibliothek werden die Klassen übersprungen, nicht bestanden), `StripReader.kt` (liest, was in den Ansichten der Leiste
+  wirklich steht). `EngineExamplesTest` (gemeldete Fälle, Taste für Taste), `EngineMeasureTest` (18 000 Zeilen aus
+  `app/src/test/resources/engine/correction_list.tsv`: kein richtiges Wort wird ersetzt, Mindestwerte je Teil; mit
+  `-PengineMeasure=<Liste>` ein Messwerkzeug), `EngineStripTest` (Wort am Cursor, 0/0,3/1/3 s), `EngineEmojiTest`,
+  `EngineInlineEmojiTest`, `EngineChipsTest`, `EngineTextActionsTest`, `EngineRestoreTest`, `EngineProbeTest` (Werkzeug, spielt ein
+  Skript, `-PengineProbe=<Datei>`). Lauf: `python3 tools/dev.py engine-tests`, in CI der Job `engine`.
 - Messwerkzeug (Tests, `T/latin/`): `TypingRig.kt` tippt wie ein Finger (`KeyboardActionListenerImpl.onPressKey`/`onCodeInput`/`onReleaseKey`,
   echte `LatinIME`, echte Leiste, die Wörterbuchantwort aus einer kleinen Wortliste auf dem echten Vorschlags-Thread) und schreibt je Taste eine
   Zeitfolge: Aufrufe in den Editor (`Shadows.kt`: `ShadowInputMethodService.callListener`, nur Namen und der Text eines Schreibens) und Arbeitsstellen
@@ -1368,6 +1396,28 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `…-symbols.txt`, `…-wall-clock.txt`) und beweist die Änderungen mit Zählern; `TypingEquivalenceTest` vergleicht 41 Tippfolgen mit
   `src/test/resources/stage84/typing-transcripts.txt` (vor der Änderung aufgenommen: Text, Schreibaufrufe mit Text, Leistenwörter nur wo sie nicht von der
   Reihenfolge zweier Nachrichten abhängen).
+- Build 60 und Vollprüfung (Etappen 113–125), je geänderter Upstream-Datei der Grund:
+  - `Suggest.kt`: fragt das Rechtschreib-Lexikon (P512), eigene Regeln für Vertipper, ß, Kurzformen und Trennung, Emojis aller
+    aktivierten Sprachen (P514). `NgramContext.java` (Build 60): Hash ohne Absturz bei fehlenden Wörtern. `WordComposer.java`: Lesezugriff
+    auf den Cursor im Wort.
+    `SuggestedWords.java`: eine nicht mehr benutzte Methode entfernt.
+  - `InputLogic.java`, `RichInputConnection.java`, `LatinIME.java`: Wort am Cursor (P513), Suche „:herz“ (117), Einfügen wird
+    zurückgelesen (P515), Schreibmarke nach dem Wiederöffnen (P516), Angebot des Rückgängig-Chips nur, wo die Rücktaste dasselbe täte.
+  - `KeyboardActionListener.java`: `onPrivateTextInput` sagt, ob das Feld ein Geheimnis angenommen hat (119).
+    `KeyboardActionListenerImpl.kt`: eine Cursorbewegung im Wort baut die Chips neu (120).
+  - `DictionaryFacilitatorImpl.kt`, `ExpandableBinaryDictionary.java`: Fragen vor dem Lesen der Verlaufsdatei liefern „unbekannt“ statt
+    eines Absturzes (122); `closeNow` ist fertig, wenn es zurückkehrt. `PersonalizationHelper.java`
+    (`closeAllUserHistoryDictionaries`): vor dem Wiederherstellen einer Sicherung, sonst schreibt ein offener Verlauf den alten Stand zurück.
+  - `InputAttributes.java` (Build 60): Passwort-Erkennung am Hinweistext, immer an. `InlineAutofillUtils.java` (Build 60): Autofill-Chips
+    verschwinden mit ihrer Leiste. `ClipboardHistoryManager.kt`, `ClipboardHistoryView.kt`: Pille, Geheimnisse und Bilder (119).
+  - `EmojiPalettesView.java`, `DynamicGridKeyboard.java`, `RecentEmojis.kt`, `EmojiSearchActivity.kt`: Ansicht, volle Liste „Zuletzt
+    benutzt“, nichts merken bei Inkognito (116, 118).
+  - `SuggestionStripLayoutHelper.java`, `SuggestionStripView.kt`: Plätze der Leiste für Wort, Emoji und Korrektur (114, 115).
+  - `BackupRestorePreference.kt`, `AboutScreen.kt`, `ColorsScreen.kt`, `gesturedata/Share.kt`: eine Zieldatei, die sich nicht öffnen
+    lässt, ist ein gemeldeter Fehler (`AgentDocumentIO`, 121). `ReorderSwitchPreference.kt`, `TextInputPreference.kt`: „Standard“ wirkt
+    sofort. `PreferencesScreen.kt`: Verlauf aus löscht auch nicht angeheftete Screenshots. `TextCorrectionScreen.kt`: meldet
+    unvollständiges Löschen (124).
+  - `AndroidManifest.xml`: `SettingsActivity` und `SettingsActivity2` bleiben beim Drehen und Aufklappen bestehen (`configChanges`, P518).
 
 ## Editorzugriff, Panel und Rad
 
@@ -1788,9 +1838,11 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Tests: `CommandSyntaxTest` und `MathExpressionTest` (`CT/`), `KeyboardCommandsTest`, `CommandTemplatesTest`, `CommandReplaceTest` und
   `CalculatorViewTest` (`AT/`), `InputLogicTest.typedCommand*`.
 
-- **Wort links beim Zurückgehen und Löschen (Etappe 96, ersetzt 94)**: `K/agent/CurrentWordShown.kt` ordnet die Vorschläge, solange ein Wort per Rücktaste bearbeitet oder wieder aufgenommen ist (`InputLogic.mLastKeyWasDelete`, `WordComposer.isResumed`): Index 2 (links) das linke Wort als `KIND_TYPED`, Index 1 (Mitte) und 3 ff. die übrigen Vorschläge, ohne Vorschlag Index 1 = das Wort; eine anstehende Autokorrektur behält ihre Ordnung. Das linke Wort wählt `InputLogic.getSuggestedWords`: kennt `K/agent/WordBeforeDelete.kt` (Feld `InputLogic.mWordBeforeDelete`; gesetzt in `handleBackspaceEvent`, verworfen in `onCodeInput` bei jeder anderen Taste, `startInput`, `onUpdateSelection`) ein Original, das Wort wie es steht, sonst die getippte Form (Etappe 48) oder das Wort. Langdruck auf das linke Wort: `SuggestionStripView.restoreTouch` (eigener Timer, `mKeyLongpressTimeout`; `onLongClick` gibt diesen Langdruck nicht an die Liste weiterer Vorschläge) → `LatinIME.restoreWordBeforeDelete` → `InputLogic.restoreWordBeforeDelete`. Tests `AT/CurrentWordShownTest.kt`, `AT/WordBeforeDeleteTest.kt`, `InputLogicTest` („long press restores it“).
+- **Wort am Cursor (Etappe 114, weitet 96 aus, Fallstrick P513)**: jedes Wort am Cursor steht links, auch frisch getippt; `CurrentWordShown.arrange` gilt immer, nicht mehr nur nach der Löschtaste oder beim Wiederaufnehmen. `InputLogic.restartSuggestionsOnWordTouchedByCursor` ordnet auch im Zweig mit `SuggestionSpan`; ein Lesen, das nach einem Feld-Neustart nichts liefert, wird wiederholt; ein Ergebnis für ein älteres Wort überschreibt die Leiste nicht. Test `EngineStripTest`, Emulator `strip_keeps_typed_word`, `strip_word_after_tap`, `strip_after_field_change`.
+- **Wort links beim Zurückgehen und Löschen (Etappe 96, ersetzt 94)**: `K/agent/CurrentWordShown.kt` ordnet die Vorschläge, solange ein Wort per Rücktaste bearbeitet oder wieder aufgenommen ist (`InputLogic.mLastKeyWasDelete`, `WordComposer.isResumed`; seit 114 immer, siehe oben): Index 2 (links) das linke Wort als `KIND_TYPED`, Index 1 (Mitte) und 3 ff. die übrigen Vorschläge, ohne Vorschlag Index 1 = das Wort; eine anstehende Autokorrektur behält ihre Ordnung. Das linke Wort wählt `InputLogic.getSuggestedWords`: kennt `K/agent/WordBeforeDelete.kt` (Feld `InputLogic.mWordBeforeDelete`; gesetzt in `handleBackspaceEvent`, verworfen in `onCodeInput` bei jeder anderen Taste, `startInput`, `onUpdateSelection`) ein Original, das Wort wie es steht, sonst die getippte Form (Etappe 48) oder das Wort. Langdruck auf das linke Wort: `SuggestionStripView.restoreTouch` (eigener Timer, `mKeyLongpressTimeout`; `onLongClick` gibt diesen Langdruck nicht an die Liste weiterer Vorschläge) → `LatinIME.restoreWordBeforeDelete` → `InputLogic.restoreWordBeforeDelete`. Tests `AT/CurrentWordShownTest.kt`, `AT/WordBeforeDeleteTest.kt`, `InputLogicTest` („long press restores it“).
 - **Zuletzt benutzte Emojis abgegrenzt (Etappe 97)**: `EmojiPalettesView.PagerAdapter` setzt im `ConcatAdapter` vor und nach den Adapter der Zuletzt-Kategorie je einen `K/keyboard/emoji/RecentsMarkAdapter.kt` (Überschrift, Trennlinie; eigene View-Typen 1/2, ein Eintrag nur mit zuletzt benutzten Emojis, `recentsChanged` schaltet um). Listenposition ↔ Kategorie und Seite rechnet `K/keyboard/emoji/EmojiListPositions.kt` (`pagePosition`, `scrollTarget`, `at`) statt `startOf`/`categoryAt` von 93b; Test `app/src/test/java/helium314/keyboard/keyboard/emoji/EmojiListPositionsTest.kt`. String `emoji_recents_heading` in `agent_emoji_mix_strings.xml` (en/de).
-- **Emoji-Suche (Etappe 93a)**: `K/keyboard/emoji/EmojiSearchIndex.kt` sucht nach Name und Stichwort in `assets/emoji_search/search_<de|en|es>.tsv` (Unicode CLDR, erzeugt von `tools/emoji/build_search_index.py`; Rang: ganzer Name, Wort des Namens, Stichwort, Wortanfang, enthalten; Gleichstand: sehr häufige Emojis (`COMMON`, nach Unicodes Häufigkeitsliste 2021, Reihenfolge ungefähr), kürzerer Name, Reihenfolge der Kategorien; eigener Ordner, weil Tests jede Datei in `assets/emoji/` als Kategorie-Liste lesen; Umlaute/Akzente egal); Test `AT/../keyboard/emoji/EmojiSearchIndexTest.kt`. `EmojiSearchActivity` zeigt die Treffer in einem `ScrollView` (Fenster 2 Reihen, `DynamicGridKeyboard.ofKeyCount`, `MAX_RESULTS` 400) und sendet beim Tipp sofort (`sendDone`, ohne Schließ-Animation); `LatinIME.onEmojiSearchDone` hält das Ergebnis, solange noch das Suchfeld bedient wird (`mPendingEmojiSearchDone`), und setzt es beim nächsten `onStartInputViewInternal` des App-Felds ein (`deliverPendingEmojiSearchDone`, höchstens 5 s). Ohne Index bleibt die alte Wörterbuchsuche.
+- **Emoji-Suche (Etappe 93a)**: `K/keyboard/emoji/EmojiSearchIndex.kt` sucht nach Name und Stichwort in `assets/emoji_search/search_<de|en|es>.tsv` (Unicode CLDR, erzeugt von `tools/emoji/build_search_index.py`; Rang: ganzer Name, Wort des Namens, Stichwort, Wortanfang, enthalten; Gleichstand: sehr häufige Emojis (`COMMON`, nach Unicodes Häufigkeitsliste 2021, Reihenfolge ungefähr), kürzerer Name, Reihenfolge der Kategorien; eigener Ordner, weil Tests jede Datei in `assets/emoji/` als Kategorie-Liste lesen; Umlaute/Akzente egal); Test `app/src/test/java/helium314/keyboard/keyboard/emoji/EmojiSearchIndexTest.kt`. `EmojiSearchActivity` zeigt die Treffer in einem `ScrollView` (Fenster 2 Reihen, `DynamicGridKeyboard.ofKeyCount`, `MAX_RESULTS` 400) und sendet beim Tipp sofort (`sendDone`, ohne Schließ-Animation); `LatinIME.onEmojiSearchDone` hält das Ergebnis, solange noch das Suchfeld bedient wird (`mPendingEmojiSearchDone`), und setzt es beim nächsten `onStartInputViewInternal` des App-Felds ein (`deliverPendingEmojiSearchDone`, höchstens 5 s). Ohne Index bleibt die alte Wörterbuchsuche. Seit 116 beginnt jedes Öffnen leer (der Text stand vorher im `companion object`), seit 118 gilt ein Ergebnis nur für die App, aus der gesucht wurde. Tests `EmojiSearchActivityTest`, `EmojiViewTest` (Ansicht, zuletzt benutzt).
+- **Emoji-Suche im Textfeld (Etappe 117)**: `A/InlineEmojiSearch.kt` hält die Regeln für „:herz“: nur ein Wort ab zwei Buchstaben direkt hinter dem Doppelpunkt, das ein Emoji findet, beginnt eine Suche; sie endet mit dem ersten Zeichen, nach dem nichts mehr gefunden wird, oder mit `dismiss`. Derselbe Index wie im Suchfenster, alle drei Sprachen, vorgeladen beim Doppelpunkt (`preload`). `InputLogic` fragt sie vor jeder Umschaltung (`mInlineEmojiSearchAction`). Test `EngineInlineEmojiTest`.
 - Weitere Befehle (Etappe 24c–24f), jeder in einer eigenen Datei, Reihenfolge in `BUILT_IN`:
   - `A/ContactCommand.kt` (`@contact`): `rank` (gleich, beginnt mit, Wortanfänge, enthält; höchstens
     6), austauschbare `source`, echte Quelle `PhoneContacts` (`ContactsContract`, Projektion und
@@ -3289,6 +3341,10 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   `LearnedWord`, `LearningSource`, `UserHistoryLearningSource` (arbeitet über
   `PersonalizationHelper` auf denselben Wörterbuch-Objekten wie die laufende Tastatur; Dateien
   „UserHistoryDictionary.<Sprache>.dict“ im DE-Speicher der Engine).
+- Etappe 124: `deleteWithSuggestions` (alles, was Vorschläge füttert) und jeder Lösch-Knopf melden, wenn etwas übrig blieb
+  (`reportIfLeft` in `AgentLearningScreen.kt`, auch in `AgentMemoryScreen.kt` und `TextCorrectionScreen.kt`). Ein neuer Lernspeicher
+  gibt aus `clear` zurück, ob `commit` gelang, und wird in `LearningData` aufgenommen. Gelernt wird kein Paar, dessen getippte Form
+  ein Wort ist: `FieldCorrections` fragt dazu Wörterbücher und `SpellingGuard` (`protectsFromLearned`).
 - Lesen und Löschen sind „ganz oder Fehler“: `words` wirft, wenn ein Wörterbuch nicht innerhalb
   von 10 s gelesen werden kann; `deleteAll` leert jedes Wörterbuch an Ort und Stelle und wartet
   darauf. Dafür gibt es in `ExpandableBinaryDictionary.java` `readAllWordProperties` (liefert
@@ -4354,6 +4410,9 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   `tools/devicetest/build.gradle.kts`, `tools/devicetest/app/build.gradle.kts`,
   `tools/devicetest/app/src/main/AndroidManifest.xml`), gebaut mit
   `./gradlew -p tools/devicetest :app:assembleDebug`; das Haupt-`settings.gradle` kennt sie nicht.
+  Etappe 124: `StripWatch.java` liest die Leiste alle paar Millisekunden auf dem Gerät mit, damit
+  auch eine Leiste auffällt, die nur zwischen zwei Tasten leer oder alt ist; `WebField.java` (Textfeld in einem WebView) und
+  `ComposeField.kt` (Compose-`BasicTextField`) sind die beiden anderen Feldarten, die Apps benutzen.
   `MainActivity.java`: vier Felder (Text, Passwort, E-Mail, Zahl) und je eine Spiegelzeile mit dem echten
   Inhalt. `InkProbe.java` (100): malt auf Anfrage (`content call … --method ink`, `DumpProvider.call`) Striche und Tipps
   mit echten Berührungen über `dispatchGesture` des Bedienungshilfe-Dienstes (`canPerformGestures`), notiert Start, geplantes Ende
@@ -7063,13 +7122,43 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   Annahme „Schreibmarke am Feldende, nichts dahinter“; die stimmt nach einer eigenen Bewegung der Tastatur (Leertasten-Wischen,
   `RichInputConnection.setSelection` ohne Prüfpunkt) nicht, und dann hielte `CorrectionRules.diff` den Rest des Felds für gelöscht.
   Tests: `AT/LearningWritesTest.kt`, `AT/MyDataStoreTest.kt`, `AT/StripRequestsTest.kt` (Abschnitt „Stage 64d“).
+- **P512** Ob ein Wort richtig ist, entscheidet das Lexikon, nicht die Wörterbücher (113). Die Wörterbücher kennen nur häufige Wörter;
+  „nicht im Wörterbuch“ heißt nicht „falsch“ (Beugungen, zusammengesetzte Wörter, Namen, Englisch). Jede Regel, die ein Wort von selbst
+  ersetzt, fragt `SpelledWord.protectsFrom`, und zusätzlich `Suggest.isKeptByOwner` (Kontakte, Apps, behaltene Wörter), wenn sie den
+  Kandidaten selbst erzeugt statt aus der Engine nimmt. Eine neue Quelle von Korrekturen ohne diese beiden Fragen ersetzt wieder richtige
+  Wörter (so geschehen: ß-Regel, Kurzformen, Trennung, gelernte Paare). `FORMED` (nur gebildet, nicht gelistet) nimmt auch einzelne
+  Vertipper an, `isNameInSmallLetters` und das Merkmal ANY auch namenähnliche Formen („Hsus“): wo ein Vertipper des Owners zählt, die
+  strengere Frage nehmen. Nach einem neuen Bau des Lexikons `:agent-core:test --rerun` (Gradle sieht die geänderte Datei nicht).
+- **P513** Das Wort am Cursor (114): Eine leere oder neutrale Leiste darf nur kommen, wenn am Cursor wirklich kein Wort steht. Wer
+  `setNeutralSuggestionStrip` ruft, prüft das vorher; „nichts gelesen“ (App antwortet nicht) ist nicht „kein Wort“. `InputLogic` merkt
+  sich die Komposition nicht zuverlässig: die App kann sie jederzeit beenden (`finishComposingText`, `restartInput`), dann schreibt die
+  nächste Taste ohne neues Einlesen das Wort doppelt. Aufgezeichnete Protokolle (`src/test/resources/stage89/`) ändern sich nur in den
+  Leisten-Zeilen.
+- **P514** Sprache eines Emoji-Worts (115): Das Hauptwörterbuch des Layouts sagt nicht, dass ein Wort nur deutsch ist („cat“, „chain“ stehen
+  auch im deutschen). `Suggest` fragt für Emojis alle aktivierten Sprachen; ein Emoji aus dem Wörterbuch zählt nur als gezeigt, wenn
+  es wirklich in der Leiste Platz hat, und ist nie eine Autokorrektur.
+- **P515** „Eingefügt“ heißt gelesen (119, 120): `commitText` meldet Erfolg, auch wenn die App den Text ablehnt oder kürzt. Einfügen und
+  Übernehmen lesen das Feld zurück (`RichInputConnection`), vergleichen ohne Gruppierungszeichen und sagen „gekürzt“ oder „abgelehnt“.
+  Nichts, was den Text ändert, geht an `InputLogic` vorbei (der E-Mail-Chip tat es und ersetzte „max@“).
+- **P516** Nach „Zurück“ und Wiederöffnen meldet Android `initialSelStart` des ersten Fokus (120), nicht die Schreibmarke. Wer die
+  Position braucht, liest sie (`LatinIME`, `RichInputConnection`), sonst lehnt `insertDenial` alles ab.
+- **P517** Ein Schalter, der einen anderen braucht, sagt es (121): `PrefSwitch(…, enabled, Grund)`. Ein Kommentar „default on“ neben
+  `getBoolean(…, false)` war dreimal falsch; der Standard steht an genau zwei Stellen (Seite, `SettingsValues`), beide gleich.
+- **P518** Was der Nutzer in den Einstellungen schreibt, darf nicht am Zustand der Activity hängen (125): `SettingsActivity` wird beim
+  Drehen nicht neu gebaut (Compose ordnet neu an), sonst ging jeder Entwurf in `remember` verloren, auch vertraulicher Text, der
+  absichtlich in keinem gespeicherten Zustand steht. Ein `AlertDialog` mit eigenem Text schließt nur über seine Knöpfe
+  (`dismissOnClickOutside = false, dismissOnBackPress = false`); Test `EditorDialogsTest`.
+- **P519** Ein Löschknopf für Gelerntes endet mit `LearningWrites.requireSaved(prefs)` in `reportIfLeft` (125): `apply()` und die
+  gesammelten Schreibvorgänge verschlucken einen Fehler, der Eintrag wäre nach einem Neustart wieder da. Das leere `commit()` wartet
+  auf alles davor und schreibt nach, was noch fehlt. Ein gelernter Vertipper weicht nur einem Wort, nie einem bloßen Namen
+  (`SpelledWord.protectsFromLearned`): Fast jeder Vertipper mit großem Anfangsbuchstaben ist in irgendeiner Sprache ein Nachname.
 
 ## Datei-Inventar
 
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (843 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (887 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7080,7 +7169,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (113): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (115): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, CalculatorView,
   CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning, ConvertCommand,
@@ -7089,17 +7178,18 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   EmailDomainChips, EmojiCommand, EmojiMixPalette, EmojiSuggestions, EncryptedActionRunStore,
   EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView, FlatPanelStyle, FlatPreset,
   ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas, HapticChain, InformalWordsStore,
-  InlineAutofill, JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands,
+  InlineAutofill, InlineEmojiSearch, JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands,
   KeyboardProfileStore, LastField, LearningData, LearningWrites, LoadingDotsView, LockState,
   ManualWorkflowDraft, Memory, MemoryChips, ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine,
   OtherLanguageDictionaries, PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter,
   RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections,
   RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher,
   SkillBindingStore, SkillLabels, SliderFeel, SliderHaptics, SmartPasteChips, SpaceDetents,
-  SpaceGestures, SubtypeSwitchLog, SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary,
-  ToolGridView, ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory,
-  UiPerf, UndoOffer, WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract,
-  WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
+  SpaceGestures, SpellingGuard, SubtypeSwitchLog, SymbolDrawing, SymbolInk, SymbolPerf,
+  ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst,
+  TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete, WorkflowApprovalSummary,
+  WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary,
+  WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7112,7 +7202,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (137): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (138): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
   BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BundledEmojiDictTest, CalculatorViewTest,
@@ -7125,7 +7215,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   EncryptedCredentialStoreTest, FieldCorrectionMemoryTest, FieldSuggestionChipsTest, FixedBarTest,
   FlatClipboardTest, FlatMenuTest, FlatPanelTest, FlatStyleRenderTest, FlatStyleTest,
   ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest, GridPillsTest, HapticChainTest,
-  HardeningClipHistoryTest, InformalWordsStoreTest, InlineAutofillCardTest,
+  HardeningClipHistoryTest, ImagePasteTest, InformalWordsStoreTest, InlineAutofillCardTest,
   InlineAutofillGenerationTest, InlineAutofillResponseTest, InlineAutofillSizingTest,
   InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest, KeyNodePositionTest,
   KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest,
@@ -7167,6 +7257,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `C/memory/` (4): OwnWords, PhraseMemory, ShortcutOffers, SnippetMatcher
 - `C/sentence/` (7): AutoPunctuation, GermanNouns, GermanVerbs, GermanWords, RetroCheck,
   SentenceRepair, SentenceText
+- `C/spelling/` (2): SpelledWord, Spelling
 - `C/suggest/` (2): ContextSuggest, SmartFieldDetector
 - `CT/` (65): AiTextActionTest, AlarmParserTest, Blocks1To5Test, CommandGrammarTest,
   CommandSyntaxTest, CorrectionRulesTest, CorrectionWeightsTest, CursorTrackTest,
@@ -7188,6 +7279,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `CT/format/` (1): FormatGuardTest
 - `CT/memory/` (2): MemoryRulesTest, PhraseMemoryTest
 - `CT/sentence/` (4): AutoPunctuationTest, GermanLexiconTest, RealLexicon, SentenceRepairTest
+- `CT/spelling/` (2): SpelledWordTest, SpellingTest
 - `CT/suggest/` (1): ContextSuggestTest
 - `K/accessibility/` (2): KeyCodeDescriptionMapper, KeyboardAccessibilityNodeProvider
 - `K/keyboard/` (10): FlatStyle, Key, KeyDetector, KeyboardActionListener,
@@ -7195,29 +7287,32 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   PointerTracker
 - `K/keyboard/clipboard/` (4): ClipboardAdapter, ClipboardHistoryRecyclerView, ClipboardHistoryView,
   FlatClipboard
-- `K/keyboard/emoji/` (2): EmojiPalettesView, EmojiSearchActivity
+- `K/keyboard/emoji/` (4): DynamicGridKeyboard, EmojiPalettesView, EmojiSearchActivity, RecentEmojis
 - `K/keyboard/internal/` (1): KeyboardIconsSet
 - `K/keyboard/internal/keyboard_parser/` (1): KeyboardParser
 - `K/keyboard/internal/keyboard_parser/floris/` (3): KeyCode, KeyLabel, TextKeyData
-- `K/latin/` (11): App, AppUpgrade, ClipboardHistoryEntry, ClipboardHistoryManager,
+- `K/latin/` (14): App, AppUpgrade, ClipboardHistoryEntry, ClipboardHistoryManager,
   ClipboardThumbnails, DictionaryFacilitatorImpl, InputAttributes, InputView, LatinIME,
-  RichInputConnection, Suggest
+  NgramContext, RichInputConnection, Suggest, SuggestedWords, WordComposer
 - `K/latin/common/` (1): Constants
-- `K/latin/database/` (1): ClipboardDao
+- `K/latin/database/` (2): ClipboardDao, Database
 - `K/latin/define/` (1): DebugFlags
 - `K/latin/dictionary/` (2): DictionaryFactory, ExpandableBinaryDictionary
 - `K/latin/inputlogic/` (2): InputLogic, InputLogicHandler
 - `K/latin/makedict/` (1): Ver4DictEncoder
+- `K/latin/personalization/` (1): PersonalizationHelper
 - `K/latin/settings/` (2): Defaults, SettingsValues
 - `K/latin/spellcheck/` (1): AndroidSpellCheckerService
-- `K/latin/suggestions/` (5): BarEditor, BarState, FixedBar, FlatStrip, SuggestionStripView
+- `K/latin/suggestions/` (6): BarEditor, BarState, FixedBar, FlatStrip, SuggestionStripLayoutHelper,
+  SuggestionStripView
 - `K/latin/utils/` (9): AsyncResultHolder, BarTools, CapsModeUtils, DictionaryInfoUtils,
   DictionaryUtils, InlineAutofillUtils, LayoutUtilsCustom, SubtypeUtils, ToolbarUtils
 - `K/settings/` (4): SearchScreen, SettingsActivity, SettingsContainer, SettingsNavHost
 - `K/settings/dialogs/` (3): ColorPickerDialog, ColorThemePickerDialog, SliderDialog
-- `K/settings/preferences/` (5): BackupRestorePreference, CustomFontPreference,
-  KeyboardScalePreference, LoadGestureLibPreference, SliderPreference
-- `K/settings/screens/` (49): AboutScreen, AdvancedScreen, AgentAiScreen, AgentAreaAiScreen,
+- `K/settings/preferences/` (7): BackupRestorePreference, CustomFontPreference,
+  KeyboardScalePreference, LoadGestureLibPreference, ReorderSwitchPreference, SliderPreference,
+  TextInputPreference
+- `K/settings/screens/` (51): AboutScreen, AdvancedScreen, AgentAiScreen, AgentAreaAiScreen,
   AgentAreaBarScreen, AgentAreaGesturesScreen, AgentAreaKeysScreen, AgentAreaLookScreen,
   AgentAreaScreen, AgentAreaSystemScreen, AgentAreaTypingScreen, AgentCommandsScreen,
   AgentDesignEditor, AgentDesignScreen, AgentDiagnoseScreen, AgentDictationScreen,
@@ -7227,8 +7322,9 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   AgentScreenReaderSection, AgentScreenshotScreen, AgentSearchEntries, AgentSettingsKit,
   AgentSkillsScreen, AgentSlider, AgentSnippetsSection, AgentSpaceScreen, AgentStartScreen,
   AgentSymbolsScreen, AgentUpdatePrompts, AgentUpdatesScreen, AgentWorkflowsScreen,
-  AppearanceScreen, DictionaryScreen, GestureTypingScreen, MainSettingsScreen, TextCorrectionScreen,
-  ToolbarScreen, WorkflowBuilderDialog, WorkflowDraftProtection
+  AppearanceScreen, ColorsScreen, DictionaryScreen, GestureTypingScreen, MainSettingsScreen,
+  PreferencesScreen, TextCorrectionScreen, ToolbarScreen, WorkflowBuilderDialog,
+  WorkflowDraftProtection
 - `K/settings/screens/gesturedata/` (1): Share
 - `agent-core/` (1): build.gradle
 - `app/` (1): build.gradle
@@ -7236,7 +7332,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `app/src/debugNoMinify/res/values/` (3): clip_provider, gesture_data, strings
 - `app/src/main/` (1): AndroidManifest
 - `app/src/main/assets/` (1): emoji_mix_pairs
-- `app/src/main/assets/agent/` (1): german_verb_lemmas
+- `app/src/main/assets/agent/` (4): german_verb_lemmas, spelling_de, spelling_en, spelling_es
 - `app/src/main/assets/dicts/` (3): emoji_de, emoji_en, emoji_es
 - `app/src/main/assets/layouts/emoji_bottom/` (2): emoji_bottom_row, emoji_bottom_row_with_action
 - `app/src/main/assets/layouts/functional/` (2): functional_keys, functional_keys_flat
@@ -7288,12 +7384,19 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `app/src/main/res/xml/` (4): agent_data_extraction_rules, agent_screen_reader,
   clipboard_provider_path, spellchecker
 - `app/src/test/java/helium314/keyboard/` (2): KeyboardParserTest, Shadows
+- `app/src/test/java/helium314/keyboard/engine/` (11): EngineChipsTest, EngineEmojiTest,
+  EngineExamplesTest, EngineInlineEmojiTest, EngineMeasureTest, EngineProbeTest, EngineRestoreTest,
+  EngineStripTest, EngineTextActionsTest, RealEngine, StripReader
+- `app/src/test/java/helium314/keyboard/keyboard/emoji/` (4): EmojiListPositionsTest,
+  EmojiSearchActivityTest, EmojiSearchIndexTest, EmojiViewTest
 - `app/src/test/java/helium314/keyboard/latin/` (7): InputLogicTest, StripCalmLogTest, SuggestTest,
   SymbolLatencyTest, TypingEquivalenceTest, TypingRig, WordListDictionaries
+- `app/src/test/java/helium314/keyboard/latin/database/` (1): DatabaseCopyTest
 - `app/src/test/java/helium314/keyboard/latin/inputlogic/` (1): BatchDeliveryTest
 - `app/src/test/java/helium314/keyboard/latin/suggestions/` (3): BarDragTest, BarEditorTest,
   BarStateTest
 - `app/src/test/java/helium314/keyboard/settings/` (1): BackupPromptsTest
+- `app/src/test/resources/engine/` (1): correction_list
 - `companion/` (2): build.gradle, settings.gradle
 - `companion/app/` (1): build.gradle
 - `companion/app/src/main/` (1): AndroidManifest
@@ -7303,13 +7406,14 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `companion/app/src/test/java/dev/personal/secondhand/companion/` (11): DownloaderTest,
   ErrorTextTest, Fakes, LoadDiagnoseTest, MemoryGuardTest, MetadataCompatTest, MetricsTest,
   PullPlannerTest, ReportFormatterTest, RunLogTest, SpikeRunnerTest
-- `scripts/` (3): docs_sync, docs_sync, install-hooks
-- `tools/` (3): build_german_verb_lemmas, dev, emoji_mix_table
+- `scripts/` (4): docs_sync, docs_sync, host-dictionary-library, install-hooks
+- `tools/` (4): build_german_verb_lemmas, build_spelling_lexicon, dev, emoji_mix_table
 - `tools/devicetest/` (3): build.gradle, devicetest, settings.gradle
 - `tools/devicetest/app/` (1): build.gradle
 - `tools/devicetest/app/src/main/` (1): AndroidManifest
-- `tools/devicetest/app/src/main/java/dev/personal/secondhand/devicetest/` (5): DumpProvider,
-  FakeAutofillService, InkProbe, MainActivity, ProbeAccessibilityService
+- `tools/devicetest/app/src/main/java/dev/personal/secondhand/devicetest/` (8): ComposeField,
+  DumpProvider, FakeAutofillService, InkProbe, MainActivity, ProbeAccessibilityService, StripWatch,
+  WebField
 
 </details>
 <!-- /gen:inventory -->
