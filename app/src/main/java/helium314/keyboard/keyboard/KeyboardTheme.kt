@@ -74,6 +74,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             THEME_DARKER,
             THEME_BLACK,
             THEME_FLAT_BLACK,
+            *BlockStyle.Look.entries.map { it.theme }.toTypedArray(), // fork: see BlockStyle
             if (!isNight) THEME_BLUE_GRAY else null,
             if (!isNight) THEME_BROWN else null,
             THEME_CHOCOLATE,
@@ -160,6 +161,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             // the Flat style only exists with key backgrounds
             val hasBorders = themeStyle == STYLE_FLAT || prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
             val backgroundImage = if (withBackgroundImage) Settings.readUserBackgroundImage(context, isNight) else null
+            BlockStyle.look(themeName)?.let { look -> // fork: see BlockStyle
+                BlockStyle.loadTypefaces(context)
+                return BlockStyle.colors(look, themeStyle, hasBorders, backgroundImage)
+            }
             return when (themeName) {
                 THEME_FLAT_BLACK -> FlatStyle.colors(themeStyle, hasBorders, backgroundImage)
                 THEME_DYNAMIC -> {

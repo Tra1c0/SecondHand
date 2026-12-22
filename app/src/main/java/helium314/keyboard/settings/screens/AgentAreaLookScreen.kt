@@ -303,6 +303,7 @@ private fun DesignsCard(
 @Composable
 private fun tileName(tile: DesignTiles.Tile): String = when (tile) {
     is DesignTiles.Tile.Flat -> stringResource(R.string.agent_design_flat)
+    is DesignTiles.Tile.Block -> tile.look.theme.getStringResourceOrName("theme_name_", LocalContext.current)
     is DesignTiles.Tile.System -> stringResource(R.string.agent_design_system)
     is DesignTiles.Tile.Colors -> tile.theme.getStringResourceOrName("theme_name_", LocalContext.current)
 }

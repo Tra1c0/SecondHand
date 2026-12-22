@@ -23,7 +23,11 @@ import helium314.keyboard.latin.utils.prefs
  * it replaces are kept in a separate file so that the previous look can be restored once.
  * It only writes appearance and layout preferences; learning, history and credentials are untouched.
  */
-class FlatPreset(private val context: Context) {
+class FlatPreset(
+    private val context: Context,
+    /** The colours the preset sets; the Block looks use the same preset with their own colours. */
+    private val theme: String = KeyboardTheme.THEME_FLAT_BLACK,
+) {
     private val keyboardPrefs: SharedPreferences = context.prefs()
     private val backup: SharedPreferences = context.getSharedPreferences(BACKUP_NAME, Context.MODE_PRIVATE)
 
@@ -31,8 +35,8 @@ class FlatPreset(private val context: Context) {
     fun values(): Map<String, Any> = linkedMapOf(
         Settings.PREF_THEME_STYLE to KeyboardTheme.STYLE_FLAT,
         Settings.PREF_ICON_STYLE to KeyboardTheme.STYLE_FLAT,
-        Settings.PREF_THEME_COLORS to KeyboardTheme.THEME_FLAT_BLACK,
-        Settings.PREF_THEME_COLORS_NIGHT to KeyboardTheme.THEME_FLAT_BLACK,
+        Settings.PREF_THEME_COLORS to theme,
+        Settings.PREF_THEME_COLORS_NIGHT to theme,
         Settings.PREF_THEME_KEY_BORDERS to true,
         Settings.PREF_NAVBAR_COLOR to true,
         Settings.PREF_SHOW_NUMBER_ROW to true,

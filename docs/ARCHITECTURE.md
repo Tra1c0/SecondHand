@@ -2814,6 +2814,36 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   echte `ClipboardHistoryView`, Chip) und `FlatPanelTest` (IDs, Typen und Callbacks, Positionen,
   Balken). Jeder dieser Tests lädt danach die Standardeinstellungen neu (Fallstrick P32). Bilder unter `app/build/reports/flat-style/`, nicht versioniert.
 
+### Block-Look (Etappe 115a, D1: Steine, Farben, Schrift)
+
+> Vier Farblooks „Block · Wein/Tinte/Tanne/Bernstein“ auf der Geometrie des Flat-Stils: die Tasten sind Steine einer Platte,
+> nur schmale Fugen trennen sie, nur die vier Außenecken der Platte sind rund. Vorlage: Artefakt „SecondHand: Block“ der
+> Design-Sitzung vom 2026-12-22 (Bühne 390 Einheiten = Tastaturbreite; 1200-px-Maße mal 0,325).
+
+- `K/keyboard/BlockStyle.kt`: `Look` (Themenname, Farbton, Chroma-Faktor), `palette()` (acht Farben aus OKLCH mit festen
+  Helligkeitsstufen, Umrechnung `oklch()` nach CSS Color 4 mit Chroma-Kürzung außerhalb von sRGB), `colors()` (füllt jede
+  `ColorType` wie `FlatStyle.colors()`, Ergebnis `BlockColors`; Werkzeug-Schalter mit sichtbarem Aus-Zustand), Maße in
+  Einheiten (`GAP` 2,2, `INNER_RADIUS` 6, `OUTER_RADIUS` 22, `PILL_RADIUS` 24, `PRESSED_RADIUS` 22, Seitenrand 6 px und
+  Reihenüberstand 11 px der 1200-px-Vorlage, Halbstein ab 12 Einheiten, 8,5 px Überstand), Schriften (`loadTypefaces`).
+- `K/keyboard/BlockKeyPainter.kt`: `BlockKeyPainter` zeichnet in `KeyboardView.onDrawKey` statt des Hintergrund-Drawables
+  einen Stein (nur `MainKeyboardView`, `forView`); Farbe nach Art (Zeichen, Funktion, Zahlenreihe, Leertaste, Enter, Umschalten
+  an) und Zustand (`Key.isPressedOrLocked`); `labelColor`/`tintIcon` geben Beschriftung und Icon auf hellen Steinen die dunkle
+  Farbe. `BlockGeometry` (reine Zahlen, getestet): Zelle bis zur Fugenmitte, Randzellen bis Seitenrand bzw. Reihenüberstand,
+  Abstandhalter ohne Zelle (ihr Platz gehört den Nachbarn), Stein = Zelle minus halbe Fuge, Halbstein für a und l, Eckradien
+  mit gemeinsamem Schrumpfen wie CSS.
+- Haken: `KeyboardView` (Feld `mBlockPainter`, Steine statt Drawable, im Software-Pfad immer alle Tasten neu, Beschriftungs-
+  und Icon-Farbe), `Key.isPressedOrLocked()`, `KeyboardTheme` (Themen in `getAvailableDefaultColors`, `getThemeColors` lädt die
+  Schrift), `FlatStyle.typeface`/`keyTypeface` (Mona Sans), `FlatPreset(context, theme)`, `DesignTiles.Tile.Block` (Vorlagen;
+  Block-Farben stehen nicht unter „Farben“, weil ihre Steine nur auf der Flat-Geometrie passen), Startseite (`lookName`).
+- Schrift: `assets/fonts/MonaSans-Variable.ttf` (Google-Fonts-Ausgabe, unverändert; SIL OFL 1.1 mit reserviertem Namen „Mona“,
+  daher nicht verkleinert, Lizenz daneben in `MonaSans-OFL.txt`), Breiten- und Gewichtsachse über `Typeface.Builder` ab
+  Android 8; davor `sans-serif-medium`.
+- Grenzen: Popups, Tastenvorschau, Leiste und Flächen sehen noch aus wie im Flat-Stil; RGB-Licht färbt die Steine nicht
+  (Beschriftungen ja). Animationen folgen in 115b/c.
+- Tests: `BlockStyleTest` (OKLCH gegen bekannte Werte, Helligkeitsstufen und Kontraste aller Looks, Zellen, Fugen, Halbsteine,
+  Ecken), `BlockStyleRenderTest` (echte `MainKeyboardView` mit 1200 px: Fugen, Halbstein, Plattenecken, Enter und Umschalten
+  hell, gedrückte Tasten). Bilder unter `app/build/reports/block-style/`, nicht versioniert.
+
 - Etappe 70 (A5, A6): `FlatStyle.scrollWhenTooLong` lässt den Lauftext `MARQUEE_REPEATS` = 3 Mal
   laufen (vorher endlos). Der Lade-Puls von `FlatPanelStyle` hält an, sobald das Panel nicht
   sichtbar ist (`result.isShown`), und `FlatPanelStyle.resume()` startet ihn, wenn `AgentPanelView`
@@ -7054,7 +7084,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (832 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (833 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7097,12 +7127,12 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (136): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (137): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, BarCalmCountersTest, BarEditModeTest,
-  BarIconVisibilityTest, BarToolsTest, BundledEmojiDictTest, CalculatorViewTest,
-  CalendarToolLauncherTest, CharArtWindowTest, ClipCachesTest, ClipCommandTest, ClipVaultTest,
-  CommandReplaceTest, CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest,
+  BarIconVisibilityTest, BarToolsTest, BlockStyleRenderTest, BundledEmojiDictTest,
+  CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest, ClipCachesTest, ClipCommandTest,
+  ClipVaultTest, CommandReplaceTest, CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest,
   CorrectionMemoryTest, CurrentWordShownTest, CursorGestureTrackerTest, CursorTrackDiagTest,
   CursorTrackpadReasonTest, DatePlaceCommandsTest, DebugPrivacyTest, DesignEditorTest,
   DesignTilesTest, DiagnoseCorrectionTest, DiagnoseScreenTest, DictationSessionTest,

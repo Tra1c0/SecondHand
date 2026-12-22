@@ -100,6 +100,9 @@ public class KeyboardView extends View {
     /** fork: RGB lighting (stage 26), set only by MainKeyboardView while something is lit */
     @Nullable
     protected helium314.keyboard.agent.RgbKeyPainter mRgbPainter;
+    /** fork: stones of the Block look, only on the main keyboard while a Block look is chosen */
+    @Nullable
+    private final BlockKeyPainter mBlockPainter;
     private final Paint.FontMetrics mFontMetrics = new Paint.FontMetrics();
 
     public KeyboardView(final Context context, final AttributeSet attrs) {
@@ -109,6 +112,7 @@ public class KeyboardView extends View {
     public KeyboardView(final Context context, final AttributeSet attrs, final int defStyle) {
         super(context, attrs, defStyle);
         mColors = Settings.getValues().mColors;
+        mBlockPainter = BlockKeyPainter.forView(this, mColors); // fork
 
         final TypedArray keyboardViewAttr = context.obtainStyledAttributes(attrs,
                 R.styleable.KeyboardView, defStyle, R.style.KeyboardView);
@@ -312,7 +316,8 @@ public class KeyboardView extends View {
         final Drawable background = getBackground();
         if (mRgbPainter != null) mRgbPainter.beginDraw(this); // fork
         // Calculate clip region and set.
-        final boolean drawAllKeys = mInvalidateAllKeys || mInvalidatedKeys.isEmpty();
+        // fork: a Block stone reaches into the joints, outside the area a single key would clear
+        final boolean drawAllKeys = mInvalidateAllKeys || mInvalidatedKeys.isEmpty() || mBlockPainter != null;
         final boolean isHardwareAccelerated = canvas.isHardwareAccelerated();
         // TODO: Confirm if it's really required to draw all keys when hardware acceleration is on.
         if (drawAllKeys || isHardwareAccelerated) {
@@ -364,7 +369,7 @@ public class KeyboardView extends View {
         params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
         if (mRgbPainter != null) mRgbPainter.beginKey(key, keyDrawX, keyDrawY); // fork
 
-        if (!key.isSpacer()) {
+        if (!key.isSpacer() && (mBlockPainter == null || !mBlockPainter.drawStone(key, canvas, getKeyboard()))) { // fork: Block
             final Drawable background = key.selectBackgroundDrawable(
                     mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
             if (mRgbPainter != null) mRgbPainter.tintBackground(background); // fork
@@ -419,7 +424,7 @@ public class KeyboardView extends View {
         float labelBaseline = centerY;
         final String label = key.getLabel();
         if (label != null) {
-            paint.setTypeface(KeyboardTypeface.resolve(label, FlatStyle.typeface(mColors, key.selectTypeface(params))));
+            paint.setTypeface(KeyboardTypeface.resolve(label, FlatStyle.keyTypeface(mColors, label, key.selectTypeface(params))));
             paint.setTextSize(key.selectTextSize(params) * mFontSizeMultiplier);
             final float labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint);
             final float labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint);
@@ -466,6 +471,7 @@ public class KeyboardView extends View {
                 else
                     paint.setColor(key.selectTextColor(params));
                 if (mRgbPainter != null && !StringUtilsKt.isEmoji(label)) paint.setColor(mRgbPainter.labelColor(paint.getColor())); // fork
+                if (mBlockPainter != null && !StringUtilsKt.isEmoji(label)) paint.setColor(mBlockPainter.labelColor(key, keyboard, paint.getColor())); // fork
                 // Set a drop shadow for the text if the shadow radius is positive value.
                 if (mKeyTextShadowRadius > 0.0f) {
                     paint.setShadowLayer(mKeyTextShadowRadius, 0.0f, 0.0f, params.mTextShadowColor);
@@ -579,6 +585,7 @@ public class KeyboardView extends View {
             int iconX = (keyWidth - iconWidth) / 2; // Align horizontally center.
             final ColorType iconColor = setKeyIconColor(key, icon, keyboard); // fork: returns the colour type
             if (mRgbPainter != null) mRgbPainter.tintIcon(icon, mColors.get(iconColor)); // fork
+            if (mBlockPainter != null) mBlockPainter.tintIcon(key, keyboard, icon); // fork
             drawIcon(canvas, icon, iconX, iconY, iconWidth, iconHeight);
             if (mRgbPainter != null) mRgbPainter.restoreIcon(); // fork
         }

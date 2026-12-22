@@ -7876,3 +7876,17 @@ Zwei unabhängige Prüfer lasen den Branch gegen `main` (Build 29): der eine die
 ## Etappe 90a: Diagnose-Karte „Korrektur & Sprache“
 
 - `DiagnoseCorrectionTest` (4 Tests) und `DiagnoseScreenTest` grün (Robolectric): Stufe (eigene/Behutsam/Mutig/Aus), Schalter, Lernen, Zahlen, kein Wort aus gelernten Daten im kopierten Text, nicht lesbar = „unbekannt“, Karte auf der Seite. Nicht auf einem Gerät gesehen.
+
+## Etappe 115a: Block-Look D1 (Steine, Farben, Schrift), 2026-12-22
+
+- Grundlage: Artefakt „SecondHand: Block“ (Design-Sitzung, Stand mit den Flacker-Behebungen), Quelltext gelesen (Zellen,
+  Halbsteine, CSS der Steine, Farben in OKLCH).
+- `BlockStyleTest` 8/8 grün (OKLCH gegen Weiß, Schwarz und sRGB-Rot; Helligkeit jeder Palettenfarbe aller vier Looks auf
+  ±0,006; Kontraste: Beschriftung auf Stein ≥ 7:1, Text auf Licht ≥ 7:1, Hinweis auf Stein ≥ 4,5:1; Zellen, Fugen 2,2
+  Einheiten, Halbsteine, Ecken).
+- `BlockStyleRenderTest` 2/2 grün (echte `MainKeyboardView`, 1200 × 793 px, native Grafik): Fuge zwischen q und w ist Grund,
+  daneben Stein; Seitenrand Grund; Zahlenreihe, Umschalten dunkler Stein, Emoji heller Stein; Enter hell mit dunklem Icon;
+  Halbstein von a; Plattenecke bei 1 rund, bei 2 nicht; Umschalten von Hand hell; gedrücktes e heller, gedrücktes Löschen
+  hell und rund. Bilder angesehen (klein-, großgeschrieben, gedrückt).
+- Unverändert grün: `FlatStyleTest` 10, `FlatStyleRenderTest` 6, `DesignTilesTest` 4.
+- Nicht geprüft: auf einem Telefon; ob `Typeface.Builder` die Breitenachse auf dem Xiaomi 15 so setzt wie Chrome im Artefakt.

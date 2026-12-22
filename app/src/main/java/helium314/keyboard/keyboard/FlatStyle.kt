@@ -128,7 +128,17 @@ object FlatStyle {
      */
     @JvmStatic
     fun typeface(colors: Colors, fallback: Typeface): Typeface =
-        helium314.keyboard.agent.DesignLook.typeface() ?: if (isActive(colors)) labelTypeface else fallback
+        helium314.keyboard.agent.DesignLook.typeface() ?: when {
+            BlockStyle.isActive(colors) -> BlockStyle.textTypeface()
+            isActive(colors) -> labelTypeface
+            else -> fallback
+        }
+
+    /** Like [typeface] for the label of a key; the Block look sets single characters a little wider. */
+    @JvmStatic
+    fun keyTypeface(colors: Colors, label: String, fallback: Typeface): Typeface =
+        if (helium314.keyboard.agent.DesignLook.typeface() == null && BlockStyle.isActive(colors)) BlockStyle.typefaceFor(label)
+        else typeface(colors, fallback)
 
     /**
      * A single lowercase letter sits a little higher than a capital letter or digit, which are

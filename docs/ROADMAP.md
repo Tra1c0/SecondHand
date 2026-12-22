@@ -8,6 +8,18 @@ Etappen aus dem ursprünglichen Auftrag; Teilpakete bekommen Buchstaben (15a, 15
 
 ## Beschlossen, noch nicht gebaut
 
+### Etappe 115 Block-Look (Auftrag des Owners, 2026-12-22)
+
+Owner: „kannst du bitte parallel das neue design aus der neuen sitzung einbauen?“ und „das neuste behobene block design mit
+allen animationen ohne flackern“. Vorlage: Artefakt „SecondHand: Block“ der Design-Sitzung.
+- **115a Steine, Farben, Schrift**: gebaut (siehe FEATURES „Block-Look“).
+- **115b Tipp-Bewegungen**: Kappe über gedrückten Buchstaben (Beschriftung steigt mit), Licht vom Finger auf Funktionstasten
+  mit Federrundung, langes Drücken als Steinreihe, Umschalt-Welle, Zeichenwechsel mit rollenden Beschriftungen, Löschen-Stups,
+  Wörter tauschen mit den Symbolen der Leiste, korrigiertes Wort blitzt; alles springt bei Systemanimationen aus.
+- **115c Leiste, Flächen, Einstellungen**: fünf Plätze der Leiste (Werkzeuge, Einstellungen, Zwischenablage, Rückgängig,
+  Mikrofon-Kreis), Werkzeug- und Zwischenablage-Fläche als Steine, Diktat-Balken, Öffnen der Tastatur, Startseite und
+  „Tippen & Korrektur“ im Block-Look (Kacheln, Farbwechsel als Kreis, Schalter, Stufen).
+
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 
 Wortlaut des Owners gekürzt; Reihenfolge = Reihenfolge des Baus. Erledigtes wandert nach `docs/FEATURES.md`.
