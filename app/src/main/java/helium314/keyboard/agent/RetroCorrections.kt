@@ -254,7 +254,7 @@ class RetroCorrections(private val logic: InputLogic) {
             else old.lowercase(Locale.ROOT) + '\u0000' + new.lowercase(Locale.ROOT)
 
         /** Stage 130: capitals the owner took back in this field ("Leiste" -> "leiste"); [RejectedCorrections] keeps no pair that differs only in case. */
-        private val caseUndone = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        private val caseUndone = java.util.Collections.synchronizedSet(HashSet<String>())
 
         /** The owner took [new] back to [old], or picked [old] as it was typed: in this field its case stays. */
         @JvmStatic fun caseUndone(old: String, new: String) { if (old != new && old.equals(new, ignoreCase = true)) caseUndone.add(key(old, new)) }
