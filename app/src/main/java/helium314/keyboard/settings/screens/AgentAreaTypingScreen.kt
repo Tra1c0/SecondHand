@@ -199,9 +199,19 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
                 // stage 75: "idr" becomes "dir"
                 PrefSwitch(R.string.agent_typing_swapped_letters, stringResource(R.string.agent_typing_swapped_letters_sub),
                     AgentPreferences.AUTOCORRECT_SWAPPED_LETTERS, true, autocorrect, needsAutocorrect, ::bool, ::put)
+                PrefSwitch(R.string.agent_typing_enhanced_ranking, stringResource(R.string.agent_typing_enhanced_ranking_sub),
+                    AgentPreferences.AUTOCORRECT_ENHANCED_RANKING, false, autocorrect, needsAutocorrect, ::bool, ::put)
+                PrefSwitch(R.string.agent_typing_slang_learning, stringResource(R.string.agent_typing_slang_learning_sub),
+                    AgentPreferences.AUTOCORRECT_SLANG_LEARNING, true, autocorrect, needsAutocorrect, ::bool, ::put)
+                PrefSwitch(R.string.agent_typing_smart_bigrams, stringResource(R.string.agent_typing_smart_bigrams_sub),
+                    AgentPreferences.SMART_BIGRAM_PREDICTIONS, true, true, null, ::bool, ::put)
+                PrefSwitch(R.string.agent_typing_smart_fields, stringResource(R.string.agent_typing_smart_fields_sub),
+                    AgentPreferences.SMART_FIELD_DETECTION, true, true, null, ::bool, ::put)
                 PrefSwitch(R.string.backspace_reverts_autocorrect, stringResource(R.string.agent_typing_revert_sub),
                     Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT,
                     Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT, autocorrect, needsAutocorrect, ::bool, ::put)
+                PrefSwitch(R.string.agent_typing_undo_chip, stringResource(R.string.agent_typing_undo_chip_sub),
+                    AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP, true, autocorrect, needsAutocorrect, ::bool, ::put)
                 PrefSwitch(R.string.agent_autocorrect_keep_umlaut, stringResource(R.string.agent_typing_keep_umlaut_sub),
                     AgentPreferences.AUTOCORRECT_KEEP_UMLAUT_VARIANTS, true, autocorrect, needsAutocorrect, ::bool, ::put)
                 PrefSwitch(R.string.agent_autocorrect_remember, stringResource(R.string.agent_typing_remember_sub),
@@ -226,12 +236,21 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
                 PrefSwitch(R.string.agent_typing_show_suggestions, stringResource(R.string.agent_typing_show_suggestions_sub),
                     Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS, stripShown,
                     stringResource(R.string.agent_typing_show_suggestions_hidden), ::bool, ::put)
+                PrefSwitch(R.string.agent_typing_reactive_delete, stringResource(R.string.agent_typing_reactive_delete_sub),
+                    AgentPreferences.REACTIVE_DELETE_LIVE_WORD, false, stripShown,
+                    stringResource(R.string.agent_typing_show_suggestions_hidden), ::bool, ::put)
+                PrefSwitch(R.string.agent_typing_reactive_highlight, stringResource(R.string.agent_typing_reactive_highlight_sub),
+                    AgentPreferences.REACTIVE_STRIP_HIGHLIGHT, true, stripShown,
+                    stringResource(R.string.agent_typing_show_suggestions_hidden), ::bool, ::put)
                 PrefSwitch(R.string.agent_typing_next_word, stringResource(R.string.agent_typing_next_word_sub),
                     Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS, true, null, ::bool) { k, v -> put(k, v, reload = true) }
                 // as SwitchPreferenceWithEmojiDictWarning: off by default without an emoji dictionary, warn when switched on
                 PrefSwitch(R.string.agent_typing_emoji, stringResource(R.string.agent_typing_emoji_sub),
                     Settings.PREF_SUGGEST_EMOJIS, Defaults.PREF_SUGGEST_EMOJIS && hasEmojiDict, suggestions || autocorrect,
                     stringResource(R.string.agent_typing_emoji_off), ::bool) { k, v -> put(k, v); if (v && !hasEmojiDict) emojiWarning = true }
+                PrefSwitch(R.string.agent_typing_emoji_ranking, stringResource(R.string.agent_typing_emoji_ranking_sub),
+                    AgentPreferences.REACTIVE_EMOJI_RANKING, false, suggestions || autocorrect,
+                    stringResource(R.string.agent_typing_emoji_off), ::bool, ::put)
                 PrefSwitch(R.string.agent_typing_punctuation, stringResource(R.string.agent_typing_punctuation_sub),
                     Settings.PREF_SUGGEST_PUNCTUATION, Defaults.PREF_SUGGEST_PUNCTUATION, true, null, ::bool) { k, v -> put(k, v, reload = true) }
                 // contacts need the permission flow of the correction page, so the row opens it

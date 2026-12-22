@@ -360,6 +360,15 @@ Kurzformen (auch als `aliases` in der Konfiguration):
   Rücktaste und Verwerfen sie wie jede andere behandeln. `DictionaryFacilitatorImpl.mainFrequency(word, language)`
   liefert die höchste Häufigkeit im Hauptwörterbuch der Gruppen dieser Sprache (kleiner 0: unbekannt, gesperrt oder
   keine Gruppe der Sprache). Tests: `CT/SwappedLettersTest.kt`, `SuggestTest.kt` („stage 75 …“),
+- `C/SmartTypoRecovery.kt`: reversible reine Logik für längere benachbarte Buchstabendreher (6–12 Zeichen) und
+  ausgelassene Doppelbuchstaben („komt“ → „kommt“), aktiv nur mit `SettingsValues.mEnhancedAutocorrectRanking`
+  (`AgentPreferences.AUTOCORRECT_ENHANCED_RANKING`, Opt-in). Tests: `CT/SmartTypoRecoveryTest.kt`, `AT/AutocorrectAndStripFixesTest.kt`.
+- `C/ApostropheShortForms.kt`, `C/SlangMatcher.kt`, `C/EmojiPhraseRanker.kt`, `C/BuiltInBigrams.kt`,
+  `C/suggest/SmartFieldDetector.kt` (Tests: `CT/Blocks1To5Test.kt`): Akzent-zu-Apostroph-Normalisierung
+  (`gibt´s` → `gibt's`), erweiterte DE/EN-Kurzformen, produktives Denglisch & Slang-Tippfehler-Recovery
+  (`AUTOCORRECT_SLANG_LEARNING`), Gboard-Emoji-Phrasen & Nutzungs-Ranking (`REACTIVE_EMOJI_RANKING`),
+  eingebaute DE/EN-Bigramme & Worttrennung (`SMART_BIGRAM_PREDICTIONS`), sowie heuristische Passwort-/E-Mail-Erkennung
+  samt `@`-Domain-Chips (`SMART_FIELD_DETECTION`).
   `InputLogicTest.kt` („revert swapped letters autocorrect on delete“).
 - `C/InformalWords.kt`, `A/InformalWordsStore.kt` und `app/src/main/assets/agent/informal_words.txt` (Etappe 71, P291–P293; 1.695 Wörter): die eingebaute Liste informeller Wörter, die `Suggest.guardAllows` nicht korrigieren lässt. `InformalWords` (rein): `normalize` (NFC, klein, gerader Apostroph), `parse`, `appliesTo` (nur `de`/`en`), `isExpressive` (gedehnt und Lacher), `protects`. `InformalWordsStore` lädt die Datei einmal aus den Assets (`@Volatile`, Fehler = leere Liste) und fragt mit Tastatursprache und Sprache der Korrektur. Die Liste macht `tools/build_informal_words.py`. Tests `CT/InformalWordsTest.kt` (liest die echte Datei und `agent-core/src/test/resources/informal_cases.tsv`), `AT/InformalWordsStoreTest.kt`, `SuggestTest` „stage 71“.
 - Autokorrektur nach den Fehlfällen des Owners (Etappe 101, Konzept `docs/AUTOKORREKTUR-101-KONZEPT.md`): rein in `C/`: `GermanVerbForms.kt` (regelmäßige Form eines Verbs der Liste), `OtherLanguageWord.kt` (Schutz eines gewöhnlichen Worts einer anderen aktivierten Sprache), `EnglishI.kt` („i“ → „I“), `NeighborKeys.kt` (eine Nachbartaste, QWERTZ/QWERTY), `SentenceLanguage.evidenceOfFrequencies` (Satzbeleg mit Vorsprung 60). `A/OtherLanguageDictionaries.kt`: Hauptwörterbücher der anderen aktivierten Sprachen nur lesend, geöffnet auf `ForeignWords.worker`, geschlossen mit `ForeignWords.closeDictionaries` (nicht mit dessen Leerlauf), `source` in Tests ersetzbar. `A/CorrectionGuards.blocksTarget` (Ziel nur aus Großbuchstaben, fremder Akzent) als Veto in `Suggest.shouldBeAutoCorrected`. In `Suggest.kt`: `isUnknownGermanVerbForm` (in `guardAllows` und `applySwappedLetters`), `isCommonWordOfOtherLanguage` (in `guardAllows` nach `passiveOnlyTarget`), `applyEnglishI` und `applyNeighborKey` (vor bzw. nach `applySwappedLetters`, an `mContextualAutocorrection`), Hilfen `activeLanguages`, `frequencyIn`, `sentenceLean`. Tests: `AutocorrectReportTest` „stage 101 …“, `CT/GermanVerbFormsTest`, `CT/NeighborKeysTest`, `CT/OtherLanguageWordTest`, `CT/EnglishITest`, `CT/SentenceLanguageTest`, `AT/CorrectionGuardsTest`.
@@ -873,6 +882,10 @@ Flacher Stil (jeweils nur ein Aufruf in `FlatStyle`, Details im Abschnitt „Fla
   Autofill über `showInlineAutofill` und merkt sich die View; `isShowingInlineAutofill` sagt, ob
   sie noch in der Leiste hängt (`removeExternalSuggestions` vergisst sie). `InputLogic` selbst ist
   unverändert.
+- Autofill-Chips und feste Leiste: Die Chips sind Surfaces des Autofill-Dienstes. Ein `SurfaceView` folgt nur seiner
+  eigenen Sichtbarkeit, nicht einem ausgeblendeten Elternteil. Blendet die feste Leiste `suggestionsStrip` aus (Werkzeuge),
+  bliebe der Chip an alter Stelle über den Tasten stehen. `SuggestionStripView.syncInlineSurfaces` setzt nach jedem
+  Sichtbarkeitswechsel der Zeile über `InlineAutofillUtils.showSurfaces` die Surfaces passend.
 - Etappe 79 (Autofill-Chips robust): `latin/utils/InlineAutofillUtils.java` (neu in der Liste der geänderten
   Upstream-Dateien) und `LatinIME.java`; die neue Datei `A/InlineAutofill.kt` enthält die drei reinen Helfer
   `InlineAutofillSizing`, `InlineAutofillSlots` und `InlineAutofillGeneration` (kein Android, kein Text der Vorschläge). `createInlineSuggestionRequest(context, stripWidthPx)` nimmt die Breite
@@ -1709,7 +1722,9 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - Leiste, Reihenfolge in `LatinIME.setNeutralSuggestionStrip`: Befehls-Chips (mit Formatwächter
   41, Feld-Vorschlägen 45, Gedächtnis 46, Emoji-Mix aus `KeyboardCommands.buildChips`), Symbol-Chips
   (27), Auswahl-Chips (82, `A/SelectionChips.kt`: bei jeder Markierung Kopieren, Ausschneiden, Einfügen,
-  Löschen; ersetzen Wortvorschläge, solange markiert ist; Texte in `agent_selection_strings.xml`, Englisch und Deutsch), Zwischenablage-Pille mit Smart Paste (40), dann der
+  Löschen; ersetzen Wortvorschläge, solange markiert ist; Texte in `agent_selection_strings.xml`, Englisch und Deutsch),
+  reversibler Rückgängig-Chip nach Auto-/Nachkorrektur (`A/CorrectionUndoChip.kt`, Schalter `AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP`),
+  E-Mail-Domain-Chips bei `@` (`A/EmailDomainChips.kt`, Schalter `AgentPreferences.SMART_FIELD_DETECTION`), Zwischenablage-Pille mit Smart Paste (40), dann der
   Update-Chip (54, `UpdateChip`), dann der Screenshot-Chip (23g, `tryShowScreenshotChip` in `setSuggestedWords`, dort auch zwischen
   Wörtern vor den Folgewort-Vorschlägen), zuletzt Satzzeichen oder leer. Seit 64c übergibt `setNeutralSuggestionStrip` an
   `setSuggestedWords` `chipsAlreadyChecked = true`: Befehls-, Symbol- und Auswahl-Chips laufen je leerer Leiste einmal (P9).
@@ -7124,7 +7139,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (833 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (844 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7135,25 +7150,25 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (111): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (113): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, CalculatorView,
   CharacterCommand, ClipVault, ClipVaultSection, ContactCommand, ContextLearning, ConvertCommand,
-  CorrectionGuards, CorrectionMemory, CurrentWordShown, CursorTrackDiag, CursorTrackpad,
-  DateCommand, DebugModeReset, DesignLook, DesignTiles, Diagnose, Dictation, EmojiCommand,
-  EmojiMixPalette, EmojiSuggestions, EncryptedActionRunStore, EventCommand, FieldCorrections,
-  FieldSuggestionChips, FlatMenuView, FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords,
-  FormatGuardChips, GermanVerbLemmas, HapticChain, InformalWordsStore, InlineAutofill,
-  JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands, KeyboardProfileStore, LastField,
-  LearningData, LearningWrites, LoadingDotsView, LockState, ManualWorkflowDraft, Memory,
-  MemoryChips, ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine, OtherLanguageDictionaries,
-  PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting,
-  RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec,
-  SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore,
-  SkillLabels, SliderFeel, SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures,
-  SubtypeSwitchLog, SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView,
-  ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf,
-  UndoOffer, WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract,
+  CorrectionGuards, CorrectionMemory, CorrectionUndoChip, CurrentWordShown, CursorTrackDiag,
+  CursorTrackpad, DateCommand, DebugModeReset, DesignLook, DesignTiles, Diagnose, Dictation,
+  EmailDomainChips, EmojiCommand, EmojiMixPalette, EmojiSuggestions, EncryptedActionRunStore,
+  EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView, FlatPanelStyle, FlatPreset,
+  ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas, HapticChain, InformalWordsStore,
+  InlineAutofill, JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands,
+  KeyboardProfileStore, LastField, LearningData, LearningWrites, LoadingDotsView, LockState,
+  ManualWorkflowDraft, Memory, MemoryChips, ModelSettings, MyData, MyDesigns, OnDeviceSpeechEngine,
+  OtherLanguageDictionaries, PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter,
+  RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections,
+  RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher,
+  SkillBindingStore, SkillLabels, SliderFeel, SliderHaptics, SmartPasteChips, SpaceDetents,
+  SpaceGestures, SubtypeSwitchLog, SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary,
+  ToolGridView, ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory,
+  UiPerf, UndoOffer, WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract,
   WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
@@ -7167,10 +7182,10 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (137): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (138): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
-  ApprovedWorkflowRunnerTest, AskCommandTest, BarCalmCountersTest, BarEditModeTest,
-  BarIconVisibilityTest, BarToolsTest, BlockStyleRenderTest, BundledEmojiDictTest,
+  ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
+  BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockStyleRenderTest, BundledEmojiDictTest,
   CalculatorViewTest, CalendarToolLauncherTest, CharArtWindowTest, ClipCachesTest, ClipCommandTest,
   ClipVaultTest, CommandReplaceTest, CommandTemplatesTest, ContactCommandTest, CorrectionGuardsTest,
   CorrectionMemoryTest, CurrentWordShownTest, CursorGestureTrackerTest, CursorTrackDiagTest,
@@ -7203,17 +7218,18 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   LanguageCommandTest, LongCommandTest, QrCommandTest, ScreenReaderServiceTest, SubtypeChoiceTest,
   TranslateCommandTest, UrlCommandTest
 - `AT/shelf/` (2): ShelfStoreTest, ShelfViewTest
-- `C/` (64): AiTextAction, AlarmParser, ApplyOutcome, CivilDate, CommandGrammar, Commands,
-  CorrectionRules, CorrectionWeights, CursorTrack, DateFormatting, EditorSession, EmojiKeywords,
-  EmojiMix, EmojiNames, EmojiSynonyms, EnglishI, EventParser, ExecutionPolicy, FieldReport,
-  ForcedCorrection, GermanShortForms, GermanVerbAgreement, GermanVerbForms, InformalWords,
-  InkCompletion, InkDots, InkRecognizer, InkSymbols, InkTiming, LanguageNames, LocalTextActions,
-  MathExpression, ModelBudget, ModelProvider, NeighborKeys, OtherLanguageWord, OwnInkSymbols,
-  PendingBatchGate, PersonalInkSymbols, Places, Profiles, RareWordWeights, ReleaseNotes, RgbCurve,
-  RgbLighting, RgbOwnPattern, RgbPatternJson, RgbPatterns, SentenceLanguage, SkillBinding,
-  SnippetTemplate, SpecialCharacters, StyledTranslation, SwappedLetters, SymbolTable, TextCondition,
-  TimerParser, Tool, TouchDynamics, UnitConversion, UpdateOnOpenPolicy, UpdateReleases, UrlDetector,
-  Workflow
+- `C/` (69): AiTextAction, AlarmParser, ApostropheShortForms, ApplyOutcome, BuiltInBigrams,
+  CivilDate, CommandGrammar, Commands, CorrectionRules, CorrectionWeights, CursorTrack,
+  DateFormatting, EditorSession, EmojiKeywords, EmojiMix, EmojiNames, EmojiPhraseRanker,
+  EmojiSynonyms, EnglishI, EventParser, ExecutionPolicy, FieldReport, ForcedCorrection,
+  GermanShortForms, GermanVerbAgreement, GermanVerbForms, InformalWords, InkCompletion, InkDots,
+  InkRecognizer, InkSymbols, InkTiming, LanguageNames, LocalTextActions, MathExpression,
+  ModelBudget, ModelProvider, NeighborKeys, OtherLanguageWord, OwnInkSymbols, PendingBatchGate,
+  PersonalInkSymbols, Places, Profiles, RareWordWeights, ReleaseNotes, RgbCurve, RgbLighting,
+  RgbOwnPattern, RgbPatternJson, RgbPatterns, SentenceLanguage, SkillBinding, SlangMatcher,
+  SmartTypoRecovery, SnippetTemplate, SpecialCharacters, StyledTranslation, SwappedLetters,
+  SymbolTable, TextCondition, TimerParser, Tool, TouchDynamics, UnitConversion, UpdateOnOpenPolicy,
+  UpdateReleases, UrlDetector, Workflow
 - `C/charart/` (6): BigFont, CharArt, Raster, Sketch, TextColumns, UnicodeStyle
 - `C/clip/` (8): ClipDates, ClipGuard, LinkCleaner, PrivateRanges, ScreenshotShelf, ShelfDrag,
   SmartPaste, TrackingNumbers
@@ -7221,21 +7237,21 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `C/memory/` (4): OwnWords, PhraseMemory, ShortcutOffers, SnippetMatcher
 - `C/sentence/` (7): AutoPunctuation, GermanNouns, GermanVerbs, GermanWords, RetroCheck,
   SentenceRepair, SentenceText
-- `C/suggest/` (1): ContextSuggest
-- `CT/` (63): AiTextActionTest, AlarmParserTest, CommandGrammarTest, CommandSyntaxTest,
-  CorrectionRulesTest, CorrectionWeightsTest, CursorTrackTest, DateFormattingTest, EditorPolicyTest,
-  EmojiKeywordsTest, EmojiMixTest, EnglishITest, EventParserTest, FieldReportTest,
-  ForcedCorrectionTest, GermanShortFormsTest, GermanVerbAgreementTest, GermanVerbFormsTest,
-  InformalWordsTest, InkAreaTest, InkBenchmarkTest, InkCompletionTest, InkDotFlowTest, InkDotsTest,
-  InkFingerModel, InkLogicTest, InkRecognizerTest, InkTimingTest, InsertionAnchorTest,
-  LanguageNamesTest, LocalTextActionsTest, MathExpressionTest, ModelBudgetTest, NeighborKeysTest,
-  OtherLanguageWordTest, OwnInkSymbolsTest, PendingBatchGateTest, PersonalInkSymbolsTest,
-  PlacesTest, QuestionCaptureTest, RareWordWeightsTest, ReleaseNotesTest, RgbCurveTest,
-  RgbFrameStatsTest, RgbLightingTest, RgbOwnPatternTest, RgbPatternJsonTest, RgbPatternsTest,
-  SentenceLanguageTest, SkillBindingTest, SnippetTemplateTest, StyledTranslationTest,
-  SwappedLettersTest, SymbolTableTest, TimerParserTest, ToolTest, TouchDynamicsTest,
-  UnitConversionTest, UpdateOnOpenPolicyTest, UpdateReleasesTest, UrlDetectorTest,
-  WorkflowContractTest, WorkflowTest
+- `C/suggest/` (2): ContextSuggest, SmartFieldDetector
+- `CT/` (65): AiTextActionTest, AlarmParserTest, Blocks1To5Test, CommandGrammarTest,
+  CommandSyntaxTest, CorrectionRulesTest, CorrectionWeightsTest, CursorTrackTest,
+  DateFormattingTest, EditorPolicyTest, EmojiKeywordsTest, EmojiMixTest, EnglishITest,
+  EventParserTest, FieldReportTest, ForcedCorrectionTest, GermanShortFormsTest,
+  GermanVerbAgreementTest, GermanVerbFormsTest, InformalWordsTest, InkAreaTest, InkBenchmarkTest,
+  InkCompletionTest, InkDotFlowTest, InkDotsTest, InkFingerModel, InkLogicTest, InkRecognizerTest,
+  InkTimingTest, InsertionAnchorTest, LanguageNamesTest, LocalTextActionsTest, MathExpressionTest,
+  ModelBudgetTest, NeighborKeysTest, OtherLanguageWordTest, OwnInkSymbolsTest, PendingBatchGateTest,
+  PersonalInkSymbolsTest, PlacesTest, QuestionCaptureTest, RareWordWeightsTest, ReleaseNotesTest,
+  RgbCurveTest, RgbFrameStatsTest, RgbLightingTest, RgbOwnPatternTest, RgbPatternJsonTest,
+  RgbPatternsTest, SentenceLanguageTest, SkillBindingTest, SmartTypoRecoveryTest,
+  SnippetTemplateTest, StyledTranslationTest, SwappedLettersTest, SymbolTableTest, TimerParserTest,
+  ToolTest, TouchDynamicsTest, UnitConversionTest, UpdateOnOpenPolicyTest, UpdateReleasesTest,
+  UrlDetectorTest, WorkflowContractTest, WorkflowTest
 - `CT/charart/` (2): CharArtTest, SketchTest
 - `CT/clip/` (5): ClipGuardTest, PrivateRangesTest, ScreenshotShelfTest, ShelfDragTest,
   SmartPasteTest

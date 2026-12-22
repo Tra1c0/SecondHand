@@ -165,7 +165,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 else if (inputLogic.hasActiveComposition()) helium314.keyboard.agent.BarCalmCounters.Delete.IN_WORD
                 else helium314.keyboard.agent.BarCalmCounters.Delete.RESUME, slow, isProtectedField())
         }
-        latinIME.onAgentTyped()
+        latinIME.onAgentTyped(code == KeyCode.DELETE)
     }
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
@@ -464,6 +464,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     /** The field a delete slide started in (null: none going); a lift in another field deletes nothing. */
     private var deleteSlideField: Any? = null
+
+    fun isDeleteSlideActive(): Boolean = deleteSlideField != null
 
     override fun onMoveDeletePointer(steps: Int) {
         if (latinIME.agentEditorController.isBlockingInput) return;

@@ -228,9 +228,29 @@ public class LatinIME extends InputMethodService implements
     private boolean tryShowSelectionChips() {
         helium314.keyboard.agent.TypingPerf.work(helium314.keyboard.agent.TypingPerf.Work.CHIPS_SELECTION); // fork, stage 84: numbers only
         if (!hasSuggestionStripView() || !onEvaluateInputViewShown() || mSettings.getCurrent().mAutoShowToolbar) return false;
+        if (mKeyboardActionListener instanceof KeyboardActionListenerImpl impl && impl.isDeleteSlideActive()) return false;
         final View chips = helium314.keyboard.agent.SelectionChips.createChipsView(this, mSuggestionStripView);
         if (chips == null) return false;
         mSuggestionStripView.setExternalSuggestionView(chips, false, true); // selection: the fixed bar keeps a chosen toolbar while it lasts
+        return true;
+    }
+
+    /** Reversible one-tap undo chip shown right after an automatic or retroactive correction. */
+    private boolean tryShowCorrectionUndoChip() {
+        if (!hasSuggestionStripView() || !onEvaluateInputViewShown() || mInputLogic.hasActiveComposition()) return false;
+        final View chip = helium314.keyboard.agent.CorrectionUndoChip.createChipView(this, mSuggestionStripView);
+        if (chip == null) return false;
+        mInputLogic.setSuggestedWords(SuggestedWords.getEmptyInstance());
+        mSuggestionStripView.setExternalSuggestionView(chip, false);
+        return true;
+    }
+
+    /** Reversible one-tap email domain chips shown when typing <name>@... */
+    private boolean tryShowEmailDomainChips() {
+        if (!hasSuggestionStripView() || !onEvaluateInputViewShown()) return false;
+        final View chips = helium314.keyboard.agent.EmailDomainChips.createChipsView(this, mSuggestionStripView, mInputLogic.mConnection);
+        if (chips == null) return false;
+        mSuggestionStripView.setExternalSuggestionView(chips, false);
         return true;
     }
     public void onAgentTextSubmitted() {
@@ -1794,7 +1814,11 @@ public class LatinIME extends InputMethodService implements
 
     /** Fork, stage 89: a character key, a wipe or a delete went to the field (see {@link SuggestionStripView#onTyped}). */
     public void onAgentTyped() {
-        if (hasSuggestionStripView()) mSuggestionStripView.onTyped();
+        onAgentTyped(false);
+    }
+
+    public void onAgentTyped(final boolean isDelete) {
+        if (hasSuggestionStripView()) mSuggestionStripView.onTyped(isDelete);
     }
 
     public boolean hasSuggestionStripView() {
@@ -1829,6 +1853,10 @@ public class LatinIME extends InputMethodService implements
         // between words a fresh screenshot comes before next-word suggestions (stage 23g); the
         // suggestions above stay with InputLogic, so autocorrection is unchanged
         if (tryShowScreenshotChip()) return;
+        // Reversible: right after an automatic or retroactive correction (not composing), show compact one-tap undo chip
+        if (tryShowCorrectionUndoChip()) return;
+        // Reversible: one-tap email domain chips when typing <name>@...
+        if (tryShowEmailDomainChips()) return;
 
         final boolean isEmptyApplicationSpecifiedCompletions =
                 currentSettingsValues.mInputAttributes.mApplicationSpecifiedCompletionOn
@@ -1956,6 +1984,8 @@ public class LatinIME extends InputMethodService implements
         if (tryShowCommandChips()) return;
         if (tryShowSymbolChips()) return;
         if (tryShowSelectionChips()) return; // stage 82
+        if (tryShowCorrectionUndoChip()) return;
+        if (tryShowEmailDomainChips()) return;
         if (tryShowClipboardSuggestion()) {
             // clipboard suggestion has been set
             if (hasSuggestionStripView() && currentSettings.mAutoHideToolbar)
@@ -1974,7 +2004,7 @@ public class LatinIME extends InputMethodService implements
         if (hasSuggestionStripView() && currentSettings.mAutoShowToolbar) {
             final int codePointBeforeCursor = mInputLogic.mConnection.getCodePointBeforeCursor();
             if (mInputLogic.mConnection.hasSelection()
-                    || codePointBeforeCursor == Constants.NOT_A_CODE
+                    || (codePointBeforeCursor == Constants.NOT_A_CODE && (!writingSession || isAgentFieldEmpty()))
                     // fork, stage 89: not after Enter while the user writes (paragraphs); a new field and a selection show the tools as before
                     || (codePointBeforeCursor == Constants.CODE_ENTER && !writingSession)) {
                 mSuggestionStripView.setToolbarVisibility(true);

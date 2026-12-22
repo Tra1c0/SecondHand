@@ -20,6 +20,26 @@ Nur mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem T
 
 Nur mit automatischen und UI-Tests geprüft, noch nicht auf deinem Telefon.
 
+# Neu: Autokorrektur, Prediction, Lösch-Wortstand & Blöcke 1–5
+
+- **Autokorrektur & Vorhersage repariert:** Prediction-Cache aktualisiert sich jetzt live, „Richtige Wörter nie ändern“ & Umlaut-Schutz werden nicht mehr vom Verlauf überschrieben, Satzanfänge nutzen Kontext, Rückgängigmachen verfälscht keine Gewichte mehr.
+- **Sofort-Wortstand beim Löschen & reaktive Leiste:** 0-ms-Wortstand links beim Löschen und Zurückgehen ins vorige Wort ohne Einfrieren oder Doppelanzeige; dezente Pillen-Hervorhebung bei aktiver Autokorrektur; kompakter Ein-Tipp-Chip (`↩`) nach Auto-/Nachkorrektur; keine Auswahl-Chips mehr beim Wisch-Löschen.
+- **Kurzformen, Slang, Emojis, E-Mail/Passwort & Bigramme:** `gibt´s → gibt's`, erweiterte DE/EN-Kurzformen, produktives Denglisch & Slang-Lernen, Gboard-Emoji-Ranking & Phrasen (Opt-in für bis zu 5 Emojis), heuristische Passwort-Erkennung & `@`-Domain-Chips, eingebaute DE/EN-Bigramme, Worttrennung (`ichbin → ich bin`) & Ambiguitäts-Bremse. Alles einzeln abschaltbar unter **Einstellungen → Tippen & Korrektur**.
+
+Nur mit automatischen Tests geprüft, noch nicht auf deinem Telefon.
+
+# Behoben: Autofill-Kasten bleibt über den Tasten hängen
+
+- Ein Autofill-Vorschlag (zum Beispiel dein Benutzername) blieb über den Tasten stehen, wenn die Leiste auf die Werkzeuge wechselte, zuletzt in ChatGPT. Er wird jetzt mit der Vorschlagszeile aus- und wieder eingeblendet.
+
+Nur gebaut, noch nicht auf deinem Telefon geprüft.
+
+# Neu: Leiste zeigt dein Wort auch in Apps, die Vorschläge verbieten
+
+- **Immer Vorschläge anzeigen** ist jetzt von Anfang an an. Verbietet eine App Vorschläge (die Leiste blieb schwarz), zeigt sie dein getipptes Wort unverändert und die Korrekturen. Passwortfelder bleiben ausgenommen. Wer den Schalter ausgeschaltet hat, behält ihn aus.
+
+Nur mit automatischen Tests geprüft, noch nicht auf deinem Telefon.
+
 # Neu: Nachkorrektur im Satz und Satzzeichen
 
 - **Nachkorrektur im Satz**: Zeigt der Rest eines deutschen Satzes, dass ein früheres Wort falsch war, korrigiert die Tastatur es von selbst: „Ich haben das“ → „Ich habe das“, „Mir gehen es gut“ → „Mir geht es gut“, „Er habe mir“ → „Er hat mir“, „Ihr seit schon da“ → „Ihr seid schon da“, „zu hause“ → „zu Hause“, „mit der Polen Zeit“ → „mit der Polizei“, „die Haus Tür“ → „die Haustür“. Namen, Slang, Englisch und Spanisch bleiben stehen. Noch nicht: „einen Gefallen“, „seit gestern“, „keinen Sinn“.

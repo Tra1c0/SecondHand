@@ -34,7 +34,21 @@ object CorrectionGuards {
     /** Whether the silent replacement of [typed] by [candidate] is vetoed. */
     @JvmStatic
     fun blocks(typed: String, candidate: String?, candidateLocale: Locale?): Boolean =
-        candidate != null && candidate != typed && (isAcronym(typed) || shiftsGermanPrefix(typed, candidate, candidateLocale))
+        blocks(typed, candidate, candidateLocale, typedIsKnownWord = true, allowOovPrefixFix = false)
+
+    /**
+     * When [allowOovPrefixFix] is true and [typedIsKnownWord] is false, an OOV single-character prefix typo
+     * like "berstehen" -> "verstehen" is no longer vetoed by [shiftsGermanPrefix]; valid words still stay protected.
+     */
+    @JvmStatic
+    fun blocks(typed: String, candidate: String?, candidateLocale: Locale?,
+               typedIsKnownWord: Boolean, allowOovPrefixFix: Boolean): Boolean {
+        if (candidate == null || candidate == typed) return false
+        if (isAcronym(typed)) return true
+        if (!shiftsGermanPrefix(typed, candidate, candidateLocale)) return false
+        if (allowOovPrefixFix && !typedIsKnownWord) return false
+        return true
+    }
 
     /**
      * Stage 101 (owner: "alr" -> "ALR", "aif" -> "AIF"): a word typed with lower case letters becomes a word of capitals only

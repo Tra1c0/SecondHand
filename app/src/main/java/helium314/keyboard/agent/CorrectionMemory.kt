@@ -151,7 +151,8 @@ object RejectedCorrections {
     /**
      * Called when an automatic correction was undone (also tells [Memory] and [ForeignWords]); [at] is the field position
      * where the restored [typed] word starts, or -1 when unknown. Pairs that differ only in case are not stored.
-     * Adds one rejection to the pair's weights.
+     * Adds one rejection to the pair's weights and cancels an immediate prior confirmation of the same pair
+     * (from the Space commit that preceded Backspace).
      */
     @JvmStatic @JvmOverloads
     fun remember(context: Context, typed: String, correction: String, settings: SettingsValues, at: Int = -1) {
@@ -160,7 +161,10 @@ object RejectedCorrections {
         if (!typed.equals(correction, ignoreCase = true)) Memory.onCorrectionUndone(context, typed, settings, at)
         // stage 51: a word of another language kept against the correction is remembered (its own rules)
         ForeignWords.onCorrectionUndone(context, typed, correction, settings, at)
-        if (RuleCorrections.wasOffered(typed, correction)) RuleCorrections.undone.incrementAndGet()
+        if (RuleCorrections.wasOffered(typed, correction)) {
+            RuleCorrections.undone.incrementAndGet()
+            RuleCorrections.onUndone(typed, correction)
+        }
         add(context, typed, correction, settings, confirmed = 0.0, rejected = 1.0)
     }
 

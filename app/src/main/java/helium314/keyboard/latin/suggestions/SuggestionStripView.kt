@@ -5,6 +5,7 @@
  */
 package helium314.keyboard.latin.suggestions
 
+import android.os.Build
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -187,7 +188,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun isWritingSession(): Boolean = barState.calmWriting
 
     /** A character key, a wipe or a delete went to the field (the hook of the listener); starts the session, ends a pinned choice of the tools. */
-    fun onTyped() {
+    @JvmOverloads
+    fun onTyped(isDelete: Boolean = false) {
         if (!fixedBar) return
         updateCalm()
         barState.onTyped()
@@ -195,8 +197,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         cancelPause()
         if (barState.calmWriting) calmHandler.postDelayed(writingPause, BarState.WRITING_PAUSE_MS)
         // the words that wait for the next list get their time from the last key, not from the neutral update: at a normal typing pace the
-        // bar does not blink empty between two words, only in a real pause
-        if (staleWords) {
+        // bar does not blink empty between two words, only in a real pause.
+        // On repeated Backspace, do not keep pushing the release timer forward forever or dead words from an already-deleted word stay frozen.
+        if (staleWords && !isDelete) {
             calmHandler.removeCallbacks(releaseWords)
             calmHandler.postDelayed(releaseWords, BarState.CALM_DEBOUNCE_MS)
         }
@@ -405,6 +408,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         pinnedKeys.isVisible = !toolbarVisible || flatStyle
         suggestionsStrip.isVisible = !toolbarVisible && !emojis
         toolbarContainer.isVisible = toolbarVisible && !emojis
+        syncInlineSurfaces()
 
         if (DEBUG_SUGGESTIONS) {
             for (view in debugInfoViews) {
@@ -531,6 +535,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // workaround for a bug with inline suggestions views that just keep showing up otherwise, https://github.com/HeliBorg/HeliBoard/pull/386
         if (view === this) {
             suggestionsStrip.visibility = visibility
+            syncInlineSurfaces()
             if (fixedBar && visibility == VISIBLE) applyBarState() // the workaround above must not show words next to the tools
         }
         // the strip goes away for the emoji and clipboard views: an open menu must not stay over them
@@ -666,7 +671,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val index = view.tag as? Int ?: return false
         val words = suggestedWords
         if (index != helium314.keyboard.agent.CurrentWordShown.LEFT_INDEX || index >= words.size() || words.isPunctuationSuggestions) return false
-        return words.getInfo(index).mSourceDict == Dictionary.DICTIONARY_USER_TYPED
+        return words.mWillAutoCorrect || words.getInfo(index).mSourceDict == Dictionary.DICTIONARY_USER_TYPED
     }
 
     private fun cancelRestore() {
@@ -813,7 +818,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestedWords.mWillAutoCorrect, suggestedWords.mIsObsoleteSuggestions, suggestedWords.mInputStyle, suggestedWords.mSequenceNumber
         )
         setSuggestions(newSuggestedWords, direction != 1)
-        if (fixedBar) applyBarState() else suggestionsStrip.isVisible = true
+        if (fixedBar) applyBarState() else { suggestionsStrip.isVisible = true; syncInlineSurfaces() }
 
         // Show the toolbar if no suggestions are left and the "Auto show toolbar" setting is enabled
         if (this.suggestedWords.isEmpty && Settings.getValues().mAutoShowToolbar) {
@@ -1006,6 +1011,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     /** One consistent set of visibilities for the state of the bar; the only place that decides it in the fixed bar. */
+    /** Inline autofill chips are surfaces of another process: they must be hidden with the strip that holds them. */
+    private fun syncInlineSurfaces() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return // inline autofill exists from Android 11 on
+        helium314.keyboard.latin.utils.InlineAutofillUtils.showSurfaces(suggestionsStrip, suggestionsStrip.visibility == VISIBLE)
+    }
+
     private fun applyBarState() {
         if (!fixedBar) return
         val emojis = emojiRow?.isVisible == true // stage 23b: neither tools nor words while emojis are shown
@@ -1013,6 +1024,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val tools = barState.show == BarState.Show.TOOLS || gridOpen()
         toolbarContainer.isVisible = tools && !emojis
         suggestionsStrip.isVisible = !tools && !emojis
+        syncInlineSurfaces()
         endCircle?.isVisible = endCircleShown() // stage 99: the circle stands beside the words
         pinnedKeys.visibility = GONE
         if (DEBUG_SUGGESTIONS) {

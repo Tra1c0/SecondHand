@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object EmojiSuggestions {
     const val MAX_EMOJIS = 2
+    const val MAX_EMOJIS_ENHANCED = 5
     private const val ASSET = "emoji_keywords.bin"
 
     /** Marks the emojis this adds; the type is the emoji dictionary's, so they are treated like its emojis. */
@@ -32,6 +33,18 @@ object EmojiSuggestions {
 
     @Volatile private var table: EmojiKeywords? = null
     private val loadStarted = AtomicBoolean(false)
+    /** Session usage counts for Gboard-style recency/frequency ranking (memory only, never logged). */
+    private val usageCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** Records that the user picked [emoji] so future suggestions rank it higher. */
+    @JvmStatic
+    fun recordEmojiPicked(emoji: String, settings: SettingsValues?) {
+        if (emoji.isBlank() || settings == null) return
+        if (settings.mLearningPaused || settings.mIncognitoModeEnabled || settings.mInputAttributes.mIsPasswordField) return
+        synchronized(usageCounts) {
+            usageCounts[emoji] = ((usageCounts[emoji] ?: 0) + 1).coerceAtMost(1000)
+        }
+    }
 
     /** Starts reading the table once, off the calling thread. */
     fun ensureLoading(context: Context) {
@@ -67,6 +80,7 @@ object EmojiSuggestions {
         loadStarted.set(true)
         table = keywords
         lockCheckedAt = 0L
+        usageCounts.clear()
     }
 
     /** Tests: ask the lock state again on the next hit. */
@@ -80,26 +94,44 @@ object EmojiSuggestions {
         (listOfNotNull(mainLocale?.language?.takeIf { it.isNotEmpty() }) + listOf("de", "en")).distinct()
 
     /**
-     * Adds up to [MAX_EMOJIS] minus the emojis already in [suggestions] for [typedWord]. [wordLanguage]:
-     * the language of the dictionary that knows the typed word, null if none does; a known word gets
-     * no word starts or typos and is looked up only in its own language (German "Tag" is no price tag,
-     * English "love" typed among German is still ❤️). With [hasAutoCorrection] nothing is put at the
-     * first place, which would be the correction.
+     * Adds up to [MAX_EMOJIS] (or [MAX_EMOJIS_ENHANCED] when [SettingsValues.mReactiveEmojiRanking] is on)
+     * minus the emojis already in [suggestions] for [typedWord].
      */
+    @JvmOverloads
     fun addTo(
         suggestions: MutableList<SuggestedWordInfo>, typedWord: String, mainLocale: Locale?, wordLanguage: String?,
-        hasAutoCorrection: Boolean, settings: SettingsValues, context: Context?,
+        hasAutoCorrection: Boolean, settings: SettingsValues, context: Context?, prevWord: String? = null,
     ) {
         if (!isOn(settings) || typedWord.none { it.isLetter() }) return
         if (KeyboardCommands.isCommandWord(typedWord)) return
-        val keywords = table ?: run { context?.let { ensureLoading(it) }; return }
+        val enhanced = settings.mReactiveEmojiRanking
+        val maxEmojis = if (enhanced) MAX_EMOJIS_ENHANCED else MAX_EMOJIS
         val present = suggestions.count { it.isEmoji }
-        val wanted = MAX_EMOJIS - present
+        val wanted = maxEmojis - present
         if (wanted <= 0) return
+
+        val phraseHits = if (enhanced) {
+            dev.agentkeyboard.core.EmojiPhraseRanker.phraseEmojis(prevWord, typedWord)
+                .filter { emoji -> !SupportedEmojis.isUnsupported(emoji) && suggestions.none { it.mWord == emoji } }
+        } else emptyList()
+
+        val keywords = table
+        if (keywords == null) {
+            context?.let { ensureLoading(it) }
+            if (phraseHits.isEmpty()) return
+        }
+
         val order = if (wordLanguage.isNullOrEmpty()) languages(mainLocale) else (listOf(wordLanguage) + languages(mainLocale)).distinct()
-        val found = keywords.suggest(typedWord, order, limit = MAX_EMOJIS + 2, isWord = wordLanguage != null)
-            .filter { emoji -> !SupportedEmojis.isUnsupported(emoji) && suggestions.none { it.mWord == emoji } }
-            .take(wanted)
+        val keywordHits = if (keywords != null) {
+            keywords.suggest(typedWord, order, limit = maxEmojis + 4, isWord = wordLanguage != null)
+                .filter { emoji -> !SupportedEmojis.isUnsupported(emoji) && suggestions.none { it.mWord == emoji } }
+        } else emptyList()
+
+        val found = if (enhanced) {
+            dev.agentkeyboard.core.EmojiPhraseRanker.rank(phraseHits, keywordHits, usageCounts, wanted)
+        } else {
+            keywordHits.take(wanted)
+        }
         if (found.isEmpty()) return
         // locked device: nothing extra (asked only after a hit, at most every LOCK_CHECK_MS)
         if (context != null && isLocked(context)) return

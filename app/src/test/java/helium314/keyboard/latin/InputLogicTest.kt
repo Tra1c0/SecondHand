@@ -6726,6 +6726,7 @@ class InputLogicTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test fun screenshotChipOnlyBetweenWordsAlsoWithoutComposition() {
         // a field without suggestions does not compose: the character before the cursor decides
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false) }
         val strip = screenshotStrip()
         currentInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         setText("")
@@ -7841,6 +7842,7 @@ class InputLogicTest {
     // stage 55: the card "Letztes Feld" gets the values the engine used when the keyboard started in the field
     @Test fun lastFieldHoldsWhatTheEngineUsedInTheField() {
         val lastField = helium314.keyboard.agent.LastField
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false) }
         val german = SubtypeSettings.getResourceSubtypesForLocale("de".constructLocale()).first()
         val spanish = SubtypeSettings.getResourceSubtypesForLocale("es".constructLocale()).first()
         for (subtype in listOf(german, spanish)) SubtypeSettings.addEnabledSubtype(latinIME.prefs(), subtype)

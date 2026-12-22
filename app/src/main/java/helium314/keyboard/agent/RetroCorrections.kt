@@ -98,7 +98,7 @@ class RetroCorrections(private val logic: InputLogic) {
         val repair = settings.mRetroRepair
         val punctuate = settings.mAutoPunctuation
         if (!repair && !punctuate || !eligible(ime, settings)) return
-        if (!logic.mayCheckRetro()) return
+        if (!logic.mayCheckRetro(codePoint)) return
         // Enter that sends or goes on (an editor action) put no line break into this text: nothing to check
         if (codePoint == Constants.CODE_ENTER && InputTypeUtils.getImeOptionsActionIdFromEditorInfo(
                 ime.currentInputEditorInfo ?: return) != EditorInfo.IME_ACTION_NONE) return
@@ -146,6 +146,11 @@ class RetroCorrections(private val logic: InputLogic) {
         if (outcome != ApplyOutcome.SUBMITTED) { stale.incrementAndGet(); KeyLatency.retro(nanos, "refused"); return }
         val cursorAfter = from + edit.replacement.length
         undo = Undo(cursorAfter, edit.old, edit.replacement, edit.pairs)
+        if (settings.mReactiveCorrectionUndoChip && settings.mBackspaceRevertsAutocorrect) {
+            val labelOld = edit.pairs.firstOrNull()?.first ?: edit.old
+            val labelNew = edit.pairs.firstOrNull()?.second ?: edit.replacement
+            CorrectionUndoChip.offer(labelOld, labelNew, CorrectionUndoChip.Kind.RETRO, ime.agentEditorGeneration)
+        }
         edit.pairs.forEachIndexed { i, (old, new) ->
             appliedHere[fieldStart + edit.pairStarts[i]] = key(old, new)
             RuleCorrections.offered(old, new) // a rejection is learning data like that of the other rule corrections

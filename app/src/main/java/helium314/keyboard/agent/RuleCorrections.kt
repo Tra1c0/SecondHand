@@ -40,10 +40,26 @@ object RuleCorrections {
     @JvmStatic fun mayLearn(settings: SettingsValues?): Boolean =
         settings != null && settings.mUsePersonalizedDicts && !settings.mLearningPaused && !settings.mIncognitoModeEnabled && !settings.mIsLocked
 
+    @Volatile private var lastCommittedKey: String? = null
+
     /** A word was committed; counts a rule correction that went into the field. */
     @JvmStatic fun onCommitted(typed: String?, word: String) {
-        if (typed != null && typed != word && wasOffered(typed, word)) kept.incrementAndGet()
+        if (typed != null && typed != word && wasOffered(typed, word)) {
+            kept.incrementAndGet()
+            lastCommittedKey = key(typed, word)
+        }
     }
 
-    internal fun resetForTest() { synchronized(lock) { recent.clear() }; kept.set(0); undone.set(0) }
+    /** Immediate Backspace undo of the rule correction that was just committed. */
+    @JvmStatic fun onUndone(typed: String, correction: String) {
+        if (lastCommittedKey == key(typed, correction)) {
+            lastCommittedKey = null
+            while (true) {
+                val cur = kept.get()
+                if (cur <= 0 || kept.compareAndSet(cur, cur - 1)) break
+            }
+        }
+    }
+
+    internal fun resetForTest() { synchronized(lock) { recent.clear() }; lastCommittedKey = null; kept.set(0); undone.set(0) }
 }

@@ -136,6 +136,24 @@ public class InlineAutofillUtils {
     }
 
     /**
+     * Fork: shows or hides the surfaces below [root] (the inline autofill chips and their clip background). A
+     * SurfaceView only follows its own visibility, not a hidden ancestor: when the strip holding the chips is hidden
+     * (the fixed bar shows its tools), the chips' surfaces, owned by the autofill service, would stay on screen at a
+     * stale place, for example over the keys.
+     */
+    public static void showSurfaces(@Nullable final View root, final boolean shown) {
+        if (root == null) return;
+        if (root instanceof SurfaceView surfaceView) {
+            final int visibility = shown ? View.VISIBLE : View.INVISIBLE;
+            if (surfaceView.getVisibility() != visibility) surfaceView.setVisibility(visibility);
+            return;
+        }
+        if (root instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) showSurfaces(group.getChildAt(i), shown);
+        }
+    }
+
+    /**
      * This class is a container for showing {@link InlineContentView}s for cases
      * where you want to ensure they appear only in a given area in your app. An
      * example is having a scrollable list of items. Note that without this container

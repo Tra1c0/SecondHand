@@ -73,7 +73,9 @@ class DiagnoseScreenTest {
     private val secrets = listOf("GEHEIM-ZWISCHENABLAGE", "sk-GEHEIMER-SCHLUESSEL", "com.example.geheim", "Geheimsymbol")
 
     @Before fun setUp() {
-        app.prefs().edit().clear().putBoolean(AgentPreferences.SYMBOL_DRAWING, true)
+        app.prefs().edit().clear()
+            .putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false)
+            .putBoolean(AgentPreferences.SYMBOL_DRAWING, true)
             .putString("agent_test_marker", secrets[1]).commit()
         HapticChain.deviceForTest = vibrator
         EmojiMixer.resetForTest()

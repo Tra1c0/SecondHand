@@ -64,9 +64,9 @@ object InformalWords {
     fun protects(words: Set<String>, typed: String, languages: Collection<String?>): Boolean {
         if (typed.length !in 1..MAX_LENGTH || !appliesTo(languages)) return false
         val word = normalize(typed)
-        if (word in words || isExpressive(typed)) return true
+        if (word in words || isExpressive(typed) || SlangMatcher.isProductiveDenglish(typed)) return true
         return listOf(word.trimStart('\''), word.trimEnd('\''), word.trim('\'')).any {
-            it.isNotEmpty() && it != word && (it in words || isExpressive(it))
+            it.isNotEmpty() && it != word && (it in words || isExpressive(it) || SlangMatcher.isProductiveDenglish(it))
         }
     }
 }

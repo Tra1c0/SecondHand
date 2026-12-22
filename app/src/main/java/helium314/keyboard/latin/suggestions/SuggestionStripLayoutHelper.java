@@ -457,11 +457,19 @@ final class SuggestionStripLayoutHelper {
 
     private int setupWordViewsAndReturnStartIndexOfMoreSuggestions(
             final SuggestedWords suggestedWords, final int maxSuggestionInStrip) {
+        final SettingsValues settingsValues = Settings.getValues();
+        final boolean suppressDuplicateCenter = settingsValues.mReactiveDeleteLiveWord
+                && !suggestedWords.mWillAutoCorrect
+                && suggestedWords.size() >= 3
+                && suggestedWords.getInfo(1).isKindOf(SuggestedWordInfo.KIND_TYPED)
+                && suggestedWords.getInfo(2).isKindOf(SuggestedWordInfo.KIND_TYPED)
+                && TextUtils.equals(suggestedWords.getWord(1), suggestedWords.getWord(2));
         // Clear all suggestions first
         for (int positionInStrip = 0; positionInStrip < maxSuggestionInStrip; ++positionInStrip) {
             final TextView wordView = mWordViews.get(positionInStrip);
             wordView.setText(null);
             wordView.setTag(null);
+            wordView.setBackground(null);
             // Make this inactive for touches in {@link #layoutWord(int,int)}.
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
                 mDebugInfoViews.get(positionInStrip).setText(null);
@@ -477,11 +485,28 @@ final class SuggestionStripLayoutHelper {
                 continue;
             }
             final TextView wordView = mWordViews.get(positionInStrip);
+            if (suppressDuplicateCenter && positionInStrip == mCenterPositionInStrip && indexInSuggestedWords == 1) {
+                count++;
+                continue;
+            }
             // {@link TextView#getTag()} is used to get the index in suggestedWords at
             // {@link SuggestionStripView#onClick(View)}.
             wordView.setTag(indexInSuggestedWords);
             wordView.setText(getStyledSuggestedWord(suggestedWords, indexInSuggestedWords));
             wordView.setTextColor(getSuggestionTextColor(suggestedWords, indexInSuggestedWords));
+            if (settingsValues.mReactiveStripHighlight
+                    && suggestedWords.mWillAutoCorrect
+                    && indexInSuggestedWords == SuggestedWords.INDEX_OF_AUTO_CORRECTION) {
+                final float density = wordView.getResources().getDisplayMetrics().density;
+                final android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+                pill.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                pill.setCornerRadius(14f * density);
+                final int baseColor = mColorAutoCorrect;
+                pill.setColor(Color.argb(38, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor)));
+                pill.setStroke(Math.max(1, Math.round(1f * density)),
+                        Color.argb(72, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor)));
+                wordView.setBackground(pill);
+            }
             KeyboardTypeface.applyToTextView(wordView);
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {
                 mDebugInfoViews.get(positionInStrip).setText(suggestedWords.getDebugString(indexInSuggestedWords));
@@ -505,6 +530,7 @@ final class SuggestionStripLayoutHelper {
             // {@link TextView#getTag()} is used to get the index in suggestedWords at
             // {@link SuggestionStripView#onClick(View)}.
             wordView.setTag(positionInStrip);
+            wordView.setBackground(null);
             wordView.setText(punctuation);
             wordView.setContentDescription(punctuation);
             wordView.setTextScaleX(1.0f);
