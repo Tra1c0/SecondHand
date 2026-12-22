@@ -338,10 +338,10 @@ class UpdateCheckTest {
         Updates.setDaily(app, true)
         val notified = mutableListOf<Long>()
         // the installed debug build of the tests has version code 1
-        Updates.runScheduled(app, { client() }) { notified += it }
-        Updates.runScheduled(app, { client() }) { notified += it }
+        Updates.runScheduled(app, { client() }) { notified.add(it) }
+        Updates.runScheduled(app, { client() }) { notified.add(it) }
         assertEquals(listOf(7L), notified)
-        Updates.runScheduled(app, { client(releases = releasesJson(8, 7)) }) { notified += it }
+        Updates.runScheduled(app, { client(releases = releasesJson(8, 7)) }) { notified.add(it) }
         assertEquals(listOf(7L, 8L), notified)
         assertNotNull(UpdateScheduler.pending(app))
     }
@@ -359,5 +359,19 @@ class UpdateCheckTest {
         File(dir, "update.apk").writeBytes(apkBytes)
         Updates.cleanup(app)
         assertTrue(dir.listFiles().isNullOrEmpty())
+    }
+
+    // stage 121 (h F14): without the permission the build was marked as notified and never announced again
+    @Test fun aBuildThatCouldNotBeAnnouncedIsAnnouncedLater() {
+        val manager = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        Updates.setDaily(app, true)
+        manager.setNotificationsEnabled(false)
+        Updates.runScheduled(app, { client() })
+        assertEquals(0, manager.size())
+        manager.setNotificationsEnabled(true)
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        Updates.runScheduled(app, { client() })
+        assertEquals(1, manager.size())
     }
 }

@@ -39,9 +39,9 @@
     <string name="agent_profile_design">Design</string>
     <string name="agent_profile_layout">Key arrangement</string>
     <string name="agent_profile_gestures">Gestures</string>
-    <string name="agent_profile_design_description">Key style, borders and font size. Colors and custom themes remain available in Appearance.</string>
+    <string name="agent_profile_design_description">The whole look: day and night, colours, key style, icons, borders, radius, font, height, gaps and RGB. An own design comes back with its image.</string>
     <string name="agent_profile_layout_description">Number row, emoji key and language key. Manage languages and custom layout files under Languages and layouts.</string>
-    <string name="agent_profile_gestures_description">Horizontal and vertical space swipes and swipe-to-delete.</string>
+    <string name="agent_profile_gestures_description">Swipes, hold and double tap on the space bar, and swipe-to-delete.</string>
     <string name="agent_profile_save">Save current</string>
     <string name="agent_profile_apply">Apply saved</string>
     <string name="agent_profile_reset">Reset this area</string>
@@ -219,7 +219,7 @@
     <string name="agent_learning_title">Learned words</string>
     <string name="agent_learning_description">What the keyboard learns from your typing stays on this device. It is never sent to an AI provider, and generated or inserted text is not learned.</string>
     <string name="agent_learning_enabled">Learning from typing is on.</string>
-    <string name="agent_learning_disabled">Learning from typing is off (Typing &amp; correction → All correction settings → Personalized suggestions). Switching it off deletes what was learned.</string>
+    <string name="agent_learning_disabled">Learning from typing is off (Typing &amp; correction → All correction settings → Personalized suggestions). Switching it off deletes the typing history, the memory, symbol templates and kept foreign words. Learned typos, undone corrections and your touch pattern are deleted here.</string>
     <string name="agent_learning_pause">Pause learning</string>
     <string name="agent_learning_pause_description">While paused, nothing new is learned and no word is added to your personal dictionary. What was learned before stays and is still used for suggestions.</string>
     <string name="agent_learning_data">Stored on this device</string>
@@ -231,6 +231,8 @@
     <string name="agent_learning_delete">Delete learned words</string>
     <string name="agent_learning_delete_confirm">Delete everything the keyboard learned from your typing, for all languages? Your personal dictionary is not changed. This cannot be undone.</string>
     <string name="agent_learning_deleted">Learned words deleted.</string>
+    <string name="agent_learning_delete_incomplete">Not everything could be deleted. Please try again.</string>
+    <string name="agent_file_not_written">The file could not be written.</string>
     <string name="agent_learning_failed">That did not work. Nothing was changed or exported.</string>
     <string name="agent_cloud_cut_off">The answer was cut off because the text is too long for the model. Nothing is inserted. Select less text or choose a shorter task.</string>
     <string name="agent_cloud_too_long">The answer was too long and was discarded. Nothing is inserted. Try a shorter selection.</string>

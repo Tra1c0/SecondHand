@@ -47,14 +47,15 @@ fun AgentLearningScreen(onClickBack: () -> Unit, sourceFactory: (() -> LearningS
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var deletions by remember { mutableIntStateOf(0) } // stage 121: the sections below read their numbers again
     // Learned words are private: deliberately not rememberSaveable, never in saved instance state.
     var exportContent by remember { mutableStateOf<String?>(null) }
 
-    fun run(done: Int, work: suspend () -> Unit) {
+    fun run(done: Int, failed: Int = R.string.agent_learning_failed, work: suspend () -> Unit) {
         busy = true
         scope.launch {
             try { work(); notice = done }
-            catch (_: Exception) { notice = R.string.agent_learning_failed }
+            catch (_: Exception) { notice = failed }
             finally { busy = false }
         }
     }
@@ -109,33 +110,21 @@ fun AgentLearningScreen(onClickBack: () -> Unit, sourceFactory: (() -> LearningS
             Button(enabled = !busy, onClick = { confirmDelete = true }) { Text(stringResource(R.string.agent_learning_delete)) }
             if (notice != 0) Text(stringResource(notice))
             HorizontalDivider()
-            AutocorrectSection(busy)
+            key(deletions) { AutocorrectSection(busy) }
             HorizontalDivider()
-            TouchSection(busy)
+            key(deletions) { TouchSection(busy) }
         }
     }
     if (confirmDelete) ConfirmationDialog(
         onDismissRequest = { confirmDelete = false },
         onConfirmed = {
             confirmDelete = false
-            run(R.string.agent_learning_deleted) {
-                withContext(Dispatchers.IO) {
-                    source.deleteAll()
-                    // everything learned from typing, as the confirmation says
-                    TypoMemory.clear(context)
-                    helium314.keyboard.agent.FieldCorrectionMemory.clear(context) // stage 49
-                    RejectedCorrections.clear(context)
-                    TouchModel.clear(context)
-                    helium314.keyboard.agent.SymbolDrawing.clearPersonalSymbols(context)
-                    // stage 45: the weights of the context suggestions (numbers only)
-                    helium314.keyboard.agent.ContextLearning.clear(context)
-                    // stage 46 review H1: the memory (phrases, own words, abbreviations) is learned from typing too
-                    helium314.keyboard.agent.Memory.clear(context)
-                    // stage 51: and the words of other languages kept while typing
-                    helium314.keyboard.agent.ForeignWords.clear(context)
-                }
-                counts = emptyMap()
-                symbolDrawings = 0
+            run(R.string.agent_learning_deleted, R.string.agent_learning_delete_incomplete) {
+                val complete = withContext(Dispatchers.IO) { LearningData.deleteEverything(context, source) }
+                counts = if (complete) emptyMap() else null // unknown: count again
+                symbolDrawings = dev.agentkeyboard.core.PersonalInkSymbols.drawings(helium314.keyboard.agent.SymbolDrawing.personalSymbols(context))
+                deletions++
+                check(complete)
             }
         },
         content = { Text(stringResource(R.string.agent_learning_delete_confirm)) },

@@ -64,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.agentkeyboard.core.ProfileGroup
+import helium314.keyboard.agent.AgentDocumentIO
 import helium314.keyboard.agent.FlatPreset
 import helium314.keyboard.agent.KeyboardProfileStore
 import helium314.keyboard.agent.security.credentialAccessAllowed
@@ -126,8 +127,10 @@ class UpdateCardText(val headline: String, val detail: String, val available: Lo
 /**
  * Headline: "Build N verfügbar" only for a build newer than the installed one, "Build N ist aktuell"
  * only when the last check ran on this build; a result from before an update says "Build N installiert".
+ * [known]: the build an earlier check found; it stays installable after a failed check, as on the Updates page (stage 121).
  */
-fun updateCardText(context: Context, status: UpdateStatus, installed: Long, checkedAt: Long, daily: Boolean, now: Long): UpdateCardText {
+fun updateCardText(context: Context, status: UpdateStatus, installed: Long, checkedAt: Long, daily: Boolean, now: Long,
+                   known: Long? = null): UpdateCardText {
     val res = context.resources
     val available = (status as? UpdateStatus.Available)?.build?.takeIf { it > installed }
     val headline = when {
@@ -143,7 +146,7 @@ fun updateCardText(context: Context, status: UpdateStatus, installed: Long, chec
     parts += if (checkedAt > 0) res.getString(R.string.agent_system_updates_checked, checkedWhen(context, checkedAt, now))
     else res.getString(R.string.agent_updates_installed, installed)
     parts += res.getString(if (daily) R.string.agent_system_updates_daily_on else R.string.agent_system_updates_daily_off)
-    return UpdateCardText(headline, parts.joinToString(" · "), available)
+    return UpdateCardText(headline, parts.joinToString(" · "), available ?: known?.takeIf { it > installed && status is UpdateStatus.Failed })
 }
 
 /** Errors of download and install (AgentUpdatesScreen stores them too), not of the check. */
@@ -421,7 +424,8 @@ private fun UpdatesCard(accessible: Boolean, resumed: Int, onNavigate: (String) 
             // the daily job and the Updates page change these in the background
             if (!busy) runCatching { status = settings.status; checkedAt = settings.checkedAt; daily = settings.daily }
         }
-        val text = updateCardText(context, status, installed, checkedAt, daily, System.currentTimeMillis())
+        val known = remember(status) { runCatching { settings.newerBuild(installed) }.getOrNull() }
+        val text = updateCardText(context, status, installed, checkedAt, daily, System.currentTimeMillis(), known)
         // label, headline and detail open the old Updates page (daily switch, download and install)
         Column(
             Modifier.fillMaxWidth()
@@ -509,7 +513,7 @@ private fun AboutRows(onNavigate: (String) -> Unit, row: @Composable (String, St
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
         // as on the old page: warnings of logcat and the app's own log, written on IO
         scope.launch(Dispatchers.IO) {
-            context.getActivity()?.contentResolver?.openOutputStream(uri)?.use { os ->
+            AgentDocumentIO.writeOrTell(context, uri) { os ->
                 os.writer().use { writer ->
                     val logcat = Runtime.getRuntime().exec("logcat -d -b all *:W").inputStream.use { it.reader().readText() }
                     writer.write(logcat + "\n\n" + Log.getLog().joinToString("\n"))

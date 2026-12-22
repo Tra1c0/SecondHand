@@ -38,9 +38,9 @@
     <string name="agent_profile_design">Design</string>
     <string name="agent_profile_layout">Tastenanordnung</string>
     <string name="agent_profile_gestures">Gesten</string>
-    <string name="agent_profile_design_description">Tastenstil, Ränder und Schriftgröße. Farben und eigene Designs bleiben unter Darstellung verfügbar.</string>
+    <string name="agent_profile_design_description">Der ganze Look: Tag und Nacht, Farben, Tastenstil, Symbole, Ränder, Rundung, Schrift, Höhe, Abstand und RGB. Ein eigenes Design kommt mit seinem Bild zurück.</string>
     <string name="agent_profile_layout_description">Zahlenreihe, Emoji- und Sprachtaste. Sprachen und eigene Layoutdateien verwaltest du unter Sprachen und Layouts.</string>
-    <string name="agent_profile_gestures_description">Horizontales und vertikales Wischen auf der Leertaste sowie Wischen zum Löschen.</string>
+    <string name="agent_profile_gestures_description">Wischen, Halten und Doppeltipp auf der Leertaste sowie Wischen zum Löschen.</string>
     <string name="agent_profile_save">Sichern</string>
     <string name="agent_profile_apply">Anwenden</string>
     <string name="agent_profile_reset">Bereich zurücksetzen</string>
@@ -102,7 +102,7 @@
     <string name="agent_file_import">Datei importieren</string>
     <string name="agent_file_exported">Konfiguration exportiert.</string>
     <string name="agent_file_imported">Skill-Belegungen importiert. Keine Aktion wurde ausgeführt.</string>
-    <string name="agent_profile_imported">Gespeichertes Profil importiert. Zum Anwenden auf Gespeichertes anwenden tippen.</string>
+    <string name="agent_profile_imported">Gespeichertes Profil importiert. Tippe auf „Anwenden“, um es zu benutzen.</string>
     <string name="agent_skill_file_description">Der Export enthält die drei Namen und Aktionsbelegungen. Ein Import ersetzt diese Belegungen, ohne angeheftete Tasten zu ändern oder Aktionen auszuführen. API-Schlüssel, Texte und Ergebnisse werden nicht exportiert.</string>
     <string name="agent_runs_title">Auftragsstatus</string>
     <string name="agent_runs_description">Bis zu 20 Statusmeldungen für sieben Tage, auf diesem Gerät verschlüsselt. Quelltexte und Ergebnisse werden nicht aufbewahrt. Ein Neustart wiederholt keine Anfrage und fügt keinen Text ein.</string>
@@ -218,7 +218,7 @@
     <string name="agent_learning_title">Gelernte Wörter</string>
     <string name="agent_learning_description">Was die Tastatur aus deinem Tippen lernt, bleibt auf diesem Gerät. Es wird nie an einen KI-Anbieter gesendet, und erzeugter oder eingefügter Text wird nicht gelernt.</string>
     <string name="agent_learning_enabled">Lernen aus dem Tippen ist an.</string>
-    <string name="agent_learning_disabled">Lernen aus dem Tippen ist aus (Tippen &amp; Korrektur → Alle Korrektur-Einstellungen → Personalisierte Vorschläge). Ausschalten löscht das Gelernte.</string>
+    <string name="agent_learning_disabled">Lernen aus dem Tippen ist aus (Tippen &amp; Korrektur → Alle Korrektur-Einstellungen → Personalisierte Vorschläge). Ausschalten löscht Tipp-Verlauf, Gedächtnis, Symbolvorlagen und behaltene Fremdwörter. Gelernte Tippfehler, zurückgenommene Korrekturen und dein Tippmuster löschst du hier.</string>
     <string name="agent_learning_pause">Lernen pausieren</string>
     <string name="agent_learning_pause_description">Solange pausiert ist, wird nichts Neues gelernt und kein Wort in dein persönliches Wörterbuch aufgenommen. Das bisher Gelernte bleibt und wird weiter für Vorschläge genutzt.</string>
     <string name="agent_learning_data">Auf diesem Gerät gespeichert</string>
@@ -230,6 +230,8 @@
     <string name="agent_learning_delete">Gelernte Wörter löschen</string>
     <string name="agent_learning_delete_confirm">Alles löschen, was die Tastatur aus deinem Tippen gelernt hat, für alle Sprachen? Dein persönliches Wörterbuch bleibt unverändert. Das lässt sich nicht rückgängig machen.</string>
     <string name="agent_learning_deleted">Gelernte Wörter gelöscht.</string>
+    <string name="agent_learning_delete_incomplete">Nicht alles konnte gelöscht werden. Bitte noch einmal versuchen.</string>
+    <string name="agent_file_not_written">Die Datei konnte nicht geschrieben werden.</string>
     <string name="agent_learning_failed">Das hat nicht geklappt. Es wurde nichts geändert oder exportiert.</string>
     <string name="agent_cloud_cut_off">Die Antwort wurde abgeschnitten, weil der Text für das Modell zu lang ist. Nichts wird eingefügt. Markiere weniger Text oder wähle eine kürzere Aufgabe.</string>
     <string name="agent_cloud_too_long">Die Antwort war zu lang und wurde verworfen. Nichts wird eingefügt. Versuche es mit einer kürzeren Auswahl.</string>

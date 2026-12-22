@@ -42,6 +42,22 @@ object LearningData {
     fun counts(source: LearningSource): Map<String, Int> =
         source.languages().associateWith { source.words(it).size }
 
+    /**
+     * Stage 121: deletes everything learned from typing, as the confirmation says. A store that fails does not keep the others;
+     * false when something may be left.
+     */
+    fun deleteEverything(context: Context, source: LearningSource): Boolean = listOf<() -> Unit>(
+        { source.deleteAll() },
+        { TypoMemory.clear(context) },
+        { FieldCorrectionMemory.clear(context) }, // stage 49
+        { RejectedCorrections.clear(context) },
+        { TouchModel.clear(context) },
+        { SymbolDrawing.clearPersonalSymbols(context) },
+        { ContextLearning.clear(context) }, // stage 45: the weights of the context suggestions (numbers only)
+        { Memory.clear(context) }, // stage 46 review H1: phrases, own words and abbreviations are learned from typing too
+        { ForeignWords.clear(context) }, // stage 51: the words of other languages kept while typing
+    ).map { runCatching(it).isSuccess }.all { it }
+
     /** Complete or nothing: an export that does not fit is refused instead of silently cut. */
     fun export(source: LearningSource): String {
         val languages = JSONArray()
@@ -92,10 +108,11 @@ class UserHistoryLearningSource(context: Context) : LearningSource {
      */
     override fun deleteAll() {
         val known = languages()
-        known.forEach { language -> check(dictionary(language).clearAndWait(READ_TIMEOUT_MS)) { "NOT_CLEARED" } }
+        val cleared = known.map { language -> dictionary(language).clearAndWait(READ_TIMEOUT_MS) } // every one, also after a failure
         // Leftovers that are not a language's dictionary (temporary or malformed entries).
         val live = known.map { PREFIX + it + SUFFIX }.toSet()
         historyEntries().filter { it !in live }.forEach { java.io.File(storage.filesDir, it).deleteRecursively() }
+        check(cleared.all { it }) { "NOT_CLEARED" }
     }
 
     private companion object {

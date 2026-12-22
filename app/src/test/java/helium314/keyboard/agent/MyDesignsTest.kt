@@ -355,4 +355,52 @@ class MyDesignsTest {
         prefs.edit().putString(Settings.PREF_THEME_COLORS_NIGHT, d1.themeName).commit()
         assertEquals("d1", MyDesigns.selectedId(prefs))
     }
+
+    // stage 121 (d F8): a saved profile or look names a design by its id; a later design must not take it over
+    @Test fun theIdOfADeletedDesignIsNotGivenAgainWhileItIsStillNamed() {
+        val profiles = KeyboardProfileStore(app)
+        MyDesigns.save(app, MyDesigns.newDesign(app, "Eins"))
+        val profile = MyDesigns.save(app, MyDesigns.newDesign(app, "Profil"))
+        MyDesigns.select(app, profile)
+        profiles.saveCurrent(dev.agentkeyboard.core.ProfileGroup.DESIGN)
+        MyDesigns.delete(app, profile.id)
+        val flat = MyDesigns.save(app, MyDesigns.newDesign(app, "Vor dem flachen Look"))
+        assertFalse(flat.id == profile.id)
+        MyDesigns.select(app, flat)
+        FlatPreset(app).apply()
+        try {
+            MyDesigns.delete(app, flat.id)
+            assertFalse(MyDesigns.newDesign(app, "Drei").id in setOf(profile.id, flat.id))
+        } finally {
+            FlatPreset(app).restore()
+            app.getSharedPreferences(KeyboardProfileStore.STORAGE_NAME, android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    // stage 121 (h F8): a backup holds the active background image, not the folder of the designs
+    @Test fun theImageOfADesignSurvivesARestoredBackup() {
+        start()
+        val background = Settings.getCustomBackgroundFile(app, false, false)
+        background.parentFile!!.mkdirs()
+        val withImage = MyDesigns.save(app, design("d1"), File(app.cacheDir, "picked.img").apply { writeText("design image") })
+        val plain = MyDesigns.save(app, design("d2"))
+        MyDesigns.select(app, withImage)
+        MyDesigns.imageDir(app).deleteRecursively()
+        MyDesigns.select(app, withImage)
+        assertEquals("design image", background.readText())
+
+        MyDesigns.imageDir(app).deleteRecursively()
+        assertTrue(MyDesigns.save(app, withImage.copy(name = "Neu")).hasImage)
+        assertEquals("design image", background.readText())
+
+        MyDesigns.imageDir(app).deleteRecursively()
+        MyDesigns.select(app, plain)
+        assertFalse(background.exists())
+        MyDesigns.select(app, MyDesigns.get(prefs, "d1")!!)
+        assertEquals("design image", background.readText())
+        // a design that was saved without its image does not get it back
+        MyDesigns.save(app, MyDesigns.get(prefs, "d1")!!.copy(hasImage = false))
+        assertFalse(background.exists())
+        assertFalse(MyDesigns.imageFile(app, "d1").exists())
+    }
 }

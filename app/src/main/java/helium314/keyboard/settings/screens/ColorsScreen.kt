@@ -126,7 +126,8 @@ fun ColorsScreen(
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
-        ctx.getActivity()?.contentResolver?.openOutputStream(uri)?.writer()?.use { it.write(getColorString(prefs, newThemeName.text)) }
+        // fork, stage 121: a failure is shown
+        helium314.keyboard.agent.AgentDocumentIO.writeOrTell(ctx, uri) { os -> os.writer().use { it.write(getColorString(prefs, newThemeName.text)) } }
     }
     SearchScreen(
         title = {

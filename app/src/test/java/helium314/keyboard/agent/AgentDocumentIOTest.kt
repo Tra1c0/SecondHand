@@ -55,4 +55,33 @@ class AgentDocumentIOTest {
             assertFailsWith<IllegalArgumentException> { AgentDocumentIO.writeJson(app, unsupported, "{}") }
         }
     }
+
+    // stage 121 (h F13): the backup, the log and the colours ended without a word when the target gave no stream
+    @Test fun aTargetWithoutAStreamIsAFailureThatIsShown() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val uri = android.net.Uri.parse("content://test.provider/refused")
+        org.robolectric.Robolectric.buildContentProvider(NoFileProvider::class.java).create("test.provider")
+        assertEquals(null, context.contentResolver.openOutputStream(uri))
+        assertTrue(runCatching { AgentDocumentIO.openForWriting(context, uri) }.isFailure)
+        assertEquals(false, AgentDocumentIO.writeOrTell(context, uri) { it.write(1) })
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(context.getString(helium314.keyboard.latin.R.string.agent_file_not_written), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+
+        val written = android.net.Uri.parse("content://agent.test.documents/log.txt")
+        val out = java.io.ByteArrayOutputStream()
+        org.robolectric.Shadows.shadowOf(context.contentResolver).registerOutputStream(written, out)
+        assertEquals(true, AgentDocumentIO.writeOrTell(context, written) { it.write(1) })
+        assertEquals(1, out.size())
+    }
+}
+
+/** A document provider that refuses a file without an exception, as some storage apps do. */
+class NoFileProvider : android.content.ContentProvider() {
+    override fun onCreate() = true
+    override fun openFile(uri: Uri, mode: String): android.os.ParcelFileDescriptor? = null
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): android.database.Cursor? = null
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: android.content.ContentValues?): Uri? = null
+    override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
+    override fun update(uri: Uri, values: android.content.ContentValues?, selection: String?, args: Array<out String>?) = 0
 }

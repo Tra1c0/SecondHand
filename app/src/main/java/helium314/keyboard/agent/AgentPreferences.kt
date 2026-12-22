@@ -34,19 +34,19 @@ object AgentPreferences {
     const val AUTOCORRECT_REMEMBER_REJECTED = "agent_autocorrect_remember_rejected"
     /** Opt-in: learn own typos from words picked in the suggestion strip (stage 20b). */
     const val AUTOCORRECT_LEARN_TYPOS = "agent_autocorrect_learn_typos"
-    /** Reversible: context-boosted tap-typing ranking, OOV prefix recovery, and smart typo recovery (default on). */
+    /** Reversible: context-boosted tap-typing ranking, OOV prefix recovery, and smart typo recovery (default off). */
     const val AUTOCORRECT_ENHANCED_RANKING = "agent_autocorrect_enhanced_ranking"
-    /** Reversible: instant 0ms live word state in the strip while deleting / backing into a previous word (default on). */
+    /** Reversible: instant 0ms live word state in the strip while deleting / backing into a previous word (default off). */
     const val REACTIVE_DELETE_LIVE_WORD = "agent_reactive_delete_live_word"
     /** Reversible: pill highlight on the active autocorrect candidate and clearer slot hierarchy in the strip (default on). */
     const val REACTIVE_STRIP_HIGHLIGHT = "agent_reactive_strip_highlight"
     /** Reversible: compact one-tap revert chip in the strip after autocorrect or retro-correction (default on). */
     const val REACTIVE_CORRECTION_UNDO_CHIP = "agent_reactive_correction_undo_chip"
-    /** Reversible: productive Denglish/slang recognition and active slang learning with typo correction (default on). */
+    /** Reversible: corrects typos toward the own slang words of the memory; does nothing without [MEMORY] (default on). */
     const val AUTOCORRECT_SLANG_LEARNING = "agent_autocorrect_slang_learning"
-    /** Reversible: Gboard-style emoji ranking (up to 5 emojis, recency boost, phrase-to-emoji) (default on). */
+    /** Reversible: Gboard-style emoji ranking (up to 5 emojis, recency boost, phrase-to-emoji) (default off). */
     const val REACTIVE_EMOJI_RANKING = "agent_reactive_emoji_ranking"
-    /** Reversible: heuristic email/password field detection and one-tap email domain chips on '@' (default on). */
+    /** Reversible: one-tap email domain chips on '@' (default on). Password fields are recognised whether it is on or not. */
     const val SMART_FIELD_DETECTION = "agent_smart_field_detection"
     /** Reversible: built-in DE/EN bigram predictions, ambiguity margin check, and merged-word split recovery (default on). */
     const val SMART_BIGRAM_PREDICTIONS = "agent_smart_bigram_predictions"

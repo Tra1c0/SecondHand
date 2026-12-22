@@ -17,7 +17,7 @@ import helium314.keyboard.latin.utils.prefs
 import kotlinx.serialization.json.*
 
 /** Separate, deliberately small profile scopes. Never persists typing history or credentials. */
-class KeyboardProfileStore(context: Context) : ProfileStore {
+class KeyboardProfileStore(private val context: Context) : ProfileStore {
     private val keyboardPrefs = context.prefs()
     private val storage = context.getSharedPreferences(STORAGE_NAME, Context.MODE_PRIVATE)
 
@@ -103,6 +103,11 @@ class KeyboardProfileStore(context: Context) : ProfileStore {
 
     fun saveCurrent(group: ProfileGroup) = write(capture(group))
 
+    /** The colour themes the saved design profile names, by day and by night. */
+    fun savedThemes(): List<String> = runCatching { read(ProfileGroup.DESIGN) }.getOrNull()?.values.orEmpty()
+        .filterKeys { it == Settings.PREF_THEME_COLORS || it == Settings.PREF_THEME_COLORS_NIGHT }
+        .values.mapNotNull { (it as? PreferenceValue.Choice)?.value }
+
     /**
      * Stage 34: the saved design profile names own light patterns by id and content check. When
      * the own patterns change ([RgbOwnPatterns.write]), its RGB text follows through [follow]
@@ -167,6 +172,7 @@ class KeyboardProfileStore(context: Context) : ProfileStore {
             }
         }
         check(edit.commit())
+        if (profile.group == ProfileGroup.DESIGN) MyDesigns.followColors(context) // stage 121
         KeyboardIconsSet.needsReload = true
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
     }

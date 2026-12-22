@@ -485,4 +485,15 @@ class SettingsSystemAreaTest {
         assertTrue(near(0xFF94A3B8.toInt(), heroPixel), "hero #%08X".format(heroPixel))
         assertEquals(androidx.compose.ui.graphics.Color(0xFF0B0B0F).toArgb(), bitmap.getPixel(2, bitmap.height - 2))
     }
+
+    // stage 121 (h F7): the known build stays installable after a failed check, as on the Updates page
+    @Test fun aFailedCheckKeepsTheKnownBuild() {
+        val asset = dev.agentkeyboard.core.ReleaseAsset("x.apk", 1, "https://example.com/x.apk")
+        UpdateSettings(app).remember(dev.agentkeyboard.core.AvailableBuild(installed + 1, asset, asset), installed)
+        UpdateSettings(app).status = UpdateStatus.Failed(UpdateError.NETWORK)
+        assertEquals(installed + 1, UpdateSettings(app).newerBuild(installed))
+        start()
+        assertEquals("Prüfung fehlgeschlagen", text(SYSTEM_UPDATES_HEADLINE_TAG))
+        compose.onNodeWithTag(SYSTEM_INSTALL_TAG).assert(hasText("Build ${installed + 1} installieren"))
+    }
 }

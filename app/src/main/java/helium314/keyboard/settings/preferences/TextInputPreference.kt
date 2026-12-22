@@ -36,7 +36,11 @@ fun TextInputPreference(setting: Setting, default: String, info: String? = null,
             title = { Text(setting.title) },
             description = if (info == null) null else { { Text(info) } },
             checkTextValid = checkTextValid,
-            onNeutral = { prefs.edit { remove(setting.key) }; showDialog = false },
+            onNeutral = {
+                prefs.edit { remove(setting.key) }
+                KeyboardSwitcher.getInstance().setThemeNeedsReload() // fork, stage 121: as after a new text
+                showDialog = false
+            },
             neutralButtonText = stringResource(R.string.button_default)
         )
     }

@@ -96,13 +96,11 @@ object DesignTiles {
      */
     fun select(context: Context, tile: Tile) {
         val prefs = context.prefs()
+        if (tile is Tile.Flat) return FlatPreset(context).apply() // leaves the design itself, after its backup
         // a built-in look has the radius and font of its style and no design image
         MyDesigns.leaveDesign(context)
         when (tile) {
-            is Tile.Flat -> {
-                FlatPreset(context).apply()
-                return
-            }
+            is Tile.Flat -> return
             is Tile.System -> prefs.edit {
                 putBoolean(Settings.PREF_THEME_DAY_NIGHT, true)
                 putString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)

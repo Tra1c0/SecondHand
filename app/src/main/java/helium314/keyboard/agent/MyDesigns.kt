@@ -94,9 +94,10 @@ object MyDesigns {
         val borders = style == KeyboardTheme.STYLE_FLAT || prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
         val theme = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)!!
         val current = KeyboardTheme.getPreviewColors(context, theme, style, withBackgroundImage = false)
-        val existing = list(prefs).map { it.id }.toSet()
+        // stage 121: nor the id of a deleted design that the saved profile or the look before the flat one still names
+        val taken = list(prefs).map { it.themeName } + KeyboardProfileStore(context).savedThemes() + FlatPreset(context).savedThemes()
         var n = list(prefs).size + 1
-        while ("d$n" in existing) n++
+        while (THEME_PREFIX + "d$n" in taken) n++
         return Design(
             id = "d$n",
             name = name,
@@ -142,6 +143,7 @@ object MyDesigns {
         val others = list(prefs).filterNot { it.id == design.id }
         require(others.size < MAX_DESIGNS)
         val target = imageFile(context, design.id)
+        if (image == null && design.hasImage) recoverImage(context, design.id)
         val saved = when {
             image != null -> {
                 target.parentFile?.mkdirs()
@@ -186,9 +188,37 @@ object MyDesigns {
                 }
             }
         }
-        if (design.hasImage && imageFile(context, design.id).isFile) installBackground(context, design.id)
-        else releaseBackground(context)
+        showImage(context, design)
         reload()
+    }
+
+    private fun showImage(context: Context, design: Design?) {
+        if (design?.hasImage == true) recoverImage(context, design.id)
+        if (design?.hasImage == true && imageFile(context, design.id).isFile) installBackground(context, design.id)
+        else releaseBackground(context)
+    }
+
+    /**
+     * Stage 121: the colours were set from elsewhere (a profile, the look before the flat one). The image is not part of them,
+     * so it follows the design they belong to; without one, the owner's own image comes back.
+     */
+    fun followColors(context: Context) {
+        val prefs = context.prefs()
+        val theme = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS).orEmpty()
+        showImage(context, if (theme.startsWith(THEME_PREFIX)) get(prefs, theme.removePrefix(THEME_PREFIX)) else null)
+    }
+
+    /**
+     * Stage 121: a restored backup holds the background image but not the folder of the designs. The image of design [id] is
+     * then the background itself; it goes back to the design before anything replaces it.
+     */
+    private fun recoverImage(context: Context, id: String) {
+        val file = imageFile(context, id)
+        val prefs = context.prefs()
+        val background = Settings.getCustomBackgroundFile(context, false, false)
+        if (file.isFile || prefs.getString(PREF_BACKGROUND_FROM, null) != id || !isDesignImage(prefs, background)) return
+        file.parentFile?.mkdirs()
+        background.copyTo(file)
     }
 
     /**
@@ -316,7 +346,8 @@ object MyDesigns {
     /** Takes a design image off the background and puts back the owner's own image, if there was one. */
     fun releaseBackground(context: Context) {
         val prefs = context.prefs()
-        if (prefs.getString(PREF_BACKGROUND_FROM, null) == null) return
+        val from = prefs.getString(PREF_BACKGROUND_FROM, null) ?: return
+        if (get(prefs, from)?.hasImage == true) recoverImage(context, from)
         val background = Settings.getCustomBackgroundFile(context, false, false)
         val before = File(imageDir(context), BACKGROUND_BEFORE)
         if (isDesignImage(prefs, background)) {

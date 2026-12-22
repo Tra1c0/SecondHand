@@ -740,7 +740,10 @@ object CommandSystem {
         val before = ClipCommand.historyEnabled(context)
         context.prefs().edit { putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, on) }
         Done(undo = { _, _ -> context.prefs().edit { putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, before) } },
-            after = { _ -> if (before != on) ClipboardDao.getInstance(context)?.clearNonPinned() })
+            after = { _ -> if (before != on) {
+                ClipboardDao.getInstance(context)?.clearNonPinned()
+                helium314.keyboard.agent.shelf.Shelf.keepPinnedOnly(context) // stage 121: the screenshots as well
+            } })
     }
 
     // ---- shown values ----

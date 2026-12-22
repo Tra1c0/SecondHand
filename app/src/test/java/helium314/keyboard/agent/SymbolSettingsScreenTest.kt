@@ -351,4 +351,32 @@ class SymbolSettingsScreenTest {
         assertFalse(app.prefs().getBoolean(helium314.keyboard.latin.settings.Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true))
         assertMemoryEmpty()
     }
+
+    // stage 121 (h F5, F10): one store that cannot be emptied stopped the others, and the page said "nothing was changed"
+    // while it still showed the old numbers of what was gone
+    @Test fun aFailedDeletionDeletesTheRestSaysSoAndShowsWhatIsLeft() {
+        somePersonalTemplates()
+        val typos = AgentStorageContexts.keyboard(app).getSharedPreferences("agent_typo_memory", android.content.Context.MODE_PRIVATE)
+        typos.edit().putString("pairs", """[{"typed":"vieleicht","lang":"de","meant":[{"word":"vielleicht","form":"vielleicht","total":3,"contexts":{}}]}]""").commit()
+        TypoMemory.resetForTest()
+        assertEquals(1, TypoMemory.all(app).size)
+        val stuck = object : LearningSource {
+            override fun languages() = listOf("de")
+            override fun words(language: String) = emptyList<LearnedWord>()
+            override fun deleteAll() = error("NOT_CLEARED")
+        }
+        compose.setContent { Theme(true) { helium314.keyboard.settings.screens.AgentLearningScreen(onClickBack = {}, sourceFactory = { stuck }) } }
+        compose.waitForIdle()
+        compose.onNode(hasText("Gelernte Wörter löschen") and hasClickAction()).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(hasText("Gelernte Wörter löschen") and hasClickAction()).onLast().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText("Nicht alles konnte gelöscht werden", substring = true)).fetchSemanticsNodes().isNotEmpty()
+                || compose.onAllNodes(hasText("Das hat nicht geklappt", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("Nicht alles konnte gelöscht werden", substring = true)).assertExists()
+        assertTrue(TypoMemory.all(app).isEmpty())
+        assertTrue(SymbolDrawing.personalSymbols(app).isEmpty())
+        compose.onNode(hasText(app.getString(helium314.keyboard.latin.R.string.agent_autocorrect_typos, 0, 0))).assertExists()
+    }
 }

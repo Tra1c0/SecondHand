@@ -157,6 +157,9 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
     val suggestions = stripShown && bool(Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS)
     val hasEmojiDict = remember { DictionaryInfoUtils.getLocalesWithEmojiDicts(context).isNotEmpty() }
     val needsAutocorrect = stringResource(R.string.agent_typing_needs_autocorrect)
+    // stage 121: switches that do nothing without another one say so
+    val memory = bool(AgentPreferences.MEMORY, false)
+    val reverts = bool(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT)
 
     AgentSettingsTheme {
         Column(
@@ -202,7 +205,8 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
                 PrefSwitch(R.string.agent_typing_enhanced_ranking, stringResource(R.string.agent_typing_enhanced_ranking_sub),
                     AgentPreferences.AUTOCORRECT_ENHANCED_RANKING, false, autocorrect, needsAutocorrect, ::bool, ::put)
                 PrefSwitch(R.string.agent_typing_slang_learning, stringResource(R.string.agent_typing_slang_learning_sub),
-                    AgentPreferences.AUTOCORRECT_SLANG_LEARNING, true, autocorrect, needsAutocorrect, ::bool, ::put)
+                    AgentPreferences.AUTOCORRECT_SLANG_LEARNING, true, autocorrect && memory,
+                    if (autocorrect) stringResource(R.string.agent_typing_needs_memory) else needsAutocorrect, ::bool, ::put)
                 PrefSwitch(R.string.agent_typing_smart_bigrams, stringResource(R.string.agent_typing_smart_bigrams_sub),
                     AgentPreferences.SMART_BIGRAM_PREDICTIONS, true, true, null, ::bool, ::put)
                 PrefSwitch(R.string.agent_typing_smart_fields, stringResource(R.string.agent_typing_smart_fields_sub),
@@ -211,7 +215,8 @@ fun AgentAreaTypingScreen(onNavigate: (String) -> Unit, onClickBack: () -> Unit)
                     Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT,
                     Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT, autocorrect, needsAutocorrect, ::bool, ::put)
                 PrefSwitch(R.string.agent_typing_undo_chip, stringResource(R.string.agent_typing_undo_chip_sub),
-                    AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP, true, autocorrect, needsAutocorrect, ::bool, ::put)
+                    AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP, true, autocorrect && reverts,
+                    if (autocorrect) stringResource(R.string.agent_typing_needs_revert) else needsAutocorrect, ::bool, ::put)
                 PrefSwitch(R.string.agent_autocorrect_keep_umlaut, stringResource(R.string.agent_typing_keep_umlaut_sub),
                     AgentPreferences.AUTOCORRECT_KEEP_UMLAUT_VARIANTS, true, autocorrect, needsAutocorrect, ::bool, ::put)
                 PrefSwitch(R.string.agent_autocorrect_remember, stringResource(R.string.agent_typing_remember_sub),

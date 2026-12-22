@@ -86,8 +86,9 @@ object UpdateNotifier {
         .putExtra(AgentPreferences.OPEN_SETTINGS_DESTINATION, AgentPreferences.UPDATES_DESTINATION)
 
     @SuppressLint("MissingPermission") // allowed() checks POST_NOTIFICATIONS first
-    fun show(context: Context, build: Long) {
-        if (!allowed(context)) return
+    /** Whether the notification was shown. */
+    fun show(context: Context, build: Long): Boolean {
+        if (!allowed(context)) return false
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             manager.createNotificationChannel(NotificationChannel(CHANNEL,
@@ -101,7 +102,7 @@ object UpdateNotifier {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        try { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
-        catch (_: SecurityException) { } // permission withdrawn in the meantime
+        return try { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification); true }
+        catch (_: SecurityException) { false } // permission withdrawn in the meantime
     }
 }

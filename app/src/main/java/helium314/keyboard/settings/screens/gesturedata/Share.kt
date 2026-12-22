@@ -188,10 +188,11 @@ private fun getData(ids: List<Long>): ManagedActivityResultLauncher<Intent, Acti
     return filePicker { uri ->
         val dao = GestureDataDao.getInstance(ctx) ?: return@filePicker
         scope.launch {
-            ctx.getActivity()?.contentResolver?.openOutputStream(uri)?.use { os ->
+            // fork, stage 121: only what was written counts as exported
+            val written = helium314.keyboard.agent.AgentDocumentIO.writeOrTell(ctx, uri) { os ->
                 writeOutputToZipStream(dao.getJsonData(ids, ctx), getGestureDataFileName(ctx), os)
             }
-            dao.markAsExported(ids, ctx)
+            if (written) dao.markAsExported(ids, ctx)
             gestureIdsBeingExported = null
             progress = 0
         }

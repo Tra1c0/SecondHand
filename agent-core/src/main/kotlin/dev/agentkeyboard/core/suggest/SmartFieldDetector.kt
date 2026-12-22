@@ -12,8 +12,14 @@ object SmartFieldDetector {
         "password", "newpassword", "currentpassword", "creditcardsecuritycode",
     )
     private val PASSWORD_WORDS = Regex(
-        "(?<![\\p{L}])(passwort|password|kennwort|geheimzahl|passcode|pin|cvv|cvc|sicherheitscode|zugangscode|masterpasswort|contraseña)(?![\\p{L}])"
+        "(?<![\\p{L}])(passwort|password|kennwort|geheimzahl|passcode|cvv|cvc|sicherheitscode|zugangscode|masterpasswort|contraseña)(?![\\p{L}])"
     )
+    /** Stage 121: "Pin" is also a post or a needle on a map ("Describe your Pin"): then such a word stands beside it, or a whole sentence. */
+    private val PIN = Regex("(?<![\\p{L}])pin(?![\\p{L}])", RegexOption.IGNORE_CASE)
+    private val SECRET_PIN = Regex("(?<![\\p{L}])PIN(?![\\p{L}])")
+    private val OTHER_PIN = Regex("(?<![\\p{L}])(titel|title|name|benenn\\p{L}*|describe|description|beschreib\\p{L}*|comment|kommentar|board|map|karte|story|about)(?![\\p{L}])",
+        RegexOption.IGNORE_CASE)
+    private const val PIN_HINT_WORDS = 5
     private val NOT_PASSWORD = Regex("(?<![\\p{L}])(pinwand|pinterest|pinnwand|email|e-mail|benutzername|username)(?![\\p{L}])")
 
     private val EMAIL_AUTOFILL = setOf("emailaddress", "email")
@@ -48,8 +54,14 @@ object SmartFieldDetector {
         }
         val combined = normalizeMeta(hint, label, fieldName)
         if (combined.isEmpty() || NOT_PASSWORD.containsMatchIn(combined)) return false
-        return PASSWORD_WORDS.containsMatchIn(combined)
+        return PASSWORD_WORDS.containsMatchIn(combined) ||
+            listOf(hint, label, fieldName?.let(::nameWords)).any { it != null && asksForPin(it) }
     }
+
+    private fun asksForPin(text: CharSequence) = PIN.containsMatchIn(text) &&
+        (SECRET_PIN.containsMatchIn(text) || !OTHER_PIN.containsMatchIn(text) && text.trim().split(' ').size <= PIN_HINT_WORDS)
+
+    private fun nameWords(fieldName: String) = fieldName.replace(Regex("([a-z])([A-Z])"), "$1 $2").replace('_', ' ')
 
     /** Returns true when field metadata strongly indicates an email field. */
     @JvmStatic
@@ -103,7 +115,7 @@ object SmartFieldDetector {
         val parts = listOfNotNull(
             hint?.toString()?.takeIf { it.isNotBlank() },
             label?.toString()?.takeIf { it.isNotBlank() },
-            fieldName?.takeIf { it.isNotBlank() }?.replace(Regex("([a-z])([A-Z])"), "$1 $2")?.replace('_', ' '),
+            fieldName?.takeIf { it.isNotBlank() }?.let(::nameWords),
         )
         return parts.joinToString(" ").lowercase(Locale.ROOT).trim()
     }

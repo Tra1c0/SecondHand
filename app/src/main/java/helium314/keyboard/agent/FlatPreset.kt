@@ -59,12 +59,17 @@ class FlatPreset(private val context: Context) {
         portraitKey(Settings.PREF_SIDE_PADDING_SCALE_PREFIX, 3) to FlatStyle.SIDE_PADDING_SCALE,
     )
 
+    /** The colour themes [restore] would bring back. */
+    fun savedThemes(): List<String> = listOf(Settings.PREF_THEME_COLORS, Settings.PREF_THEME_COLORS_NIGHT)
+        .mapNotNull { backup.all[VALUE_PREFIX + it] as? String }
+
     val canRestore: Boolean get() = backup.getBoolean(BACKUP_PRESENT, false)
 
     /** True while every value of the preset is set as [apply] writes it (stage 38h highlights the card). */
     fun isApplied(): Boolean {
         val current = keyboardPrefs.all
-        return values().all { (key, value) ->
+        // stage 121: with the radius or font of an own design it is not the flat look
+        return DESIGN_KEYS.none { it in current } && values().all { (key, value) ->
             val now = current[key]
             if (value is Float) now is Float && kotlin.math.abs(now - value) < 1e-4f else now == value
         }
@@ -72,10 +77,11 @@ class FlatPreset(private val context: Context) {
 
     fun apply() {
         val values = values()
-        saveBackup(values.keys)
+        saveBackup(values.keys + DESIGN_KEYS)
         val edit = keyboardPrefs.edit()
         values.forEach { (key, value) -> edit.put(key, value) }
         check(edit.commit())
+        MyDesigns.leaveDesign(context) // stage 121: after the backup, which keeps what this removes
         reload()
     }
 
@@ -91,6 +97,7 @@ class FlatPreset(private val context: Context) {
         }
         check(edit.commit())
         check(backup.edit().clear().commit())
+        MyDesigns.followColors(context)
         reload()
     }
 
@@ -133,6 +140,8 @@ class FlatPreset(private val context: Context) {
     companion object {
         const val BACKUP_NAME = "agent_flat_preset_backup"
         const val FUNCTIONAL_LAYOUT = "functional_keys_flat"
+        /** What only an own design sets: gone with the flat look, back with the look before it. */
+        private val DESIGN_KEYS = setOf(DesignLook.PREF_CORNER_RADIUS, DesignLook.PREF_FONT)
         private const val BACKUP_PRESENT = "present"
         private const val BACKUP_KEYS = "keys"
         private const val VALUE_PREFIX = "value:"

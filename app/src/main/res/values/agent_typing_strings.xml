@@ -23,6 +23,8 @@
     <string name="agent_typing_shortcuts">Expand shortcuts</string>
     <string name="agent_typing_shortcuts_sub">From the personal dictionary</string>
     <string name="agent_typing_needs_autocorrect">Only with autocorrect</string>
+    <string name="agent_typing_needs_memory">Only with the memory (“Remember how I write”)</string>
+    <string name="agent_typing_needs_revert">Only with “Backspace reverts autocorrect”</string>
     <string name="agent_typing_suggestions">Suggestions</string>
     <string name="agent_typing_show_suggestions">Word suggestions</string>
     <string name="agent_typing_show_suggestions_sub">While you type</string>
@@ -76,7 +78,7 @@
     <string name="agent_typing_auto_punctuation">Add punctuation</string>
     <string name="agent_typing_auto_punctuation_sub">Comma before a German subordinate clause such as “dass”, full stop or question mark at the end of a line in multi-line fields. Never when sending. Backspace right after it takes it back.</string>
     <string name="agent_typing_enhanced_ranking">Enhanced autocorrect &amp; prediction</string>
-    <string name="agent_typing_enhanced_ranking_sub">Uses next-word context while typing, recovers omitted/doubled letters and longer swaps, and allows unknown prefix typos.</string>
+    <string name="agent_typing_enhanced_ranking_sub">Uses next-word context while typing, recovers omitted/doubled letters and (with “Swapped letters”) longer swaps, and allows unknown prefix typos.</string>
     <string name="agent_typing_reactive_delete">Live word state while deleting</string>
     <string name="agent_typing_reactive_delete_sub">Updates the left word slot immediately when deleting or backing into a previous word without stale-word lag.</string>
     <string name="agent_typing_reactive_highlight">Highlight active autocorrect</string>
@@ -84,11 +86,11 @@
     <string name="agent_typing_undo_chip">Undo chip after correction</string>
     <string name="agent_typing_undo_chip_sub">Offers a compact one-tap chip in the strip right after an automatic or retroactive correction.</string>
     <string name="agent_typing_slang_learning">Slang &amp; Denglish learning</string>
-    <string name="agent_typing_slang_learning_sub">Recognises Denglish verb forms, learns your own slang words, and completes or corrects typos toward them.</string>
+    <string name="agent_typing_slang_learning_sub">Corrects typos toward your own slang words. The memory learns them.</string>
     <string name="agent_typing_emoji_ranking">Smart emoji ranking</string>
     <string name="agent_typing_emoji_ranking_sub">Shows up to 5 ranked emojis per word, boosts your frequently used emojis, and matches common phrases.</string>
-    <string name="agent_typing_smart_fields">Smart email &amp; password detection</string>
-    <string name="agent_typing_smart_fields_sub">Protects password fields even without app flags and offers one-tap email domain chips on “@”.</string>
+    <string name="agent_typing_smart_fields">Suggest email domains</string>
+    <string name="agent_typing_smart_fields_sub">Offers common domains with one tap after “max@”. Password fields are always protected, also when this is off.</string>
     <string name="agent_typing_smart_bigrams">Smart predictions &amp; word splits</string>
-    <string name="agent_typing_smart_bigrams_sub">Built-in DE/EN next-word pairs, avoids ambiguous autocorrections, and splits merged words (“ichbin” → “ich bin”).</string>
+    <string name="agent_typing_smart_bigrams_sub">Built-in DE/EN next-word pairs (with “Suggest the next word”), avoids ambiguous autocorrections, and splits merged words (“ichbin” → “ich bin”).</string>
 </resources>

@@ -169,7 +169,7 @@ fun createAboutSettings(context: Context) = listOf(
             if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
             val uri = result.data?.data ?: return@rememberLauncherForActivityResult
             scope.launch(Dispatchers.IO) {
-                ctx.getActivity()?.contentResolver?.openOutputStream(uri)?.use { os ->
+                helium314.keyboard.agent.AgentDocumentIO.writeOrTell(ctx, uri) { os -> // fork, stage 121: a failure is shown
                     os.writer().use { writer ->
                         val logcat = Runtime.getRuntime().exec("logcat -d -b all *:W").inputStream.use { it.reader().readText() }
                         val internal = Log.getLog().joinToString("\n")

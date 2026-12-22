@@ -104,7 +104,7 @@ object Updates {
 
     /** Scheduled run: checks only while the switch is on, and notifies once per build. */
     fun runScheduled(context: Context, client: () -> GitHubUpdateClient = { GitHubUpdateClient(UpdateHttp.calls(context)) },
-                     notify: (Long) -> Unit = { UpdateNotifier.show(context, it) }) {
+                     notify: (Long) -> Boolean = { UpdateNotifier.show(context, it) }) {
         // Never touch credential-protected storage before the user unlocked the device.
         if (!credentialAccessAllowed(context)) return
         cleanup(context)
@@ -112,8 +112,8 @@ object Updates {
         if (!settings.daily) { UpdateScheduler.cancel(context); return }
         val status = check(context, client)
         if (status is UpdateStatus.Available && status.build > settings.notifiedBuild) {
-            notify(status.build)
-            settings.notifiedBuild = status.build
+            // stage 121: a build nobody could be told about (no permission) is announced once it is allowed
+            if (notify(status.build)) settings.notifiedBuild = status.build
         }
     }
 

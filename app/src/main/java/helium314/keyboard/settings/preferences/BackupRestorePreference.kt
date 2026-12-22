@@ -24,6 +24,7 @@ import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.database.Database
+import helium314.keyboard.latin.personalization.PersonalizationHelper
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
@@ -123,7 +124,7 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
         val wait = CountDownLatch(1)
         ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
             try {
-                ctx.getActivity()?.contentResolver?.openOutputStream(uri)?.use { os ->
+                helium314.keyboard.agent.AgentDocumentIO.openForWriting(ctx, uri).use { os -> // fork, stage 121: no stream is an error
                     // write files to zip
                     val zipStream = ZipOutputStream(os)
                     files.forEach {
@@ -177,6 +178,8 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
         val wait = CountDownLatch(1)
         var promptsOutcome = PromptsRestore.NO_ENTRY
         var rollbackFailed = false // the data is not as it was: the follow-up steps must not act on it
+        // fork, stage 121: before the files change; a history of an inactive language kept the old words and wrote them back
+        PersonalizationHelper.closeAllUserHistoryDictionaries()
         ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
             val restoredDb = ctx.getDatabasePath(Database.NAME + "_restored")
             val folders = RestoreFolders(ctx.filesDir!!, DeviceProtectedUtils.getFilesDir(ctx))

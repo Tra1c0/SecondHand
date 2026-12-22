@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.agent.commands
 
+import dev.agentkeyboard.core.clip.ScreenshotShelf
+import helium314.keyboard.agent.shelf.Shelf
 import android.content.Context
 import android.text.InputType
 import android.text.Spanned
@@ -792,5 +794,23 @@ class CommandSystemTest {
         CommandAppSettings.onSwitchedInField(latinIME, field(""), german)
         SubtypeChoice.clear()
         helium314.keyboard.agent.SubtypeSwitchLog.clear()
+    }
+
+    // stage 121 (h F15): as the switch on the page, or the screenshots come back when the history is switched on again
+    @Test fun switchingTheHistoryOffByCommandDropsTheScreenshotsThatAreNotPinned() {
+        latinIME.prefs().edit().putBoolean(helium314.keyboard.latin.settings.Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true)
+            .putBoolean(AgentPreferences.SCREENSHOT_CHIP, true).commit()
+        org.robolectric.Shadows.shadowOf(latinIME.application).grantPermissions(helium314.keyboard.agent.ScreenshotChip.permission())
+        helium314.keyboard.latin.settings.Settings.getInstance().loadSettings(latinIME)
+        Shelf.resetForTest()
+        Shelf.clock = { 1_800_000_000_000L }
+        try {
+            Shelf.finder = { (1L..3L).map { Shelf.Shot(it, android.net.Uri.parse("content://media/external/images/media/$it"), "image/png", 1_800_000_000_000L - it * 1000) } }
+            Shelf.refresh(latinIME, helium314.keyboard.latin.settings.Settings.getValues())
+            Shelf.apply(ScreenshotShelf.togglePinShot(Shelf.state, 3))
+            assertEquals(setOf(1L, 2L, 3L), Shelf.state.placed())
+            chips("@clip off").first().onTap()
+            assertEquals(setOf(3L), Shelf.state.placed())
+        } finally { Shelf.resetForTest() }
     }
 }

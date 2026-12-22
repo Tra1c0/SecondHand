@@ -225,6 +225,20 @@ class SettingsTypingAreaTest {
         compose.onNodeWithTag(TYPING_CUSTOM_TAG).assertDoesNotExist()
     }
 
+    // stage 121 (h F2, F3): a switch that cannot do anything without another one is locked and names it
+    @Test fun switchesThatNeedAnotherOneSayWhichOne() {
+        prefs.edit().putBoolean(AgentPreferences.MEMORY, false).putBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, false).commit()
+        try {
+            show()
+            switch(AgentPreferences.AUTOCORRECT_SLANG_LEARNING).performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText("Nur mit Gedächtnis", substring = true, useUnmergedTree = true).assertExists()
+            switch(AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP).performScrollTo().assertIsNotEnabled()
+            switch(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT).performScrollTo().performClick()
+            compose.waitForIdle()
+            switch(AgentPreferences.REACTIVE_CORRECTION_UNDO_CHIP).performScrollTo().assertIsEnabled()
+        } finally { prefs.edit().remove(AgentPreferences.MEMORY).remove(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT).commit() }
+    }
+
     @Test fun switchesWriteTheirPreferences() {
         prefs.edit().putBoolean(Settings.PREF_SUGGEST_EMOJIS, false).commit() // the emoji default depends on the dictionary
         show()

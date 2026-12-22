@@ -199,4 +199,37 @@ class KeyboardProfileStoreTest {
         val invalidLegacy = """{"formatVersion":2,"group":"DESIGN","values":{"theme_style":"Material","theme_key_borders":false,"font_scale":1.2,"extra":true}}"""
         assertFails { store.importSaved(invalidLegacy) }
     }
+
+    // stage 121 (h F1): the colours came back on the image of the design that was selected in between
+    @Test fun aDesignProfileBringsTheImageOfItsDesignAndNoOther() {
+        val background = Settings.getCustomBackgroundFile(app, false, false)
+        background.parentFile!!.mkdirs()
+        background.writeText("own image")
+        try {
+            val picked = java.io.File(app.cacheDir, "picked.img").apply { writeText("design image") }
+            val withImage = MyDesigns.save(app, MyDesigns.newDesign(app, "Bild"), picked)
+            val plain = MyDesigns.save(app, MyDesigns.newDesign(app, "Ohne"))
+            MyDesigns.select(app, plain)
+            store.saveCurrent(ProfileGroup.DESIGN)
+            MyDesigns.select(app, withImage)
+            assertEquals("design image", background.readText())
+            store.restoreSaved(ProfileGroup.DESIGN)
+            assertEquals(plain.id, MyDesigns.selectedId(prefs))
+            assertEquals("own image", background.readText())
+
+            MyDesigns.select(app, withImage)
+            store.saveCurrent(ProfileGroup.DESIGN)
+            MyDesigns.select(app, plain)
+            store.restoreSaved(ProfileGroup.DESIGN)
+            assertEquals(withImage.id, MyDesigns.selectedId(prefs))
+            assertEquals("design image", background.readText())
+            // back to the defaults: no design, so not its image either
+            store.reset(ProfileGroup.DESIGN)
+            assertEquals("own image", background.readText())
+        } finally {
+            MyDesigns.imageDir(app).deleteRecursively()
+            background.delete()
+            Settings.clearCachedBackgroundImages()
+        }
+    }
 }

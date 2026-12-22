@@ -282,4 +282,37 @@ class FlatStyleTest {
         builder.load(KeyboardId(KeyboardElement.ALPHABET, layoutParams))
         return builder.build()
     }
+
+    // stage 121 (h F1, d F8): the flat look kept radius, font and image of an own design, and gave back only its colours
+    @Test fun theFlatLookReplacesAnOwnDesignCompletelyAndBringsItBack() {
+        val background = Settings.getCustomBackgroundFile(latinIME, false, false)
+        background.parentFile!!.mkdirs()
+        background.delete()
+        try {
+            val picked = java.io.File(latinIME.cacheDir, "picked.img").apply { writeText("design image") }
+            val design = MyDesigns.save(latinIME, MyDesigns.newDesign(latinIME, "Eigen").copy(cornerRadius = 20f, font = DesignLook.FONT_BOLD), picked)
+            for (apply in listOf({ preset.apply() }, { DesignTiles.select(latinIME, DesignTiles.Tile.Flat) })) {
+                MyDesigns.select(latinIME, design)
+                assertTrue(background.isFile)
+                val before = prefs.all.toMap()
+                apply()
+                assertFalse(prefs.contains(DesignLook.PREF_CORNER_RADIUS))
+                assertFalse(prefs.contains(DesignLook.PREF_FONT))
+                assertFalse(background.isFile)
+                assertTrue(preset.isApplied())
+                preset.restore()
+                assertEquals(design.id, MyDesigns.selectedId(prefs))
+                assertEquals(before, prefs.all.toMap())
+                assertEquals("design image", background.readText())
+            }
+            // the radius or font of a design on top of the flat values is not the flat look
+            preset.apply()
+            prefs.edit().putFloat(DesignLook.PREF_CORNER_RADIUS, 20f).commit()
+            assertFalse(preset.isApplied())
+        } finally {
+            MyDesigns.imageDir(latinIME).deleteRecursively()
+            background.delete()
+            Settings.clearCachedBackgroundImages()
+        }
+    }
 }

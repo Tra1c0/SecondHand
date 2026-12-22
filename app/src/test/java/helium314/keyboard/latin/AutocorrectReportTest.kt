@@ -163,6 +163,11 @@ class AutocorrectReportTest {
         settings()
         // the engine knows no "nichtmal"; its best hit is a history entry (the owner once committed "nicbmal")
         results(history("nicbmal", 600000, Locale.GERMAN), main("nicht", 300000, Locale.GERMAN))
+        // stage 121: with "Worttrennung" on (it works alone now) "nichtmal" becomes "nicht mal", never the history word;
+        // the rest of this test is about the rule of stage 92 by itself, so that switch is off there
+        latinIME.prefs().edit { putBoolean(AgentPreferences.SMART_BIGRAM_PREDICTIONS, true) }
+        assertEquals("nicht mal", type("nichtmal", listOf("und")).correction())
+        latinIME.prefs().edit { putBoolean(AgentPreferences.SMART_BIGRAM_PREDICTIONS, false) }
         val words = type("nichtmal", listOf("und"))
         // stage 92: fixed - a target only the typing history knows is offered, never set by itself
         assertEquals(null, words.correction(), "a history-only non-word must not replace the typed word")
