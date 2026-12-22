@@ -6,6 +6,8 @@ import helium314.keyboard.agent.TouchModel
 import helium314.keyboard.agent.AgentPreferences
 import helium314.keyboard.agent.RejectedCorrections
 import helium314.keyboard.agent.TypoMemory
+import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -132,6 +134,11 @@ fun AgentLearningScreen(onClickBack: () -> Unit, sourceFactory: (() -> LearningS
     )
 }
 
+/** Runs [delete] and says so when it failed (stage 124): learned data that is still there must not look deleted. */
+internal fun reportIfLeft(context: Context, delete: () -> Unit) {
+    if (runCatching(delete).isFailure) Toast.makeText(context, R.string.agent_learning_delete_incomplete, Toast.LENGTH_LONG).show()
+}
+
 /** Stage 20a: rules that keep known words, and the opt-in memory of undone corrections. */
 @Composable
 private fun AutocorrectSection(busy: Boolean) {
@@ -179,7 +186,7 @@ private fun AutocorrectSection(busy: Boolean) {
         onDismissRequest = { confirmClearTypos = false },
         onConfirmed = {
             confirmClearTypos = false
-            runCatching { TypoMemory.clear(context) }
+            reportIfLeft(context) { TypoMemory.clear(context) }
             typos = TypoMemory.all(context)
         },
         content = { Text(stringResource(R.string.agent_autocorrect_typos_clear_confirm)) },
@@ -189,7 +196,7 @@ private fun AutocorrectSection(busy: Boolean) {
         onDismissRequest = { confirmClear = false },
         onConfirmed = {
             confirmClear = false
-            runCatching { RejectedCorrections.clear(context) }
+            reportIfLeft(context) { RejectedCorrections.clear(context) }
             stored = RejectedCorrections.all(context).size
         },
         content = { Text(stringResource(R.string.agent_autocorrect_clear_confirm)) },
@@ -254,7 +261,7 @@ private fun TouchSection(busy: Boolean) {
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(stringResource(R.string.agent_touch_scene, describeScene(context, scene), scene.sessions), Modifier.weight(1f))
                 TextButton(enabled = !busy, onClick = {
-                    runCatching { TouchModel.deleteScene(context, scene.id) }
+                    reportIfLeft(context) { TouchModel.deleteScene(context, scene.id) }
                     refresh()
                 }) { Text(stringResource(R.string.agent_touch_scene_delete)) }
             }
@@ -270,7 +277,7 @@ private fun TouchSection(busy: Boolean) {
         onDismissRequest = { confirmReset = false },
         onConfirmed = {
             confirmReset = false
-            runCatching { TouchModel.clear(context) }
+            reportIfLeft(context) { TouchModel.clear(context) }
             refresh()
         },
         content = { Text(stringResource(R.string.agent_touch_reset_confirm)) },

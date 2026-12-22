@@ -229,6 +229,14 @@ class SpelledWordTest {
         assertFalse(on("en", "teh").protectsFrom("the"))
     }
 
+    @Test fun `a slip the owner corrected by hand outweighs a name but not a word`() {
+        for ((typed, meant) in listOf("herausforderndem" to "herausfordernden", "Arbeitgeberrechten" to "Arbeitgeberrechte", "weird" to "wird", "Haut" to "Haus"))
+            assertTrue(word(typed).protectsFromLearned(meant), typed)
+        for ((typed, meant) in listOf("ser" to "der", "fur" to "für", "Beispeil" to "Beispiel", "Neispiel" to "Beispiel", "hsus" to "Haus"))
+            assertFalse(word(typed).protectsFromLearned(meant), typed)
+        for (typed in listOf("Hsus", "hsus")) assertFalse(SpelledWord(typed, spelling("en"), emptyList(), emptyList()).protectsFromLearned("Haus"), typed)
+    }
+
     @Test fun `one edit`() {
         for ((a, b) in listOf("Neispiel" to "Beispiel", "nciht" to "nicht", "komt" to "kommt", "habben" to "haben")) assertTrue(SpelledWord.isOneEditAway(a, b), a)
         for ((a, b) in listOf("Haus" to "haus", "nciht" to "nichts", "abc" to "xyc")) assertFalse(SpelledWord.isOneEditAway(a, b), a)

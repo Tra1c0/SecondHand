@@ -2,6 +2,9 @@
 package helium314.keyboard.agent
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import org.json.JSONObject
@@ -99,5 +102,44 @@ class LearningDataTest {
             assertEquals(listOf("de", "en-US"), source.languages())
             assertFails { source.words("fr") } // never opens a dictionary that is not a typing history
         } finally { names.forEach { File(files, it).deleteRecursively() } }
+    }
+
+    // stage 124: a store whose file could not be written said nothing, and "Alles vergessen" reported success
+    @Test fun aStoreThatCannotBeWrittenIsReported() {
+        for (file in learningFiles()) {
+            val source = FakeSource(mutableMapOf("de" to listOf(LearnedWord("eins", 1))))
+            assertFalse(LearningData.deleteEverything(WithoutWriting(app, file), source), "$file cannot be written")
+            assertEquals(1, source.deleted)
+            assertTrue(LearningData.deleteEverything(app, source), "$file can be written again")
+        }
+        assertFalse(LearningData.deleteWithSuggestions(WithoutWriting(app, learningFiles().last())))
+        assertTrue(LearningData.deleteWithSuggestions(app))
+    }
+
+    /** The files the stores really write to, seen while everything is deleted; the test cannot miss a new one. */
+    private fun learningFiles(): List<String> {
+        val seen = LinkedHashSet<String>()
+        LearningData.deleteEverything(WithoutWriting(app, null, seen::add), FakeSource(mutableMapOf()))
+        assertEquals(8, seen.size, seen.toString())
+        return seen.toList()
+    }
+
+    /** A device on which the preference file [broken] cannot be written. */
+    private class WithoutWriting(private val base: Context, private val broken: String?, private val onWrite: (String) -> Unit = {}) : ContextWrapper(base) {
+        override fun getApplicationContext(): Context = this
+        override fun createDeviceProtectedStorageContext(): Context = WithoutWriting(base.createDeviceProtectedStorageContext(), broken, onWrite)
+        override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
+            val real = super.getSharedPreferences(name, mode)
+            return object : SharedPreferences by real {
+                override fun edit(): SharedPreferences.Editor = Editor(real.edit(), name)
+            }
+        }
+        private inner class Editor(private val real: SharedPreferences.Editor, private val name: String) : SharedPreferences.Editor by real {
+            override fun clear() = apply { real.clear() }
+            override fun remove(key: String?) = apply { real.remove(key) }
+            override fun putString(key: String?, value: String?) = apply { real.putString(key, value) }
+            override fun commit(): Boolean { onWrite(name); return name != broken && real.commit() }
+            override fun apply() { onWrite(name); if (name != broken) real.apply() }
+        }
     }
 }

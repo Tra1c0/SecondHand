@@ -392,17 +392,18 @@ object ForeignWords {
 
     /** Forgets everything ("Gelernte Wörter löschen", "Personalisierte Vorschläge" switched off); checks still waiting are dropped. */
     fun clear(context: Context) {
-        synchronized(lock) {
+        val written = synchronized(lock) {
             generation++
             pending = null
-            runCatching { prefs(context).edit().clear().commit() }
             candidates = LinkedHashMap()
             remembered = LinkedHashMap()
             lookup = emptyMap()
             dirty = false
+            prefs(context).edit().clear().commit()
         }
         lastTyped = null
         closeDictionaries()
+        check(written) // stage 124: a failed write was not noticed
     }
 
     /**

@@ -80,7 +80,7 @@ private fun CorrectionsSection() {
     if (learned.isEmpty()) Text(stringResource(R.string.agent_memory_none), style = MaterialTheme.typography.bodySmall)
     learned.forEach { entry ->
         EntryRow(entry) {
-            TextButton(onClick = { runCatching { FieldCorrectionMemory.delete(context, entry) }; reload() },
+            TextButton(onClick = { reportIfLeft(context) { FieldCorrectionMemory.delete(context, entry) }; reload() },
                 Modifier.testTag(MEMORY_DELETE_TAG + entry.tag)) { Text(stringResource(R.string.agent_memory_delete)) }
         }
     }
@@ -91,7 +91,7 @@ private fun CorrectionsSection() {
         EntryRow(entry) {
             TextButton(onClick = { runCatching { FieldCorrectionMemory.adopt(context, entry) }; reload() },
                 Modifier.testTag(MEMORY_ADOPT_TAG + entry.tag)) { Text(stringResource(R.string.agent_memory_adopt)) }
-            TextButton(onClick = { runCatching { FieldCorrectionMemory.delete(context, entry) }; reload() },
+            TextButton(onClick = { reportIfLeft(context) { FieldCorrectionMemory.delete(context, entry) }; reload() },
                 Modifier.testTag(MEMORY_DELETE_TAG + entry.tag)) { Text(stringResource(R.string.agent_memory_delete)) }
         }
     }
@@ -118,7 +118,7 @@ private fun ForeignWordsSection() {
             Text(stringResource(R.string.agent_memory_foreign_entry, entry.word, languageName(entry.from), languageName(entry.language)),
                 Modifier.weight(1f))
             TextButton(onClick = {
-                runCatching { ForeignWords.delete(context, entry) }
+                reportIfLeft(context) { ForeignWords.delete(context, entry) }
                 entries = runCatching { ForeignWords.all(context) }.getOrDefault(emptyList())
             }, Modifier.testTag(MEMORY_FOREIGN_DELETE_TAG + tag)) { Text(stringResource(R.string.agent_memory_delete)) }
         }
@@ -263,7 +263,7 @@ fun MemorySections() {
     if (choosingApp) AppChooser(onChosen = { pkg, _ -> Memory.setExcluded(context, pkg, true); choosingApp = false; bump() },
         onDismiss = { choosingApp = false })
     if (confirmClear) ConfirmationDialog(onDismissRequest = { confirmClear = false },
-        onConfirmed = { Memory.clear(context); bump() },
+        onConfirmed = { reportIfLeft(context) { Memory.clear(context) }; bump() },
         content = { Text(stringResource(R.string.agent_memory_clear_confirm)) })
 }
 

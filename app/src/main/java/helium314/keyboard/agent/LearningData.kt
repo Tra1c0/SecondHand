@@ -56,7 +56,18 @@ object LearningData {
         { ContextLearning.clear(context) }, // stage 45: the weights of the context suggestions (numbers only)
         { Memory.clear(context) }, // stage 46 review H1: phrases, own words and abbreviations are learned from typing too
         { ForeignWords.clear(context) }, // stage 51: the words of other languages kept while typing
-    ).map { runCatching(it).isSuccess }.all { it }
+    ).allDone()
+
+    /** Stage 124: what goes when "Personalisierte Vorschläge" is switched off; false when something may be left. */
+    fun deleteWithSuggestions(context: Context): Boolean = listOf<() -> Unit>(
+        { SymbolDrawing.clearPersonalSymbols(context) }, // stage 36 review N4: learned data also means the personal symbol templates
+        { ContextLearning.clear(context) }, // review of stage 45, B11: and the weights of the context suggestions
+        { Memory.clear(context) }, // review of stage 46, H1: and the memory (phrases, own words, abbreviations)
+        { ForeignWords.clear(context) }, // stage 51: and the words of other languages kept while typing
+    ).allDone()
+
+    /** Runs every step, also after one that fails; true when none did. */
+    private fun List<() -> Unit>.allDone() = map { runCatching(it).isSuccess }.all { it }
 
     /** Complete or nothing: an export that does not fit is refused instead of silently cut. */
     fun export(source: LearningSource): String {

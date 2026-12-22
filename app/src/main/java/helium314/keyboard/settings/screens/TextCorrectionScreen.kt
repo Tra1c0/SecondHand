@@ -213,14 +213,9 @@ fun createCorrectionSettings(context: Context) = listOf(
                 onDismissRequest = { showConfirmDialog = false },
                 onConfirmed = {
                     prefs.edit { putBoolean(setting.key, false) }
-                    // fork (stage 36 review N4): learned data also means the personal symbol templates
-                    helium314.keyboard.agent.SymbolDrawing.clearPersonalSymbols(context)
-                    // fork (review of stage 45, B11): and the weights of the context suggestions
-                    helium314.keyboard.agent.ContextLearning.clear(context)
-                    // fork (review of stage 46, H1): and the memory (phrases, own words, abbreviations)
-                    helium314.keyboard.agent.Memory.clear(context)
-                    // fork, stage 51: and the words of other languages kept while typing
-                    helium314.keyboard.agent.ForeignWords.clear(context)
+                    // fork: learned data also means the personal symbol templates, the weights of the context suggestions, the memory
+                    // and the words of other languages; stage 124: says when something is left
+                    reportIfLeft(context) { check(helium314.keyboard.agent.LearningData.deleteWithSuggestions(context)) }
                 },
                 content = { Text(stringResource(R.string.disable_personalized_dicts_message)) }
             )

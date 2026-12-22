@@ -159,7 +159,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             && !spellingProtects(spelled, suggestionsContainer.firstOrNull())
         // fork, stage 20b: a typo the user corrected by hand three times is corrected automatically
         val learnedCorrection = applyLearnedCorrection(typedWordString, capsMode, ngramContext, suggestionResults,
-            suggestionsContainer, isCorrectionEnabled, wordComposer) { after }
+            suggestionsContainer, isCorrectionEnabled, wordComposer, spelled) { after }
         // fork, stage 75: a very common short word with two swapped letters ("idr" -> "dir"); a learned pair keeps priority
         // (only when the engine has no correction of its own, or the same one; the German verb preference keeps priority)
         val engineCorrection = if (guardedAutoCorrection) suggestionsContainer.firstOrNull()?.mWord else null
@@ -362,7 +362,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     private fun applyLearnedCorrection(
         typed: String, capsMode: CapsMode, ngramContext: NgramContext, results: SuggestionResults,
         suggestions: ArrayList<SuggestedWordInfo>, isCorrectionEnabled: Boolean, wordComposer: WordComposer,
-        followingText: () -> CharSequence?,
+        spelled: dev.agentkeyboard.core.spelling.SpelledWord?, followingText: () -> CharSequence?,
     ): Boolean {
         val settings = Settings.getValues()
         // the same exclusions as the normal autocorrection
@@ -388,6 +388,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val meant = TypoMemory.meantWord(context, typed, previous, typedIsMainWord, language) { word ->
             mDictionaryFacilitator.isValidSuggestionWord(word) || mDictionaryFacilitator.isValidSuggestionWord(word.lowercase(mDictionaryFacilitator.mainLocale))
         } ?: return false
+        // stage 124: the same for a right word that only the spelling lexicon knows ("herausforderndem")
+        if (settings.mKeepValidWords && spelled?.protectsFromLearned(meant) == true) return false
         if (settings.mRememberRejectedCorrections && RejectedCorrections.contains(context, typed, meant)) return false
         val wanted = capitalize(meant, capsMode, mDictionaryFacilitator.mainLocale)
         if (settings.mContextualAutocorrection && language == "de" &&

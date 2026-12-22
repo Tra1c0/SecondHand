@@ -7,6 +7,7 @@ import dev.agentkeyboard.core.KeyAdjacency
 import dev.agentkeyboard.core.KeyBox
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.DictionaryFacilitator
+import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.RichInputConnection
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.settings.SettingsValues
@@ -217,7 +218,10 @@ class FieldCorrectionWatcher @JvmOverloads constructor(private val privateText: 
         if (isCompletion(change.old, change.new)) return
         fun real(word: String) = dictionary.isValidSpellingWord(word)
             || dictionary.isValidSpellingWord(word.lowercase(settings.mLocale ?: Locale.ROOT))
-        val kind = CorrectionRules.classify(change.old, change.new, real(change.old), real(change.new), adjacency(null, settings))
+        // stage 124: another ending of a right word that only the spelling lexicon knows is no slip ("herausforderndem" -> "…den")
+        val oldIsWord = real(change.old) || SpellingGuard.judge(context, change.old, language,
+            ForeignWords.enabledLocales().map { it.language }, NgramContext.EMPTY_PREV_WORDS_INFO)?.protectsFromLearned(change.new) == true
+        val kind = CorrectionRules.classify(change.old, change.new, oldIsWord, real(change.new), adjacency(null, settings))
         if (kind != CorrectionRules.Kind.TYPO) return
         // a capital that only comes from the sentence start is not kept ("Ihc" -> "Ich" means "ich")
         val lower = change.new.lowercase(settings.mLocale ?: Locale.ROOT)

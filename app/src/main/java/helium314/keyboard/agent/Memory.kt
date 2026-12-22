@@ -454,10 +454,10 @@ object Memory {
             resetField()
             generation++
             ownLookup = emptySet()
-            runCatching { prefs(context).edit(commit = true) { remove(PHRASES); remove(OWN_WORDS); remove(SHORTCUTS) } }
             dirty = false
+            MemoryChips.forget()
+            check(prefs(context).edit().remove(PHRASES).remove(OWN_WORDS).remove(SHORTCUTS).commit()) // stage 124: a failed write was not noticed
         }
-        MemoryChips.forget()
     }
 
     // ---- excluded apps ----

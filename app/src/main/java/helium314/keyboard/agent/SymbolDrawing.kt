@@ -414,7 +414,8 @@ object SymbolDrawing {
         PersonalInkSymbols.parse(prefs(context).getString(PERSONAL_SYMBOLS, null))
 
     /** Review N4: everything learned is deleted together ("Gelerntes löschen", personalized suggestions off). */
-    @JvmStatic fun clearPersonalSymbols(context: Context) = savePersonalSymbols(context, emptyList())
+    /** Written at once and checked (stage 124): a deletion must not only look done. */
+    @JvmStatic fun clearPersonalSymbols(context: Context) = check(prefs(context).edit().remove(PERSONAL_SYMBOLS).commit())
 
     @JvmStatic fun savePersonalSymbols(context: Context, symbols: List<OwnInkSymbols.Symbol>) {
         prefs(context).edit().apply {

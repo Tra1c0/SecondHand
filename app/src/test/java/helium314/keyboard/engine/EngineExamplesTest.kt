@@ -7,7 +7,11 @@ import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.agent.AgentStorageContexts
 import helium314.keyboard.agent.ForeignWords
+import helium314.keyboard.agent.FieldCorrectionMemory
+import helium314.keyboard.agent.TypoMemory
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.settings.Settings
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -134,5 +138,37 @@ class EngineExamplesTest {
         } finally {
             ForeignWords.clear(latinIME)
         }
+    }
+
+    // stage 124: what "Meine Tippfehler lernen" learned went past the spelling lexicon, and a changed ending of a word only the lexicon
+    // knows was learned as a slip
+    @Test fun `a changed ending of a right word is not learned as a slip`() {
+        TypoMemory.clear(latinIME)
+        FieldCorrectionMemory.clear(latinIME)
+        for (place in listOf("Mit ", "Wir reden heute mit ")) {
+            engine.field(place)
+            "herausforderndem ".forEach(engine::tap)
+            repeat(2) { engine.tapCode(KeyCode.DELETE) }
+            "n Leuten ".forEach(engine::tap)
+            assertEquals("${place}herausfordernden Leuten ", ShadowInputMethodService.text)
+        }
+        assertEquals(emptyList(), FieldCorrectionMemory.all(latinIME).map { it.typed to it.meant })
+    }
+
+    @Test fun `a learned pair does not replace a right word`() {
+        TypoMemory.clear(latinIME)
+        FieldCorrectionMemory.clear(latinIME)
+        val settings = Settings.getValues()
+        repeat(3) {
+            TypoMemory.confirm(latinIME, "herausforderndem", "herausfordernden", null, settings)
+            for ((slip, meant) in listOf("hsus" to "Haus", "ser" to "der", "fur" to "für", "Beispeil" to "Beispiel"))
+                TypoMemory.confirm(latinIME, slip, meant, null, settings)
+        }
+        assertEquals("Mit herausforderndem ", typed("Mit ", "herausforderndem "))
+        assertEquals("Das ist mein Haus ", typed("Das ist mein ", "hsus "))
+        assertEquals("Das ist der ", typed("Das ist ", "ser "))
+        assertEquals("Das ist für ", typed("Das ist ", "fur "))
+        assertEquals("Das ist ein Beispiel ", typed("Das ist ein ", "Beispeil "))
+        TypoMemory.clear(latinIME)
     }
 }

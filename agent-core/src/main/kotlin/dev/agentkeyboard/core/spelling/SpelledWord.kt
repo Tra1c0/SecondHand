@@ -73,6 +73,13 @@ class SpelledWord(private val typed: String, private val spelling: Spelling, pri
         }
     }
 
+    /**
+     * Stage 124: [protectsFrom] for a slip the owner corrected by hand several times: a word of the dictionary or a compound stays, one that
+     * is only a name ("Hsus") does not outweigh what the owner did.
+     */
+    fun protectsFromLearned(candidate: String): Boolean =
+        (foreignSentence || borrowed || verdict == SpellingVerdict.FORMED || spelling.isListed(typed)) && protectsFrom(candidate)
+
     /** "nichtmal", "istmal": two common words that are no nouns, not a noun made of them. */
     private val isTwoWords by lazy { typed[0].isLowerCase() && (2..typed.length - 2).any { isPlain(typed.substring(0, it)) && isPlain(typed.substring(it)) } }
 
