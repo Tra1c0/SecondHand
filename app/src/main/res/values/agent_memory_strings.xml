@@ -55,4 +55,13 @@
     <string name="agent_memory_foreign_description">Words of another of your languages that you kept while writing in this one: after you undid their correction once, or wrote them twice in other places. They are no longer corrected away in that language and are suggested while you type their start. Needs \"Personal suggestions\".</string>
     <string name="agent_memory_foreign_none">No words yet</string>
     <string name="agent_memory_foreign_entry">%1$s (%2$s), in %3$s</string>
+    <!-- stage 136 -->
+    <string name="agent_memory_emojis">Emojis for your words</string>
+    <string name="agent_memory_emojis_description">Which emojis you take for which words. On the emoji page they move forward in the row for your text, for similar words too. Only single words are kept and how often you take each emoji, never the message. Needs personalized suggestions.</string>
+    <string name="agent_memory_emojis_none">No words with emojis yet</string>
+    <string name="agent_memory_emojis_off">Nothing is being kept right now: “Personal suggestions” or “Emojis” is off (Typing &amp; correction → Suggestions), learning is paused or incognito is on.</string>
+    <string name="agent_memory_emojis_entry">%1$s: %2$s</string>
+    <string name="agent_memory_emojis_more">More words: %1$d</string>
+    <string name="agent_memory_emojis_clear">Forget all emojis</string>
+    <string name="agent_memory_emojis_clear_confirm">Forget which emojis you take for which words? The recently used emojis stay.</string>
 </resources>

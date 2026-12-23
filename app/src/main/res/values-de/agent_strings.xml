@@ -216,7 +216,7 @@
     <string name="agent_learning_title">Gelernte Wörter</string>
     <string name="agent_learning_description">Was die Tastatur aus deinem Tippen lernt, bleibt auf diesem Gerät. Es wird nie an einen KI-Anbieter gesendet, und erzeugter oder eingefügter Text wird nicht gelernt.</string>
     <string name="agent_learning_enabled">Lernen aus dem Tippen ist an.</string>
-    <string name="agent_learning_disabled">Lernen aus dem Tippen ist aus (Tippen &amp; Korrektur → Vorschläge → Persönliche Vorschläge). Ausschalten löscht Tipp-Verlauf, Gedächtnis, Symbolvorlagen und behaltene Fremdwörter. Gelernte Tippfehler, zurückgenommene Korrekturen und dein Tippmuster löschst du hier.</string>
+    <string name="agent_learning_disabled">Lernen aus dem Tippen ist aus (Tippen &amp; Korrektur → Vorschläge → Persönliche Vorschläge). Ausschalten löscht Tipp-Verlauf, Gedächtnis, Symbolvorlagen, behaltene Fremdwörter und die Emojis zu deinen Wörtern. Gelernte Tippfehler, zurückgenommene Korrekturen und dein Tippmuster löschst du hier.</string>
     <string name="agent_learning_data">Auf diesem Gerät gespeichert</string>
     <string name="agent_learning_count">Gelernte Wörter zählen</string>
     <string name="agent_learning_empty">Es wurde nichts gelernt.</string>

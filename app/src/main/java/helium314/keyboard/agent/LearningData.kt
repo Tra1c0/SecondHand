@@ -56,6 +56,7 @@ object LearningData {
         { ContextLearning.clear(context) }, // stage 45: the weights of the context suggestions (numbers only)
         { Memory.clear(context) }, // stage 46 review H1: phrases, own words and abbreviations are learned from typing too
         { ForeignWords.clear(context) }, // stage 51: the words of other languages kept while typing
+        { EmojiMemory.clear(context) }, // stage 136: which emojis were taken for which words
     ).allDone()
 
     /** Stage 124: what goes when "Personalisierte Vorschläge" is switched off; false when something may be left. */
@@ -64,6 +65,7 @@ object LearningData {
         { ContextLearning.clear(context) }, // review of stage 45, B11: and the weights of the context suggestions
         { Memory.clear(context) }, // review of stage 46, H1: and the memory (phrases, own words, abbreviations)
         { ForeignWords.clear(context) }, // stage 51: and the words of other languages kept while typing
+        { EmojiMemory.clear(context) }, // stage 136: and which emojis were taken for which words
     ).allDone()
 
     /** Runs every step, also after one that fails; true when none did. */

@@ -291,6 +291,7 @@ public final class EmojiPalettesView extends LinearLayout
     private java.util.List<String> mMatches = java.util.Collections.emptyList();
     private boolean mOpen;
     private boolean mTextUnread; // the text could not be read when the page opened: tried again when it starts once more
+    private boolean mTouched; // fork, stage 136: since the page opened
 
     public EmojiPalettesView(final Context context, final AttributeSet attrs) {
         this(context, attrs, R.attr.emojiPalettesViewStyle);
@@ -447,6 +448,10 @@ public final class EmojiPalettesView extends LinearLayout
             }
         }
         addRecentKey(key);
+        if (code > 0 || code == KeyCode.MULTIPLE_CODE_POINTS) { // fork, stage 136: the row for the text learns from it
+            final var ime = helium314.keyboard.agent.commands.EmojiMixer.INSTANCE.latinIme(getContext());
+            if (ime != null) ime.onAgentEmojiPicked(code > 0 ? new String(Character.toChars(code)) : key.getOutputText());
+        }
         if (code == KeyCode.MULTIPLE_CODE_POINTS) {
             // todo: when we enter some emoticons, e.g. :-D, inline emoji search is triggered and emoji view is closed
             //  (one more instance of "emoji search should recognize emoticons", but in this case could be fixed in other ways)
@@ -514,6 +519,19 @@ public final class EmojiPalettesView extends LinearLayout
         setupSidePadding();
         initDictionaryFacilitator();
         if (opens || mTextUnread) openAtItsPlace(!opens);
+        // fork, stage 136: the page is faster than the first reading of what fits a text; a row that comes much later, or once a finger is
+        // on the page, would move the emojis away from under it
+        final long openedAt = android.os.SystemClock.uptimeMillis();
+        if (opens) mTouched = false;
+        if (opens) helium314.keyboard.agent.EmojiSuggestions.whenReady(getContext(), Settings.getValues(), () -> {
+            if (mOpen && !mTouched && mMatches.isEmpty() && android.os.SystemClock.uptimeMillis() - openedAt < 1000) openAtItsPlace(true);
+        });
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(final android.view.MotionEvent event) {
+        mTouched = true;
+        return super.dispatchTouchEvent(event);
     }
 
     /** Fork, stage 132: the page starts at the top with the emojis for the text, or goes on where it was (EmojiReturn). */
@@ -540,7 +558,7 @@ public final class EmojiPalettesView extends LinearLayout
         if (ime == null) return java.util.Collections.emptyList();
         return helium314.keyboard.agent.EmojiSuggestions.INSTANCE.forText(
                 RichInputMethodManager.getInstance().getCurrentSubtype().getLocale(), Settings.getValues(), getContext(), mEmojiCategory.getColumns(),
-                () -> ime.getAgentTextBeforeCursor(helium314.keyboard.agent.EmojiSuggestions.TEXT_LENGTH));
+                ime::getAgentTextBeforeEmoji);
     }
 
     private void addRecentKey(Key key) {

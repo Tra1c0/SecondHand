@@ -20,6 +20,9 @@ import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowProximityInfo
 import helium314.keyboard.agent.AgentPreferences
+import helium314.keyboard.agent.EmojiMemory
+import helium314.keyboard.agent.LearningWrites
+import helium314.keyboard.agent.Memory
 import helium314.keyboard.agent.EmojiMixPalette
 import helium314.keyboard.agent.EmojiSuggestions
 import helium314.keyboard.agent.FlatPreset
@@ -64,11 +67,18 @@ class BlockEmojiPageTest {
         ime.prefs().edit { putBoolean(Settings.PREF_SHOW_NUMBER_ROW, true) }
         RecentEmojis.set(recent)
         EmojiReturn.forget()
-        EmojiSuggestions.setTableForTest(ime.assets.open("emoji_keywords.bin").use { dev.agentkeyboard.core.EmojiKeywords.read(it) })
+        EmojiSuggestions.setTableForTest(null)
+        EmojiSuggestions.setModelForTest(MODEL)
+        EmojiMemory.clear(ime)
         look(BlockStyle.Look.WEIN)
     }
 
+    private companion object {
+        val MODEL by lazy { dev.agentkeyboard.core.EmojiModel.read(File("src/main/assets/emoji_model.bin").readBytes()) }
+    }
+
     @After fun restoreDefaults() {
+        EmojiMemory.clear(ime)
         ShadowInputMethodService.reset()
         EmojiSuggestions.setTableForTest(null)
         RecentEmojis.clear()
@@ -168,6 +178,11 @@ class BlockEmojiPageTest {
         idle(200)
         picture("emoji-press.png")
         abc()
+        field("komme heute Sparring")
+        EmojiReturn.forget()
+        show(); open()
+        picture("emoji-sparring.png")
+        abc()
         look(BlockStyle.Look.entries.last())
         show(); open()
         picture("emoji-other-look.png")
@@ -184,7 +199,7 @@ class BlockEmojiPageTest {
     }
 
     @Test fun `no row without a fitting emoji, in a password and in incognito`() {
-        field("ich habe das gemacht ")
+        field("xqzw ")
         show(); open()
         assertEquals(string(R.string.emoji_recents_heading), headings.first())
         abc()
@@ -218,15 +233,175 @@ class BlockEmojiPageTest {
         assertFalse(reads())
     }
 
-    @Test fun `the newest word comes first and every word gets a place`() {
+    @Test fun `the whole message counts, not its last word`() {
         fun of(text: String) = EmojiSuggestions.forText(Locale.GERMAN, Settings.getValues(), ime, 9) { text }!!
+        // a link or a mail address in it changes nothing
+        assertEquals(of("komme heute Sparring"), of("komme heute https://youtu.be/dQw4w9WgXcQ Sparring"))
         val both = of("Der Hund mag Pizza")
-        assertEquals("🍕", both.first())
-        assertTrue("🐶" in both || "🐕" in both, "$both")
-        assertEquals(emptyList(), of("das kann ich habe")) // no word starts ("Kanne") and no typos ("Hase")
-        assertEquals(emptyList(), of("Pizza " + "ich ".repeat(6))) // too long ago
+        assertTrue("🍕" in both && ("🐶" in both || "🐕" in both), "$both")
+        assertTrue("🥊" in of("komme heute Sparring").take(3))
         assertEquals(emptyList(), of("  "))
-        assertTrue(of("Pizza Hund Katze Auto Herz Sonne").size <= 9)
+        assertEquals(9, of("Pizza Hund Katze Auto Herz Sonne").size)
+        // a long message is cut in front, within a word: only what is whole counts
+        val long = "Pizza" + "x".repeat(EmojiSuggestions.TEXT_LENGTH - 10) + " Gitarre "
+        assertEquals("🎸", of(long.takeLast(EmojiSuggestions.TEXT_LENGTH)).first())
+        assertEquals(emptyList(), of("a".repeat(EmojiSuggestions.TEXT_LENGTH)))
+    }
+
+    @Test fun `every emoji of the model has a key on the page`() {
+        show(); open()
+        val category = EmojiPalettesView::class.java.getDeclaredField("mEmojiCategory").apply { isAccessible = true }.get(page) as EmojiCategory
+        val missing = MODEL.emojis.filter { !SupportedEmojis.isUnsupported(it) }.chunked(category.columns).flatMap { row ->
+            row - category.rowOf(row).sortedKeys.map { it.outputText ?: String(Character.toChars(it.code)) }.toSet()
+        }
+        assertEquals(emptyList(), missing)
+        // and so have those that were taken with a skin tone or as a man
+        assertEquals(listOf("🙏🏽", "🤷‍♂️"), category.rowOf(listOf("🙏🏽", "🤷‍♂️")).sortedKeys.map { it.outputText })
+    }
+
+    private fun personal(on: Boolean = true) { ime.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, on) }; load() }
+
+    /** An empty field of its own, in which [text] is written key by key: only that is learned from. */
+    private fun write(text: String) {
+        field("")
+        text.forEach { ime.mKeyboardActionListener.onCodeInput(it.code, -1, -1, false) }
+        idle(500)
+        assertEquals(text, ShadowInputMethodService.text)
+    }
+
+    @Test fun `an emoji taken on the page moves into the row for such words`() {
+        personal()
+        fun row(text: String): List<String> { write(text); show(); open(); return emojis(section(0)) }
+        val before = row("komme heute sparring ")
+        val guitar = "🎸"
+        assertFalse(guitar in before)
+        tap(section(1), recent.indexOf(guitar))
+        assertEquals(listOf("sparring"), EmojiMemory.all(ime).map { it.word })
+        abc()
+        assertTrue(guitar in row("bin beim sparring "), "${EmojiMemory.all(ime).map { it.word to it.emojis }}")
+        repeat(3) { tap(section(0), emojis(section(0)).indexOf(guitar)); abc(); row("bin beim sparring ") }
+        assertEquals(guitar, row("morgen wieder sparring ").first())
+        abc()
+        assertFalse(guitar in row("pizza "))
+        // an excluded app gets the plain row, without what was learned elsewhere
+        abc()
+        assertTrue(Memory.setExcluded(ime, "app.one", true))
+        try { assertEquals(before, row("komme heute sparring ")) } finally { Memory.setExcluded(ime, "app.one", false) }
+        // forgotten with everything else that was learned
+        abc()
+        assertTrue(helium314.keyboard.agent.LearningData.deleteWithSuggestions(ime))
+        assertFalse(guitar in row("bin beim sparring "))
+    }
+
+    @Test fun `the same emoji again in one message counts once`() {
+        personal()
+        write("sparring ")
+        ime.onTextInput("🎸")
+        show(); open()
+        tap(section(1), recent.indexOf("🎸"))
+        assertEquals(emptyList(), EmojiMemory.all(ime))
+        tap(section(1), recent.indexOf("🔥"))
+        assertEquals(listOf("🔥"), EmojiMemory.all(ime).single().emojis)
+    }
+
+    @Test fun `nothing is learned where the keyboard learns nothing`() {
+        val locked = Memory.deviceLocked
+        fun learned(text: String = "sparring ", type: Int = InputType.TYPE_CLASS_TEXT): Int {
+            field(text, type)
+            var read = false
+            EmojiMemory.picked(ime, "🥋", Settings.getValues()) { read = true; text }
+            assertEquals(EmojiMemory.all(ime).isNotEmpty(), read) // where nothing is learned, the text is not read
+            return EmojiMemory.all(ime).size.also { EmojiMemory.clear(ime) }
+        }
+        assertEquals(0, learned()) // "Persönliche Vorschläge" is off
+        personal()
+        assertEquals(1, learned())
+        assertEquals(0, learned(type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD))
+        ime.prefs().edit { putBoolean(AgentPreferences.LEARNING_PAUSED, true) }
+        assertEquals(0, learned())
+        ime.prefs().edit { putBoolean(AgentPreferences.LEARNING_PAUSED, false); putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        assertEquals(0, learned())
+        ime.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false); putBoolean(Settings.PREF_SUGGEST_EMOJIS, false) }
+        assertEquals(0, learned())
+        ime.prefs().edit { putBoolean(Settings.PREF_SUGGEST_EMOJIS, true) }
+        assertEquals(1, learned())
+        Memory.deviceLocked = { true }
+        try { assertEquals(0, learned()) } finally { Memory.deviceLocked = locked }
+        assertTrue(Memory.setExcluded(ime, "app.one", true))
+        try { assertEquals(0, learned()) } finally { Memory.setExcluded(ime, "app.one", false) }
+        field("sparring ")
+        EmojiMemory.picked(ime, ":-)", Settings.getValues()) { "sparring " }
+        assertEquals(0, EmojiMemory.all(ime).size) // an emoticon is no emoji
+    }
+
+    @Test fun `codes, passwords and addresses are no words to learn`() {
+        personal()
+        field("x")
+        fun words(text: String, replaced: String = ""): List<String> {
+            EmojiMemory.picked(ime, "🥋", Settings.getValues(), replaced) { text }
+            return EmojiMemory.all(ime).map { it.word }.also { EmojiMemory.clear(ime) }
+        }
+        assertEquals(listOf("sparring"), words("sparring um 18:00 K7xQ9mPw max.mustermann@example.com https://youtu.be/dQwwWgXcQ"))
+        assertEquals(emptyList(), words("GB29NWBK6016 www.beispiel.de/abc @mustermann"))
+        // the word the emoji replaces is the last one of the message: it counts when it is one, a beginning does not
+        assertEquals(listOf("geburtstag"), words("heute geburtstag", "geburtstag"))
+        assertEquals(listOf("heute"), words("heute geburtst", "geburtst"))
+        assertTrue("xyzzo" in words("heute xyzzo ")) // written out it is a name
+    }
+
+    @Test fun `what was taken before everything was forgotten is not learned after it`() {
+        personal()
+        field("sparring ")
+        val waiting = ArrayList<Runnable>()
+        EmojiSuggestions.runForTest { waiting += it }
+        EmojiMemory.picked(ime, "🥋", Settings.getValues()) { "sparring " }
+        EmojiMemory.clear(ime)
+        waiting.forEach { it.run() }
+        assertTrue(EmojiMemory.isEmpty(ime))
+        EmojiSuggestions.setModelForTest(MODEL)
+        EmojiMemory.picked(ime, "🥋", Settings.getValues()) { "sparring " }
+        assertFalse(EmojiMemory.isEmpty(ime))
+    }
+
+    @Test fun `what was learned is there after a restart`() {
+        personal()
+        field("sparring ")
+        val later = LearningWrites.later
+        LearningWrites.later = { it.run() }
+        try { EmojiMemory.picked(ime, "🥋", Settings.getValues()) { "sparring " } } finally { LearningWrites.later = later }
+        EmojiMemory.resetForTest()
+        assertEquals(listOf("sparring" to listOf("🥋")), EmojiMemory.all(ime).map { it.word to it.emojis })
+    }
+
+    @Test fun `a row that comes late does not move the page under a finger`() {
+        EmojiSuggestions.setModelForTest(null)
+        var ready: Runnable? = null
+        EmojiSuggestions.runForTest { ready = it }
+        field("alles gute zum Geburtstag ")
+        show(); open()
+        page.dispatchTouchEvent(android.view.MotionEvent.obtain(0, 0, android.view.MotionEvent.ACTION_DOWN, 5f, 5f, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN })
+        EmojiSuggestions.setModelForTest(MODEL)
+        ready!!.run()
+        idle(300)
+        assertEquals(string(R.string.emoji_recents_heading), headings.first())
+    }
+
+    @Test fun `a page opened before the model is read gets its row a moment later`() {
+        EmojiSuggestions.setModelForTest(null)
+        field("alles gute zum Geburtstag ")
+        show(); open()
+        assertEquals(string(R.string.emoji_recents_heading), headings.first())
+        abc()
+        EmojiSuggestions.setModelForTest(null)
+        var ready: Runnable? = null
+        EmojiSuggestions.runForTest { ready = it }
+        switcher.setEmojiKeyboard(); idle(100)
+        assertEquals(string(R.string.emoji_recents_heading), headings.first())
+        EmojiSuggestions.setModelForTest(MODEL)
+        ready!!.run()
+        idle(700)
+        assertEquals(string(R.string.emoji_heading_matches), headings.first())
+        assertEquals("🎂", emojis(section(0)).first())
     }
 
     @Test fun `the page opens at the top, with two rows of the last emojis`() {

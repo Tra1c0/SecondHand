@@ -4147,6 +4147,250 @@ class InputLogicTest {
         assertFalse("🐈" in typedEmojiSuggestionsFor("Katzen"))
     }
 
+    // stage 136: the emoji takes the place of the typed word, which is what it was taken for
+    @Test fun anEmojiPickedInTheStripIsRememberedForTheWordItReplaces() = withEmojiKeywords {
+        val memory = helium314.keyboard.agent.EmojiMemory
+        helium314.keyboard.agent.EmojiSuggestions.setModelForTest(
+            dev.agentkeyboard.core.EmojiModel.read(latinIME.assets.open("emoji_model.bin").use { it.readBytes() }))
+        memory.clear(latinIME)
+        fun pick() = latinIME.pickSuggestionManually(SuggestedWordInfo("🥋", "", 0, SuggestedWordInfo.KIND_CORRECTION,
+            helium314.keyboard.agent.EmojiSuggestions.DICTIONARY, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+        try {
+            chainInput("heute sparring")
+            pick()
+            assertEquals("heute 🥋", text)
+            assertEquals(emptyList(), memory.all(latinIME)) // "Persönliche Vorschläge" is off
+            latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true) }
+            setText("")
+            chainInput("heute sparring")
+            pick()
+            assertEquals("heute 🥋", text)
+            assertEquals(listOf("sparring" to listOf("🥋")), memory.all(latinIME).map { it.word to it.emojis })
+            // the whole word also with the cursor in it, nothing for a beginning of one
+            memory.clear(latinIME)
+            setText("")
+            latinIME.mInputLogic.onFreshEditorSession()
+            chainInput("heute sparring")
+            setCursorPosition(10)
+            pick()
+            assertEquals("heute 🥋", text.trim())
+            assertEquals(listOf("sparring"), memory.all(latinIME).map { it.word })
+            memory.clear(latinIME)
+            setText("")
+            chainInput("heute geburtst")
+            pick()
+            assertEquals(listOf("heute"), memory.all(latinIME).map { it.word })
+        } finally { memory.clear(latinIME) }
+    }
+
+    // stage 136: what an emoji is taken for is learned from typed text only
+    @Test fun emojisLearnNothingFromPrivateAndGeneratedText() = withEmojiKeywords {
+        val memory = helium314.keyboard.agent.EmojiMemory
+        helium314.keyboard.agent.EmojiSuggestions.setModelForTest(
+            dev.agentkeyboard.core.EmojiModel.read(latinIME.assets.open("emoji_model.bin").use { it.readBytes() }))
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true) }
+        memory.clear(latinIME)
+        try {
+            chainInput("heute sparring ")
+            latinIME.onPrivateTextInput("Tiger!Entenhausen")
+            latinIME.onAgentEmojiPicked("🥋")
+            assertTrue(memory.isEmpty(latinIME))
+            setText("")
+            latinIME.mInputLogic.onFreshEditorSession()
+            chainInput("heute sparring ")
+            latinIME.onAgentEmojiPicked("🥋")
+            assertEquals(listOf("sparring"), memory.all(latinIME).map { it.word })
+            memory.clear(latinIME)
+            setText("heute sparring")
+            setCursorPosition(6, 14)
+            assertEquals(dev.agentkeyboard.core.ApplyOutcome.SUBMITTED, inputLogic.applyGeneratedText("sparring", "Training", 6, 14))
+            latinIME.onAgentEmojiPicked("🥋")
+            assertTrue(memory.isEmpty(latinIME))
+        } finally { memory.clear(latinIME) }
+    }
+
+    // stage 136, second review: what stood there, was pasted or belongs to an earlier field is not the owner's writing
+    @Test fun emojisLearnOnlyWordsWrittenInThisField() = withEmojiKeywords {
+        val memory = helium314.keyboard.agent.EmojiMemory
+        helium314.keyboard.agent.EmojiSuggestions.setModelForTest(
+            dev.agentkeyboard.core.EmojiModel.read(latinIME.assets.open("emoji_model.bin").use { it.readBytes() }))
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true) }
+        fun learned(): List<String> {
+            latinIME.onAgentEmojiPicked("🥋")
+            return memory.all(latinIME).map { it.word }.also { memory.clear(latinIME) }
+        }
+        fun field(text: String) { setText(text); latinIME.mInputLogic.onFreshEditorSession() }
+        memory.clear(latinIME)
+        try {
+            field("das passwort ist tiger entenhausen")
+            assertEquals(emptyList(), learned())
+            chainInput(" sparring ")
+            assertEquals(listOf("sparring"), learned())
+            // the cursor takes a word up again: it stays the one of somebody else, with a letter more or less too
+            field("tiger entenhausen")
+            setCursorPosition(9)
+            assertEquals(emptyList(), learned())
+            setCursorPosition(17)
+            functionalKeyPress(KeyCode.DELETE)
+            assertEquals("tiger entenhause", text)
+            assertEquals(emptyList(), learned())
+            chainInput("s ")
+            assertEquals(emptyList(), learned())
+            // ... and one's own stays one's own, whether the cursor moves in it or the word was finished by closing the keyboard
+            field("")
+            chainInput("heute sparring")
+            setCursorPosition(9)
+            assertEquals(listOf("sparring"), learned())
+            setCursorPosition(14)
+            assertEquals(listOf("sparring"), learned())
+            field("")
+            chainInput("heute sparring")
+            latinIME.mInputLogic.finishInput()
+            setCursorPosition(9)
+            setCursorPosition(14)
+            assertEquals(listOf("sparring"), learned())
+            // pasted
+            field("")
+            latinIME.onTextInput("familie kowalczyk lindenstrasse")
+            assertEquals(emptyList(), learned())
+            functionalKeyPress(KeyCode.DELETE)
+            assertEquals(emptyList(), learned())
+            chainInput(" training ")
+            assertEquals(listOf("training"), learned())
+            // typed by hand, but a password and an address
+            field("")
+            chainInput("wlan kaktus!77")
+            assertFalse("kaktus" in learned())
+            field("")
+            chainInput("anna.87@web.de")
+            assertEquals(emptyList(), learned())
+            // written in incognito or while learning is paused: that stays so in this field
+            for (key in listOf(Settings.PREF_ALWAYS_INCOGNITO_MODE, helium314.keyboard.agent.AgentPreferences.LEARNING_PAUSED)) {
+                field("")
+                latinIME.prefs().edit { putBoolean(key, true) }
+                chainInput("krankschreibung ")
+                latinIME.prefs().edit { putBoolean(key, false) }
+                assertEquals(emptyList(), learned(), key)
+                chainInput("sparring ")
+                assertEquals(listOf("sparring"), learned(), key)
+            }
+            // ... also when it is switched off in the middle of the word; written once more in the open it counts
+            field("")
+            latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+            chainInput("krankschreib")
+            latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false) }
+            chainInput("ung ")
+            assertEquals(emptyList(), learned())
+            chainInput("krankschreibung ")
+            assertEquals(listOf("krankschreibung"), learned())
+            // a private value, then another field and back: nobody knows any more that it was one
+            field("")
+            chainInput("mein sparring ")
+            latinIME.onPrivateTextInput("Entenhausen")
+            latinIME.mInputLogic.onFreshEditorSession()
+            assertEquals(emptyList(), learned())
+        } finally { memory.clear(latinIME) }
+    }
+
+    // stage 136, fourth review: ways a word of the field becomes the word being written without the cursor touching it
+    @Test fun emojisLearnNoWordThatWasOnlyTakenUp() = withEmojiKeywords {
+        val memory = helium314.keyboard.agent.EmojiMemory
+        helium314.keyboard.agent.EmojiSuggestions.setModelForTest(
+            dev.agentkeyboard.core.EmojiModel.read(latinIME.assets.open("emoji_model.bin").use { it.readBytes() }))
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true) }
+        fun words() = memory.all(latinIME).map { it.word }.also { memory.clear(latinIME) }
+        fun learned(): List<String> { latinIME.onAgentEmojiPicked("🥋"); return words() }
+        fun field(text: String) { setText(text); latinIME.mInputLogic.onFreshEditorSession() }
+        fun pickEmojiInStrip() = latinIME.pickSuggestionManually(SuggestedWordInfo("🌵", "", 0, SuggestedWordInfo.KIND_CORRECTION,
+            helium314.keyboard.agent.EmojiSuggestions.DICTIONARY, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+        memory.clear(latinIME)
+        try {
+            // the strip shows the word at the cursor although nobody writes it, and it is tapped
+            field("")
+            chainInput("hallo ")
+            latinIME.mInputLogic.mConnection.commitText("Muster Entenhausen", 1)
+            val shown = latinIME.mInputLogic.touchedWordForStrip()!!
+            latinIME.mInputLogic.setSuggestedWords(shown)
+            latinIME.pickSuggestionManually(shown.getInfo(0))
+            assertEquals("hallo Muster Entenhausen", text.trim())
+            assertFalse("entenhausen" in learned())
+            // a word of the field was deleted letter by letter; the next one is the owner's
+            field("entenhausen")
+            setCursorPosition(11)
+            repeat(11) { functionalKeyPress(KeyCode.DELETE) }
+            assertEquals("", text)
+            pickSuggestion("Sparring")
+            assertEquals(listOf("sparring"), learned())
+            // the owner's word ends without a key: the dictation page opens
+            field("")
+            chainInput("heute sparring")
+            assertTrue(latinIME.mInputLogic.endWordAsShown())
+            setCursorPosition(9)
+            setCursorPosition(14)
+            assertEquals(listOf("sparring"), learned())
+            // a picked word is shortened, a typo is mended in the middle of the word: both stay the owner's
+            field("")
+            chainInput("spar")
+            pickSuggestion("Sparrings")
+            functionalKeyPress(KeyCode.DELETE)
+            assertEquals("Sparring", text)
+            chainInput(" ")
+            assertEquals(listOf("sparring"), learned())
+            field("")
+            chainInput("sparing ")
+            setCursorPosition(4)
+            chainInput("r")
+            assertEquals("sparring ", text)
+            setCursorPosition(9)
+            assertEquals(listOf("sparring"), learned())
+            // ... but not a letter in the middle of a word that stood in the field
+            field("hallo sparing ")
+            setCursorPosition(10)
+            chainInput("r")
+            assertEquals("hallo sparring ", text)
+            setCursorPosition(15)
+            assertEquals(emptyList(), learned())
+            // the app starts its field anew in the middle of a word
+            field("")
+            chainInput("spar")
+            latinIME.mInputLogic.mConnection.finishComposingText() // as the app does
+            latinIME.mInputLogic.startInput("", Settings.getValues())
+            setCursorPosition(3)
+            setCursorPosition(4)
+            chainInput("ring ")
+            assertEquals("sparring ", text)
+            assertEquals(listOf("sparring"), learned())
+            // the word an emoji of the strip replaces is part of a password
+            field("")
+            chainInput("77!kaktus")
+            pickEmojiInStrip()
+            assertEquals(emptyList(), words())
+            field("")
+            chainInput("mein kaktus")
+            pickEmojiInStrip()
+            assertEquals(listOf("kaktus"), words())
+        } finally { memory.clear(latinIME) }
+    }
+
+    // stage 136, second review: the emoji is taken for the word that will stand there, not for its typo
+    @Test fun anEmojiIsRememberedForTheCorrectedWord() = withEmojiKeywords {
+        val memory = helium314.keyboard.agent.EmojiMemory
+        helium314.keyboard.agent.EmojiSuggestions.setModelForTest(
+            dev.agentkeyboard.core.EmojiModel.read(latinIME.assets.open("emoji_model.bin").use { it.readBytes() }))
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true) }
+        memory.clear(latinIME)
+        try {
+            chainInput("heute sparrng")
+            val typed = SuggestedWordInfo("sparrng", "", 0, 0, null, 0, 0)
+            inputLogic.setSuggestedWords(SuggestedWords(arrayListOf(typed, SuggestedWordInfo("sparring", "", 0, 0, null, 0, 0)), null, typed, false, true, false, 0, 0))
+            assertEquals("heute sparring", latinIME.agentTextBeforeEmoji.toString())
+            latinIME.onAgentEmojiPicked("🥋")
+            latinIME.onTextInput("🥋")
+            assertEquals("heute sparring🥋", text)
+            assertEquals(listOf("sparring"), memory.all(latinIME).map { it.word })
+        } finally { memory.clear(latinIME) }
+    }
+
     /**
      * Stage 25a with the real host and the real image sink: the typed emojis go only after the field
      * took the image. A refusing app or blocked input keeps them; a rich-text editor that puts the

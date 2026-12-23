@@ -1,3 +1,14 @@
+# Neu: „Passt zum Text“ versteht den Satz
+
+- **Der ganze Satz zählt**: „komme heute Sparring“ zeigt jetzt 🥊 🔥 💪 statt 🫴. Vorher schlug die Reihe nur einzelne Stichwörter nach, da hattest du recht.
+- **Besser gemessen**: An 283 unbekannten Alltagssätzen passt das erste Emoji in 59 % (vorher 19 %), eins der ersten fünf in 87 % (vorher 40 %).
+- **Vorsichtiger bei Ernstem**: Erkennt die Reihe Tod, Krankheit oder Gewalt, zeigt sie nur ernste Emojis. Ohne deutliches Wort („Papa trinkt wieder“) übersieht sie es noch oft.
+- **Lernt von dir**: Nimmst du zu einem Wort ein Emoji, steht es beim nächsten Mal in der Reihe, nach zwei- oder dreimal vorn, auch bei verwandten Wörtern. Dafür muss „Persönliche Vorschläge“ an sein (Tippen & Korrektur → Vorschläge).
+- **Ansehen und löschen**: „Was ich mir gemerkt habe“ → „Emojis zu deinen Wörtern“.
+- **Alles auf dem Gerät**: Ein kleines Modell, vorab berechnet, kein Netz. Die App wird rund 3 MB größer.
+
+Die Beispiele, aus denen es gelernt hat, und die Prüfsätze hat eine KI geschrieben, nicht echte Menschen. Mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon.
+
 # Mikrofon: hört zu oder sagt, was fehlt
 
 - **Die richtige Sprache**: Die Tastatur fragte nach „Deutsch“ ohne Land, das lehnte dein Telefon ab. Jetzt fragt sie nach „Deutsch (Deutschland)“ und nimmt sonst die Variante, die das Telefon hat.

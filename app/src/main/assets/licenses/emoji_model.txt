@@ -1,0 +1,34 @@
+emoji_model.bin (the row "Passt zum Text" / "Fits your text" on the emoji page)
+
+The file was made by tools/emoji_model/ in the source code of this app from the data below, shortened and changed, together with example
+messages written for this app. It may be used, changed and passed on under the Creative Commons Attribution-ShareAlike 4.0 International
+license: https://creativecommons.org/licenses/by-sa/4.0/
+
+1. Meaning of words: ConceptNet Numberbatch 19.08
+   This data contains semantic vectors from ConceptNet Numberbatch, by Luminoso Technologies, Inc. You may redistribute or modify the data
+   under the terms of the CC-By-SA 4.0 license. https://github.com/commonsense/conceptnet-numberbatch
+   Robyn Speer, Joshua Chin, and Catherine Havasi (2017). "ConceptNet 5.5: An Open Multilingual Graph of General Knowledge."
+   In proceedings of AAAI 2017.
+
+2. How frequent words are: wordfreq 3.1.1, by Robyn Speer. Data under CC-By-SA 4.0. https://github.com/rspeer/wordfreq
+   Contains data from Google Books Ngrams (http://books.google.com/ngrams), the Leeds Internet Corpus, Wikipedia, ParaCrawl, OPUS
+   OpenSubtitles 2018 (http://www.opensubtitles.org/) and the SUBTLEX word lists by Marc Brysbaert et al., which are freely available data
+   (http://crr.ugent.be/programs-data/subtitle-frequencies).
+
+3. Names and keywords of the emojis in German, English and Spanish: Unicode CLDR 49, Copyright (c) 1991-2026 Unicode, Inc.
+   Unicode License V3: https://www.unicode.org/license.txt
+
+4. English keywords of the emojis: emojilib 4.0.3, Copyright (c) 2014 Mu-An Chiou, and emoogle-emoji-search-engine 1.0.2, Copyright (c) 2024
+   Xitang Zhao, both under the MIT License:
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
+   "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+   distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+   the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR
+   ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -1868,7 +1868,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - **Wort am Cursor (Etappe 114, weitet 96 aus, Fallstrick P513)**: jedes Wort am Cursor steht links, auch frisch getippt; `CurrentWordShown.arrange` gilt immer, nicht mehr nur nach der Löschtaste oder beim Wiederaufnehmen. `InputLogic.restartSuggestionsOnWordTouchedByCursor` ordnet auch im Zweig mit `SuggestionSpan`; ein Lesen, das nach einem Feld-Neustart nichts liefert, wird wiederholt; ein Ergebnis für ein älteres Wort überschreibt die Leiste nicht. Test `EngineStripTest`, Emulator `strip_keeps_typed_word`, `strip_word_after_tap`, `strip_after_field_change`.
 - **Gewähltes Wort neben den Vorhersagen (Etappe 128)**: Nach einer Wahl aus der Leiste oder einem Wisch gilt `SpaceState.PHANTOM`; `touchedWord` liefert dann nichts, die Leiste zeigte nur Vorhersagen, bei einer einzigen über die ganze Breite. `InputLogic.withPickedWord` (nur beim Anzeigen, in `showSuggestedWords`) fragt `touchedWord(…, afterPick = true)` und setzt das Wort mit `CurrentWordShown.besidePredictions` auf Index 1 (links), die beste Vorhersage bleibt in der Mitte. Eine Vorhersagen-Liste mit einem Eintrag `KIND_TYPED` aus `DICTIONARY_USER_TYPED` gibt es nur dort (`isWordBesidePredictions`): `LatinIME.pickSuggestionManually` fragt zuerst `InputLogic.resumeWordBesidePredictions`, das das Wort wieder aufnimmt statt es ein zweites Mal zu schreiben, und `SuggestionStripView.isOwnWordSlot` behandelt den Platz als eigenes Wort (Langdruck). Tests `CurrentWordShownTest`, `InputLogicTest`.
 - **Wort links beim Zurückgehen und Löschen (Etappe 96, ersetzt 94)**: `K/agent/CurrentWordShown.kt` ordnet die Vorschläge, solange ein Wort per Rücktaste bearbeitet oder wieder aufgenommen ist (`InputLogic.mLastKeyWasDelete`, `WordComposer.isResumed`; seit 114 immer, siehe oben): Index 2 (links) das linke Wort als `KIND_TYPED`, Index 1 (Mitte) und 3 ff. die übrigen Vorschläge, ohne Vorschlag Index 1 = das Wort; eine anstehende Autokorrektur behält ihre Ordnung. Das linke Wort wählt `InputLogic.getSuggestedWords`: kennt `K/agent/WordBeforeDelete.kt` (Feld `InputLogic.mWordBeforeDelete`; gesetzt in `handleBackspaceEvent`, verworfen in `onCodeInput` bei jeder anderen Taste, `startInput`, `onUpdateSelection`) ein Original, das Wort wie es steht, sonst die getippte Form (Etappe 48) oder das Wort. Langdruck auf das linke Wort: `SuggestionStripView.restoreTouch` (eigener Timer, `mKeyLongpressTimeout`; `onLongClick` gibt diesen Langdruck nicht an die Liste weiterer Vorschläge) → `LatinIME.restoreWordBeforeDelete` → `InputLogic.restoreWordBeforeDelete`. Tests `AT/CurrentWordShownTest.kt`, `AT/WordBeforeDeleteTest.kt`, `InputLogicTest` („long press restores it“).
-- **Emoji-Seite im Block-Stil (Etappe 132, Konzept `docs/EMOJI-KONZEPT.md` → 7, löst die Trennlinie von 97 ab)**: `EmojiPalettesView.PagerAdapter` baut den `ConcatAdapter` aus Abschnitten: je eine Überschrift (`K/keyboard/emoji/EmojiHeadingAdapter.kt`, eigener View-Typ 1) und ein `EmojiPalettesAdapter`; der erste ohne Kategorie zeigt die Reihe „Passt zum Text“ (`setRow`). Listenposition ↔ Kategorie, Seite und Rand eines Abschnitts rechnet `K/keyboard/emoji/EmojiSections.kt` (`scrollTarget`, `at`, `edges`); der Adapter verwirft seine Kopie, sobald ein Abschnitt kommt oder geht. `K/keyboard/emoji/EmojiPage.kt`: `EmojiOverview` (höhere Seite, Einstellung `agent_emoji_overview`), `EmojiReturn` (weiter, wo man war; `LatinIME.launchEmojiSearch` meldet die Suche), `EmojiSlabs` (Platten hinter den Abschnitten), `EmojiPop` (das berührte Emoji, gezeichnet über die Haken von `KeyboardView` in `EmojiPageKeyboardView`). `K/keyboard/emoji/EmojiTabStrip.kt`: Kategorie-Leiste mit gleitendem Stein, Blättern mit dem Finger (`onLeaf`) und Überblick-Knopf; Kategorien bleiben `ImageView`s mit der Kategorie als Tag. `A/EmojiSuggestions.forText` findet die passenden Emojis: ganze Wörter, das neueste zuerst. `EmojiCategory.recentRows` begrenzt „Zuletzt benutzt“ auf zwei Reihen; `EmojiParser` setzt im Block-Look 9 statt 8 je Reihe. Alle Regeln gelten in jedem Look, nur das Zeichnen hängt an der Block-Palette. Tests `EmojiSectionsTest`, `BlockEmojiPageTest` (Fenster mit Leiste, Bilder in `app/build/reports/block-style`).
+- **Emoji-Seite im Block-Stil (Etappe 132, Konzept `docs/EMOJI-KONZEPT.md` → 7, löst die Trennlinie von 97 ab)**: `EmojiPalettesView.PagerAdapter` baut den `ConcatAdapter` aus Abschnitten: je eine Überschrift (`K/keyboard/emoji/EmojiHeadingAdapter.kt`, eigener View-Typ 1) und ein `EmojiPalettesAdapter`; der erste ohne Kategorie zeigt die Reihe „Passt zum Text“ (`setRow`). Listenposition ↔ Kategorie, Seite und Rand eines Abschnitts rechnet `K/keyboard/emoji/EmojiSections.kt` (`scrollTarget`, `at`, `edges`); der Adapter verwirft seine Kopie, sobald ein Abschnitt kommt oder geht. `K/keyboard/emoji/EmojiPage.kt`: `EmojiOverview` (höhere Seite, Einstellung `agent_emoji_overview`), `EmojiReturn` (weiter, wo man war; `LatinIME.launchEmojiSearch` meldet die Suche), `EmojiSlabs` (Platten hinter den Abschnitten), `EmojiPop` (das berührte Emoji, gezeichnet über die Haken von `KeyboardView` in `EmojiPageKeyboardView`). `K/keyboard/emoji/EmojiTabStrip.kt`: Kategorie-Leiste mit gleitendem Stein, Blättern mit dem Finger (`onLeaf`) und Überblick-Knopf; Kategorien bleiben `ImageView`s mit der Kategorie als Tag. `A/EmojiSuggestions.forText` findet die passenden Emojis (seit 136 mit eigenem Modell, nächster Punkt). `EmojiCategory.recentRows` begrenzt „Zuletzt benutzt“ auf zwei Reihen; `EmojiParser` setzt im Block-Look 9 statt 8 je Reihe. Alle Regeln gelten in jedem Look, nur das Zeichnen hängt an der Block-Palette. Tests `EmojiSectionsTest`, `BlockEmojiPageTest` (Fenster mit Leiste, Bilder in `app/build/reports/block-style`).
+- **„Passt zum Text“ (Etappe 136, Konzept `docs/EMOJI-KONZEPT.md` → 8)**: `C/EmojiModel.kt` liest `assets/emoji_model.bin` (Format und Rechenweg: `tools/emoji_model/model.py`, dessen `Reader` Zeile für Zeile dasselbe tut; `EmojiModelTest` vergleicht beide an `tools/emoji_model/check/golden.tsv`): `read(text, layout)` gibt Werte je Emoji, „braucht keins“ und was jedes Wort über die Nachricht sagt; `best` ordnet, mit `EmojiHabits.Taste` dazu. `C/EmojiHabits.kt` (rein): Wort → Emojis mit Zahl und Tag, verwandte Wörter über die Ähnlichkeit ihrer Codes, `encode`/`parse`. Ob eine Nachricht ernst ist, entscheidet ein Richter (vorletzte Zahl eines Codes) über den ganzen Satz; `carefulBits` (Listen aus `words.txt`) redet mit: ein ernstes Wort mit `LISTED`, eine Redensart („handy ist tot“) mit `SAYING` dagegen; nur bei Gefahr für jemanden (`crisis`) entscheidet die Liste allein. Gelernt hat er aus `messages/` und `judge.tsv` (dieselben Wörter ernst und im Spaß). `A/EmojiMemory.kt`: Datei `agent_emoji_memory`, Lernregeln, Löschen (auch über `LearningData`); `picked` steht vor dem Schreiben des Emojis in `EmojiPalettesView.onReleaseKey`, `LatinIME.onAgentEmojiPicked` (Emoji-Reihe), `LatinIME.onEmojiSearchDone` (mit dem Text, den `launchEmojiSearch` festhielt, weil die Suche ein eigenes Feld hat) und `InputLogic.onPickSuggestionManually` (die Leiste ersetzt das getippte Wort, darum vorher). `A/SessionWords.kt`: welche Wörter in diesem Feld geschrieben wurden (`InputLogic.keepAsWritten`, wo ein Wort fertig wird, vor allem in `resetComposingState`; `takeUp` vor jedem `setComposingWord`, wo die Tastatur eines aus dem Feld aufnimmt; `mWordNotToLearn` für Inkognito mitten im Wort), nur daraus lernt es (`InputLogic.writtenBeforeEmoji`). Die Reihe liest `InputLogic.textBeforeEmoji`, mit der Korrektur, die der Tipp übernimmt (`pendingCorrection`). `A/EmojiSuggestions`: ein Hintergrund-Thread liest Tabelle und Modell beim ersten getippten Wort oder ersten Öffnen und lernt danach auf demselben Thread; `whenReady` holt die Reihe nach, wenn die Seite schneller war, höchstens 1 s nach dem Öffnen. Die Leiste (`addTo`) nimmt weiter `C/EmojiKeywords.kt`. Tests `EmojiModelTest`, `EmojiHabitsTest`, `SessionWordsTest`, `BlockEmojiPageTest`, `EmojiViewTest`, `MemoryScreenTest`, `InputLogicTest.anEmoji*`, `emojisLearn*`.
 - **Emoji-Suche (Etappe 93a)**: `K/keyboard/emoji/EmojiSearchIndex.kt` sucht nach Name und Stichwort in `assets/emoji_search/search_<de|en|es>.tsv` (Unicode CLDR, erzeugt von `tools/emoji/build_search_index.py`; Rang: ganzer Name, Wort des Namens, Stichwort, Wortanfang, enthalten; Gleichstand: sehr häufige Emojis (`COMMON`, nach Unicodes Häufigkeitsliste 2021, Reihenfolge ungefähr), kürzerer Name, Reihenfolge der Kategorien; eigener Ordner, weil Tests jede Datei in `assets/emoji/` als Kategorie-Liste lesen; Umlaute/Akzente egal); Test `app/src/test/java/helium314/keyboard/keyboard/emoji/EmojiSearchIndexTest.kt`. `EmojiSearchActivity` zeigt die Treffer in einem `ScrollView` (Fenster 2 Reihen, `DynamicGridKeyboard.ofKeyCount`, `MAX_RESULTS` 400) und sendet beim Tipp sofort (`sendDone`, ohne Schließ-Animation); `LatinIME.onEmojiSearchDone` hält das Ergebnis, solange noch das Suchfeld bedient wird (`mPendingEmojiSearchDone`), und setzt es beim nächsten `onStartInputViewInternal` des App-Felds ein (`deliverPendingEmojiSearchDone`, höchstens 5 s). Ohne Index bleibt die alte Wörterbuchsuche. Seit 116 beginnt jedes Öffnen leer (der Text stand vorher im `companion object`), seit 118 gilt ein Ergebnis nur für die App, aus der gesucht wurde. Tests `EmojiSearchActivityTest`, `EmojiViewTest` (Ansicht, zuletzt benutzt).
 - **Emoji-Suche im Textfeld (Etappe 117)**: `A/InlineEmojiSearch.kt` hält die Regeln für „:herz“: nur ein Wort ab zwei Buchstaben direkt hinter dem Doppelpunkt, das ein Emoji findet, beginnt eine Suche; sie endet mit dem ersten Zeichen, nach dem nichts mehr gefunden wird, oder mit `dismiss`. Derselbe Index wie im Suchfenster, alle drei Sprachen, vorgeladen beim Doppelpunkt (`preload`). `InputLogic` fragt sie vor jeder Umschaltung (`mInlineEmojiSearchAction`). Test `EngineInlineEmojiTest`.
 - Weitere Befehle (Etappe 24c–24f), jeder in einer eigenen Datei, Reihenfolge in `BUILT_IN`:
@@ -7268,7 +7269,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (906 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (913 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7279,28 +7280,29 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (120): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (122): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, BlockListenBar,
   BlockLooks, CalculatorView, CharacterCommand, ClipVault, ClipVaultSection, ContactCommand,
   ContextLearning, ConvertCommand, CorrectionGuards, CorrectionMemory, CorrectionUndoChip,
   CurrentWordShown, CursorTrackDiag, CursorTrackpad, DateCommand, DebugModeReset, Diagnose,
-  Dictation, DictationProblem, DictationView, EmailDomainChips, EmojiCommand, EmojiMixPalette,
-  EmojiSuggestions, EncryptedActionRunStore, EventCommand, FieldCorrections, FieldSuggestionChips,
-  FlatMenuView, FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords, FormatGuardChips,
-  GermanVerbLemmas, HapticChain, InformalWordsStore, InlineAutofill, InlineEmojiSearch,
-  JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands, KeyboardProfileStore, LastField,
-  LearningData, LearningWrites, LoadingDotsView, LockState, ManualWorkflowDraft, Memory,
-  MemoryChips, ModelSettings, MyData, NounCapitals, OnDeviceSpeechEngine, OtherLanguageDictionaries,
-  PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting,
-  RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec,
-  SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore,
-  SkillLabels, SliderFeel, SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures,
-  SpeechLanguage, SpeechPacks, SpellingGuard, SubtypeSwitchLog, SwipeRailControl, SymbolDrawing,
-  SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration,
-  TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete,
-  WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner,
-  WorkflowInputSummary, WorkflowStore
+  Dictation, DictationProblem, DictationView, EmailDomainChips, EmojiCommand, EmojiMemory,
+  EmojiMixPalette, EmojiSuggestions, EncryptedActionRunStore, EventCommand, FieldCorrections,
+  FieldSuggestionChips, FlatMenuView, FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords,
+  FormatGuardChips, GermanVerbLemmas, HapticChain, InformalWordsStore, InlineAutofill,
+  InlineEmojiSearch, JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands,
+  KeyboardProfileStore, LastField, LearningData, LearningWrites, LoadingDotsView, LockState,
+  ManualWorkflowDraft, Memory, MemoryChips, ModelSettings, MyData, NounCapitals,
+  OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors, PlaceCommand, PromptStore,
+  RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip, RgbTexture,
+  RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip, SearchCommand,
+  SelectionChips, SessionWords, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel,
+  SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures, SpeechLanguage, SpeechPacks,
+  SpellingGuard, SubtypeSwitchLog, SwipeRailControl, SymbolDrawing, SymbolInk, SymbolPerf,
+  ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst,
+  TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete, WorkflowApprovalSummary,
+  WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary,
+  WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7313,7 +7315,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (154): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (155): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
   BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest, BlockLooksTest,
@@ -7337,34 +7339,35 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   MyDataStoreTest, OnDeviceSpeechEngineTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
   PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,
   RgbSettingsScreenTest, RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest,
-  SelectedTextCommitTest, SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest,
-  SettingsBlockLookTest, SettingsFoldTest, SettingsKeysScreenTest, SettingsKitTest,
-  SettingsLookScreenTest, SettingsPageTest, SettingsPlanTest, SettingsProfilePagesTest,
-  SettingsSearchTest, SettingsSpeechPacksTest, SettingsStartScreenTest, SettingsSystemAreaTest,
-  SettingsTypingAreaTest, SkillBindingStoreTest, SkillSettingsTest, SliderFeelTest,
-  SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest, SpaceGesturesTest, SpeechLanguageTest,
-  SpeechPacksTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
-  TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest,
-  TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest,
-  UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,
-  WorkflowBuilderContractTest, WorkflowBuilderSettingsTest, WorkflowCommandTest,
-  WorkflowConditionSummaryTest, WorkflowDraftRunnerTest, WorkflowSettingsTest, WorkflowStoreTest
+  SelectedTextCommitTest, SessionWordsTest, SettingsAreaAiTest, SettingsAreaGesturesTest,
+  SettingsBarAreaTest, SettingsBlockLookTest, SettingsFoldTest, SettingsKeysScreenTest,
+  SettingsKitTest, SettingsLookScreenTest, SettingsPageTest, SettingsPlanTest,
+  SettingsProfilePagesTest, SettingsSearchTest, SettingsSpeechPacksTest, SettingsStartScreenTest,
+  SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest, SkillSettingsTest,
+  SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest, SpaceGesturesTest,
+  SpeechLanguageTest, SpeechPacksTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest,
+  SymbolSettingsScreenTest, TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest,
+  TouchZonesDynamicTest, TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest,
+  UndoOfferTest, UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest,
+  WordBeforeDeleteTest, WorkflowBuilderContractTest, WorkflowBuilderSettingsTest,
+  WorkflowCommandTest, WorkflowConditionSummaryTest, WorkflowDraftRunnerTest, WorkflowSettingsTest,
+  WorkflowStoreTest
 - `AT/commands/` (10): ClockCommandsTest, CommandSystemTest, EmojiMixCommandTest,
   LanguageCommandTest, LongCommandTest, QrCommandTest, ScreenReaderServiceTest, SubtypeChoiceTest,
   TranslateCommandTest, UrlCommandTest
 - `AT/shelf/` (2): ShelfStoreTest, ShelfViewTest
-- `C/` (69): AiTextAction, AlarmParser, ApostropheShortForms, ApplyOutcome, BuiltInBigrams,
+- `C/` (71): AiTextAction, AlarmParser, ApostropheShortForms, ApplyOutcome, BuiltInBigrams,
   CivilDate, CommandGrammar, Commands, CorrectionRules, CorrectionWeights, CursorTrack,
-  DateFormatting, EditorSession, EmojiKeywords, EmojiMix, EmojiNames, EmojiPhraseRanker,
-  EmojiSynonyms, EnglishI, EventParser, ExecutionPolicy, FieldReport, ForcedCorrection,
-  GermanShortForms, GermanVerbAgreement, GermanVerbForms, InformalWords, InkCompletion, InkDots,
-  InkRecognizer, InkSymbols, InkTiming, LanguageNames, LocalTextActions, MathExpression,
-  ModelBudget, ModelProvider, NeighborKeys, OtherLanguageWord, OwnInkSymbols, PendingBatchGate,
-  PersonalInkSymbols, Places, Profiles, RareWordWeights, ReleaseNotes, RgbCurve, RgbLighting,
-  RgbOwnPattern, RgbPatternJson, RgbPatterns, SentenceLanguage, SkillBinding, SlangMatcher,
-  SmartTypoRecovery, SnippetTemplate, SpecialCharacters, StyledTranslation, SwappedLetters,
-  SymbolTable, TextCondition, TimerParser, Tool, TouchDynamics, UnitConversion, UpdateOnOpenPolicy,
-  UpdateReleases, UrlDetector, Workflow
+  DateFormatting, EditorSession, EmojiHabits, EmojiKeywords, EmojiMix, EmojiModel, EmojiNames,
+  EmojiPhraseRanker, EmojiSynonyms, EnglishI, EventParser, ExecutionPolicy, FieldReport,
+  ForcedCorrection, GermanShortForms, GermanVerbAgreement, GermanVerbForms, InformalWords,
+  InkCompletion, InkDots, InkRecognizer, InkSymbols, InkTiming, LanguageNames, LocalTextActions,
+  MathExpression, ModelBudget, ModelProvider, NeighborKeys, OtherLanguageWord, OwnInkSymbols,
+  PendingBatchGate, PersonalInkSymbols, Places, Profiles, RareWordWeights, ReleaseNotes, RgbCurve,
+  RgbLighting, RgbOwnPattern, RgbPatternJson, RgbPatterns, SentenceLanguage, SkillBinding,
+  SlangMatcher, SmartTypoRecovery, SnippetTemplate, SpecialCharacters, StyledTranslation,
+  SwappedLetters, SymbolTable, TextCondition, TimerParser, Tool, TouchDynamics, UnitConversion,
+  UpdateOnOpenPolicy, UpdateReleases, UrlDetector, Workflow
 - `C/charart/` (6): BigFont, CharArt, Raster, Sketch, TextColumns, UnicodeStyle
 - `C/clip/` (8): ClipDates, ClipGuard, LinkCleaner, PrivateRanges, ScreenshotShelf, ShelfDrag,
   SmartPaste, TrackingNumbers
@@ -7375,19 +7378,20 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   SentenceRepair, SentenceText
 - `C/spelling/` (2): SpelledWord, Spelling
 - `C/suggest/` (2): ContextSuggest, SmartFieldDetector
-- `CT/` (65): AiTextActionTest, AlarmParserTest, Blocks1To5Test, CommandGrammarTest,
+- `CT/` (67): AiTextActionTest, AlarmParserTest, Blocks1To5Test, CommandGrammarTest,
   CommandSyntaxTest, CorrectionRulesTest, CorrectionWeightsTest, CursorTrackTest,
-  DateFormattingTest, EditorPolicyTest, EmojiKeywordsTest, EmojiMixTest, EnglishITest,
-  EventParserTest, FieldReportTest, ForcedCorrectionTest, GermanShortFormsTest,
-  GermanVerbAgreementTest, GermanVerbFormsTest, InformalWordsTest, InkAreaTest, InkBenchmarkTest,
-  InkCompletionTest, InkDotFlowTest, InkDotsTest, InkFingerModel, InkLogicTest, InkRecognizerTest,
-  InkTimingTest, InsertionAnchorTest, LanguageNamesTest, LocalTextActionsTest, MathExpressionTest,
-  ModelBudgetTest, NeighborKeysTest, OtherLanguageWordTest, OwnInkSymbolsTest, PendingBatchGateTest,
-  PersonalInkSymbolsTest, PlacesTest, QuestionCaptureTest, RareWordWeightsTest, ReleaseNotesTest,
-  RgbCurveTest, RgbFrameStatsTest, RgbLightingTest, RgbOwnPatternTest, RgbPatternJsonTest,
-  RgbPatternsTest, SentenceLanguageTest, SkillBindingTest, SmartTypoRecoveryTest,
-  SnippetTemplateTest, StyledTranslationTest, SwappedLettersTest, SymbolTableTest, TimerParserTest,
-  ToolTest, TouchDynamicsTest, UnitConversionTest, UpdateOnOpenPolicyTest, UpdateReleasesTest,
+  DateFormattingTest, EditorPolicyTest, EmojiHabitsTest, EmojiKeywordsTest, EmojiMixTest,
+  EmojiModelTest, EnglishITest, EventParserTest, FieldReportTest, ForcedCorrectionTest,
+  GermanShortFormsTest, GermanVerbAgreementTest, GermanVerbFormsTest, InformalWordsTest,
+  InkAreaTest, InkBenchmarkTest, InkCompletionTest, InkDotFlowTest, InkDotsTest, InkFingerModel,
+  InkLogicTest, InkRecognizerTest, InkTimingTest, InsertionAnchorTest, LanguageNamesTest,
+  LocalTextActionsTest, MathExpressionTest, ModelBudgetTest, NeighborKeysTest,
+  OtherLanguageWordTest, OwnInkSymbolsTest, PendingBatchGateTest, PersonalInkSymbolsTest,
+  PlacesTest, QuestionCaptureTest, RareWordWeightsTest, ReleaseNotesTest, RgbCurveTest,
+  RgbFrameStatsTest, RgbLightingTest, RgbOwnPatternTest, RgbPatternJsonTest, RgbPatternsTest,
+  SentenceLanguageTest, SkillBindingTest, SmartTypoRecoveryTest, SnippetTemplateTest,
+  StyledTranslationTest, SwappedLettersTest, SymbolTableTest, TimerParserTest, ToolTest,
+  TouchDynamicsTest, UnitConversionTest, UpdateOnOpenPolicyTest, UpdateReleasesTest,
   UrlDetectorTest, WorkflowContractTest, WorkflowTest
 - `CT/charart/` (2): CharArtTest, SketchTest
 - `CT/clip/` (5): ClipGuardTest, PrivateRangesTest, ScreenshotShelfTest, ShelfDragTest,

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +21,9 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.screens.AgentMemoryScreen
 import helium314.keyboard.settings.screens.MEMORY_APP_TAG
+import helium314.keyboard.settings.screens.MEMORY_EMOJI_CLEAR_TAG
+import helium314.keyboard.settings.screens.MEMORY_EMOJI_DELETE_TAG
+import helium314.keyboard.settings.screens.MEMORY_EMOJI_OFF_TAG
 import helium314.keyboard.settings.screens.MEMORY_FOREIGN_DELETE_TAG
 import helium314.keyboard.settings.screens.MEMORY_PHRASE_DELETE_TAG
 import helium314.keyboard.settings.screens.MEMORY_OWN_TAG
@@ -129,6 +133,60 @@ class MemoryScreenTest {
         assertFalse(storage.getString(Memory.OWN_WORDS, "")!!.contains("krass"))
         Memory.deletePhrase(app, phrase.key)
         assertFalse(storage.getString(Memory.PHRASES, "")!!.contains(phrase.text))
+    }
+
+    // stage 136: the emojis taken for words
+    @Test fun emojisForWordsAreShownDeletedAndForgotten() {
+        val file = AgentStorageContexts.keyboard(app).getSharedPreferences(EmojiMemory.FILE, Context.MODE_PRIVATE)
+        file.edit().putString("habits", "EH1\npizza\t1\t🍕:100\nsparring\t2\t🥊:100 🥋:300\nkuchen\t2\t🎂:100").commit()
+        EmojiMemory.resetForTest()
+        try {
+            show()
+            compose.onNodeWithTag(MEMORY_EMOJI_OFF_TAG).performScrollTo() // "Persönliche Vorschläge" is off in a new installation
+            compose.onNodeWithText("sparring: 🥋 🥊").performScrollTo()
+            compose.onNodeWithTag(MEMORY_EMOJI_DELETE_TAG + "sparring").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(listOf("kuchen", "pizza"), EmojiMemory.all(app).map { it.word })
+            assertFalse("sparring" in file.getString("habits", "")!!)
+            compose.onNodeWithTag(MEMORY_EMOJI_CLEAR_TAG).performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(app.getString(android.R.string.ok)).performClick()
+            compose.waitForIdle()
+            assertTrue(file.all.isEmpty())
+            compose.onNodeWithText("Noch keine Wörter mit Emojis").performScrollTo()
+            compose.onNodeWithTag(MEMORY_EMOJI_CLEAR_TAG).assertDoesNotExist()
+        } finally {
+            EmojiMemory.clear(app)
+        }
+    }
+
+    // ... and how often each was taken, which stays when the last word is deleted
+    @Test fun countsOfEmojisWithoutAWordCanBeForgottenToo() {
+        val file = AgentStorageContexts.keyboard(app).getSharedPreferences(EmojiMemory.FILE, Context.MODE_PRIVATE)
+        file.edit().putString("habits", "EH1\n\t2\t🥊:300\t\nsparring\t2\t🥊:300\tde").commit()
+        EmojiMemory.resetForTest()
+        try {
+            show()
+            compose.onNodeWithTag(MEMORY_EMOJI_DELETE_TAG + "sparring").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Noch keine Wörter mit Emojis").performScrollTo()
+            assertTrue("🥊" in file.getString("habits", "")!!)
+            compose.onNodeWithTag(MEMORY_EMOJI_CLEAR_TAG).performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(app.getString(android.R.string.ok)).performClick()
+            compose.waitForIdle()
+            assertTrue(file.all.isEmpty())
+            compose.onNodeWithTag(MEMORY_EMOJI_CLEAR_TAG).assertDoesNotExist()
+        } finally {
+            EmojiMemory.clear(app)
+        }
+    }
+
+    @Test fun saysWhenNoEmojisAreKept() {
+        fun hint(): Boolean { show(); return compose.onAllNodesWithTag(MEMORY_EMOJI_OFF_TAG).fetchSemanticsNodes().isNotEmpty() }
+        app.prefs().edit().putBoolean(helium314.keyboard.latin.settings.Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true).commit()
+        app.prefs().edit().putBoolean(helium314.keyboard.latin.settings.Settings.PREF_SUGGEST_EMOJIS, false).commit()
+        assertTrue(hint())
     }
 
     // stage 51: the words of other languages, with the language they come from and the one they are kept in

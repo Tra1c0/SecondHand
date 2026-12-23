@@ -352,7 +352,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (flatStyle) {
             if (!fixedBar) FlatStrip.arrange(this, findViewById(R.id.suggestions_strip_wrapper), toolbarExpandKey, toolbarContainer, toolbar, pinnedKeys)
             emojiRow = FlatStrip.createEmojiRow(findViewById(R.id.suggestions_strip_wrapper), toolbarContainer) { emoji ->
-                if (::listener.isInitialized) (listener as? helium314.keyboard.latin.LatinIME)?.onTextInput(emoji)
+                if (::listener.isInitialized) (listener as? helium314.keyboard.latin.LatinIME)?.run { onAgentEmojiPicked(emoji); onTextInput(emoji) }
                 runCatching { helium314.keyboard.keyboard.emoji.RecentEmojis.addUnlessIncognito(emoji, Settings.getValues()) }
             }
         }

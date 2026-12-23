@@ -449,10 +449,27 @@ Prompts, Eingaben, Resultate, Zugangsdaten oder Editor-Tokens in irgendeinem Sub
 
 - `agent_emoji_overview` (Tastatur-Einstellungen, DE, wahr/falsch, Standard falsch): die Seite zeigt mehr Reihen. Geschrieben nur
   vom Knopf auf der Seite. Mit HeliBoards Einstellungs-Sicherung wird sie wie alle Tastatur-Einstellungen mitgesichert.
-- „Passt zum Text“: bis zu 120 Zeichen vor dem Cursor werden beim Öffnen gelesen und mit der eingebauten Stichworttabelle
-  verglichen. Text und Treffer liegen nur im Speicher, nichts wird protokolliert oder gesendet.
+- „Passt zum Text“: bis zu 600 Zeichen vor dem Cursor werden beim Öffnen gelesen und mit dem eingebauten Modell (`assets/emoji_model.bin`, im
+  Arbeitsspeicher rund 5 MB) ausgewertet. Text und Treffer liegen nur im Speicher, nichts wird protokolliert oder gesendet.
 - Wo die Seite zuletzt stand, merkt sich die Tastatur wie bisher (`last_shown_emoji_category_id` und `…_page_id`); ob sie dort
   weitermacht (10 Sekunden, nach der Suche 60), nur im Speicher.
+
+## Emojis zu Wörtern (136)
+
+- Datei: SharedPreferences `agent_emoji_memory`, gerätegeschützter Speicher (Direct Boot), wie die Lernwörterbücher. Schlüssel `habits`: Text, erste Zeile
+  `EH1`, dann je Zeile Wort, Tag, die Emojis mit ihrer Zahl und die Sprache des Wortes (`sparring⇥20810⇥🥊:300 🥋:100⇥de`; 100 = einmal). Die Zeile ohne Wort zählt jedes Emoji
+  insgesamt. Höchstens 1000 Wörter (das am längsten unbenutzte fällt weg), 8 Emojis je Wort, 200 insgesamt. Die Zahlen halbieren sich in 120 Tagen.
+- Je gewähltem Emoji bleiben die ein bis drei Wörter der Nachricht, die am meisten über sie sagen (häufige Wörter wie „heute“ fast nie), nie die Nachricht.
+  Ein Name oder ein Wort, das keine Tabelle kennt, kann dabei sein. Links, Mailadressen und alles mit einer Ziffer oder „@“ nie.
+- Gelernt wird nur aus Wörtern, die seit dem Öffnen des Feldes mit der Tastatur geschrieben wurden (`A/SessionWords`: höchstens 400 Wörter, nur im Arbeitsspeicher, mit jedem neuen Feld
+  vergessen). Eingefügtes, Erzeugtes, Diktiertes, Werte aus dem Tresor oder „Meine Daten“ und was schon im Feld stand, zählt nicht, auch dann nicht, wenn jemand ein solches Wort danach
+  verlängert oder kürzt. Ein eigenes Wort bleibt eins, wenn ein Buchstabe dazukommt, wegfällt oder wechselt und wenn zwei eigene verbunden werden. Was im Inkognito oder während der Lernpause geschrieben wurde, zählt in diesem Feld auch danach nicht. Für die Suche hält die Tastatur diese Wörter fest, bis sie zu ist.
+  Grenze: Ein Geheimnis nur aus Buchstaben, das jemand selbst in ein gewöhnliches Feld tippt, ist nicht zu erkennen.
+- Entsteht aus der Emoji-Seite, ihrer Suche, der Leiste und der Emoji-Reihe, nur mit „Persönliche Vorschläge“ und „Emojis vorschlagen“, ohne Lernpause, nicht in
+  Inkognito, Passwort- oder Nicht-lernen-Feldern, nicht in vom Gedächtnis ausgeschlossenen Apps und nur bei entsperrtem Gerät; sonst wird der Text dafür nicht gelesen.
+  Geschrieben gebündelt wie die anderen Lernspeicher (64d).
+- Kein Backup, kein Protokoll, kein Export. Löschen: „Was ich mir gemerkt habe“ → „Emojis zu deinen Wörtern“ (einzeln oder alle), „Gelernte Wörter löschen“ und
+  das bestätigte Ausschalten von „Persönliche Vorschläge“ (alles). „Zuletzt benutzt“ auf der Emoji-Seite ist davon getrennt.
 
 ## Zeichen-Kunst (53)
 

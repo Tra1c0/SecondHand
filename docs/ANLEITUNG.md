@@ -205,8 +205,8 @@ Installieren oder wenn du „Richtige Wörter nie ändern“, „Umlaut-Wörter 
 Die Gruppen darunter: **Was korrigiert wird** (alles in diesem Kapitel, dazu Abkürzungen, Apps und Slang), **Zurücknehmen** (Rücktaste, Rückgängig-Chip, was sich die
 Tastatur davon merkt), **Vorschläge** (Wörter, nächstes Wort, Emojis, E-Mail-Domains, Namen aus Kontakten und Apps, persönliche Vorschläge),
 **Leerzeichen und Satzanfang** und **Wörter und Gedächtnis**. In der letzten öffnen „Persönliches Wörterbuch“, „Gelernte Wörter“ und „Wörterbücher“ ihre Seiten,
-„Was ich mir gemerkt habe“ zeigt die Korrekturen, das Gedächtnis und die Wörter aus
-anderen Sprachen (Abschnitte „Autokorrektur“ und „Gedächtnis“ unten). „Lernen pausieren“ behält das Gelernte; Lernen ganz
+„Was ich mir gemerkt habe“ zeigt die Korrekturen, das Gedächtnis, die Wörter aus
+anderen Sprachen und deine Emojis (Abschnitte „Autokorrektur“ und „Gedächtnis“ unten). „Lernen pausieren“ behält das Gelernte; Lernen ganz
 ausschalten (und löschen) geht unter Vorschläge → „Persönliche Vorschläge“.
 
 Unter „Was korrigiert wird“ steht auch **Formatwächter** (anfangs an). Er prüft E-Mail-, Telefon- und
@@ -1641,9 +1641,13 @@ einfügbar“. Die Pille selbst und ein Tipp auf eine Karte fügen weiter den Cl
 
 Die Emoji-Taste öffnet sie immer oben, dort, wo du am wenigsten suchen musst:
 
-- **Passt zum Text**: eine Reihe zu den letzten Wörtern vor der Schreibmarke („alles gute zum Geburtstag“ → 🎂 🥳 🎈). Passt
-  nichts, fehlt die Reihe. Das passiert nur auf dem Gerät; in Passwortfeldern, im Inkognito, bei gesperrtem Gerät und mit
-  ausgeschalteten Emoji-Vorschlägen gibt es sie nicht.
+- **Passt zum Text**: eine Reihe zu dem, was vor der Schreibmarke steht („komme heute Sparring“ → 🥊 🔥 💪). Der ganze Satz zählt, der
+  letzte am meisten; Deutsch, Englisch und Spanisch dürfen gemischt sein. Passt nichts, fehlt die Reihe. Das passiert nur auf
+  dem Gerät; in Passwortfeldern, im Inkognito, bei gesperrtem Gerät und mit ausgeschalteten Emoji-Vorschlägen gibt es sie nicht.
+- **Deine Emojis kommen nach vorn**: Mit „Persönliche Vorschläge“ an (Tippen & Korrektur → Vorschläge) merkt sich die Tastatur, welches Emoji du
+  zu welchen Wörtern nimmst, egal ob aus der Seite, der Suche oder der Leiste. Beim nächsten Mal steht es in der Reihe, nach
+  zwei- oder dreimal ganz vorn, schwächer auch bei verwandten Wörtern. Gemerkt werden nur einzelne Wörter, nie die Nachricht. Ansehen und löschen:
+  Tippen & Korrektur → Wörter und Gedächtnis → „Was ich mir gemerkt habe“ → „Emojis zu deinen Wörtern“.
 - **Zuletzt benutzt**: zwei Reihen. Ein Emoji lange drücken nimmt es heraus; die Uhr oben lange drücken leert alles.
 - Darunter alle Kategorien, jede mit Überschrift. Einfach weiterscrollen.
 

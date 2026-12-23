@@ -74,6 +74,8 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   zweiten Tipp; langes Drücken auf den Kreis; den geprüften Text behalten, wenn die Schreibmarke wandert oder die App ihr Feld neu setzt (heute schließt die Seite und sagt es); die Taste „Spracheingabe“ statt des
   Diktats im Kreis; den kurzen Hinweis über der Leiste auch für TalkBack vorlesen lassen.
 - **136 „Passt zum Text“**: „Die Idee ist fenomenal, aber nicht ausgereift. Ich glaube die app kennt vorallem einprogrammierte Fälle oder?“ Beispiel „komme heute Sparring“ → nur 🫴.
+  Gebaut: ein kleines Modell für den ganzen Satz und das Merken seiner Wahl (`docs/EMOJI-KONZEPT.md` → 8). **Offen am Telefon:** ob die Reihe zu seinen echten Nachrichten passt, wo sie albern ist.
+  Vorschläge, nicht beauftragt: dasselbe Modell für die Emojis in der Leiste beim Tippen; die Reihe auch während des Tippens zeigen; eine Mitteilung „passt nicht“ je Emoji (lange drücken → nie mehr hier); ernste Nachrichten ohne deutliches Wort („Papa trinkt wieder“) besser erkennen.
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 

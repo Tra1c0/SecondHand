@@ -195,6 +195,7 @@ public final class InputLogic {
         if (original == null) return false;
         mConnection.beginBatchEdit();
         final int[] codePoints = StringUtils.toCodePointArray(original);
+        takeUp(original); // fork, stage 136
         mWordComposer.setComposingWord(codePoints, mLatinIME.getCoordinatesForCurrentKeyboard(codePoints));
         setComposingTextInternal(getTextWithUnderline(original), 1);
         mConnection.endBatchEdit();
@@ -208,7 +209,7 @@ public final class InputLogic {
     public boolean acceptsTailBatchResult(long generation) { return mInputLogicHandler.acceptsTail(generation); }
     public void completeTailBatchResult(long generation) { mInputLogicHandler.completeTail(generation); }
     public boolean isAgentHistorySuppressed() { return mAgentHistorySuppressed; }
-    public void onFreshEditorSession() { mAgentHistorySuppressed = false; mPrivateRanges.clear(); }
+    public void onFreshEditorSession() { mAgentHistorySuppressed = false; mPrivateRanges.clear(); mSessionWords.clear(); mWordNotToLearn = mWordComposer.isComposingWord(); }
 
     // fork, review of stages 44/45 (B4) and its second review: where vault secrets, codes and "Meine
     // Daten" values the user inserted sit (positions and a salted hash, no text); they never become
@@ -267,6 +268,68 @@ public final class InputLogic {
         if (cursor < 0) return true;
         return mPrivateRanges.touches(cursor - before, cursor + after, mPrivateEditor);
     }
+    // fork, stage 136: what the owner wrote in this field; only that is learned from with an emoji
+    private final helium314.keyboard.agent.SessionWords mSessionWords = new helium314.keyboard.agent.SessionWords();
+
+    /** Fork, stage 136: the message an emoji is about to be written after, with its last word as {@link #wordAsCommitted} has it. */
+    @Nullable
+    public CharSequence textBeforeEmoji(final SettingsValues settingsValues) {
+        final CharSequence read = mConnection.getTextBeforeCursor(helium314.keyboard.agent.EmojiSuggestions.TEXT_LENGTH, 0);
+        return read == null ? null : withLastWord(read, wordAsCommitted(settingsValues));
+    }
+
+    /**
+     * Fork, stage 136: what may be learned from the message before the cursor: only words written here since the field was opened, with
+     * [lastWord] in place of the word being written. Null with a private value in it and after generated text.
+     */
+    @Nullable
+    public CharSequence writtenBeforeEmoji(final String lastWord) {
+        final CharSequence read = mAgentHistorySuppressed ? null
+                : mConnection.getTextBeforeCursor(helium314.keyboard.agent.EmojiSuggestions.TEXT_LENGTH, 0);
+        if (read == null || privateTextAtCursor(read.length(), 0)) return null;
+        keepAsWritten(lastWord);
+        // the codes go first: "kaktus!77" without its digits would look like a word
+        return mSessionWords.only(helium314.keyboard.agent.EmojiMemory.withoutCodes(withLastWord(read, lastWord)));
+    }
+
+    /** Fork, stage 136: [word] stands in place of the word being written; it is the owner's unless that one was taken up from the field. */
+    private void keepAsWritten(final String word) {
+        final boolean composing = mWordComposer.isComposingWord(); // the composer stays "resumed" when all letters are deleted
+        mSessionWords.typed(word, composing && mWordComposer.isResumed(), composing && mWordNotToLearn || isInSecret(Settings.getValues()));
+    }
+
+    /** Fork, stage 136: [word], which stands in the field, is about to become the word being written in place of the one that is now. */
+    private void takeUp(final String word) {
+        if (mWordComposer.isComposingWord()) keepAsWritten(mWordComposer.getTypedWord());
+        mSessionWords.takenUp(word);
+        mWordNotToLearn = isInSecret(Settings.getValues());
+    }
+
+    /** Fork, stage 136: a key of the word being written came in incognito or while learning is paused, or the word belongs to the field before. */
+    private boolean mWordNotToLearn;
+
+    private static boolean isInSecret(final SettingsValues settings) { return settings.mIncognitoModeEnabled || settings.mLearningPaused; }
+
+    /** The word being written as it stands in the field, without a correction. */
+    public String wordAsTyped() { return mWordComposer.getTypedWord(); }
+
+    /** The word being written as an emoji after it leaves it: with the correction the strip shows as taken. */
+    public String wordAsCommitted(final SettingsValues settingsValues) {
+        final String typedWord = mWordComposer.getTypedWord();
+        if (!mWordComposer.isComposingWord() || mWordComposer.isCursorFrontOrMiddleOfComposingWord()) return typedWord;
+        final SuggestedWordInfo correction = pendingCorrection(settingsValues, typedWord);
+        return correction == null ? typedWord : correction.mWord;
+    }
+
+    /** [read], which ends in or behind the word being written, with [word] in its place. */
+    private String withLastWord(final CharSequence read, final String word) {
+        final String before = helium314.keyboard.agent.EmojiSuggestions.message(read);
+        final String typed = mWordComposer.getTypedWord();
+        final int cursor = Math.min(mWordComposer.getCursorPositionWithinWord(), typed.codePointCount(0, typed.length()));
+        final String written = typed.substring(0, typed.offsetByCodePoints(0, cursor));
+        return !typed.isEmpty() && before.endsWith(written) ? before.substring(0, before.length() - written.length()) + word : before;
+    }
+
     public boolean refreshAgentEditorCaches(final int start, final int end) {
         resetComposingState(true);
         return mConnection.resetCachesUponCursorMoveAndReturnSuccess(start, end, false);
@@ -835,6 +898,10 @@ public final class InputLogic {
         // stage 48: picking the typed form of a corrected word undoes the correction like backspace would
         final String undoneCorrection = mTypedWordFirst.correctionUndoneBy(suggestion, mWordComposer.getTypedWord(),
                 mWordComposer.isResumed());
+        keepAsWritten(mWordComposer.getTypedWord()); // fork, stage 136
+        if (suggestionInfo.isEmoji()) // with the word it takes the place of
+            helium314.keyboard.agent.EmojiMemory.picked(mLatinIME, suggestion, settingsValues,
+                    mWordComposer.getTypedWord(), () -> writtenBeforeEmoji(mWordComposer.getTypedWord()));
         commitChosenWord(settingsValues, suggestion, LastComposedWord.COMMIT_TYPE_MANUAL_PICK, LastComposedWord.NOT_A_SEPARATOR);
         mConnection.endBatchEdit();
         if (undoneCorrection != null) {
@@ -1031,6 +1098,7 @@ public final class InputLogic {
         if (GestureDataGatheringKt.useBackgroundGathering && mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord())
             BackgroundGatheringCache.INSTANCE.onEditWord(mWordComposer.getTypedWord());
 
+        mWordNotToLearn = isInSecret(settingsValues) || mWordComposer.isComposingWord() && mWordNotToLearn; // fork, stage 136
         Event processedEvent = mWordComposer.processEvent(event);
         InputTransaction inputTransaction = new InputTransaction(settingsValues,
                 processedEvent, SystemClock.uptimeMillis(), mSpaceState,
@@ -1188,6 +1256,7 @@ public final class InputLogic {
             }
         }
         mConnection.endBatchEdit();
+        mWordNotToLearn = isInSecret(settingsValues); // fork, stage 136: the word before was committed above
         mWordComposer.setCapitalizedModeAtStartComposingTime(
                 getActualCapsMode(settingsValues, keyboardSwitcher.getKeyboardCapsMode()));
     }
@@ -1658,7 +1727,10 @@ public final class InputLogic {
             // first so that we can insert the character at the current cursor position.
             // We also need to unlearn the original word that is now being corrected.
             unlearnWord(mWordComposer.getTypedWord(), inputTransaction.getSettingsValues(), DictionaryFacilitator.UnlearnEvent.BACKSPACE);
+            final StringBuilder mended = new StringBuilder(mWordComposer.getTypedWord()); // fork, stage 136
+            mended.insert(mended.offsetByCodePoints(0, mWordComposer.getCursorPositionWithinWord()), StringUtils.newSingleCodePointString(codePoint));
             resetEntireInputState(mConnection.getExpectedSelectionStart(), mConnection.getExpectedSelectionEnd(), true);
+            mSessionWords.typed(mended, true, mWordNotToLearn); // fork, stage 136: the owner's if the word was
             isComposingWord = false;
         }
         // We want to find out whether to start composing a new word with this character. If so,
@@ -2786,6 +2858,7 @@ public final class InputLogic {
         if (range != null && range.mHasUrlSpans) return false;
         final int cursor = mConnection.getExpectedSelectionStart();
         final int[] codePoints = StringUtils.toCodePointArray(typed.mWord);
+        takeUp(typed.mWord); // fork, stage 136
         mWordComposer.setComposingWord(codePoints, mLatinIME.getCoordinatesForCurrentKeyboard(codePoints));
         final int before = typed.mWord.length() - mTouchedLettersAfter;
         mWordComposer.setCursorPositionWithinWord(typed.mWord.codePointCount(0, before));
@@ -2823,6 +2896,7 @@ public final class InputLogic {
         // fork, stage 48: the typed form of a corrected word comes first in the strip
         final int wordStart = expectedCursorPosition - numberOfCharsInWordBeforeCursor;
         final String typedFirst = mTypedWordFirst.resumed(wordStart, typedWordString);
+        takeUp(typedWordString); // fork, stage 136
         final int[] codePoints = StringUtils.toCodePointArray(typedWordString);
         mWordComposer.setComposingWord(codePoints, mLatinIME.getCoordinatesForCurrentKeyboard(codePoints));
         mWordComposer.setCursorPositionWithinWord(typedWordString.codePointCount(0, numberOfCharsInWordBeforeCursor));
@@ -2963,6 +3037,7 @@ public final class InputLogic {
             // For languages without spaces, we revert the typed string but the cursor is flush
             // with the typed word, so we need to resume suggestions right away.
             final int[] codePoints = StringUtils.toCodePointArray(stringToCommit);
+            takeUp(stringToCommit); // fork, stage 136
             mWordComposer.setComposingWord(codePoints, mLatinIME.getCoordinatesForCurrentKeyboard(codePoints));
             setComposingTextInternal(textToCommit, 1);
         }
@@ -3148,6 +3223,7 @@ public final class InputLogic {
      * @param alsoResetLastComposedWord whether to also reset the last composed word.
      */
     private void resetComposingState(final boolean alsoResetLastComposedWord) {
+        if (mWordComposer.isComposingWord()) keepAsWritten(mWordComposer.getTypedWord()); // fork, stage 136: it stays in the field as typed
         mWordComposer.reset();
         mCompositionDoubtful = false; // fork, stage 114
         if (alsoResetLastComposedWord) {
@@ -3355,11 +3431,7 @@ public final class InputLogic {
         }
         waitForLateSuggestions(settingsValues, showPendingSuggestions); // fork, stage 126
         final String typedWord = mWordComposer.getTypedWord();
-        final SuggestedWordInfo candidate = mWordComposer.getAutoCorrectionOrNull();
-        final int start = mConnection.getExpectedSelectionEnd() - typedWord.length();
-        final SuggestedWordInfo autoCorrectionOrNull =
-                candidate != null && settingsValues.mContextualAutocorrection
-                        && mTypedWordFirst.rejects(start, typedWord, candidate.mWord) ? null : candidate;
+        final SuggestedWordInfo autoCorrectionOrNull = pendingCorrection(settingsValues, typedWord);
         final String stringToCommit = (autoCorrectionOrNull != null) ? autoCorrectionOrNull.mWord : typedWord;
         if (stringToCommit != null) {
             final boolean isBatchMode = mWordComposer.isBatchMode();
@@ -3395,6 +3467,15 @@ public final class InputLogic {
                 StatsUtils.onWordCommitUserTyped(stringToCommit, isBatchMode);
             }
         }
+    }
+
+    /** Fork, stages 48/136: the correction [typedWord], the word being written, gets when it is committed now, or null. */
+    @Nullable
+    private SuggestedWordInfo pendingCorrection(final SettingsValues settingsValues, final String typedWord) {
+        final SuggestedWordInfo candidate = mWordComposer.getAutoCorrectionOrNull();
+        final int start = mConnection.getExpectedSelectionEnd() - typedWord.length();
+        return candidate != null && settingsValues.mContextualAutocorrection
+                && mTypedWordFirst.rejects(start, typedWord, candidate.mWord) ? null : candidate;
     }
 
     /**
@@ -3459,6 +3540,8 @@ public final class InputLogic {
         final boolean tapTyped = mWordComposer.isComposingWord() && !mWordComposer.isBatchMode() && !mWordComposer.isResumed();
         final boolean confirmedWord = commitType == LastComposedWord.COMMIT_TYPE_MANUAL_PICK
                 || chosenWord.equalsIgnoreCase(mWordComposer.getTypedWord());
+        keepAsWritten(mWordComposer.getTypedWord()); // fork, stage 136: backspace may bring it back
+        keepAsWritten(chosenWord);
         final String typedForTouch = tapTyped && confirmedWord && settingsValues.mAdaptTouch ? mWordComposer.getTypedWord() : null;
         // fork, stage 49 review M1: an automatic correction of this word is the keyboard's change, not the user's
         final String autoCorrectedFrom = helium314.keyboard.agent.FieldCorrectionWatcher.keyboardCorrectionFrom(

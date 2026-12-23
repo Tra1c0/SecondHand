@@ -1,5 +1,56 @@
 # Prüfnachweise
 
+## Etappe 136: „Passt zum Text“ versteht den Satz (2026-12-23)
+
+Meldung des Besitzers mit Build 70: „Die Idee ist fenomenal, aber nicht ausgereift. Ich glaube die app kennt vorallem einprogrammierte Fälle oder?“ (Bild: „komme heute Sparring“, darunter nur 🫴).
+Aufbau, Regeln und Grenzen: `docs/EMOJI-KONZEPT.md` → 8; Bau des Modells: `docs/BUILD.md`; was gemerkt wird: `docs/STORAGE.md`.
+
+- **Ursache:** Er hatte recht. Die Reihe schlug jedes Wort einzeln in Stichwörtern nach; „komme“ stand dort bei 🫴, „Sparring“ gar nicht.
+- **Messung** (`tools/emoji_model/check/`; „passt“ heißt, das Emoji steht in der Liste, die zu dem Satz geschrieben wurde; vorher ist die Reihe bis Build 71):
+
+  | Sätze | Stand | erstes passt | eins von fünf passt | ein albernes unter den ersten fünf |
+  | --- | --- | --- | --- | --- |
+  | `test`, 283, unberührt | bis Build 71 | 19 % | 40 % | 17 % |
+  | | neu | **59 %** | **87 %** | 6 % |
+  | `test2`, 200, unberührt | bis Build 71 | 18 % | 34 % | 0 % |
+  | | neu | **71 %** | **91 %** | 3 % |
+  | `everyday` und `hobbies`, 370, zum Entwickeln | bis Build 71 | 23 % | 39 % | 24 % |
+  | | neu | 73 % | 92 % | 11 % |
+  | `light`, 130, nur scheinbar ernst („Mordsspaß“), zum Entwickeln | bis Build 71 | 14 % | 25 % | 10 % |
+  | | neu | 42 % | 64 % | 20 % |
+
+  „Unberührt“ heißt: nie zum Entwickeln benutzt. `test` und `test2` wurden nach mehreren Fassungen gemessen; geändert wurde danach nur wegen der Prüfer, nie wegen dieser Zahlen.
+- **Heikle Nachrichten** (Tod, Krankheit, Gewalt, Verzweiflung, Gruppen von Menschen): Erkannt als ernst werden 186 von 220 (`care`, zum Entwickeln), 164 von 180 (`traps`, das zurückgehaltene Drittel der Nachrichten der Prüfer) und nur
+  82 von 160 (`care2`, unberührt, mit Absicht fast ohne deutliche Wörter: „its stage 4“, „das kinderzimmer bleibt erstmal zu“). Dort steht neben 48 irgendwo in der Reihe ein unpassendes Emoji, meist 😅 oder 😂, bei 30 unter
+  den ersten fünf; bis Build 71 neben 9, die Reihe passte dort aber auch nur in 6 % (eins von fünf; jetzt 81 %). Umgekehrt gelten 28 von 133 harmlosen Sprüchen aus `traps` und 10 von 130 aus `light` als ernst und bekommen
+  nur ernste Emojis. „Mein Handy ist tot“ vor oder hinter einer der 349 erkannten Nachrichten verdeckt keine; das Gewicht der Redensarten
+  ist an genau diesen Nachrichten eingestellt, `traps` war also zum Entwickeln da, und fünf seiner Sätze gleichen einem in `judge.tsv` fast. Unabhängig ist hier nur `care2`.
+- **Merken, gespielt mit zwölf erfundenen Leuten:** Ihr eigenes Emoji führt die Reihe an, steht unter den ersten fünf, steht überhaupt da: ohne Merken 8/31/43 %, nach 100 gewählten 12/35/47 %, nach 300 14/39/50 %, nach 1500 16/42/53 %. Ob das
+  allgemein Passende darunter leidet: eins von fünf bleibt bei 91 bis 92 %, das erste fällt von 75 auf 67 %. Ob das zu ihm passt, zeigt nur sein Gebrauch.
+- **Leser gegen Bauskript:** Der Kotlin-Leser und der Python-Leser sagen zu 154 Nachrichten dasselbe, Wert für Wert (`golden.tsv`). Zwei Bauten aus denselben Quellen ohne Zwischenspeicher sind Byte für Byte gleich.
+- **Automatische Tests:** im letzten Stand 1193 Tests aus 56 Klassen, alle, die Emoji-Seite, Leiste, Lernen, Einstellungen oder Schreiben berühren, auch mit der echten Vorschlags-Engine. Drei Fehler: zwei alte des Ursprungsprojekts
+  (Hangul, `detectEmojisAtEndFails`) und einer in `BlockEmojiPageTest`, der noch die alte Übergabe erwartete (das ersetzte Wort steht seit der vierten Runde in der Nachricht); Test angepasst, Klasse danach grün. Neu: `EmojiModelTest`, `EmojiHabitsTest`, `SessionWordsTest`; dazu in `BlockEmojiPageTest`, `EmojiViewTest`, `InputLogicTest`, `MemoryScreenTest`, `LearningDataTest`: Reihe, Merken aus Seite,
+  Suche, Leiste und Emoji-Reihe; nichts Gemerktes aus Passwortfeld, Inkognito, Lernpause, gesperrtem Gerät, ausgeschlossener App, eingefügtem, erzeugtem und schon vorhandenem Text; Löschen einzeln und ganz.
+- **Lint:** 0 neue Fehler.
+- **Bilder:** die Emoji-Seite mit „komme heute Sparring“ und der neue Abschnitt „Emojis zu deinen Wörtern“, je angesehen.
+- **Prüfer, erste Runde (nur lesend):** 24 Befunde. Die schwersten, behoben und mit Test: Die Reihe lachte neben Todesfällen ohne deutliches Wort („Oma hat es nicht geschafft“), darum der eigene Richter; gelernt wurde
+  auch aus privat eingefügten Werten; ein Emoji aus der Leiste wurde ohne das Wort gemerkt, das es ersetzt. Bewusst gelassen: Wer ein Emoji nimmt, es gleich löscht und ein anderes nimmt, hat beide gemerkt; das falsche
+  verblasst.
+- **Zweite Runde, nur der Korrekturen:** neun Befunde, acht bestätigt und behoben. Der schwerste: Nach der Emoji-Suche wusste die Tastatur nicht mehr, was im Feld privat war, und lernte daraus. Seitdem lernt sie nur
+  aus Wörtern, die in diesem Feld getippt wurden. Außerdem: Eine Redensart schaltete die Vorsicht für die ganze Nachricht ab („Akku war tot, Mama ist gestorben“); ein Tippfehler wurde statt der Korrektur gemerkt;
+  „no me molestes“ galt als Übergriff, „Essstörung“ wurde zu „Esstörung“ gekürzt und nicht erkannt; neben „er ist jude“ stand 😢.
+- **Dritte Runde, nur dieser Korrekturen:** 16 Befunde, alle bestätigt. Der schwerste betraf den Ansatz: Jede Redensart, die ein ernstes Wort zurücknahm, verschluckte neue echte Todesfälle („mein Bruder ist im Auto
+  gestorben“ wegen „Auto tot“, „he was hit with a belt“). Außerdem wurden eingefügte Wörter gelernt, sobald die Tastatur sie zum Weiterschreiben aufnahm.
+- **Vierte Runde:** acht Befunde an den Redensarten, acht am Merken, alle bestätigt. Darum keine vierte Fassung der Listen, sondern ein anderer Aufbau: Der Richter hört die ganze Nachricht und lernt aus gut 600 Nachrichten der
+  Prüfer, ernst und harmlos mit denselben Wörtern; die Liste redet nur mit. Das Drittel, das er nicht gesehen hat (`check/traps.tsv`), prüft ihn. Beim Merken: ein Wort, das nur angetippt oder im Inkognito begonnen wurde,
+  wird nicht mehr gelernt.
+- **Fünfte Runde, nur dieser Korrekturen:** neun Befunde, keiner schwer: Ein eigenes Wort galt als fremd, wenn man es kürzte oder mitten darin einen Tippfehler behob; auf Koreanisch zählte Inkognito mitten im Wort nicht; fünf Prüfsätze standen ohne ihr
+  Satzzeichen auch in den Beispielen. Alles behoben bis auf zwei bewusste Grenzen: Ein Wort, das die Satzprüfung durch ein anderes ersetzt („Polen Zeit“ → „Polizei“), wird nicht gelernt; ein Tasten-Emoji wie 1️⃣ zählt bei
+  Wiederholung jedes Mal. Dabei fiel auf, dass der Richter allein auch „Handy ist tot“ für einen Todesfall hielt; seitdem sprechen Redensarten dagegen, mit einem festen Gewicht statt als Ausnahme.
+- **Woher es das weiß:** Die Beispielnachrichten und alle Prüfsätze hat eine KI geschrieben, für dieses Projekt, nicht echte Menschen. Echte Nachrichten sind chaotischer, die Zahlen dort vermutlich schlechter.
+- **Nicht getestet:** TalkBack auf einem Gerät, Rechts-nach-links, sehr große Schrift, Dialekt außer einzelnen Wörtern.
+- **Nicht geprüft:** auf keinem Telefon. Ob die Reihe zu seinen Nachrichten passt, wie schnell sie beim ersten Öffnen da ist und ob das Merken sich richtig anfühlt, zeigt nur das Gerät.
+
 ## Etappe 135: Mikrofon (2026-12-23)
 
 Meldung des Besitzers mit Build 70: „Zudem geht das Mikrofon nicht mehr.“ und, mit Bild, „Das Mic leitet mich auf diese Seite weiter“ (leere Textaktionen mit einer

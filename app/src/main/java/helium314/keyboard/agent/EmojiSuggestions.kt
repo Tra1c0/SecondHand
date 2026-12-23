@@ -3,12 +3,16 @@ package helium314.keyboard.agent
 
 import android.content.Context
 import dev.agentkeyboard.core.EmojiKeywords
+import dev.agentkeyboard.core.EmojiModel
 import dev.agentkeyboard.core.spelling.SpelledWord
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.SettingsValues
 import java.util.Locale
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -22,6 +26,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Added emojis go where HeliBoard puts its own emoji suggestions: after the first two words (after a
  * pending correction), so they never become the autocorrection; at most [MAX_EMOJIS]. Off with the emoji suggestion setting, in password fields, in incognito and while
  * the device is locked.
+ *
+ * Stage 136: the row "Passt zum Text" on the emoji page ([forText]) reads the whole message with a model of its own ([EmojiModel],
+ * `assets/emoji_model.bin`, made by tools/emoji_model) and knows what the owner took before ([EmojiMemory]).
  */
 object EmojiSuggestions {
     const val MAX_EMOJIS = 2
@@ -29,11 +36,18 @@ object EmojiSuggestions {
     /** So many suggestions beside the typed word have a place in the bar. */
     private const val IN_SIGHT = 3
     private const val ASSET = "emoji_keywords.bin"
+    private const val MODEL_ASSET = "emoji_model.bin"
 
     /** Marks the emojis this adds; the type is the emoji dictionary's, so they are treated like its emojis. */
     @JvmField val DICTIONARY = Dictionary.PhonyDictionary(Dictionary.TYPE_EMOJI)
 
     @Volatile private var table: EmojiKeywords? = null
+    /** About 5 MB; null until it is read. */
+    @Volatile private var model: EmojiModel? = null
+    /** Reads the two files, then learns; one after the other, and the thread ends when there is nothing to do. */
+    private val worker = ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { Thread(it, "agent-emoji").apply { isDaemon = true } }
+    /** Replaced in tests. */
+    private var run: (Runnable) -> Unit = worker::execute
     private val loadStarted = AtomicBoolean(false)
     /** Session usage counts for Gboard-style recency/frequency ranking (memory only, never logged). */
     private val usageCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
@@ -48,19 +62,33 @@ object EmojiSuggestions {
         }
     }
 
-    /** Starts reading the table once, off the calling thread. */
+    /** Starts reading the table and the model once, off the calling thread. */
     fun ensureLoading(context: Context) {
         if (!loadStarted.compareAndSet(false, true)) return
         val app = context.applicationContext ?: context
-        Thread({
-            table = try {
-                app.assets.open(ASSET).use { EmojiKeywords.read(it) }
-            } catch (e: Exception) {
-                // no table, no extra emojis; never logs typed text
-                android.util.Log.w("EmojiSuggestions", "emoji keyword table not readable: ${e.javaClass.simpleName}")
-                null
-            }
-        }, "agent-emoji-keywords").apply { isDaemon = true; start() }
+        run {
+            table = read(app, ASSET) { EmojiKeywords.read(it) }
+            model = read(app, MODEL_ASSET) { input -> EmojiModel.read(input.readBytes()).also { EmojiMemory.prepare(app, it) } }
+        }
+    }
+
+    /** Null when it cannot be read: then there are no emojis from it. Never logs typed text. */
+    private fun <T> read(context: Context, asset: String, from: (java.io.InputStream) -> T): T? = try {
+        context.assets.open(asset).use(from)
+    } catch (e: Exception) {
+        android.util.Log.w("EmojiSuggestions", "$asset not readable: ${e.javaClass.simpleName}")
+        null
+    }
+
+    /** Runs [then] off the main thread, as soon as the model is read; not at all when it cannot be read. */
+    internal fun withModel(context: Context, then: (EmojiModel) -> Unit) {
+        ensureLoading(context)
+        run { model?.let(then) }
+    }
+
+    /** The page asked before the model was read: runs [then] on the main thread when it is; not at all where the row is off. */
+    @JvmStatic fun whenReady(context: Context, settings: SettingsValues, then: Runnable) {
+        if (model == null && isOn(settings)) withModel(context) { android.os.Handler(android.os.Looper.getMainLooper()).post(then) }
     }
 
     private const val LOCK_CHECK_MS = 2_000L
@@ -81,9 +109,20 @@ object EmojiSuggestions {
     fun setTableForTest(keywords: EmojiKeywords?) {
         loadStarted.set(true)
         table = keywords
+        model = null
+        run = worker::execute
         lockCheckedAt = 0L
         usageCounts.clear()
     }
+
+    /** Tests: the row uses [read] (null = none) and learns on the calling thread; after [setTableForTest]. */
+    internal fun setModelForTest(read: EmojiModel?) {
+        model = read
+        run = { it.run() }
+    }
+
+    /** Tests: what would run off the main thread goes to [to]. */
+    internal fun runForTest(to: (Runnable) -> Unit) { run = to }
 
     /** Tests: ask the lock state again on the next hit. */
     fun forgetLockStateForTest() { lockCheckedAt = 0L }
@@ -91,33 +130,28 @@ object EmojiSuggestions {
     fun isOn(settings: SettingsValues): Boolean =
         settings.mSuggestEmojis && !settings.mIncognitoModeEnabled && !settings.mInputAttributes.mIsPasswordField
 
-    private const val TEXT_WORDS = 6
-    private const val PER_WORD = 4
-    /** So much text before the cursor holds the words [forText] looks at. */
-    const val TEXT_LENGTH = 120
+    /** So much text before the cursor is read for the row; a longer message is known by its end. */
+    const val TEXT_LENGTH = 600
+
+    /** [before] without the word that [TEXT_LENGTH] has cut. */
+    @JvmStatic fun message(before: CharSequence): String =
+        if (before.length < TEXT_LENGTH) before.toString() else before.toString().dropWhile { !it.isWhitespace() }
 
     /**
-     * Stage 132: up to [limit] emojis for the last words of [text], for the first row of the emoji page. The newest word comes first, every
-     * word gets [PER_WORD] places before one gets more. Whole words only: nobody is typing here, so no word starts and no typos. On the
-     * device only, with the limits of the suggestions in the strip ([isOn], locked device); where they apply, [text] is not even read.
+     * Stage 136: up to [limit] emojis for the message in [text], for the first row of the emoji page: what the whole message means, and what
+     * the owner took for such words before. Empty when nothing fits or the model is still being read ([whenReady]). On the device only, with
+     * the limits of the suggestions in the strip ([isOn], locked device); where they apply, [text] is not even read.
      * Null: the text could not be read.
      */
     fun forText(mainLocale: Locale?, settings: SettingsValues, context: Context, limit: Int, text: () -> CharSequence?): List<String>? {
         if (!isOn(settings) || limit <= 0) return emptyList()
-        val keywords = table
-        if (keywords == null) ensureLoading(context) // ready for the next time the page opens
-        if (keywords == null || isLocked(context)) return emptyList()
-        val before = text() ?: return null
-        val words = WORD.findAll(before).map { it.value }.toList().takeLast(TEXT_WORDS + 1)
-        val order = languages(mainLocale)
-        val hits = words.indices.reversed().take(TEXT_WORDS).map { i ->
-            (dev.agentkeyboard.core.EmojiPhraseRanker.phraseEmojis(words.getOrNull(i - 1), words[i]) +
-                keywords.suggest(words[i], order, limit = limit, isWord = true)).filter { !SupportedEmojis.isUnsupported(it) }
-        }
-        return (hits.flatMap { it.take(PER_WORD) } + hits.flatMap { it.drop(PER_WORD) }).distinct().take(limit)
+        ensureLoading(context)
+        val model = model
+        if (model == null || isLocked(context)) return emptyList()
+        val layout = mainLocale?.language.orEmpty()
+        val reading = model.read(message(text() ?: return null), layout)
+        return model.best(reading, limit, EmojiMemory.taste(context, settings, model, reading)) { !SupportedEmojis.isUnsupported(it) }
     }
-
-    private val WORD = Regex("[\\p{L}'’]+")
 
     /** Main language first, then German and English (mixed typing), Spanish only as main language. */
     fun languages(mainLocale: Locale?): List<String> =

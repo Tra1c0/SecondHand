@@ -54,4 +54,13 @@
     <string name="agent_memory_foreign_description">Wörter einer deiner anderen Sprachen, die du beim Schreiben in dieser behalten hast: nachdem du ihre Korrektur einmal rückgängig gemacht hast oder sie an zwei anderen Stellen geschrieben hast. In dieser Sprache werden sie nicht mehr wegkorrigiert und beim Tippen ihres Anfangs vorgeschlagen. Braucht „Persönliche Vorschläge“.</string>
     <string name="agent_memory_foreign_none">Noch keine Wörter</string>
     <string name="agent_memory_foreign_entry">%1$s (%2$s), in %3$s</string>
+    <!-- Etappe 136 -->
+    <string name="agent_memory_emojis">Emojis zu deinen Wörtern</string>
+    <string name="agent_memory_emojis_description">Welche Emojis du zu welchen Wörtern nimmst. Auf der Emoji-Seite stehen sie dann bei „Passt zum Text“ weiter vorn, auch zu ähnlichen Wörtern. Gemerkt werden nur einzelne Wörter und wie oft du ein Emoji nimmst, nie die Nachricht. Braucht „Persönliche Vorschläge“.</string>
+    <string name="agent_memory_emojis_none">Noch keine Wörter mit Emojis</string>
+    <string name="agent_memory_emojis_off">Gerade merke ich mir nichts: „Persönliche Vorschläge“ oder „Emojis“ ist aus (Tippen &amp; Korrektur → Vorschläge), das Lernen ist pausiert oder Inkognito ist an.</string>
+    <string name="agent_memory_emojis_entry">%1$s: %2$s</string>
+    <string name="agent_memory_emojis_more">Weitere Wörter: %1$d</string>
+    <string name="agent_memory_emojis_clear">Alle Emojis vergessen</string>
+    <string name="agent_memory_emojis_clear_confirm">Vergessen, welche Emojis du zu welchen Wörtern nimmst? Die Reihe „Zuletzt benutzt“ bleibt.</string>
 </resources>

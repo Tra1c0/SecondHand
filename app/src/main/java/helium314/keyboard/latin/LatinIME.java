@@ -169,6 +169,16 @@ public class LatinIME extends InputMethodService implements
     public CharSequence getAgentTextBeforeCursor(final int length) {
         return mInputLogic.mConnection.getTextBeforeCursor(length, 0);
     }
+    /** Fork, stage 136: [emoji] is about to be written after the text it was picked for. */
+    public void onAgentEmojiPicked(final String emoji) {
+        if (mAgentEditorController.isBlockingInput()) return; // it is not written then
+        final SettingsValues settings = mSettings.getCurrent();
+        helium314.keyboard.agent.EmojiMemory.picked(this, emoji, settings,
+                () -> mInputLogic.writtenBeforeEmoji(mInputLogic.wordAsCommitted(settings)));
+    }
+    /** Fork, stage 136: the message the emoji page shows emojis for; null if it cannot be read. */
+    @Nullable
+    public CharSequence getAgentTextBeforeEmoji() { return mInputLogic.textBeforeEmoji(mSettings.getCurrent()); }
     /** Stage 64c (P3): read-only snapshot of the cached text before the cursor (no IPC). */
     @Nullable
     public String getAgentCachedTextBeforeCursor() {
@@ -2250,6 +2260,9 @@ public class LatinIME extends InputMethodService implements
         helium314.keyboard.keyboard.emoji.EmojiReturn.searching(); // fork, stage 132: the emoji page goes on where it was
         final EditorInfo field = getCurrentInputEditorInfo();
         mEmojiSearchApp = field == null ? null : field.packageName;
+        // fork, stage 136: afterwards nobody knows any more what was written here and what is private
+        mEmojiSearchText = helium314.keyboard.agent.EmojiMemory.toLearn(this, mSettings.getCurrent(),
+                () -> mInputLogic.writtenBeforeEmoji(mInputLogic.wordAsTyped()));
         startActivity(new Intent().setClass(this, EmojiSearchActivity.class)
                           .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
     }
@@ -2258,6 +2271,7 @@ public class LatinIME extends InputMethodService implements
     // until the field of the app is back (onStartInputView) and inserted there, never into the search field
     private Intent mPendingEmojiSearchDone;
     private String mEmojiSearchApp; // fork, stage 118: the app the search was opened in
+    private CharSequence mEmojiSearchText; // fork, stage 136: what may be learned from the message the search was opened for, or null
     private long mPendingEmojiSearchDoneAt;
 
     private void onEmojiSearchDone(Intent intent) {
@@ -2271,6 +2285,8 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         mPendingEmojiSearchDone = null;
+        final CharSequence message = mEmojiSearchText;
+        mEmojiSearchText = null;
         if (intent != null && EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION.equals(intent.getAction()) && ! isEmojiSearch()) {
             if (isImeClosed(intent)) {
                 requestHideSelf(0);
@@ -2278,6 +2294,8 @@ public class LatinIME extends InputMethodService implements
                 mHandler.postDelayed(mKeyboardSwitcher::setEmojiKeyboard, 100);
                 if (intent.hasExtra(EmojiSearchActivity.EMOJI_KEY) && isFieldOfEmojiSearch()) {
                      final String emoji = getSelectedEmoji(intent);
+                     if (!mAgentEditorController.isBlockingInput())
+                         helium314.keyboard.agent.EmojiMemory.picked(this, emoji, mSettings.getCurrent(), () -> message);
                      onTextInput(emoji);
                      helium314.keyboard.keyboard.emoji.RecentEmojis.addUnlessIncognito(emoji, mSettings.getCurrent());
                 }

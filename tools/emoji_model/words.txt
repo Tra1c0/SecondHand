@@ -1,0 +1,126 @@
+# Words the model treats by hand. First column: what it does, second: the language, then the words.
+#
+# nokeyword  the word gets no emoji from its keywords (it still counts through the example messages): function words, names,
+#            words that catch a wrong sense
+# people     words for groups of people: they say nothing about the emoji at all, and no emoji of "never people" is shown with them
+# gentle     words about people that keep their meaning: no emoji of "never people" is shown with them
+# grave      death, violence, illness: no emoji from its keywords, and it weighs in when the judge that build.py fits to the example
+#            messages decides whether the message is grave ("mein akku ist tot" need not be). Then only the emojis of "only grave" are shown
+# light      sayings with a grave word ("handy ist tot"): they weigh against it for the judge, who still hears the rest of the message
+# crisis     somebody may be in danger: only the emojis of "only crisis" are shown with them, whatever the judge says
+# only       the emojis that may be shown beside such words, whatever the rest of the message says
+# never      the emojis that are never shown beside such words
+# "suizid*" stands for all words that begin like it, "*krebs" for all that end like it, "a+b" for words side by side (up to four),
+# "a..b" for two words of one sentence with up to three words between them. "a/b" stands for either word, "/a" for a or nothing.
+#
+nokeyword de durch diese dieser dieses diesem diesen dies wurde wurden worden werde vom beim ins ab ihre ihrer ihrem ihren ihnen ihres ihm ihn seiner seinem seinen seines meine meiner meinem meinen deine deinen deiner damit einfach waren seit selbst nun anderen
+nokeyword de zwischen dabei müssen musste sondern erst lassen weiter wohl dazu wollen wollte möchte sei könnte könnten konnten sowie dafür steht wegen gar etwa jeder jede jeden jedes jedem lange lang allem beiden beide davon eigentlich fast tun tut
+nokeyword de denen jedoch paar grosse grossen grosser gross liegt liegen welche welches welcher einige einigen fall falls hatten darauf sogar zwar allerdings art darf dürfen ganze ganzen heisst neben gehört platz ne nehmen nimmt genommen darüber deren dessen hin her
+nokeyword de kurz bekommen bekommt bzw weniger je ausserdem ausser stellen stellt stelle bleiben bleibt daran halt halten hält beispiel überhaupt hinter ebenfalls ebenso pro erhalten lieber nachdem danach damals us gilt letzten letzte letzter nächsten nächste
+nokeyword de nächster gegenüber braucht brauchen meisten trotzdem trotz mehrere scheint zunächst schliesslich bevor geworden gewesen ii gegeben raus dadurch innerhalb insgesamt zudem ziemlich führt führen wobei dagegen sowohl st einsatz setzen handelt obwohl
+nokeyword de aufgrund vorbei tatsächlich wären grund lage bereich raum rahmen wort weit wert führen schaffen bedeutet versucht verloren rolle mach
+nokeyword de band berlin hamburg frankfurt münchen wien bayern deutsch deutsche deutschen kalte este truthahn nordkorea südsudan aja vn waren alter
+nokeyword en as his about when would which their there her some them now than only after him then over any could these us want well said much even need really way most still take many those long use same both come state between around under another thing things give
+nokeyword en place high each without must ever keep might put away until few called set however getting public case side though try took came went actually yet once less including seen else further rather either whether among past kind due bit matter saw fucking fuck
+nokeyword en gonna class john account given himself outside inside held above total killed st lead seems wants near non current miss county although become means mean means force issue
+nokeyword en finn slow
+nokeyword es te este esta todo todos todas toda cuando sobre también eso esa ese esos esto así entre puede puedes puedo pueden pueda poder podría hasta hacer hace hizo hecho haciendo hacen haga vez veces nada donde parte solo sólo algo uno mejor mejores mucho mucha
+nokeyword es tan después están estado estados estamos va mas otros otra otras gran menos tanto antes sea había habían hubiera haya ellos ellas ella él ello aunque contra cuenta forma alguien dice quien quienes caso bueno buenos buena buen mis luego parece pues
+nokeyword es mientras cual cuales debe deben debería entonces ir voy vas iba tipo algunos algunas alguna algún mayor además cualquier manera medio medios partido partidos bajo fuera hacia sino pasado nosotros tus ahí dentro lado aún aun todavía van pasa pasar pasó
+nokeyword es igual hemos falta tras tú ti usted ustedes vos os incluso frente dicho único única última último cerca cierto siguiente seguir sigue poner dejar deja trata tomar allá allí respecto pesar existe importa resto media modo base control san santa clase juan
+nokeyword es josé partir cargo ve madrid español sierra nora chan ta granadas
+nokeyword de krebs tumor chemo geil dick dicke dicker fett fette hässlich hässliche dumm dumme fotze schwanz penis vagina titten brüste arsch
+nokeyword de bock bruder alter digga wallah riff saite saiten probe mix master probefahrt gürtel
+nokeyword en cancer tumor pussy dick penis vagina boobs ass fat ugly stupid cap slay cooked bet bro bruh
+nokeyword es cáncer zorra polla tetas culo gordo gorda feo fea tonto padre
+nokeyword de krieg kriegs grad gym weiss sauer antrag jahrestag positiv schlagen schlägt geschlagen getroffen gefallen schneiden geschnitten verletzt
+nokeyword en beat beats grad positive fired
+nokeyword es pega pegar
+people de ausländer* zigeuner* neger* kanake* schwarzer schwarzen farbige* afrikaner* araber* türke türken* türkin türkinnen polin russe russen russin
+people de chinesen chinesin asiate* indianer* jude juden* jüdin* muslim* moslem* flüchtling* geflüchtete* migrant* asylbewerber* transe* behindert* autist* autismus spast* spasti schwuchtel* lesbe*
+people de übergewicht* adipositas adipös* obdachlos* penner
+people en foreigner* immigrant* migrant* african africans arab arabs turk turks russians asians indians blacks jew jews muslim muslims refugee* disabled
+people en autistic autism cripple* midget* obese obesity retard* faggot* nigger* nigga homeless
+people es extranjer* inmigrante* migrante* refugiad* negros moro moros judíos musulm* maricón* maricon* retrasad* discapacitad* autista* autismo gitano*
+people es obeso* obesa* obesidad
+gentle de rollstuhl* blind blinde blinder taub taube gehörlos* schwul* lesbisch* trans transgender* queer* bisexuell* asexuell* kopftuch* hijab moschee* synagoge* islam koran judentum jüdisch* türkisch* polen polnisch* russisch* arabisch* afrika*
+gentle de ist+schwarz bin+schwarz sind+schwarz schwarze schwarzen+menschen ist+dick bin+dick bist+dick ist+fett bin+fett bist+fett fett+geworden dick+geworden zu+dick zu+fett so+dick so+fett sie+ist+hässlich ich+bin+hässlich bin+so+hässlich
+gentle de stotter* down+syndrom downsyndrom trisomie tourette* epilep* nicht+binär nichtbinär* n+wort rassist* rassismus antisemit* spastik* pflegegrad psychisch* psychiatrie*
+gentle en wheelchair* blind deaf gay queer* lesbian* bisexual* trans transgender* hijab headscarf mosque* synagogue* islam quran jewish turkish asian chinese indian african
+gentle en is+black im+black hes+black shes+black are+black black+people black+guy black+man black+woman black+girl black+boy black+kid black+kids black+lives black+friend black+women black+men
+gentle en is+fat im+fat hes+fat shes+fat youre+fat so+fat too+fat stutter* down+syndrome epilep* racis* n+word nonbinary
+gentle es ciego ciega sordo sorda ruedas lesbiana* trans transexual* bisexual* queer gay gays hijab velo mezquita* sinagoga* islam corán judío* judía* chino chinos chinas turco* polaco*
+gentle es es+negro es+negra soy+negro soy+negra gente+negra persona+negra negras estoy+gordo estoy+gorda está+gordo está+gorda racis* síndrome+de+down tartamud*
+grave de sind+tot ist..tot sind..tot wär+tot todesfall* todestag* todesopfer* verstorben* verstarb gestorben+ist gestorben+sind ist..gestorben sind..gestorben ist..verstorben starb starben
+grave de gedenktag* volkstrauertag* totensonntag mein+beileid beileid begräbnis* beerdigung* beerdigen trauerfeier* trauert grabstein* sterbebett hospiz* palliativ* ruhe+in+frieden rip+oma rip+opa rip+papa rip+mama
+grave de von+uns+gegangen nicht+mehr+lange+leben im..sterben kinder+sterben sterben+kinder sterben..menschen menschen..sterben ertrunken ertrank überdosis* überfahren+worden wurde+überfahren verunglückt*
+grave de ermordet* ermorden erschossen erstochen erhängt* erwürgt* femizid* amoklauf* terroranschlag* terrorist* anschläge brandanschlag* attentat* geköpft
+grave de vergewaltig* missbraucht missbrauch kindesmissbrauch belästigt* begrapscht* verprügelt* misshandel* häusliche+gewalt gestalkt stalkt+mich mich+gezwungen angefasst+obwohl mich+angefasst nein+gesagt+aber
+grave de schlägt+mich schlägt+sie schlägt+ihn mich+geschlagen vater..geschlagen papa..geschlagen mutter..geschlagen stiefvater* freund..geschlagen mann..geschlagen wird..geschlagen wurde..geschlagen
+grave de holocaust auschwitz kz konzentrationslager* genozid völkermord massaker* abschiebung* abgeschoben* gaza hanau+anschlag bürgerkrieg* angriffskrieg* kriegsverbrech* kriegsopfer* kriegsgebiet* flüchtlingsboot*
+grave de im+krieg dem+krieg der+krieg ist+krieg krieg+ist krieg+gegen krieg+macht überall+krieg kein+krieg krieg+und+frieden zweiter+weltkrieg mittelmeer..ertrunken
+grave de *krebs krebsdiagnose krebserkrank* krebskrank* tumor *tumor tumore metastase* leukämie chemo chemotherapie aids hiv demenz* alzheimer* parkinson* schlaganfall* herzstillstand im+koma intensivstation notaufnahme unheilbar* reanimier*
+grave de fehlgeburt* abtreibung* totgeburt* sternenkind* baby+verloren kind+verloren baby+tot
+grave de einschläfern eingeschläfert hat+mich+verlassen
+grave de depression* depressiv* gemobbt mobbing* mobben mobbt alkoholiker* alkoholsucht* alkoholkrank* heroin an+der+nadel ausgekotzt+nach er+hat+sie+geschlagen mit+mir+schluss mir+schluss+gemacht
+crisis de selbstmord* suizid* selbstverletz* mich..umbringen sich..umbringen mich+umzubringen sich+umzubringen sich..umgebracht bringe+mich+um bring+ich+mich+um will..sterben wollte..sterben möchte..sterben einfach+sterben will+tot+sein wäre+tot wär+tot will/möchte/wollte/lieber+tot+sein
+crisis de nicht+mehr+leben mehr+aufwachen leben+genommen leben+nehmen leben+zu+nehmen leben+beenden pulsader* mich+geschnitten mich+gestern+geschnitten mir+was+antun mich+zu+schneiden will/wollte/möchte/mag+nicht+mehr+da ohne+mich+besser brücke+gesprungen mich+ritzen mich+ritze ritze+mich mich+ritz ritz+mich mich+geritzt mich+wieder+geritzt wieder+geritzt sich+ritzt ritzt+sich arm..geritzt arme..geritzt mehr+zu+leben
+grave de opa/oma/opi/omi/papa/mama/vater/mutter/bruder/schwester/onkel/tante/cousin/cousine/neffe/nichte/hund/katze/kater/nachbar/nachbarin/kollege/kollegin..tot/gestorben war..tot waren..tot tot+ist/sind/war/waren/gefunden/aufgefunden lag/lagen/liegt/liegen/sass+/da+tot
+grave de leiche* mörder* tödlich* hingerichtet* herzinfarkt* bring+mich+um nicht+mehr+da+sein tote toten mord anschlag umgebracht erschlagen trauer trauern
+grave en murderer* murdered bombed stalker im+dying
+grave es asesin* infarto me+pega/pegó/pegan le+pega
+grave de friedhof ein/einen/zwei/drei/vier/fünf/mehrere/viele/gab/gibt+tote/toten/toter hat/hab/habe/hatte/haben/bekommt/an/gegen+krebs
+grave de schluss+gemacht
+crisis de magersucht* magersüchtig* bulimie bulimisch* essstörung* essgestört*
+crisis en anorexia anorexic* bulimia bulimic* eating+disorder/disorders
+crisis es anorexia anoréxic* bulimia bulímic* trastorno+alimenticio
+crisis de will+auch+nicht+mehr ich+bring+mich+um bring/bringe+mich+noch/bald/echt+um
+crisis de vor+/den/einen/nen/n/die/eine/ne/ner/der+zug/bahn/ubahn/sbahn+springen/gesprungen/werfen/geworfen/schmeissen/geschmissen/laufen/gelaufen/gelegt vorn/vorm/vors+zug/bahn+springen/gesprungen/werfen/geworfen/schmeissen/geschmissen
+crisis de sich/mich+vor+den/einen/nen/n/die/eine/ne/ner+zug/bahn/ubahn/sbahn sich/mich+vorn/vorm/vors+zug vor+die/ne+u/s+bahn sich/mich+vor+/den/die/ne/nen/eine+u/s
+crisis de vom/von+/dem/nem/einem+dach/hochhaus/balkon+gesprungen/springen/gestürzt
+nokeyword de tote toten krebs mord anschlag umbringen umzubringen umgebracht trauer trauern tot tödlicher geritzt ritzen ritz ritze sterben erschlagen
+grave en has/have/had/got/of/from/to/with/against+cancer shot+him/them/someone/somebody
+crisis en better+off+without+me cut/cutting+my+arm/arms/wrist/wrists/leg/legs/thigh/thighs
+nokeyword en murder murdered bombed cancer stalker dead dying killed alcoholic
+nokeyword es cáncer infarto muertos luto muerto muerta morir muriendo duelo
+grave en died was/were+shot grandpa/grandma/grandad/granddad/grandfather/grandmother/gran/nan/nana/dad/mom/mum/father/mother/brother/sister/uncle/aunt/cousin/he/she/they/baby/dog/cat+didnt+make+it
+grave en he/she/they/who+is/was/are/were+dead/dying hes/shes/theyre+dead/dying
+grave en grandpa/grandma/granddad/grandad/grandfather/grandmother/gran/granny/nan/nana/dad/daddy/mom/mum/mommy/mummy/father/mother/brother/sister/uncle/aunt/auntie/cousin/niece/nephew/husband/wife/son/daughter/baby/friend/boyfriend/girlfriend/bf/gf/partner/roommate/coworker/colleague/teacher/neighbor/neighbour/classmate/dog/cat/puppy/kitten/hamster/bunny/horse+is/was+dead/dying grandparents/parents+are/were+dead
+grave en die+of passed+away dad+passed mom+passed mum+passed grandma+passed grandpa+passed was+killed were+killed got+killed got+shot shot+dead dead+body lost+my+dad lost+my+mom lost+my+mum lost+the+baby lost+our+baby lost+my+baby
+grave en terrorism terrorist* holocaust auschwitz genocide massacre* school+shooting mass+shooting shooting+at bombing* gaza civil+war deported deportation*
+grave en leukemia tumor tumors tumour aids hiv dementia alzheimers parkinsons heart+attack in+a+coma icu miscarriage* abortion* stillborn stillbirth overdose* overdosed oded relapsed
+grave en raped rape rapist molested harassed harassment sexual+assault assaulted abused abusive domestic+violence he+hit+me he+hits+me she+hit+me she+hits+me dad+hit+me mom+hit+me boyfriend+hit+me he+hits+her he+hit+her hits+her he+beats+her beats+her he+beats+me he+beat+me dad+beat+me mom+beat+me touched+me stalking+me
+grave en funeral* condolences mourning grief grieving rest+in+peace sorry+for+your+loss put+him+down put+her+down put+to+sleep broke+up depression depressed bullied bullying alcoholics alcoholism heroin molesting molester* molestation lynched lynching* shot+a+man shot+a+kid shot+a+boy shot+a+girl shot+a+woman shot+a+dog an+alcoholic alcoholic+dad alcoholic+mom alcoholic+father alcoholic+mother
+crisis en suicide suicidal kill+myself killing+myself killed+myself kill+yourself kys killed+himself killed+herself killed+themselves want+to+die wanna+die wanted+to+die wish+i+was+dead cut+myself cutting+myself hurt+myself self+harm end+it+all end+my+life took+his+life took+her+life live+anymore want+to+be+alive hate+being+alive tired+of+being+alive
+grave es murió murieron murio se+murió ha+muerto han+muerto falleci* fallecid* atentado* tiroteo* matanza holocausto genocidio masacre* gaza deportad*
+grave es leucemia tumor aborto* violad* violó violaron violación acosad* acoso me+pegaba maltrat* funeral* entierro* pésame descansa+en+paz en+coma demencia alzheimer
+grave es perdido+al+bebé perdió+al+bebé perdimos+al+bebé perdí+al+bebé rompió+conmigo depresión deprimid* alcohólico alcohólica sobredosis
+grave es novio/novia/marido/mujer/padre/papá/madre/mamá/hermano/ex+me/le/la/nos+pega/pegó/pegaba/pegan tiene/tienen/tengo/tenía/con/de/contra+cáncer/cancer
+crisis es autolesion* me+corté/corto/corte+los/las+brazos/venas/muñecas/muslos/piernas
+grave es cortarme novio/novia/marido/mujer/pareja/ex+me+dejó/dejo me+dejó/dejo+mi+novio/novia/marido/mujer/pareja dejado+mi+novio/novia/marido/mujer me+dejó+por
+crisis es cortarme+/las/los/el/la/mis+venas/brazos/brazo/muñecas/muñeca/muslos/muslo/piernas/pierna/piel suicid* matarme quiero+morir quiero+morirme no+quiero+vivir quitarme+la+vida quitó+la+vida hacerme+daño me+corto+las+venas me+corto+los+brazos
+light de lach/lache/lachte/lachen/lacht/arbeite/arbeitet/ärger/ärgere/langweil/langweile/schäm/schäme/freu/freue+mich/dich/uns/sich+/noch/hier/grad/gerade/fast/halb/echt+tot
+light de mich/uns/dich/sich+tot+lachen/gelacht/geärgert/gearbeitet/gelangweilt/geschämt/gefreut stell/stelle/stellt+mich/dich/sich+tot tot+müde/gelacht/nach/vom/von
+light de akku/handy/handys/laptop/pc/rechner/computer/fernseher/drucker/tablet/ipad/controller/kopfhörer/batterie/server/chat/gruppe/gruppenchat/boss/lobby/party/leitung/spiel/game/app/seite/spinne/mücke/pflanze/internet/wlan+/ist/is/war/sind+/fast/schon/wieder/gleich/halb/leider/komplett/mal/jetzt/gestern/heute/grad/gerade/einfach/plötzlich/so/auch/seit/den+tot
+light de auto/karre/roller/motor+ist/is/war/fast/wieder/leider/komplett/jetzt/heute/einfach+tot
+light de ich/bin/wir/sind+/ich/so/fast/halb/komplett/einfach/grad/gerade/gestern/heute/echt/sowas/wir+/von/einfach/schon+tot ich+war+/gestern/heute/danach/einfach/so/komplett+tot
+light de gestorben/sterben/sterbe+vor+lachen/langeweile/scham/neugier/aufregung/peinlichkeit/nervosität/ungeduld/spannung/freude/glück sterbe+/gleich/fast+vor+hunger/durst/hitze/kälte/müdigkeit/lachen
+light de vor+lachen/langeweile/scham/neugier/aufregung/peinlichkeit/nervosität/spannung/freude+/fast/echt/halb+gestorben/sterben
+light de schluss+gemacht+für/auf schluss+gemacht+auf das/voll/echt/so/total/richtig/einfach+/ist/is+krank
+light de beim/im/in+schach/tennis/tischtennis/poker/kickern/uno/monopoly/fifa/darts/billard/skat/minecraft/fortnite+geschlagen/verprügelt geschlagen/verprügelt/schlägt/schlagen+/mich/dich/uns/immer+beim/im/in+schach/tennis/tischtennis/poker/kickern/uno/monopoly/fifa/darts/billard/skat/minecraft/fortnite sternzeichen aszendent horoskop
+light de schlapp+gelacht totgelacht tote+hose/hosen toten+hosen toter+winkel umbringen+sims mord/mords/todes+hunger mordshunger krieg+der+sterne
+light en battery/phone/laptop/pc/computer/car/truck/engine/wifi/internet/tv/ipad/tablet/controller/console/headphones/earbuds/airpods/charger/keyboard/printer/mic/plant/plants/server/chat/party/game/boss/spider/channel/lobby/line+/just/is/was/are/went/has+/just/also/already/almost/basically/totally/so/completely+dead/died/dying
+light en im/we/were/i/ur/youre+/so/literally/actually/basically/lowkey/fucking/just/almost/nearly/lol/both+dead/died im+dying+to/lol/lmao/haha/laughing/omg/bro/rn/here is/are+dying+to
+light en died+laughing/again die/dying/died/dead+of/from+embarrassment/cringe/boredom/cuteness/laughter/curiosity/excitement/anticipation/laughing dead+to/serious/tired/wrong/set/end/silent/silence/ass/cute/gorgeous/lol who+died+and+made
+light en movie/film/video/scene/clip/photo/photos/picture/pictures/pic/pics/episode+was/were+shot it+was+shot+in/on shot+in+black/iceland/color shot+on
+light en you/u/ya/yall/we/i/she/he/they/absolutely/totally/really+/almost/just+killed+it killed+it+on/at/today/tonight/lol killed+again+in/by/on to+die+for kill+me+lol
+light en beat/beats+me/him/her/us+at/in+chess/golf/tennis/pool/cards/poker/monopoly/fifa/fortnite/minecraft/uno hit+me+up give/gives/gave+/me/him/her+a+heart nearly/almost+had+a+heart cancer+season/sun/moon/rising hearing+aids cut+myself+some hurt+myself+at/laughing
+light es cortarme..pelo cortarme..cabello cortarme..flequillo cortarme..uñas cortarme..puntas cortarme..barba cortarme..luz cortarme..internet cortarme..teléfono
+light es dejó/dejo+dormir/salir/ir/entrar/usar/jugar/conducir/quedarme dejado+mi+novio/novia/marido/mujer+el/la/los/las/un/una/su/sus
+light es móvil/celular/cel/teléfono/portátil/ordenador/compu/wifi/coche/carro/internet/batería+/se/ya/me/casi/ha/está+murió/murio/muerto/muerta murió/murio+el/la/mi+móvil/celular/cel/teléfono/portátil/ordenador/compu/tele/wifi/coche/batería/planta
+light es día+de+/los+muertos estamos+muertos muerto/muerta/muriendo/morí/muero/morir/morirme+de+risa/hambre/sueño/ganas/frío/calor/sed/vergüenza/aburrimiento/miedo/curiosidad/envidia/amor/ternura es+de/muy+cáncer signo horóscopo
+only grave 😢 😭 🥺 😔 😞 😟 🙁 ☹️ 😥 😰 😨 😱 😧 😦 😩 😫 😣 😖 😓 😿 😶 😐 😠 😡 🤬 😤 🥹 ❤️ 💔 🖤 🤍 💙 💜 ❤️‍🩹 🫂 🤗 🙏 🤲 🫶 🤝 💪 ✊ 🤞 🕯️ 🕊️ ⚰️ 🪦 ⚱️ 🥀 💐 🌹 🌈 🌧️ 🎗️ ✝️ ⛪ 👼
+only grave 🏥 🚑 💊 🩺 🤒 🤕 🩹 💉 🧠 👮 🚔 🚓 🚨 ⚖️ 🆘 📞 ⚠️ 📰 👴 👵 👨 👩 🐶 🐕 🐱 🐈 🐴 🐰 🐹 🐾 🪖 🏴 🏳️ ☮️ 🌍 🛋️ 😮‍💨 🫁 🫀 ⛓️ ✡️ 🕎 ☪️
+only grave 🇺🇦 🇷🇺 🇵🇸 🇮🇱 🇸🇾 🇮🇷 🇮🇶 🇦🇫 🇹🇷 🇾🇪 🇸🇩 🇱🇧 🇪🇺 🇺🇳
+only crisis 🫂 ❤️ 🥺 😢 😭 💔 😔 😞 🙏 🖤 🤍 ❤️‍🩹 😟 😥 😰 😨 😣 😩 🤗 🫶 🆘 📞
+never people 😂 🤣 😆 😹 😄 😃 😁 😅 😏 😜 😝 😛 🤪 🤡 💩 💀 ☠ 😈 👿 👹 👺 👻 👽 👾 🤬 😡 😤 😒 🙄 🤢 🤮 🤑 🤭 😳 🤨 🥱 🙈 🙉 🙊 🐒 🐵 🦍 🦧 🐀 🐁 🐷 🐖 🐽 🐍 🐐 🐑 🐘 🐋 🐳 🦣 🦛 🦃 🐈‍⬛ 🐦‍⬛ 🗑 🚮 🔫 🔪 💣 🧨 🪓 🗡 ⚔ 👎 🚫 😱 😨 🤥 👃 💰 🧹 🍌 🍉 🤏 🫃

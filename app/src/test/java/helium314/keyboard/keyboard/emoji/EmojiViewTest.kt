@@ -100,6 +100,46 @@ class EmojiViewTest {
         assertEquals(many[0], recents()[1])
     }
 
+    // stage 136: the search has a field of its own; what may be learned is taken from the message before it opens
+    @Test fun `an emoji from the search is remembered for the words written before it`() {
+        val memory = helium314.keyboard.agent.EmojiMemory
+        val suggestions = helium314.keyboard.agent.EmojiSuggestions
+        suggestions.setTableForTest(null)
+        suggestions.setModelForTest(dev.agentkeyboard.core.EmojiModel.read(latinIME.assets.open("emoji_model.bin").use { it.readBytes() }))
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true) }
+        fun open(text: String) {
+            ShadowInputMethodService.reset()
+            ShadowInputMethodService.text = text
+            ShadowInputMethodService.selectionStart = text.length
+            ShadowInputMethodService.selectionEnd = text.length
+            val app = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT; packageName = "app.one"; fieldId = 1; initialSelStart = text.length; initialSelEnd = text.length }
+            begin(app)
+            load(app)
+        }
+        fun write(text: String) = text.forEach { latinIME.mKeyboardActionListener.onCodeInput(it.code, -1, -1, false) }
+        memory.clear(latinIME)
+        try {
+            open("tiger entenhausen ")
+            write("sparring ")
+            search("🦊", field)
+            assertEquals(listOf("sparring" to listOf("🦊")), memory.all(latinIME).map { it.word to it.emojis })
+            memory.clear(latinIME)
+            // an unfinished word counts as it stands there; a second emoji after the search has nothing to learn from
+            open("")
+            write("training")
+            search("🦊", field)
+            assertEquals(listOf("training"), memory.all(latinIME).map { it.word })
+            memory.clear(latinIME)
+            latinIME.onAgentEmojiPicked("🥋")
+            open("tiger entenhausen ")
+            search("🦊", field)
+            assertEquals(emptyList(), memory.all(latinIME))
+        } finally {
+            memory.clear(latinIME)
+            suggestions.setTableForTest(null)
+        }
+    }
+
     @Test fun `the first emoji from outside brings the heading`() {
         open()
         view.measure(View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY))

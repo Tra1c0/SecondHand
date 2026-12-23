@@ -373,6 +373,34 @@ Byte gleich (am 2026-11-13 zweimal erzeugt). Nach einer neuen CLDR-Version oder 
 Emoji-Listen Summen und Zahlen hier anpassen und `CT/EmojiKeywordsTest` laufen lassen. Das Asset
 hat bewusst keine Endung `.gz` (Fallstrick P70).
 
+## Emoji-Modell der Reihe „Passt zum Text“ (Etappe 136)
+
+`app/src/main/assets/emoji_model.bin`, 5 029 414 Byte, SHA-256 `11b1cb3062fc3f3ec5aa657a80d5ce932b60df1eedc4b2a67fd87c08bb242268`, gebaut von `tools/emoji_model/`:
+
+| Datei | Inhalt |
+| --- | --- |
+| `make.sh <leerer Ordner>` | lädt die Datensätze in festen Versionen, prüft ihre Summen (stehen im Skript), legt eine Python-Umgebung mit festen Versionen an; rund 900 MB |
+| `sources.py`, `model.py`, `build.py` | lesen, Rechenweg und Dateiformat, Training und Messung |
+| `words.txt` | von Hand: Wörter ohne Stichwort, heikle Wörter, Redensarten und was neben ihnen nie steht; Schreibweise und Arten stehen am Anfang der Datei |
+| `messages/*.tsv` | rund 12 600 Beispielnachrichten mit passenden Emojis, von einer KI für dieses Projekt geschrieben, ergänzt nach den Befunden der Prüfer |
+| `judge.tsv` | rund 630 Nachrichten der Prüfer, ernst und harmlos mit denselben Wörtern; nur für den Richter, der ernste Nachrichten erkennt |
+| `check/*.tsv` | Prüfsätze, nie zum Lernen: `everyday`, `everyday2`, `hobbies`, `light` (Redensarten), `care` (heikle) und `traps` (das Drittel der Nachrichten der Prüfer, das nicht in `judge.tsv` steht) zum Entwickeln; `test`, `test2` und `care2` nur für Messungen fertiger Fassungen; `golden` ist, was der Python-Leser sagt |
+
+Quellen und Lizenzen: ConceptNet Numberbatch 19.08 (CC BY-SA 4.0), wordfreq 3.1.1 (Daten CC BY-SA 4.0), CLDR 49.0.0 (Unicode License V3), emojilib 4.0.3 und
+emoogle-emoji-search-engine 1.0.2 (MIT); Nennung in `app/src/main/assets/licenses/emoji_model.txt`. Das Asset steht deshalb selbst unter CC BY-SA 4.0. Neu bauen (rund 10 min, ein Kern):
+
+```bash
+tools/emoji_model/make.sh /tmp/emoji_model
+```
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 /tmp/emoji_model/venv/bin/python -I tools/emoji_model/build.py --sources /tmp/emoji_model --palette app/src/main/assets/emoji \
+  --out app/src/main/assets/emoji_model.bin --golden tools/emoji_model/check/golden.tsv
+```
+
+Der Bau ist Byte für Byte wiederholbar (am 2026-12-23 aus frisch geladenen Daten ein zweites Mal gebaut, gleiche Summe). Mit mehreren Kernen weichen die letzten Stellen ab, darum `OMP_NUM_THREADS=1`. Nach einem Neubau `CT/EmojiModelTest`
+und `BlockEmojiPageTest` laufen lassen und Größe und Summe hier anpassen.
+
 ## Emoji-Mix-Tabelle
 
 Quelle der Paarliste (25a): `https://raw.githubusercontent.com/xsalazar/emoji-kitchen-backend/main/app/metadata.json`,

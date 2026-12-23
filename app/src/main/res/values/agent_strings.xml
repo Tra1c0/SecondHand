@@ -217,7 +217,7 @@
     <string name="agent_learning_title">Learned words</string>
     <string name="agent_learning_description">What the keyboard learns from your typing stays on this device. It is never sent to an AI provider, and generated or inserted text is not learned.</string>
     <string name="agent_learning_enabled">Learning from typing is on.</string>
-    <string name="agent_learning_disabled">Learning from typing is off (Typing &amp; correction → Suggestions → Personal suggestions). Switching it off deletes the typing history, the memory, symbol templates and kept foreign words. Learned typos, undone corrections and your touch pattern are deleted here.</string>
+    <string name="agent_learning_disabled">Learning from typing is off (Typing &amp; correction → Suggestions → Personal suggestions). Switching it off deletes the typing history, the memory, symbol templates, kept foreign words and the emojis for your words. Learned typos, undone corrections and your touch pattern are deleted here.</string>
     <string name="agent_learning_data">Stored on this device</string>
     <string name="agent_learning_count">Count learned words</string>
     <string name="agent_learning_empty">Nothing has been learned.</string>

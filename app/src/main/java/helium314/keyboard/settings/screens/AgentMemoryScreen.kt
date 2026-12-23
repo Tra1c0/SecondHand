@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import helium314.keyboard.agent.EmojiMemory
 import helium314.keyboard.agent.FieldCorrectionMemory
 import helium314.keyboard.agent.ForeignWords
 import helium314.keyboard.latin.R
@@ -31,9 +32,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.content.edit
+import dev.agentkeyboard.core.EmojiHabits
 import dev.agentkeyboard.core.memory.ShortcutBook
 import helium314.keyboard.agent.AgentPreferences
+import helium314.keyboard.agent.LearningData
 import helium314.keyboard.agent.Memory
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import kotlin.math.roundToInt
@@ -42,7 +47,7 @@ import kotlin.math.roundToInt
  * "Was ich mir gemerkt habe": what the keyboard keeps from typing, one section per kind, each with
  * its own entries and actions. Stage 49 has the corrections section, stage 46 the memory
  * ([MemorySections]: phrases, own words, abbreviation offers, excluded apps), stage 51 the words of
- * other languages ([ForeignWordsSection]). The lists are shown only here; the keyboard shows only its
+ * other languages ([ForeignWordsSection]), stage 136 the emojis taken for words ([EmojisSection]). The lists are shown only here; the keyboard shows only its
  * chips (stage 46).
  */
 @Composable
@@ -60,7 +65,7 @@ fun AgentMemoryScreen(onClickBack: () -> Unit) {
 }
 
 /** The sections of the page, top to bottom. */
-private val memorySections: List<@Composable () -> Unit> = listOf({ CorrectionsSection() }, { MemorySections() }, { ForeignWordsSection() })
+private val memorySections: List<@Composable () -> Unit> = listOf({ CorrectionsSection() }, { MemorySections() }, { ForeignWordsSection() }, { EmojisSection() })
 
 const val MEMORY_ENTRY_TAG = "agent_memory_entry_"
 const val MEMORY_ADOPT_TAG = "agent_memory_adopt_"
@@ -125,6 +130,48 @@ private fun ForeignWordsSection() {
     }
 }
 
+const val MEMORY_EMOJI_TAG = "agent_memory_emoji_"
+const val MEMORY_EMOJI_DELETE_TAG = "agent_memory_emoji_delete_"
+const val MEMORY_EMOJI_CLEAR_TAG = "agent_memory_emoji_clear"
+const val MEMORY_EMOJI_OFF_TAG = "agent_memory_emoji_off"
+
+/** Stage 136: which emojis were taken for which words, each word with "Löschen"; none while locked. */
+@Composable
+private fun EmojisSection() {
+    val context = LocalContext.current
+    // second: whether nothing is kept at all; how often an emoji was taken is kept without a word too, and can be forgotten here
+    fun read() = runCatching { EmojiMemory.all(context) to EmojiMemory.isEmpty(context) }.getOrDefault(emptyList<EmojiHabits.Entry>() to true)
+    var kept by remember { mutableStateOf(read()) }
+    val (entries, isEmpty) = kept
+    var confirmClear by remember { mutableStateOf(false) }
+    Text(stringResource(R.string.agent_memory_emojis), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.agent_memory_emojis_description), style = MaterialTheme.typography.bodySmall)
+    if (Memory.deviceLocked(context)) {
+        Text(stringResource(R.string.agent_memory_locked))
+        return
+    }
+    val prefs = context.prefs()
+    if (!prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS) || LearningData.isPaused(context)
+        || !prefs.getBoolean(Settings.PREF_SUGGEST_EMOJIS, Defaults.PREF_SUGGEST_EMOJIS)
+        || prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE))
+        Text(stringResource(R.string.agent_memory_emojis_off), Modifier.testTag(MEMORY_EMOJI_OFF_TAG), style = MaterialTheme.typography.bodySmall)
+    if (entries.isEmpty()) Text(stringResource(R.string.agent_memory_emojis_none), style = MaterialTheme.typography.bodySmall)
+    if (isEmpty) return
+    entries.take(MEMORY_MAX_SHOWN).forEach { entry ->
+        Row(Modifier.fillMaxWidth().testTag(MEMORY_EMOJI_TAG + entry.word), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.agent_memory_emojis_entry, entry.word, entry.emojis.joinToString(" ")), Modifier.weight(1f))
+            TextButton(onClick = { reportIfLeft(context) { EmojiMemory.delete(context, entry.word) }; kept = read() },
+                Modifier.testTag(MEMORY_EMOJI_DELETE_TAG + entry.word)) { Text(stringResource(R.string.agent_memory_delete)) }
+        }
+    }
+    if (entries.size > MEMORY_MAX_SHOWN) Text(stringResource(R.string.agent_memory_emojis_more, entries.size - MEMORY_MAX_SHOWN),
+        style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { confirmClear = true }, Modifier.testTag(MEMORY_EMOJI_CLEAR_TAG)) { Text(stringResource(R.string.agent_memory_emojis_clear)) }
+    if (confirmClear) ConfirmationDialog(onDismissRequest = { confirmClear = false },
+        onConfirmed = { reportIfLeft(context) { EmojiMemory.clear(context) }; kept = read() },
+        content = { Text(stringResource(R.string.agent_memory_emojis_clear_confirm)) })
+}
+
 /** The name of [language] ("es") in the language of the page. */
 @Composable
 private fun languageName(language: String): String {
@@ -158,7 +205,7 @@ const val MEMORY_OFFER_TAG = "agent_memory_offer_"
 const val MEMORY_APP_TAG = "agent_memory_app_"
 const val MEMORY_CLEAR_TAG = "agent_memory_clear"
 
-/** Phrases shown on the page at most (strongest first); the rest stay in the memory. */
+/** Phrases (strongest first) and words with emojis (last used first) shown on the page at most; the rest stay in the memory. */
 const val MEMORY_MAX_SHOWN = 100
 
 /**

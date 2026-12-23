@@ -121,6 +121,7 @@ class LearningDataTest {
         val broken = WithoutWriting(app, null, failing = true)
         assertFailsWith<IllegalStateException> { FieldCorrectionMemory.delete(broken, FieldCorrectionMemory.Entry("ihc", "ich", true, 1, "de")) }
         assertFailsWith<IllegalStateException> { ForeignWords.delete(broken, ForeignWords.Entry("de", "ser", "es", true, 1)) }
+        assertFailsWith<IllegalStateException> { EmojiMemory.delete(broken, "sparring") }
         assertFailsWith<IllegalStateException> { TouchModel.deleteScene(broken, 99) }
         assertFailsWith<IllegalStateException> { Memory.requireSaved(broken) }
     }
@@ -129,7 +130,7 @@ class LearningDataTest {
     private fun learningFiles(): List<String> {
         val seen = LinkedHashSet<String>()
         LearningData.deleteEverything(WithoutWriting(app, null, onWrite = { seen.add(it) }), FakeSource(mutableMapOf()))
-        assertEquals(8, seen.size, seen.toString())
+        assertEquals(9, seen.size, seen.toString())
         return seen.toList()
     }
 

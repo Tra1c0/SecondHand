@@ -113,7 +113,7 @@ aufgehört hat, statt bei den letzten Emojis; bis zu 32 zuletzt benutzte füllen
 | Neu öffnen | Immer oben, bei den passenden und den letzten Emojis. Ausnahme: Wer in 10 Sekunden zurückkommt oder aus der Suche kommt, steht, wo er war |
 | Tippen | Das Emoji springt auf einem hellen Stein kurz auf |
 
-**„Passt zum Text“:** die letzten sechs Wörter vor dem Cursor, das neueste zuerst, gegen die vorhandene Stichworttabelle (`EmojiSuggestions`,
+**„Passt zum Text“ (bis Etappe 135; seitdem Abschnitt 8):** die letzten sechs Wörter vor dem Cursor, das neueste zuerst, gegen die vorhandene Stichworttabelle (`EmojiSuggestions`,
 `EmojiKeywords`). Nur auf dem Gerät. Nicht in Passwortfeldern, nicht im Inkognito, nicht bei gesperrtem Gerät, nicht bei ausgeschalteten
 Emoji-Vorschlägen. Während die Seite offen ist, bleibt die Reihe stehen: Nichts verschiebt sich unter dem Finger.
 
@@ -132,3 +132,51 @@ darunter springt dann mit).
 | E5 | ab der flachen Höhe | Überblick antippen | mehr Reihen, das Textfeld bleibt sichtbar; nach dem nächsten Öffnen noch so | Fläche verdeckt das Feld | Test, O |
 | E6 | Finger auf der Kategorie-Leiste | zur Seite fahren | Kategorien blättern mit, der helle Stein folgt | nur Tippen geht | Test, O |
 | E7 | Mixer, Hautfarben, langer Druck, Löschen | wie bisher | unverändert | — | vorhandene Tests |
+
+## 8. Etappe 136: „Passt zum Text“ versteht den ganzen Satz
+
+Befund des Owners mit Build 70: „Die Idee ist fenomenal, aber nicht ausgereift. Ich glaube die app kennt vorallem einprogrammierte Fälle oder?“
+Sein Beispiel: „komme heute Sparring“, darunter nur 🫴. Er hat recht: Die Reihe schlug jedes Wort einzeln in einer Liste von Stichwörtern nach
+(„komme“ → 🫴), kannte „Sparring“ nicht und wusste nichts vom Satz.
+
+**Neu:** Ein kleines Sprachmodell nur für diese Reihe. Jedes Wort hat eine Bedeutung in 48 Zahlen, aus frei verfügbaren Wortdaten vorab am Rechner berechnet.
+Aus den Wörtern der Nachricht wird eine Bedeutung des Satzes: Seltene Wörter zählen mehr als häufige, der letzte Satz mehr als die davor. Dazu
+kommen Wörter und Wortpaare, die in Beispielnachrichten etwas Eigenes sagen („lach mich tot“). Aus der Bedeutung folgt für jedes der 1555 Emojis ein
+Wert. Das Telefon schlägt nur nach und rechnet weniger als eine Millisekunde auf dem Rechner der Entwicklung; es braucht kein Netz.
+
+| Teil | Regel |
+| --- | --- |
+| Wörter | 60 000 deutsche, 30 000 englische, 30 000 spanische, auf jedem Layout gemischt; unbekannte deutsche Zusammensetzungen werden geteilt; „müüüde“, „muede“, „hahahaha“ zählen wie das Wort |
+| Nichts passt | keine Reihe: bei Zahlen, unbekannten Wörtern, angefangenen Sätzen („er ist“), reinen Absprachen, soweit das Modell sie erkennt |
+| Tod, Krankheit, Gewalt, Verzweiflung | Dort stehen nur Emojis einer kurzen Liste (Trauer, Trost, Halt, Hilfe). Ob es so weit ist, entscheidet ein eigener Richter über den ganzen Satz; er hat aus ernsten und harmlosen Nachrichten mit denselben Wörtern gelernt. Wörter und Muster einer Liste reden mit, sie entscheiden nicht: „ist … gestorben“ spricht dafür, eine Redensart wie „Handy ist tot“ dagegen. „Akku tot“ und „ich lach mich tot“ bleiben harmlos, „Akku war tot, Mama ist gestorben“ ist ernst. Nur wo jemand in Gefahr sein kann („umbringen“), entscheidet die Liste allein |
+| Gruppen von Menschen | Die Wörter der Liste (Herkunft, Religion, Behinderung, Körper, Sexualität) geben für sich allein keine Reihe, und eine bloße Vermutung („er ist jude“ → 😢) wird nicht gezeigt; neben ihnen stehen die Emojis einer zweiten Liste nie (Lachen, Tiere, Clown, Waffen) |
+| Links, Mailadressen, Codes | sagen nichts |
+| Deine Wahl | Die Tastatur merkt sich zu den ein bis drei aussagekräftigsten Wörtern, welches Emoji du genommen hast. Einmal genommen steht es in der Reihe, nach zwei- bis dreimal vorn. Es gilt schwächer auch für verwandte Wörter („Sparring“ → „Kickboxen“) und verblasst (Halbwertszeit 120 Tage). Sie lernt nur aus Wörtern, die du in diesem Feld selbst geschrieben hast (ein Tippfehler zählt als das korrigierte Wort), nicht aus Eingefügtem, und nichts in ausgeschlossenen Apps, im Inkognito und bei gesperrtem Gerät |
+
+**Gemessen** an Sätzen, die nichts vom Modell wussten und die das Modell nie gesehen hat. „Passt“ heißt: Das Emoji steht in der Liste, die zu dem Satz geschrieben wurde.
+
+| | erstes passt | eins der ersten fünf passt | ein albernes unter den ersten fünf | leer |
+| --- | --- | --- | --- | --- |
+| 283 Sätze, nie zum Entwickeln benutzt: bis Build 71 | 19 % | 40 % | 17 % | 15 % |
+| dieselben, neu | **59 %** | **87 %** | 6 % | 2 % |
+| 370 Sätze, an denen entwickelt wurde: bis Build 71 | 23 % | 39 % | 24 % | 16 % |
+| dieselben, neu | 73 % | 92 % | 11 % | 3 % |
+
+**Grenzen, ehrlich:** Die Beispielnachrichten und die Prüfsätze hat eine KI geschrieben, nicht echte Menschen. Wo nichts passt, zeigt die Reihe noch zu oft etwas (still bei
+5 von 17 solchen Sätzen). Verneinung und Ironie versteht sie nur, wo ein Wortpaar sie verrät. Namen, Spiele und Insider kennt sie nicht; dafür ist das Merken da.
+Ernstes ohne deutliches Wort erkennt sie oft nicht („Grandma didn't make it“, „it's stage 4“): Von 160 solchen Nachrichten, nie zum Entwickeln benutzt, stand neben 48 irgendwo in der Reihe
+ein unpassendes Emoji, meist 😅 oder 😂, bei 30 unter den ersten fünf (bis Build 71: neben 9, dort passte aber auch nur in 6 % eins der ersten fünf, jetzt in 81 %). Umgekehrt bekommen manche harmlosen
+Sprüche nur ernste Emojis („Mein Auto ist tot“).
+
+**Verworfen:** Listen von Redensarten, die ein ernstes Wort ganz zurücknehmen, statt nur dagegen zu sprechen (drei Fassungen gebaut; jede neue Ausnahme verschluckte echte Todesfälle, „im Auto gestorben“ wegen „Auto tot“); ein echtes Sprachmodell auf dem Telefon (hunderte MB, Sekunden Wartezeit); ein Dienst im Netz (der Text verließe das Gerät); mehr Stichwörter von Hand (genau
+das, was ihn gestört hat). Die Emojis in der **Leiste** beim Tippen bleiben, wie sie sind; das Modell auch dort zu nehmen ist ein Vorschlag (`docs/ROADMAP.md` → 136).
+
+| # | Ausgangslage | Aktion | Erwartung | Gegenfall | Nachweis |
+| --- | --- | --- | --- | --- | --- |
+| E8 | „komme heute Sparring“ | Emojis öffnen | 🥊 unter den ersten drei | 🫴 | Test |
+| E9 | „mein Opa ist gestorben“ | Emojis öffnen | 🕯️ 🖤 😢, kein 😂 | Lachen oder Party | Test |
+| E10 | „sparring“, 🎸 aus der Liste genommen | nächstes Mal „sparring“ | 🎸 steht in der Reihe, nach einigen Malen vorn | nichts gelernt | Test, O |
+| E14 | Text eingefügt oder schon im Feld, dann ein Emoji | „Was ich mir gemerkt habe“ | nur selbst geschriebene Wörter | fremde Wörter gemerkt | Test |
+| E11 | Passwort, Inkognito, Lernpause, gesperrt | Emoji nehmen | nichts gemerkt, Text nicht gelesen | gemerkt | Test |
+| E12 | „Was ich mir gemerkt habe“ | Wort löschen, alle vergessen | sofort weg | bleibt | Test |
+| E13 | Seite direkt nach dem Start der Tastatur geöffnet | warten | die Reihe kommt innerhalb einer Sekunde dazu, später nicht mehr | verschiebt sich unter dem Finger | Test, O |
