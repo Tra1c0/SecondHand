@@ -111,6 +111,11 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="gone" />
+    <helium314.keyboard.agent.DictationView
+        android:id="@+id/agent_dictation_page"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
     <helium314.keyboard.agent.AgentWheelView
         android:id="@+id/agent_wheel"
         android:layout_width="match_parent"

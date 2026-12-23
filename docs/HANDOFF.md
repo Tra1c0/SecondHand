@@ -11,8 +11,8 @@ gehören nach `docs/ARCHITECTURE.md`, nicht hierher.
 ### Stand 2026-12-22, Neuanfang des Owners auf Build 63: Zweig `claude/admiring-carson-zs66kv`
 
 Der Zweig ist Build 63 (`3e3952c6`, Spitze von `claude/pensive-goldberg-ak19pl`) plus je ein Commit für 127 (nur noch Block), 128
-(gewähltes Wort links), 129 (Stein nur bei einer Korrektur) = Build 64, 130 (Hauptwort nach dem Artikel) = Build 66 (Nummer 65 abgebrochen), 131 (Bewegung) = Build 67, 132 (Emoji-Seite) = Build 68, 133 (Schiene beim Wischen) = Build 69 und 134 (Einstellungen zum Aufklappen) = Build 70.
-**Nächster Schritt:** je Build eine Etappe mit kurzer Prüfliste; die Reihe 130–134 ist gebaut. Danach: seine Befunde, dann die offenen Punkte in `docs/ROADMAP.md`. Jede Einstellung steht seit 134 genau einmal im Plan (`SettingsPlan`), neue bekommen dort eine Zeile. Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
+(gewähltes Wort links), 129 (Stein nur bei einer Korrektur) = Build 64, 130 (Hauptwort nach dem Artikel) = Build 66 (Nummer 65 abgebrochen), 131 (Bewegung) = Build 67, 132 (Emoji-Seite) = Build 68, 133 (Schiene beim Wischen) = Build 69, 134 (Einstellungen zum Aufklappen) = Build 70 und 135 (Mikrofon) = Build 71.
+**Nächster Schritt:** je Build eine Etappe mit kurzer Prüfliste; die Reihe 130–134 ist gebaut. 135 und 136 sind seine Befunde aus Build 70: 136 („Passt zum Text“ versteht den ganzen Satz) wird Build 72. Danach: die offenen Punkte in `docs/ROADMAP.md`. Jede Einstellung steht seit 134 genau einmal im Plan (`SettingsPlan`), neue bekommen dort eine Zeile. Der Owner prüft in seinem Tempo; ein Fehler, den er meldet, geht vor. Nicht auf `main`. Die andere Sitzung ist nach eigener Angabe fertig.
 
 - Vor jedem Build `git fetch` und prüfen, welcher Commit den höchsten Build trägt (`gh api repos/Tra1c0/SecondHand/releases`): 127 war zuerst auf
   Build 62 gebaut, während Build 63 schon beim Owner lag.
@@ -256,13 +256,12 @@ Raster im Design des Owners). Sichtbares immer in seinen gemessenen Farben rende
     `stop_reason` u. a. `end_turn`, `max_tokens`, `refusal`).
 12. **Externe Dienste (Gmail, Google Calendar, Notion)** brauchen vom Owner registrierte
     OAuth-Clients. Ohne sie ist dieser Teil von Etappe 16 nicht baubar.
-13. **Diktat nur mit nachgebautem Erkenner getestet.** Offen auf einem echten Telefon: ob Android
-    dem Tastaturdienst die Aufnahme erlaubt, der Berechtigungsdialog, Sprachpakete, Qualität.
-    Die APK fordert jetzt zusätzlich `RECORD_AUDIO` an.
-14. **Offen aus dem dritten Review** (`docs/VALIDATION.md` → Lesender Review von 18a): keine Tests
-    für die Diktat-Verdrahtung im Controller und den Android-12-Pfad des Erkenners; das
+13. **Diktat nur mit nachgebautem Erkenner getestet.** Vom Telefon des Owners bekannt (Build 70): Ein Erkenner auf dem Gerät ist da, das Mikrofon ist erlaubt, die Sprache „de“ wurde abgelehnt
+    (Meldung 12 oder 13). Offen: ob Build 71 mit „de-DE“ zuhört, ob das Sprachpaket fehlt und sich laden lässt, Qualität. Die Seite nennt Meldung, Sprachen und Dienst: ein Bild davon genügt. Tritt 13 trotz
+    „Bereit“ auf, zuerst die Liste der Sprachen auf der Seite mit der gefragten vergleichen.
+14. **Offen aus dem dritten Review** (`docs/VALIDATION.md` → Lesender Review von 18a): das
     Zeitfenster beim Einfügen ist nur verkleinert (Idee: ab API 31 `getSurroundingText`); zwei
-    schwache `InputLogicTest`-Fälle; kein Zeitlimit nach „Fertig“.
+    schwache `InputLogicTest`-Fälle.
 
 15. **Flacher Look (19a–19e) ohne Gerät.** Maße stammen aus Screenshots mit 1200 px Breite;
     die Dichte 3,25 ist erschlossen, die Systemschrift des Telefons unbekannt. Im Test gerendert

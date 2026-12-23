@@ -269,7 +269,7 @@ du unter „Zeigen“ in einem Tipp, was sie zeigt:
 
 **Die Leiste beim Schreiben (ab Etappe 89, seit Etappe 99 einheitlich).** In der Voreinstellung „Beides“ zeigt die Mitte der Leiste,
 sobald du in einem Feld mit Vorschlägen etwas getippt oder gelöscht hast, Wörter oder nichts, nie die Werkzeuge. Links bleibt der Pfeil, rechts
-der Mikrofon-Kreis (wenn deine Leiste mit dem Mikrofon endet): ein Tipp darauf diktiert auch mitten im Satz. Tippst du 4 Sekunden lang nichts,
+der Mikrofon-Kreis (wenn deine Leiste mit dem Mikrofon endet): ein Tipp darauf diktiert auch mitten im Satz oder Wort. Tippst du 4 Sekunden lang nichts,
 zeigt die Mitte die Werkzeuge; die nächste Taste bringt die Wörter zurück. Die Werkzeuge siehst du außerdem bei einem neuen oder leeren Feld und
 nach einem Tipp auf den Pfeil links oder auf ein Werkzeug; dann bleiben sie stehen, bis du das nächste Zeichen tippst (so kannst du mehrmals „Rückgängig“ tippen und siehst den Wiederholen-Pfeil). Wie oft die Leiste
 wechselt und warum, zeigt Einstellungen → Diagnose → Karte „Leiste“ (nur Zahlen).
@@ -319,7 +319,8 @@ Schlüssel oder eigene Texte zeigen würden, nur „Erst das Gerät entsperren�
 - **Skill-Tasten**: die drei Tasten mit ihrem Namen, „In der Leiste zeigen“, „Übersetzen nach“ und „Tonfall“ beim Umformulieren; selten gebraucht: „Belegung als Datei“.
 - **Workflows**: „Meine Workflows“ (mit Anzahl), „Neuer Workflow“; selten gebraucht: „Import und Export“.
 - **Diktat**: „Auf dem Gerät“ zeigt „Bereit“ oder „Nicht verfügbar“ (kein On-device-Erkenner, vor Android 12) und öffnet die Seite „Diktat“; „Mikrofon“ zeigt, ob der Zugriff
-  erlaubt ist, und fragt beim Antippen danach.
+  erlaubt ist, und fragt beim Antippen danach. Ab Android 13 steht darunter je eine Zeile „Sprachpaket Deutsch“ für jede Sprache deiner Layouts: „Bereit“, „Laden“ (ein Tipp
+  lädt das Paket), der Stand in Prozent, „Eingeplant“ (Android lädt es, wenn es passt) oder „Noch einmal“ nach einem Fehler oder wenn die Spracherkennung nicht antwortet.
 - **Auftragsstatus**: „Letzte Läufe“ öffnet die Liste der letzten 20 Aufträge.
 
 ### System & Daten
@@ -531,24 +532,40 @@ Im Panel unter „Werkzeuge“:
 
 ## Diktieren
 
-1. Einstellungen → KI & Automationen → Diktat → „Mikrofon“ antippen und erlauben.
-2. Schreibmarke dorthin setzen, wo der Text hin soll. Es darf nichts markiert sein, und ein
-   angefangenes Wort muss beendet sein (z. B. mit einem Leerzeichen).
-3. Im Panel „Diktieren (auf diesem Gerät)“ antippen. Wer oft diktiert, schaltet unter
-   Einstellungen → Leiste & Befehle → Leiste → „Werkzeuge“ die Taste „Diktieren (auf dem Gerät)“ ein.
-4. Sprechen, dann „Fertig – Text anzeigen“.
-5. Text prüfen und „An Schreibmarke einfügen“.
+1. Setze die Schreibmarke dorthin, wo der Text hin soll. Markiert sein darf nichts. Ein angefangenes Wort bleibt stehen, wie
+   du es siehst; steht die Schreibmarke mitten in einem Wort, kommt der Text dahinter.
+2. Tippe auf das Mikrofon im Kreis rechts in der Leiste oder auf „Diktieren“ in den Textaktionen. Fehlt es in der Leiste:
+   Einstellungen → Leiste & Befehle → Leiste → „Werkzeuge“ → „Diktieren (auf dem Gerät)“.
+3. Statt der Tasten erscheint die Seite „Diktat“. Sprich, sobald der helle Balken „Ich höre zu“ steht; seine kleinen Balken
+   bewegen sich mit deiner Lautstärke. Darunter steht, was verstanden wurde.
+4. „Fertig“ beendet die Aufnahme. Machst du eine längere Pause, kann die Spracherkennung sie auch selbst beenden.
+5. Lies den Text und tippe auf „Einfügen“. Vorher steht nichts im Feld. „Kopieren“ legt ihn in die Zwischenablage, „Noch
+   einmal“ verwirft ihn und hört neu zu.
 
-Im Block-Look zeigt das Panel beim Zuhören einen hellen Balken „Ich höre zu“; seine kleinen Balken
-bewegen sich mit deiner Lautstärke. Er zeigt nur, dass das Mikrofon an ist, eingefügt wird weiter
-erst mit deinem Klick.
+Eingefügt steht der Text mit Abstand zu den Wörtern daneben und am Satzanfang groß, so wie beim Tippen. Nimmt das Feld ihn
+nicht oder nur zum Teil an, bleibt er auf der Seite stehen und lässt sich kopieren.
 
-Das Diktat nutzt nur die Spracherkennung, die Android auf dem Gerät bereitstellt (ab Android 12).
-Fehlt sie oder das Sprachpaket für die Tastatursprache, meldet die Tastatur das und nimmt nichts
-auf. Mit echtem Mikrofon wurde das Diktat noch nie ausprobiert.
+Geht etwas nicht, sagt die Seite, was fehlt, und zeigt den Knopf, der hilft:
 
-Die Mikrofon-Taste, die es in HeliBoard schon gab, ist etwas anderes: Sie wechselt zu einer
-Sprach-Tastatur des Systems, falls eine installiert ist.
+| Die Seite sagt | Der Knopf |
+| --- | --- |
+| „Die Tastatur darf das Mikrofon noch nicht benutzen.“ | „Mikrofon erlauben“ öffnet Einstellungen → KI & Automationen → Diktat an der Zeile „Mikrofon“. |
+| „Für Deutsch fehlt das Sprachpaket auf diesem Telefon.“ | „Sprachpaket laden“ öffnet dieselbe Seite und lädt es (ab Android 13). Danach geht das Diktat ohne Internet. |
+| „Die Spracherkennung dieses Telefons kennt Deutsch nicht.“ | „Sprachtastatur“ wechselt zur Sprachtastatur des Telefons; ist keine an, öffnet der Knopf die Liste der Tastaturen. |
+| „Die Spracherkennung bekommt das Mikrofon gerade nicht.“ | Meist ist der Mikrofonzugriff in den Schnelleinstellungen aus. Schalte ihn ein, dann „Noch einmal“. |
+| „Die Spracherkennung ist gerade belegt.“ | „Noch einmal“. Hilft das nicht, ist die Spracherkennung vielleicht abgeschaltet; dann geht die Sprachtastatur, der Knopf steht daneben. |
+
+Die kleine Zeile darunter nennt, wonach gefragt wurde und was die Spracherkennung geantwortet hat („Gefragt: de-DE · Meldung
+13 · …“). Sie enthält nichts von dem, was du gesagt hast; ein Bild davon hilft bei der Fehlersuche.
+
+Die Sprache folgt der Tastatur. Hat das Telefon die Sprache nur mit einer anderen Region (zum Beispiel Englisch für
+Großbritannien statt für die USA), nimmt das Diktat diese.
+
+Das Diktat nutzt nur die Spracherkennung, die Android auf dem Gerät bereitstellt (ab Android 12). Auf einem Telefon ist bisher
+nur gesehen worden, dass sie die Sprache ablehnte (bis Build 70); mit echter Stimme ist der neue Ablauf noch nicht ausprobiert.
+
+„Spracheingabe“ im Raster ist etwas anderes: Diese Taste aus HeliBoard wechselt zur Sprachtastatur des Telefons, falls eine an
+ist. Die kann den Ton an einen Server senden.
 
 ## Screenshot einfügen
 

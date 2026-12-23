@@ -18,7 +18,11 @@ object AgentPreferences {
     const val CLIPBOARD_DESTINATION = "area_bar/clipboard"
     /** The AI provider and its key on the page of the AI. */
     const val PROVIDER_DESTINATION = "area_ai/provider"
+    /** Rows of the dictation there (stage 135): the permission and the speech packs. */
+    const val MICROPHONE_DESTINATION = "area_ai/dictation_microphone"
+    const val SPEECH_PACK_DESTINATION = "area_ai/dictation_pack"
     val SETTINGS_DESTINATIONS = setOf(BAR_DESTINATION, CLIPBOARD_DESTINATION, "area_look", COMMANDS_DESTINATION, SNIPPETS_DESTINATION,
+        MICROPHONE_DESTINATION, SPEECH_PACK_DESTINATION,
         "agent_workflows", // stage 24f
         UPDATES_DESTINATION,
         "languages", // stage 24g: @lang with only one enabled language

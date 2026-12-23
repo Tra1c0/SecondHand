@@ -34,6 +34,7 @@ public final class InputView extends FrameLayout {
     private MoreSuggestionsViewCanceler mMoreSuggestionsViewCanceler;
     private MotionEventForwarder<?, ?> mActiveForwarder;
     private View mAgentPanel;
+    private View mAgentDictation;
     private View mAgentWheel;
     private View mAgentMenu;
     private View mAgentToolGrid;
@@ -43,6 +44,7 @@ public final class InputView extends FrameLayout {
 
     private boolean hasAgentOverlay() {
         return (mAgentPanel != null && mAgentPanel.getVisibility() == VISIBLE)
+                || (mAgentDictation != null && mAgentDictation.getVisibility() == VISIBLE)
                 || (mAgentWheel != null && mAgentWheel.getVisibility() == VISIBLE)
                 || (mAgentMenu != null && mAgentMenu.getVisibility() == VISIBLE)
                 || (mAgentToolGrid != null && mAgentToolGrid.getVisibility() == VISIBLE)
@@ -59,6 +61,7 @@ public final class InputView extends FrameLayout {
     protected void onFinishInflate() {
         super.onFinishInflate();
         mAgentPanel = findViewById(R.id.agent_panel);
+        mAgentDictation = findViewById(R.id.agent_dictation_page);
         mAgentWheel = findViewById(R.id.agent_wheel);
         mAgentMenu = findViewById(R.id.agent_menu);
         mAgentToolGrid = findViewById(R.id.agent_tool_grid);

@@ -55,12 +55,7 @@ internal object FlatClipboard {
     private const val CARD_TEXT_DP = 16f
 
     // the Block look, in units of its preview
-    private const val BLOCK_BUTTON = 36f
-    private const val BLOCK_ICON = 22f
-    private const val BLOCK_EDGE_START = 6.54f // the back key's centre is 24.54 units from the edge
     private const val BLOCK_EDGE_END = 6.3f
-    private const val BLOCK_TITLE_GAP = 13.66f // the title starts 56.2 units from the edge
-    private const val BLOCK_TITLE_TEXT = 21f
     private const val BLOCK_ACTION_GAP = 17.2f
     private const val BLOCK_LABEL_HEIGHT = 26f
     private const val BLOCK_LABEL_START = 11.7f
@@ -84,10 +79,10 @@ internal object FlatClipboard {
         strip.removeAllViews() // drops the spacer that pushed the keys to the right
         (strip as? LinearLayout)?.gravity = Gravity.CENTER_VERTICAL
         val p = block(colors)
-        val button = if (p != null) strip.units(BLOCK_BUTTON) else strip.dp(BUTTON_DP)
+        val button = if (p != null) strip.units(BlockPanel.ROUND_KEY) else strip.dp(BUTTON_DP)
         val circle = p?.key ?: colors.get(ColorType.KEY_BACKGROUND)
         val icon = p?.ink ?: colors.get(ColorType.KEY_TEXT)
-        fun circle(key: ImageButton) = if (p != null) asStone(key, p) else asCircle(key, circle)
+        fun circle(key: ImageButton) = if (p != null) BlockPanel.roundKey(key, p) else asCircle(key, circle)
 
         val back = ImageButton(strip.context, null, 0).apply {
             id = R.id.agent_clipboard_back
@@ -96,21 +91,21 @@ internal object FlatClipboard {
             setOnClickListener(onBack)
         }
         strip.addView(circle(back), LinearLayout.LayoutParams(button, button).apply {
-            marginStart = if (p != null) strip.units(BLOCK_EDGE_START) else strip.dp(EDGE_DP)
+            marginStart = if (p != null) strip.units(BlockPanel.ROUND_KEY_START) else strip.dp(EDGE_DP)
         })
 
         val title = TextView(strip.context).apply {
             id = R.id.agent_clipboard_title
             text = context.getString(R.string.agent_clipboard_title)
             setTextColor(icon)
-            if (p != null) setTextSize(TypedValue.COMPLEX_UNIT_PX, BlockStrip.px(context, BLOCK_TITLE_TEXT))
+            if (p != null) setTextSize(TypedValue.COMPLEX_UNIT_PX, BlockStrip.px(context, BlockPanel.TITLE_TEXT))
             else setTextSize(TypedValue.COMPLEX_UNIT_DIP, TITLE_TEXT_DP)
             typeface = if (p != null) BlockStyle.face(700, 112) else FlatStyle.labelTypeface
             isSingleLine = true
             gravity = Gravity.CENTER_VERTICAL
         }
         strip.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginStart = if (p != null) strip.units(BLOCK_TITLE_GAP) else strip.dp(TITLE_GAP_DP)
+            marginStart = if (p != null) strip.units(BlockPanel.TITLE_GAP) else strip.dp(TITLE_GAP_DP)
         })
 
         // The header does not scroll: back button and title must stay visible. It takes the first
@@ -130,18 +125,6 @@ internal object FlatClipboard {
         button.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(color)
-        }
-        return button
-    }
-
-    /** Block: a round key is a stone of the key colour, darker under the finger, with a 22 unit icon. */
-    private fun asStone(button: ImageButton, p: BlockStyle.Palette): ImageButton {
-        button.scaleType = ImageView.ScaleType.FIT_CENTER
-        val inset = button.units((BLOCK_BUTTON - BLOCK_ICON) / 2)
-        button.setPadding(inset, inset, inset, inset)
-        button.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(p.pressed, p.key)))
         }
         return button
     }

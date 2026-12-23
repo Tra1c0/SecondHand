@@ -18,11 +18,11 @@ allen animationen ohne flackern“. Vorlage: Artefakt „SecondHand: Block“ de
 - **115c Leiste, Flächen, Einstellungen**: Teil 1 gebaut (Leiste: Steine der fünf Plätze, linke Taste mit Kreuz und Pfeil,
   Mikrofon-Kreis, mittleres Wort auf dem Stein, Wörter tauschen mit den Werkzeugen, angetipptes Wort und Chip einer
   Korrektur leuchten auf); Teil 2 gebaut (Werkzeug-Raster, Zwischenablage und untere Emoji-Reihe als Steine, Druck mit Licht
-  vom Finger); Teil 3 gebaut (Tastatur öffnet sich Reihe für Reihe, Diktat-Balken mit Lautstärke im Panel); Teil 4
+  vom Finger); Teil 3 gebaut (Tastatur öffnet sich Reihe für Reihe, Diktat-Balken mit Lautstärke, seit 135 auf der Diktat-Seite); Teil 4
   gebaut (Startseite und „Tippen & Korrektur“ im Block-Look: Kacheln, Farbwechsel als Kreis, Schalter, Stufen). Offen:
   Übergänge zwischen den Einstellungsseiten wie in der Vorlage (Kachel wächst zur Kopfzeile), die übrigen Bereichsseiten im
   Block-Look, Wechsel zwischen Tasten und Flächen mit sich schließenden und öffnenden Fugen, Diktat-Balken in der Leiste
-  statt im Panel.
+  statt auf einer eigenen Seite.
 - **127 nur noch Block**: gebaut. Owner (2026-12-22): „Du kannst mein design vollständig ersetzen. Entferne alle designs bis auf
   block.“ Offen: die nicht mehr erreichbaren Zeichen-Zweige des flachen Looks ohne Block (Upstream-Themen bleiben wegen der
   Vergleichbarkeit mit HeliBoard).
@@ -64,6 +64,15 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   Gebaut nach seiner Wahl („Aufklappen bauen“): sieben Bereichsseiten mit aufklappenden Gruppen, jede Einstellung an einer Stelle, alle Seiten im Block-Look
   (`docs/EINSTELLUNGEN-KONZEPT.md`). Offen: seine Prüfung am Telefon, vor allem welche Einstellungen er oben statt unter „Selten gebraucht“ haben will;
   der Seitenwechsel gleitet noch wie bei HeliBoard (die Kachel wächst nicht zum Kopf der Seite).
+
+### Etappen 135 und 136 (Befunde des Owners mit Build 70, 2026-12-22 und 2026-12-23)
+
+- **135 Mikrofon** (gebaut): „Zudem geht das Mikrofon nicht mehr.“ und „Das Mic leitet mich auf diese Seite weiter“ (leere Textaktionen mit einer Meldung). Ursache: Das Diktat fragte nach
+  „de“ ohne Region und warf „Sprache unbekannt“ und „Paket fehlt“ in einen Satz; die Seite bot keinen Weg heraus. Gebaut: `docs/ARCHITECTURE.md` → Diktat. **Offen am Telefon:** ob das
+  deutsche Paket da ist oder sich laden lässt (HyperOS könnte Googles Rückfrage blockieren), Qualität, Verhalten bei Pausen.
+  Vorschläge, nicht beauftragt: nach „Einfügen“ gleich weiter diktieren; Satzzeichen vom Erkenner setzen lassen (`EXTRA_ENABLE_FORMATTING`); eine Auswahl durch Gesprochenes ersetzen; Diktat ohne den
+  zweiten Tipp; langes Drücken auf den Kreis; den geprüften Text behalten, wenn die Schreibmarke wandert; die Taste „Spracheingabe“ statt des Diktats im Kreis.
+- **136 „Passt zum Text“**: „Die Idee ist fenomenal, aber nicht ausgereift. Ich glaube die app kennt vorallem einprogrammierte Fälle oder?“ Beispiel „komme heute Sparring“ → nur 🫴.
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 

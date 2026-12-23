@@ -253,7 +253,12 @@ class SettingsStartScreenTest {
             compose.onNodeWithTag(START_TAG).assertDoesNotExist()
             val area = SettingsArea.entries.firstOrNull { link.substringBefore("/") == it.route } ?: continue
             compose.onNodeWithTag(AREA_TAG + area.route).assertExists()
-            if ("/" in link) assertTrue(isOpen(link.substringAfter("/")), link)
+            if ("/" !in link) continue
+            // a link names a group, or a row: then its group is open and the row in sight (where the device has it)
+            val at = link.substringAfter("/")
+            val group = SettingsPlan.of(area).groups.first { group -> group.id == at || group.rows.any { it.id == at } }
+            assertTrue(isOpen(group.id), link)
+            if (group.id != at && group.rows.first { it.id == at }.shown(app)) compose.onNodeWithTag(PLAN_ROW_TAG + at).assertIsDisplayed()
         }
     }
 

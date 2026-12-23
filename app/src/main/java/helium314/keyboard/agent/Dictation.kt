@@ -7,7 +7,8 @@ import dev.agentkeyboard.core.DenialReason
 import dev.agentkeyboard.core.ExecutionPolicy
 import dev.agentkeyboard.core.InsertionAnchor
 
-enum class DictationError { UNAVAILABLE, PERMISSION, LANGUAGE, NO_SPEECH, BUSY, FAILED }
+/** [LANGUAGE_MISSING]: the recognizer may know the language, but its pack is not on the phone and can be loaded (stage 135). */
+enum class DictationError { UNAVAILABLE, PERMISSION, LANGUAGE, LANGUAGE_MISSING, NO_SPEECH, BUSY, FAILED }
 
 /**
  * Speech recognition through a recognizer the system provides as on-device. Main thread only.
@@ -21,8 +22,12 @@ interface SpeechEngine {
     fun stop()
     /** Abort and deliver nothing. */
     fun cancel()
+    /** What the recognizer said about the last start that failed, null otherwise (stage 135). */
+    val report: SpeechReport? get() = null
 
     interface Listener {
+        /** The microphone is on now, before any word (stage 135). */
+        fun onReady() = Unit
         fun onPartial(text: String)
         fun onFinal(text: String)
         fun onError(error: DictationError)
@@ -44,8 +49,12 @@ class DictationSession(
     private val microphoneGranted: () -> Boolean,
     private val languageTag: () -> String,
     private val ui: Ui,
+    /** Ends a word that is still being typed, right before the microphone goes on (stage 135). False: not now. */
+    private val endWord: () -> Boolean = { true },
 ) {
     interface Ui {
+        /** The recognizer is asked for, the microphone is not on yet (stage 135). */
+        fun starting() = listening("")
         fun listening(partial: String)
         /** The user said "done"; the final text has not arrived yet. */
         fun processing()
@@ -70,20 +79,26 @@ class DictationSession(
     /** Checks the editor and the microphone before anything is recorded. */
     fun start(): Boolean {
         if (isActive) return false
-        val captured = captureAnchor()
+        val first = captureAnchor()
+        // a word that is still being typed is no obstacle: it ends below, once nothing else is in the way (stage 135)
+        if (first is AnchorResult.Denied && first.reason != DenialReason.COMPOSITION) { ui.denied(first.reason); return false }
+        val speech = engine()
+        if (!speech.available) { ui.failed(DictationError.UNAVAILABLE); return false }
+        if (!microphoneGranted()) { ui.failed(DictationError.PERMISSION); return false }
+        val captured = if (endWord()) captureAnchor() else AnchorResult.Denied(DenialReason.COMPOSITION)
         if (captured !is AnchorResult.Captured) {
             ui.denied((captured as AnchorResult.Denied).reason)
             return false
         }
-        val speech = engine()
-        if (!speech.available) { ui.failed(DictationError.UNAVAILABLE); return false }
-        if (!microphoneGranted()) { ui.failed(DictationError.PERMISSION); return false }
         val mine = ++epoch
         anchor = captured.anchor
         heard = null
         isListening = true
-        ui.listening("")
+        ui.starting()
         speech.start(languageTag(), object : SpeechEngine.Listener {
+            override fun onReady() {
+                if (mine == epoch && isListening && !finishing) ui.listening("")
+            }
             override fun onPartial(text: String) {
                 if (mine != epoch || !isListening) return
                 // Lock, incognito or a moved cursor reach us only through events; re-check here

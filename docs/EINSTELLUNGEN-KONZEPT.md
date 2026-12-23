@@ -101,7 +101,7 @@ einmal, keine ohne Platz. Stil, Symbolstil, Tag und Nacht, eigene Farben, Tasten
 | Anbieter und Schlüssel | Anbieter · Schlüssel (früher: API-Schlüssel) · Modell (früher: Modell-ID) | – |
 | Skill-Tasten | Taste 1 · Taste 2 · Taste 3 · In der Leiste zeigen (früher: Skill-Tasten anheften) · Übersetzen nach (früher: Zielsprache für Übersetzungen) · Tonfall (früher: Tonfall beim Umformulieren) | Belegung als Datei |
 | Workflows | Meine Workflows · Neuer Workflow | Import und Export (früher: Import & Export) |
-| Diktat | Auf dem Gerät (früher: Diktat auf dem Gerät) · Mikrofon | – |
+| Diktat | Auf dem Gerät (früher: Diktat auf dem Gerät) · Mikrofon · Sprachpakete (seit 135, ab Android 13: eine Zeile je Sprache der Layouts) | – |
 | Auftragsstatus | Letzte Läufe | – |
 
 ### System & Daten

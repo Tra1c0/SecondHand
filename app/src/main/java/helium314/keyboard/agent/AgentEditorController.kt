@@ -7,6 +7,7 @@ import android.view.inputmethod.InputConnection
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
 import android.widget.Toast
@@ -14,6 +15,7 @@ import dev.agentkeyboard.core.ApplyOutcome
 import dev.agentkeyboard.core.AnchorResult
 import dev.agentkeyboard.core.CaptureResult
 import dev.agentkeyboard.core.DenialReason
+import dev.agentkeyboard.core.InsertionAnchor
 import dev.agentkeyboard.core.LocalTextAction
 import dev.agentkeyboard.core.TextSnapshot
 import dev.agentkeyboard.core.ModelProvider
@@ -35,9 +37,11 @@ import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.compat.isUserLocked
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.agent.providers.*
 import helium314.keyboard.agent.security.EncryptedCredentialStore
@@ -54,6 +58,7 @@ class AgentEditorController @JvmOverloads constructor(
     /** Replaceable in tests; production hands over to the user's calendar app. */
     internal var toolLauncher: ToolLauncher = CalendarToolLauncher(ime)
     private var panel: AgentPanelView? = null
+    private var dictationPage: DictationView? = null
     private var wheel: AgentWheelView? = null
     private var calculator: CalculatorView? = null
     private var charArt: helium314.keyboard.agent.charart.CharArtView? = null
@@ -92,8 +97,8 @@ class AgentEditorController @JvmOverloads constructor(
     private val cloudRunner by lazy { ApprovedActionRunner(actionScope, { injectedProvider ?: cloudProviders.get(it) }, editor::isCurrent,
         journalFactory?.invoke() ?: EncryptedActionRunStore(ime)) }
     val isAwaitingCursorRefresh: Boolean get() = needsCursorRefresh
-    val isBlockingInput: Boolean get() = needsCursorRefresh || panel?.visibility == View.VISIBLE || wheel?.visibility == View.VISIBLE
-        || calculator?.visibility == View.VISIBLE || charArt?.visibility == View.VISIBLE || prompts?.visibility == View.VISIBLE
+    val isBlockingInput: Boolean get() = needsCursorRefresh || panel?.visibility == View.VISIBLE || dictationPage?.visibility == View.VISIBLE
+        || wheel?.visibility == View.VISIBLE || calculator?.visibility == View.VISIBLE || charArt?.visibility == View.VISIBLE || prompts?.visibility == View.VISIBLE
     val editor = AndroidEditorAdapter(
         connection = { ime.currentInputConnection },
         // stage 120: what the engine takes for a password field (hint, label, name) and the keyboard's own private fields are closed too
@@ -125,7 +130,7 @@ class AgentEditorController @JvmOverloads constructor(
         val self = java.lang.ref.WeakReference(this)
         MyDataCache.onLoaded = { self.get()?.myDataLoaded() }
         editor.commitInsertion = { target, text ->
-            inputLogic.insertGeneratedText(text, target.position).also {
+            (if (speaking) inputLogic.insertSpokenText(text, target.position) else inputLogic.insertGeneratedText(text, target.position)).also {
                 if (it != ApplyOutcome.REJECTED) ime.onAgentTextSubmitted()
             }
         }
@@ -134,53 +139,152 @@ class AgentEditorController @JvmOverloads constructor(
     /** Replaceable in tests. Production only ever uses the system's on-device recognizer. */
     internal var speechEngine: SpeechEngine? = null
     private val deviceSpeechEngine by lazy { OnDeviceSpeechEngine(ime) }
-    /** What the dictation shows in the panel (tests reach it here). */
+    /** What the dictation shows on its page (tests reach it here). */
     internal val dictationUi = object : DictationSession.Ui {
-        override fun listening(partial: String) { panel?.showDictationListening(partial) }
-        override fun processing() { panel?.showDictationProcessing() }
-        override fun review(text: String) { panel?.showDictationReview(text) }
-        override fun failed(error: DictationError) { panel?.showDictationStatus(error.messageResource()) }
-        override fun denied(reason: DenialReason) { panel?.showDictationStatus(reason.dictationMessageResource()) }
-        override fun level(rmsdB: Float) { panel?.showDictationLevel(rmsdB) }
+        override fun starting() { dictationPage?.showStarting() }
+        override fun listening(partial: String) { dictationPage?.showListening(partial) }
+        override fun processing() { dictationPage?.showProcessing() }
+        override fun review(text: String) { dictationPage?.showReview(text) }
+        override fun failed(error: DictationError) {
+            dictationPage?.showProblem(DictationProblem.of(ime, error, engine.report, RichInputMethodManager.getInstance().isShortcutImeReady))
+        }
+        /** Before the page is open there is nothing to do on it: a line says why, and the keys stay. */
+        override fun denied(reason: DenialReason) {
+            if (dictationPage?.visibility == View.VISIBLE) dictationPage?.showProblem(DictationProblem.of(ime, reason))
+            else KeyboardSwitcher.getInstance().showToast(ime.getString(DictationProblem.messageOf(reason)), false)
+        }
+        override fun level(rmsdB: Float) { dictationPage?.showLevel(rmsdB) }
     }
+    private val engine: SpeechEngine get() = speechEngine ?: deviceSpeechEngine
     private val dictation = DictationSession(
-        engine = { speechEngine ?: deviceSpeechEngine },
+        engine = { engine },
         captureAnchor = { editor.captureAnchor() },
-        isCurrent = { editor.isCurrent(it) },
-        insertAt = { target, text -> editor.insert(target, text) },
+        isCurrent = ::cursorUnmoved,
+        insertAt = ::insertSpoken,
         microphoneGranted = {
             androidx.core.content.ContextCompat.checkSelfPermission(ime, android.Manifest.permission.RECORD_AUDIO) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
         },
-        languageTag = { Settings.getValues().mLocale.toLanguageTag() },
+        languageTag = {
+            val keyboard = Settings.getValues().mLocale
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) SpeechLanguage.tag(keyboard, SubtypeSettings.getSystemLocales()) else keyboard.toLanguageTag()
+        },
         ui = dictationUi,
+        endWord = { endWord() },
     )
+    /** Stage 135: the dictation ended a word the user was typing; it is taken up again when the page closes without a text. */
+    private var endedWord = false
+    /** Stage 135: the text being put in was spoken: it goes in apart from the words around it. */
+    private var speaking = false
 
     /**
-     * Opens the panel in dictation mode. Needs a plain cursor in an editor that allows processing;
-     * the microphone starts only after that check and only with the on-device recognizer.
+     * Opens the page of the dictation. Needs a plain cursor in an editor that allows processing;
+     * the microphone starts only after that check and only with the on-device recognizer. A word that is
+     * still being typed stays as it is shown (stage 135).
      */
-    fun openDictation() {
-        val target = panel ?: return
+    fun openDictation() = openDictation(GESTURE_TRIES)
+
+    private fun openDictation(tries: Int) {
+        val page = dictationPage ?: return
         if (needsCursorRefresh) return
-        close()
+        val ended = endedWord
+        close(keep = page) // once more on the open page: it stays, and so does the word it ended
+        endedWord = ended
         KeyboardSwitcher.getInstance().mainKeyboardView?.closing()
-        target.rootView.findViewById<SuggestionStripView>(R.id.suggestion_strip_view)?.dismissMoreSuggestionsPanel()
-        editor.onInvalidated = { if (dictation.editorChanged()) panel?.showExpired() }
+        page.rootView.findViewById<SuggestionStripView>(R.id.suggestion_strip_view)?.dismissMoreSuggestionsPanel()
+        if (inputLogic.hasPendingBatchInput() && tries > 0) { // the word of a gesture arrives in a moment
+            val field = editor.generation
+            ime.mHandler.postDelayed({ if (editor.generation == field) openDictation(tries - 1) }, GESTURE_MILLIS)
+            return
+        }
+        editor.onInvalidated = { if (dictation.editorChanged()) dictationUi.denied(DenialReason.STALE_CONTEXT) }
+        if (editor.protection() == null) {
+            // the keyboard knows the cursor before a slow app reports it
+            inputLogic.findCursor()
+            inputLogic.cursor.let { if (it >= 0) editor.cursorKnown(it, it) }
+        }
         dictation.start()
+    }
+
+    /**
+     * Ends the word at the cursor as it is shown, so that a text can be put in there. False while a gesture is still being worked out.
+     * The cursor stays where the user has it; [leaving] it goes to the end of the word it stands in, for the text that is put in now.
+     */
+    private fun endWord(leaving: Boolean = false): Boolean {
+        val open = inputLogic.hasActiveComposition() || ime.mHandler.hasPendingResumeSuggestions()
+        if (!inputLogic.endWordAsShown()) return false
+        if (leaving) inputLogic.leaveWord()
+        val cursor = inputLogic.cursor
+        if (cursor < 0) return true // the keyboard is still looking for it
+        ime.mHandler.cancelResumeSuggestions() // the word at the cursor would be taken up again a moment later
+        if (open) endedWord = true
+        editor.wordEnded(cursor)
+        return true
+    }
+
+    /**
+     * Stage 135: whether the field still allows processing and the cursor is where the dictation began. The engine knows that: it tells
+     * late reports of the last keys from a cursor the user moved. A word that begins or ends there is no change for a text put in at the cursor.
+     */
+    private fun cursorUnmoved(target: InsertionAnchor) = editor.protection() == null &&
+        editor.generation == target.token.generation && inputLogic.isCursorAt(target.position)
+
+    /** Puts the spoken text in where the dictation began. */
+    private fun insertSpoken(target: InsertionAnchor, text: String): ApplyOutcome {
+        if (!cursorUnmoved(target) || !endWord(leaving = true)) return ApplyOutcome.REJECTED
+        val here = editor.captureAnchor() as? AnchorResult.Captured ?: return ApplyOutcome.REJECTED
+        speaking = true
+        try { return editor.insert(here.anchor, text) } finally { speaking = false }
     }
 
     private fun insertDictation() {
         editor.onInvalidated = null
+        val text = dictation.reviewText ?: return
         when (dictation.insert()) {
-            ApplyOutcome.SUBMITTED -> close()
-            ApplyOutcome.REJECTED -> panel?.showExpired()
+            ApplyOutcome.SUBMITTED -> if (inputLogic.takeInsertWasCut()) keepSpoken(text, R.string.agent_insert_cut) else close()
+            ApplyOutcome.REJECTED -> keepSpoken(text, R.string.agent_dictation_not_taken)
             ApplyOutcome.UNKNOWN -> {
                 needsCursorRefresh = true
-                panel?.showStatus(R.string.agent_panel_apply_unknown, true)
+                keepSpoken(text, R.string.agent_dictation_unclear)
                 runCatching { ime.currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE) }
             }
         }
+    }
+
+    /** Stage 135: one attempt only, but what was spoken stays readable and can be copied until the page closes. */
+    private fun keepSpoken(text: String, message: Int) {
+        if (editor.protection() != null) { dictationUi.denied(DenialReason.STALE_CONTEXT); return }
+        cutResult = text
+        dictationPage?.showKept(text, message, again = !needsCursorRefresh)
+    }
+
+    private fun copyDictation() {
+        if (dictation.isActive && dictation.editorChanged() || editor.protection() != null) { dictationUi.denied(DenialReason.STALE_CONTEXT); return }
+        copyToClipboard(dictation.reviewText ?: cutResult ?: return)
+    }
+
+    private fun helpDictation(help: DictationProblem.Help) {
+        if (help == DictationProblem.Help.AGAIN) return openDictation()
+        val report = engine.report
+        closeDictation()
+        when (help) {
+            DictationProblem.Help.AGAIN -> Unit
+            DictationProblem.Help.ALLOW -> SettingsLauncher.open(ime, AgentPreferences.MICROPHONE_DESTINATION)
+            DictationProblem.Help.LOAD -> { SpeechPacks.want(report); SettingsLauncher.open(ime, AgentPreferences.SPEECH_PACK_DESTINATION) }
+            DictationProblem.Help.VOICE -> RichInputMethodManager.getInstance().switchToShortcutIme(ime)
+            DictationProblem.Help.KEYBOARDS -> runCatching {
+                ime.startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
+    /** The back key of the page, and "cancel" while it listens: a word the dictation ended is taken up again. */
+    private fun closeDictation() {
+        val hideKeyboard = needsCursorRefresh
+        val resume = endedWord
+        close()
+        if (hideKeyboard) ime.requestHideSelf(0)
+        else if (resume) ime.mHandler.postResumeSuggestions(true)
     }
 
     /**
@@ -203,8 +307,12 @@ class AgentEditorController @JvmOverloads constructor(
     /** Stage 120: how the engine reads the current field, from the same [EditorInfo] as [editor] (the settings are read later). */
     private var fieldAttributes: helium314.keyboard.latin.InputAttributes? = null
 
-    fun startEditor(info: EditorInfo) {
-        close()
+    /** [restarting]: the same field begins anew because the app has set its text. */
+    fun startEditor(info: EditorInfo, restarting: Boolean = false) {
+        // stage 135: an app that cuts a text sets the field again at once; what was spoken stays readable and can still be copied
+        val spoken = cutResult?.takeIf { restarting && dictationPage?.visibility == View.VISIBLE }
+        close(keep = dictationPage.takeIf { spoken != null })
+        cutResult = spoken
         fieldAttributes = helium314.keyboard.latin.InputAttributes(info, false, ime.packageName)
         Memory.onFieldChanged(ime) // stage 46: no run of words carries over to another field
         Memory.preload(ime) // stage 64d (P11): read in the background, not at the first word on the main thread
@@ -212,6 +320,7 @@ class AgentEditorController @JvmOverloads constructor(
         chosenWorkflowId = null
         needsCursorRefresh = false
         editor.startEditor(info.inputType, info.imeOptions, info.initialSelStart, info.initialSelEnd)
+        if (spoken != null && editor.protection() != null) close()
     }
     /** Stage 120: the cursor the engine read from the text, when the one the field was started with was wrong. */
     fun cursorKnown(start: Int, end: Int) = editor.cursorKnown(start, end)
@@ -240,6 +349,12 @@ class AgentEditorController @JvmOverloads constructor(
     fun attach(view: View) {
         close()
         panel = view.findViewById(R.id.agent_panel)
+        dictationPage = view.findViewById(R.id.agent_dictation_page)
+        dictationPage?.onClose = ::closeDictation
+        dictationPage?.onDone = dictation::finish
+        dictationPage?.onInsert = ::insertDictation
+        dictationPage?.onCopy = ::copyDictation
+        dictationPage?.onHelp = ::helpDictation
         wheel = view.findViewById(R.id.agent_wheel)
         wheel?.onClose = ::close
         calculator = view.findViewById(R.id.agent_calculator)
@@ -1219,10 +1334,6 @@ class AgentEditorController @JvmOverloads constructor(
     }
 
     private fun sendCloud() {
-        if (dictation.isActive) { // the same button means "done speaking" while the microphone is on
-            dictation.finish()
-            return
-        }
         val tool = pendingTool
         if (tool != null) {
             pendingTool = null // One approval for exactly the previewed request, consumed before start.
@@ -1266,10 +1377,6 @@ class AgentEditorController @JvmOverloads constructor(
     }
 
     private fun cancelCloud() {
-        if (dictation.cancel()) {
-            panel?.showDictationStatus(R.string.agent_dictation_cancelled)
-            return
-        }
         val toolOnly = pendingTool != null && !cloudRunner.isRunning
         cloudRunner.cancel()
         pendingApproval = null
@@ -1329,10 +1436,6 @@ class AgentEditorController @JvmOverloads constructor(
     }
 
     private fun applyPrepared() {
-        if (dictation.isActive) {
-            if (!dictation.isListening) insertDictation() // nothing can be inserted while the microphone is on
-            return
-        }
         if (asking) { insertAnswer(); return }
         val source = snapshot ?: return
         val result = preparedResult ?: return
@@ -1362,11 +1465,6 @@ class AgentEditorController @JvmOverloads constructor(
     }
 
     private fun copyPrepared() {
-        if (dictation.isActive) {
-            if (dictation.editorChanged()) { panel?.showExpired(); return }
-            copyToClipboard(dictation.reviewText ?: return)
-            return
-        }
         cutResult?.let {
             if (editor.protection() == null) copyToClipboard(it) else close()
             return
@@ -1384,9 +1482,13 @@ class AgentEditorController @JvmOverloads constructor(
         Toast.makeText(ime, R.string.agent_panel_copied, Toast.LENGTH_SHORT).show()
     }
 
-    fun close() {
+    fun close() = close(keep = null)
+
+    /** [keep]: the page that stays open. */
+    private fun close(keep: View?) {
         dropCommandRequest()
         dictation.cancel()
+        endedWord = false
         skillJob?.cancel()
         skillJob = null
         cloudRunner.cancel()
@@ -1399,6 +1501,7 @@ class AgentEditorController @JvmOverloads constructor(
         cutResult = null
         canApply = false
         panel?.clear()
+        if (dictationPage !== keep) dictationPage?.hide()
         wheel?.visibility = View.GONE
         calculator?.hide()
         calculatorCommand = null
@@ -1423,6 +1526,10 @@ class AgentEditorController @JvmOverloads constructor(
         if (KeyboardCommands.aiRequests?.get() === this) KeyboardCommands.aiRequests = null
     }
 }
+
+/** Stage 135: how often and after how long the dictation asks again whether the word of a gesture has arrived. */
+private const val GESTURE_TRIES = 3
+private const val GESTURE_MILLIS = 100L
 
 /** Denials that only mean "select the text now": a workflow chosen with `@wf` waits for them to pass. */
 private val WAITS_FOR_SELECTION = setOf(DenialReason.NO_SELECTION, DenialReason.COMPOSITION)
@@ -1495,22 +1602,4 @@ private fun DenialReason.messageResource() = when (this) {
 private fun DenialReason.questionMessageResource(translating: Boolean) = when (this) {
     DenialReason.PASSWORD, DenialReason.INCOGNITO, DenialReason.NO_LEARNING, DenialReason.LOCKED -> R.string.agent_panel_protected
     else -> if (translating) R.string.agent_command_translate_unavailable else R.string.agent_command_ki_unavailable
-}
-
-private fun DictationError.messageResource() = when (this) {
-    DictationError.UNAVAILABLE -> R.string.agent_dictation_unavailable
-    DictationError.PERMISSION -> R.string.agent_dictation_permission
-    DictationError.LANGUAGE -> R.string.agent_dictation_language
-    DictationError.NO_SPEECH -> R.string.agent_dictation_no_speech
-    DictationError.BUSY -> R.string.agent_dictation_busy
-    DictationError.FAILED -> R.string.agent_dictation_failed
-}
-
-private fun DenialReason.dictationMessageResource() = when (this) {
-    DenialReason.PASSWORD, DenialReason.INCOGNITO, DenialReason.NO_LEARNING, DenialReason.LOCKED -> R.string.agent_panel_protected
-    DenialReason.COMPOSITION -> R.string.agent_dictation_composing
-    DenialReason.STALE_CONTEXT -> R.string.agent_panel_stale
-    DenialReason.TOO_LARGE -> R.string.agent_dictation_too_long
-    DenialReason.NO_CURSOR -> R.string.agent_dictation_no_cursor
-    else -> R.string.agent_dictation_no_field
 }

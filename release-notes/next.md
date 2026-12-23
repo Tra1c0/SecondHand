@@ -1,3 +1,13 @@
+# Mikrofon: hört zu oder sagt, was fehlt
+
+- **Die richtige Sprache**: Die Tastatur fragte nach „Deutsch“ ohne Land, das lehnte dein Telefon ab. Jetzt fragt sie nach „Deutsch (Deutschland)“ und nimmt sonst die Variante, die das Telefon hat.
+- **Sprachpaket laden**: Fehlt es, steht der Knopf dafür direkt da. Alle Pakete findest du unter KI & Automationen → Diktat.
+- **Eigene Seite „Diktat“** statt der leeren Textaktionen: Balken, die mit deiner Stimme gehen, dann der Text und ein heller Knopf „Einfügen“.
+- **Überall diktieren**: auch mitten im Satz oder Wort. Der Text steht mit Abstand und am Satzanfang groß.
+- **Kein toter Punkt**: Geht es auf dem Gerät gar nicht, bringt dich ein Knopf zur Sprachtastatur des Telefons. Die kleine Zeile darunter nennt die Antwort des Telefons, ein Bild davon hilft mir weiter.
+
+Mit automatischen Tests und gerenderten Bildern geprüft, nicht auf deinem Telefon. Mit einer echten Stimme ist das Diktat noch nie gelaufen.
+
 # Neu: Einstellungen neu geordnet
 
 - **Aufklappen statt Suchen**: Jeder Bereich zeigt vier bis sechs große Steine. Ein Tipp klappt einen auf, immer nur einer ist offen. Unter dem Namen steht, was gerade eingestellt ist.

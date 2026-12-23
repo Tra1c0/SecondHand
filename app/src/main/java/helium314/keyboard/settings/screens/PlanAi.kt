@@ -5,26 +5,40 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.agentkeyboard.core.BuiltinAction
 import dev.agentkeyboard.core.SkillBinding
 import dev.agentkeyboard.core.TranslationLanguage
 import dev.agentkeyboard.core.WorkflowProvider
 import dev.agentkeyboard.core.WritingTone
+import helium314.keyboard.agent.DictationProblem
 import helium314.keyboard.agent.ModelSettings
 import helium314.keyboard.agent.OnDeviceSpeechEngine
 import helium314.keyboard.agent.SkillBindingStore
+import helium314.keyboard.agent.SpeechLanguage
+import helium314.keyboard.agent.SpeechPack
+import helium314.keyboard.agent.SpeechPacks
 import helium314.keyboard.agent.WorkflowStore
 import helium314.keyboard.agent.providers.CloudProviders
 import helium314.keyboard.agent.security.EncryptedCredentialStore
@@ -101,6 +115,7 @@ internal val aiPlan by lazy { AreaPlan(SettingsArea.AI, around = { NoScreenshots
             stringResource(if (recognizer()) R.string.plan_dictation_there else R.string.plan_dictation_missing)
         },
         PlanRow("dictation_microphone", R.string.plan_microphone, R.string.plan_microphone_about) { PermissionRow(it.title, Manifest.permission.RECORD_AUDIO) },
+        PlanRow("dictation_pack", R.string.plan_speech_packs, shown = { loadsSpeechPacks(it) }) { SpeechPackRows(it) },
     )) {
         stringResource(when {
             !recognizer() -> R.string.plan_dictation_missing
@@ -188,6 +203,59 @@ private fun PlanScope.SkillsInBarRow(row: PlanRow) {
 }
 
 private fun PlanScope.recognizer() = read { runCatching { dictationAvailable(context) }.getOrDefault(false) }
+
+/** From Android 13 on an app can load the packs of the recognizer. */
+private fun loadsSpeechPacks(context: Context) =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runCatching { dictationAvailable(context) }.getOrDefault(false)
+
+/** Stage 135: the speech pack of each language that has a layout. A missing one is loaded with a tap. */
+@Composable
+private fun PlanScope.SpeechPackRows(row: PlanRow) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val place = LocalRowPlace.current
+    val tags = remember { SpeechLanguage.ofLayouts() }
+    // the region is said only where it tells two packs apart
+    val names = remember {
+        tags.map { DictationProblem.languageName(context, it) }.let { short -> tags.mapIndexed { i, tag -> DictationProblem.languageName(context, tag, exact = short.count { it == short[i] } > 1) } }
+    }
+    var packs by remember { mutableStateOf(emptyMap<String, SpeechPack>()) }
+    LifecycleResumeEffect(tags) {
+        SpeechPacks.open(context, tags) { packs = it }
+        onPauseOrDispose { SpeechPacks.close() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(BlockSizes.JOINT.u)) {
+        tags.forEachIndexed { i, tag ->
+            CompositionLocalProvider(LocalRowPlace provides if (i == 0) place else place?.part(PLAN_ROW_TAG + row.id + "_" + tag)) {
+                SpeechPackRow(tag, names[i], packs[tag] ?: SpeechPack(SpeechPack.State.ASKING))
+            }
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun PlanScope.SpeechPackRow(tag: String, name: String, pack: SpeechPack) {
+    val (about, value) = when (pack.state) {
+        SpeechPack.State.ASKING -> null to null
+        SpeechPack.State.READY -> R.string.plan_speech_pack_ready to stringResource(R.string.plan_dictation_there)
+        SpeechPack.State.MISSING -> R.string.plan_speech_pack_missing to stringResource(R.string.plan_speech_pack_load)
+        SpeechPack.State.LOADING -> R.string.plan_speech_pack_loading to pack.percent?.let { stringResource(R.string.plan_speech_pack_percent, it) }
+        SpeechPack.State.PLANNED -> R.string.plan_speech_pack_planned to stringResource(R.string.plan_speech_pack_waits)
+        SpeechPack.State.UNSUPPORTED -> R.string.plan_speech_pack_unsupported to stringResource(R.string.plan_dictation_missing)
+        SpeechPack.State.UNKNOWN -> R.string.plan_speech_pack_unknown to stringResource(R.string.plan_speech_pack_load)
+        SpeechPack.State.FAILED -> (if (pack.code == 0) R.string.plan_speech_pack_silent else R.string.plan_speech_pack_failed) to
+            stringResource(R.string.agent_dictation_again)
+    }
+    val loads = pack.state in LOADABLE
+    BlockRow(look, stringResource(R.string.plan_speech_pack, name), about?.let { stringResource(it, pack.code) },
+        action = { source, usable ->
+            if (loads) Modifier.clickable(source, null, usable, role = Role.Button) { SpeechPacks.load(context, tag) }
+            else Modifier.semantics(mergeDescendants = true) {} // read aloud as one row all the same
+        },
+    ) { ink -> if (value != null) RowValue(value, look, ink) }
+}
+
+private val LOADABLE = setOf(SpeechPack.State.MISSING, SpeechPack.State.PLANNED, SpeechPack.State.UNKNOWN, SpeechPack.State.FAILED)
 
 private fun languageName(language: TranslationLanguage): String = Locale.forLanguageTag(language.code).getDisplayLanguage(Locale.getDefault())
 

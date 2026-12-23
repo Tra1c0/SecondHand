@@ -107,6 +107,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onKeyDown(keyCode: Int, keyEvent: KeyEvent): Boolean {
+        // stage 135: they belong to the phone and closed every open page, the dictation too
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) return false
         latinIME.invalidateAgentEditor()
         if (latinIME.agentEditorController.isBlockingInput) {
             latinIME.requestHideSelf(0)

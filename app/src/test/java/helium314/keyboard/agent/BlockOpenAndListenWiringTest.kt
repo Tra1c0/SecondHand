@@ -150,7 +150,7 @@ class BlockOpenAndListenWiringTest {
         val view = inputView()
         val controller = ime.agentEditorController
         controller.attach(view)
-        val bar = assertNotNull(view.findViewById<AgentPanelView>(R.id.agent_panel).listenBar, "the bar of the Block look")
+        val bar = view.findViewById<DictationView>(R.id.agent_dictation_page).bar
         controller.dictationUi.listening("")
         assertTrue(bar.listening)
         bar.measure(View.MeasureSpec.makeMeasureSpec(1100, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))

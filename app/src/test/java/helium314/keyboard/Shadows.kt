@@ -43,11 +43,16 @@ class ShadowInputMethodManager2 : ShadowInputMethodManager() {
         InputMethodInfo(BuildConfig.APPLICATION_ID, "LatinIME", "SecondHand", null),
     )
     @Implementation
-    fun getShortcutInputMethodsAndSubtypes() = emptyMap<InputMethodInfo, List<InputMethodSubtype>>()
+    fun getShortcutInputMethodsAndSubtypes() = voiceKeyboards
     @Implementation
     override fun getCurrentInputMethodSubtype() = InputMethodSubtype.InputMethodSubtypeBuilder()
         .setSubtypeLocale("en")
         .build()
+
+    companion object {
+        /** The voice keyboards of the phone (stage 135), none by default. */
+        var voiceKeyboards: Map<InputMethodInfo, List<InputMethodSubtype>> = emptyMap()
+    }
 }
 
 @Implements(BinaryDictionaryUtils::class)
@@ -177,6 +182,8 @@ class ShadowInputMethodService {
         var callListener: ((String, String?) -> Unit)? = null
         /** Stage 126: false while the system has hidden the keyboard. */
         var inputViewShown = true
+        /** The ids of the keyboards the service handed over to (stage 135: the voice keyboard). */
+        val switchedTo = java.util.Collections.synchronizedList(mutableListOf<String>())
 
         // convenience for access
         val textBeforeCursor get() = text.substring(0, selectionStart)
@@ -216,8 +223,12 @@ class ShadowInputMethodService {
             nullTextBeforeCursor = false
             callListener = null
             inputViewShown = true
+            switchedTo.clear()
         }
     }
+
+    @Implementation
+    fun switchInputMethod(id: String, subtype: InputMethodSubtype?) { switchedTo.add(id) }
 
     @Implementation
     fun getCurrentInputEditorInfo() = EditorInfo().apply {

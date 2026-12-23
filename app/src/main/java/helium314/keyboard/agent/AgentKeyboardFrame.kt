@@ -3,13 +3,17 @@ package helium314.keyboard.agent
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import helium314.keyboard.keyboard.BlockPanel
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.latin.R
+import kotlin.math.hypot
 
 /**
  * Overlays follow the engine's measured size and never enlarge the IME. They end above the
@@ -63,6 +67,24 @@ class AgentKeyboardFrame(context: Context, attrs: AttributeSet?) : FrameLayout(c
         RgbLighting.setOverlayOpen(false) // a new frame reports its own overlays when it is attached
     }
 
+    private var touchX = 0f
+    private var touchY = 0f
+    private var secondTapUntil = 0L
+    private var swallowing = false
+
+    /** Stage 135: a tap has closed a page. A second one at the same place right after it is not meant for the key that lies there now. */
+    fun ignoreSecondTap() { secondTapUntil = SystemClock.uptimeMillis() + ViewConfiguration.getDoubleTapTimeout() }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            swallowing = SystemClock.uptimeMillis() < secondTapUntil &&
+                hypot(event.x - touchX, event.y - touchY) < SAME_PLACE * resources.displayMetrics.density
+            touchX = event.x
+            touchY = event.y
+        }
+        return swallowing || super.dispatchTouchEvent(event)
+    }
+
     private var shownOverlays = emptyList<View>()
 
     /**
@@ -92,6 +114,9 @@ class AgentKeyboardFrame(context: Context, attrs: AttributeSet?) : FrameLayout(c
     }
 
     companion object {
+        /** How far apart the two halves of a double tap may be, in dp. */
+        private const val SAME_PLACE = 48f
+
         /** The flat menu and the tool grid (stage 85) cover only the key area; the strip above stays usable. */
         private fun isKeyAreaMenu(view: View) = view is FlatMenuView || view is ToolGridView
 

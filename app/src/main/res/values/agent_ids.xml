@@ -27,6 +27,17 @@
     <item name="agent_cloud_settings" type="id" />
     <item name="agent_tool_test" type="id" />
     <item name="agent_dictate" type="id" />
+    <item name="agent_dictation_close" type="id" />
+    <item name="agent_dictation_status" type="id" />
+    <item name="agent_dictation_text" type="id" />
+    <item name="agent_dictation_note" type="id" />
+    <item name="agent_dictation_detail" type="id" />
+    <item name="agent_dictation_also" type="id" />
+    <item name="agent_dictation_cancel" type="id" />
+    <item name="agent_dictation_copy" type="id" />
+    <item name="agent_dictation_insert" type="id" />
+    <item name="agent_dictation_done" type="id" />
+    <item name="agent_dictation_help" type="id" />
     <item name="agent_tool_calendar" type="id" />
     <item type="id" name="agent_menu" />
     <item type="id" name="agent_tool_grid" />

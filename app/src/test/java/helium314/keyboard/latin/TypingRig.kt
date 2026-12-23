@@ -136,6 +136,19 @@ class TypingRig(val ime: LatinIME) {
     /** The suggestion code in use (for tests in other packages). */
     val suggest: Suggest get() = ime.mInputLogic.mSuggest
 
+    /** The words of the strip. */
+    val strip: List<String> get() = ime.mInputLogic.mSuggestedWords.let { words -> (0 until words.size()).map(words::getWord) }
+    /** A tap on a [word] of the strip. */
+    fun pick(word: String) { ime.pickSuggestionManually(ime.mInputLogic.mSuggestedWords.getInfo(strip.indexOf(word))); settle() }
+
+    /** A swipe for which the engine has found [words], the best one first. */
+    fun swipe(vararg words: String) {
+        val found = suggestionResults(words.mapIndexed { i, word -> suggestion(word, 1_500_000 - i) })
+        ime.mInputLogic.onUpdateTailBatchInputCompleted(Settings.getValues(), SuggestedWords(ArrayList(found), null, found.first(),
+            true, false, false, SuggestedWords.INPUT_STYLE_TAIL_BATCH, SuggestedWords.NOT_A_SEQUENCE_NUMBER), switcher)
+        idle()
+    }
+
     /** Lets the delayed messages of the main thread run ([millis] of the fake clock). */
     fun idle(millis: Long = 300) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
@@ -186,10 +199,13 @@ class TypingRig(val ime: LatinIME) {
     /** The delayed messages run until nothing is left; the real suggestion thread finishes its work between the rounds, however slow the computer is. */
     fun settle() { repeat(4) { idle(); suggestionThreadDone() } }
 
+    private val logicHandler: Any get() = ime.mInputLogic.javaClass.getDeclaredField("mInputLogicHandler").apply { isAccessible = true }.get(ime.mInputLogic)!!
     private val suggestionHandler: android.os.Handler by lazy {
-        val logicHandler = ime.mInputLogic.javaClass.getDeclaredField("mInputLogicHandler").apply { isAccessible = true }.get(ime.mInputLogic)!!
-        logicHandler.javaClass.getDeclaredField("mNonUIThreadHandler").apply { isAccessible = true }.get(logicHandler) as android.os.Handler
+        logicHandler.let { it.javaClass.getDeclaredField("mNonUIThreadHandler").apply { isAccessible = true }.get(it) as android.os.Handler }
     }
+    /** Counts the gestures whose word is still being worked out. */
+    val gestures: dev.agentkeyboard.core.PendingBatchGate
+        get() = logicHandler.let { it.javaClass.getDeclaredField("mBatchGate").apply { isAccessible = true }.get(it) as dev.agentkeyboard.core.PendingBatchGate }
     fun suggestionThreadDone() {
         val done = java.util.concurrent.CountDownLatch(1)
         if (suggestionHandler.post(done::countDown)) done.await(10, java.util.concurrent.TimeUnit.SECONDS)

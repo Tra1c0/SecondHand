@@ -214,9 +214,7 @@ class FlatPanelTest {
             "status" to { panel.showStatus(R.string.agent_panel_ready) }, "expired" to { panel.showExpired() },
             "tool" to { panel.showToolResult("x") }, "tool confirmation" to { panel.showToolConfirmation("x", false) },
             "handed over" to { panel.showHandedOver(R.string.agent_panel_ready) }, "workflow choices" to { panel.showWorkflowChoices(emptyList()) },
-            "workflow confirmation" to { panel.showWorkflowConfirmation("x", true) }, "listening" to { panel.showDictationListening("") },
-            "processing" to { panel.showDictationProcessing() }, "review" to { panel.showDictationReview("x") },
-            "dictation status" to { panel.showDictationStatus(R.string.agent_panel_ready) },
+            "workflow confirmation" to { panel.showWorkflowConfirmation("x", true) },
         )
         states.forEach { (name, show) ->
             panel.showCloudBusy()

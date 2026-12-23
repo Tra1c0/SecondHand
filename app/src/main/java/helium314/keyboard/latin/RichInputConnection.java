@@ -483,6 +483,12 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         return shown.equals(text) || shown.equals(text.toUpperCase(java.util.Locale.ROOT)) || shown.equals(text.toLowerCase(java.util.Locale.ROOT));
     }
 
+    /** Fork, stage 135: {@link #editorCursor} of the field now; asks the app. */
+    public int readEditorCursor() {
+        final InputConnection connection = mParent.getCurrentInputConnection();
+        return connection == null ? -1 : editorCursor(connection);
+    }
+
     /** The plain cursor the field reports, or -1 when it does not tell or something is selected. */
     private static int editorCursor(final InputConnection connection) {
         final ExtractedTextRequest request = new ExtractedTextRequest();

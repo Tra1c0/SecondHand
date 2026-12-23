@@ -5,6 +5,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Outline
@@ -13,11 +14,14 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.util.LayoutDirection
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnimationUtils
+import android.widget.ImageButton
+import android.widget.ImageView
 import androidx.core.graphics.drawable.DrawableCompat
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.suggestions.BlockStrip
@@ -41,6 +45,25 @@ internal object BlockPanel {
     const val CARD_PRESSED_RADIUS = BlockStyle.OUTER_RADIUS
     /** The shortest time a press shows, also for a quick tap. */
     const val HOLD = 100L
+
+    // the header of a page: a round key that goes back, then the title (as the clipboard has it)
+    const val ROUND_KEY = 36f
+    private const val ROUND_ICON = 22f
+    const val ROUND_KEY_START = 6.54f // its centre is 24.54 units from the edge
+    const val TITLE_GAP = 13.66f // the title starts 56.2 units from the edge
+    const val TITLE_TEXT = 21f
+
+    /** A round key of a header: a stone of the key colour, darker under the finger, with a 22 unit icon. */
+    fun roundKey(button: ImageButton, p: BlockStyle.Palette): ImageButton {
+        button.scaleType = ImageView.ScaleType.FIT_CENTER
+        val inset = Math.round(BlockStrip.px(button.context, (ROUND_KEY - ROUND_ICON) / 2))
+        button.setPadding(inset, inset, inset, inset)
+        button.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            color = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(p.pressed, p.key))
+        }
+        return button
+    }
 
     // corners of a stone that are corners of the plate, in the direction of the layout
     const val TOP_START = 1

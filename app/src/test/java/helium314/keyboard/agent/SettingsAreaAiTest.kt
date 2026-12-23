@@ -133,6 +133,7 @@ class SettingsAreaAiTest : SettingsPageTest(SettingsArea.AI) {
         assertShows("Meine Workflows", "Mehrere Schritte mit einem Tipp", "Neuer Workflow", "Import und Export", "Workflows als Datei", "Noch keine")
         open("dictation")
         assertShows("Auf dem Gerät", "Deine Stimme verlässt das Telefon nicht", "Mikrofon", "Hört nur zu, während du diktierst")
+        assertTrue(!hasRow("dictation_pack"), "Android 9 can load no speech pack")
         open("runs")
         assertShows("Letzte Läufe", "Was fertig ist, wartet oder gescheitert ist")
     }

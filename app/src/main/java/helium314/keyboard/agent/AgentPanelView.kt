@@ -46,9 +46,6 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
     private var actionsLocked = false
     /** Look of the Flat key style; null in every other style. */
     private var flatStyle: FlatPanelStyle? = null
-    /** Stage 115c: the lit bar with level bars while the microphone is on, only in the Block look. */
-    internal var listenBar: BlockListenBar? = null
-        private set
     private val dp = resources.displayMetrics.density
 
     init {
@@ -170,9 +167,6 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
         footer.addView(copyButton, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         body.addView(footer)
         flatStyle = FlatPanelStyle.attachIfActive(this, body)
-        listenBar = helium314.keyboard.latin.suggestions.BlockStrip.palette()?.let { palette ->
-            BlockListenBar(context, palette).also { body.addView(it, body.indexOfChild(status) + 1, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
-        }
         clear()
     }
 
@@ -324,13 +318,11 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
         visibility = View.GONE
     }
 
-    /** Back to the neutral labels. Every state calls this first and then sets its own; only listening keeps its bar. */
-    private fun hideCloudControls(keepListening: Boolean = false) {
+    /** Back to the neutral labels. Every state calls this first and then sets its own. */
+    private fun hideCloudControls() {
         flatStyle?.setBusy(false)
-        if (!keepListening) listenBar?.stop()
         cancelButton.setText(R.string.agent_cloud_cancel)
         applyButton.setText(R.string.agent_panel_apply)
-        keepScreenOn = false
         // Dictation needs a plain cursor. With a selection on show it could only fail, and starting
         // it would throw away the prepared result.
         dictateButton.isEnabled = source.text.isEmpty()
@@ -368,72 +360,6 @@ class AgentPanelView @JvmOverloads constructor(context: Context, attrs: Attribut
         copyButton.isEnabled = false
         cancelButton.visibility = View.VISIBLE
         flatStyle?.let { result.text = ""; it.setBusy(true) }
-    }
-
-    /** The microphone is on. Text actions need a selection and stay off; only done and cancel work. */
-    fun showDictationListening(partial: String) {
-        hideWorkflowChoices()
-        hideCloudControls(keepListening = true) // each heard word calls this again: the bar keeps going
-        source.text = ""
-        result.text = ""
-        resultHeading.setText(R.string.agent_panel_result)
-        status.setText(R.string.agent_dictation_listening)
-        // Shown directly above the two buttons, so the words and the controls are visible together.
-        cloudConfirmation.text = partial
-        cloudConfirmation.visibility = View.VISIBLE
-        actionButtons.forEach { it.isEnabled = false }
-        dictateButton.isEnabled = false
-        applyButton.isEnabled = false
-        copyButton.isEnabled = false
-        sendButton.setText(R.string.agent_dictation_done)
-        sendButton.isEnabled = true
-        sendButton.visibility = View.VISIBLE
-        cancelButton.setText(R.string.agent_tool_cancel)
-        cancelButton.visibility = View.VISIBLE
-        keepScreenOn = true // a screen timeout must not leave the microphone running unseen
-        listenBar?.start()
-        visibility = View.VISIBLE
-        scrollTo(0, 0)
-    }
-
-    /** How loud the microphone hears (the recognizer's dB): the bars of the Block look follow it. */
-    fun showDictationLevel(rmsdB: Float) {
-        listenBar?.level(rmsdB)
-    }
-
-    /** "Done" was tapped: wait for the final text. Only cancel is possible. */
-    fun showDictationProcessing() {
-        flatStyle?.setBusy(false)
-        listenBar?.stop()
-        status.setText(R.string.agent_dictation_processing)
-        sendButton.isEnabled = false
-    }
-
-    /** The microphone is off. The heard text is shown; inserting it is a separate click. */
-    fun showDictationReview(text: String) {
-        hideWorkflowChoices()
-        hideCloudControls()
-        source.text = ""
-        resultHeading.setText(R.string.agent_dictation_heard)
-        result.text = text
-        result.maxLines = 6
-        result.ellipsize = TextUtils.TruncateAt.END
-        status.setText(R.string.agent_dictation_review)
-        actionButtons.forEach { it.isEnabled = false }
-        applyButton.setText(R.string.agent_dictation_insert)
-        applyButton.isEnabled = true
-        copyButton.isEnabled = true
-        visibility = View.VISIBLE
-        post { if (applyButton.isEnabled) smoothScrollTo(0, resultHeading.top) }
-    }
-
-    /** Dictation did not start or ended without text: the microphone is off and nothing is kept. */
-    fun showDictationStatus(message: Int) {
-        showStatus(message, true)
-        source.text = ""
-        result.text = ""
-        resultHeading.setText(R.string.agent_panel_result)
-        scrollTo(0, 0)
     }
 
     private fun hideWorkflowChoices() {

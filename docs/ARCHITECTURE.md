@@ -624,6 +624,11 @@ Engine-Einbindung (nur eng ändern, jede Änderung von einem Prüfer lesen lasse
 - Etappe 133 (Schiene, P523–P525): `PointerTracker.java` (Langdruck: `onSpaceFan` vor `SPACE_HOLD`; Wisch-Ende: `onSpaceFanLift` und
   `onDeleteSwipeCancelled`; Feld `mInPhantomUp`), `KeyboardActionListener.java` (diese drei Methoden mit Vorgabe im `Adapter`), `KeyboardView.java` und `MainKeyboardView.java`
   (`drawOver` nach den Tasten, `hidesLabel`, `touchEnded` beim Abbruch), `SettingsValues.java` (`mSwipeWords`). `InputLogic.java` und `RichInputConnection.java` sind unverändert.
+- Etappe 135 (Diktat, siehe dort): `InputLogic.java`: `insertGeneratedText` ist in `insertAfterPendingSpace` und `automaticSpaceFitsHere` geteilt, das Verhalten bleibt; neu sind
+  `insertSpokenText`, `endWordAsShown` (der Block aus `replaceCommandText`, den auch dieser jetzt ruft), `leaveWord`, `getCursor`, `isCursorAt`, `findCursor`; `wordLettersBehindCursor` ist aus
+  `caretInWordOrRefuse` herausgelöst; `onPickSuggestionManually` setzt das wartende Leerzeichen nur noch, wenn kein Wort im Bau ist (ein wieder aufgenommenes Wischwort bekam sonst eins hinter sich).
+  `RichInputConnection.java`: `readEditorCursor` (Zugang zu `editorCursor`). `LatinIME.java`: `startEditor` erfährt, ob das Feld nur neu startet (`restarting`). `KeyboardActionListenerImpl.kt`:
+  Lautstärketasten kehren in `onKeyDown` sofort zurück; vorher schloss jede offene Seite. `InputView.java` und `main_keyboard_frame.xml`: die Diktat-Seite als weitere Überlagerung.
 - `InputAttributes.java` (Nachprüfung 45, P180): `mNoLearning` auch für Felder mit
   `privateImeOptions` = `AgentPreferences.NO_LEARNING_FIELD` (die Felder von „Meine Daten“), in
   jeder Feldklasse und API-Stufe; daraus wird wie beim Flag `IME_FLAG_NO_PERSONALIZED_LEARNING`
@@ -2883,7 +2888,7 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Paar einmal gebaut), IDs `block_panel_*` in `agent_ids.xml`.
 - Flächen kommen auf (131): `BlockPanel.enter` (Reihen oder ganze Fläche, ein `ValueAnimator` für alle, der auch bei einer verborgenen
   Ansicht zu Ende läuft: nie halb durchsichtig) aus `ToolGridView.open`, `KeyboardSwitcher.setEmojiKeyboard`/`setClipboardKeyboard` (mit
-  `enterHeader`) und `AgentKeyboardFrame.moveOverlays` (Agent, Prompts, Rechner, Zeichenbilder; nicht das Rad). Kommen die Tasten wieder,
+  `enterHeader`) und `AgentKeyboardFrame.moveOverlays` (Agent, Diktat, Prompts, Rechner, Zeichenbilder; nicht das Rad). Kommen die Tasten wieder,
   ruft derselbe Weg `BlockKeyPainter.rise(0)`, nach Emojis und Zwischenablage auch `SuggestionStripView.onKeysComeBack`.
 - Grenzen: Im Raster zeigt sich ein Druck wie bei jeder scrollbaren Liste erst nach der Tipp-Wartezeit
   des Systems (100 ms), ein kurzer Tipp sofort beim Loslassen. Vor Android 13 sind Bilder in Karten rundum 22 Einheiten
@@ -2909,8 +2914,8 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   (`BlockMotion.RISE_DELAY` 210 ms plus `RISE_ROW_STEP` 34 ms je Reihe von unten, `RISE_OPEN` 220 ms, Kurve `EASE`) und
   nehmen ihre Farben an. Beschriftungen bleiben stehen; getippt wird sofort. `rowTops` (Oberkanten der Reihen) entsteht mit
   den Zellen; `closeUp` vergrößert Stein und Ecken; `needsNextFrame` hält die Bilder bis zum Ende.
-- `A/BlockListenBar.kt`: der helle Balken im Diktat-Panel, solange das Mikrofon an ist (nur im Block-Look; `AgentPanelView`
-  legt ihn unter die Statuszeile): Stein 36 Einheiten hoch, wächst in 340 ms vom Ende aus (`EASE`), „Ich höre zu“ (15,5
+- `A/BlockListenBar.kt`: der helle Balken der Diktat-Seite, solange das Mikrofon an ist (`DictationView` legt ihn über die
+  Statuszeile; bis 135 stand er im Panel): Stein 36 Einheiten hoch, wächst in 340 ms vom Ende aus (`EASE`), „Ich höre zu“ (15,5
   Einheiten, Mona Sans 650) blendet nach 140 ms in 160 ms ein, 18 Balken (4 × 26 Einheiten, kleinste Höhe 0,16) folgen der
   Lautstärke: `level` bildet die dB des Erkenners (etwa −2 still bis 10 laut) auf 0 bis 1 ab, jeder Balken läuft je Bild
   30 % auf sein Ziel zu (Formel der Vorlage, Lautstärke statt Demo-Kurve, ganz still noch 12 %). Ohne Systemanimationen
@@ -2918,15 +2923,15 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
   Statuszeile sagt es schon.
 - Haken: `SpeechEngine.Listener.onLevel` und `DictationSession.Ui.level` (beide leer vorbelegt; nur während des Zuhörens, nicht
   nach „Fertig“, nur von der laufenden Erkennung; die Lautstärke ist eine Zahl ohne Inhalt), `OnDeviceSpeechEngine`
-  (`onRmsChanged`), `AgentEditorController` (`showDictationLevel`), `AgentPanelView` (`listenBar`; `hideCloudControls` lässt
-  ihn beim erneuten Zuhören stehen, jeder andere Zustand nimmt ihn weg), Text `agent_dictation_listen_bar`.
-- Grenzen: Der Balken steht im Panel, nicht in der Leiste wie in der Vorlage (das Panel deckt die Leiste beim Diktat zu);
+  (`onRmsChanged`), `AgentEditorController` (`dictationUi.level`), `DictationView` (`bar`; jeder neue Teiltext lässt ihn stehen,
+  jeder andere Zustand nimmt ihn weg), Text `agent_dictation_listen_bar`.
+- Grenzen: Der Balken steht auf der Seite, nicht in der Leiste wie in der Vorlage (die Seite deckt die Leiste beim Diktat zu);
   die mittleren Plätze der Leiste blenden daher nicht aus. Das Einfügen bleibt der eigene Klick nach der Vorschau.
 - Tests: `AT/BlockStyleRenderTest` („keyboard opens row by row“: geschlossen ohne Fugen, Zahlenreihe und Umschalten in der
   Tastenfarbe, Beschriftung da; nach 300 ms unten offen, oben zu; am Ende pixelgleich mit der Ruhe; ohne Systemanimationen
   sofort offen), `AT/BlockListenBarTest` (wächst vom Ende, ein neues Wort startet ihn nicht neu, Wörter und Balken,
   laut steigen, leise fallen die Balken, „Fertig“ und jeder andere Zustand nehmen ihn weg, ohne Systemanimationen sofort und
-  still, Flat ohne Balken), `AT/DictationSessionTest` („loudness reaches the bars only while listening“),
+  still, ohne Block-Look die Standardfarben), `AT/DictationSessionTest` („loudness reaches the bars only while listening“),
   `AT/BlockOpenAndListenWiringTest` (die Haken außerhalb der Ansichten: `onWindowShown` mit gezeigter Eingabeansicht startet
   das Öffnen und es kommt zur Ruhe; `AgentEditorController.dictationUi` gibt die Lautstärke an die Balken; der Erkenner meldet
   sie über `ShadowSpeechRecognizer` nur, solange er der laufende ist). Jede dieser vier Prüfungen schlägt fehl, wenn ihr
@@ -3396,35 +3401,53 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 
 > Diktieren über den On-device-Erkenner des Systems: zuhören, Vorschau, Einfügen erst nach eigenem Klick.
 
-- Ablauf: Taste `DICTATE` oder Knopf „Diktieren“ im Panel → `openDictation` in
-  `AgentEditorController.kt` → `DictationSession.start` prüft der Reihe nach Editor
-  (`captureAnchor`: schlichte Schreibmarke, kein geschütztes Feld), Erkenner und
-  Mikrofonrecht; erst danach läuft das Mikrofon → „Fertig“ → Vorschau → eigener Klick
-  „An Schreibmarke einfügen“ → `AndroidEditorAdapter.insert` → `InputLogic.insertGeneratedText`.
-- `Dictation.kt`: `SpeechEngine` (Nahtstelle zum Erkenner), `DictationError`,
-  `DictationSession` (Zustandsautomat auf dem Main-Thread, ohne Android-Abhängigkeit; der Text
-  liegt nur im Speicher; jede Änderung von Editor, Schreibmarke oder Schutzzustand verwirft ihn;
-  späte Rückrufe einer älteren Erkennung werden über eine Epoche ignoriert).
-- `OnDeviceSpeechEngine.kt`: einzige Implementierung, `SpeechRecognizer.createOnDeviceSpeechRecognizer`
-  (Android 12+). Fehlt die On-device-Erkennung, ist das Diktat nicht verfügbar. Der allgemeine
-  `SpeechRecognizer`, der laut Plattform-Doku Ton an Server streamen kann, wird nie erzeugt.
-  Die Erkennung selbst macht der Systemdienst, nicht die App. Pro Diktat ein neuer Erkenner, der
-  danach zerstört wird. Die Lautstärke (`onRmsChanged`) geht seit 115c an die Balken des Block-Looks.
-- `AgentPanelView.kt`: `showDictationListening` (Text direkt über „Fertig“ und „Abbrechen“,
-  Bildschirm bleibt an), `showDictationProcessing`, `showDictationReview`,
-  `showDictationStatus`. Textaktionen bleiben im Diktat aus; der Diktier-Knopf ist nur aktiv,
-  wenn keine Auswahl angezeigt wird.
-- Sperre und Inkognito lösen kein Editor-Ereignis aus: `DictationSession` prüft deshalb bei
-  jedem Zwischenergebnis `isCurrent` und bricht sonst ab.
-- `K/settings/screens/AgentDictationScreen.kt`: Erklärung, Verfügbarkeit und die einzige Stelle,
-  an der das Mikrofonrecht angefragt wird (ein Tastaturdienst kann den Systemdialog nicht zeigen).
-- Regeln: keine Aufnahme vor den drei Prüfungen; kein Einfügen ohne Klick; nie eine Auswahl
-  ersetzen; diktierter Text wird wie erzeugter Text nicht gelernt; kein Journal, weil nichts das
-  Gerät verlässt. Die vorhandene `VOICE`-Taste (Wechsel zu einer System-Sprachtastatur) ist
-  davon unabhängig.
-- Tests in `AT/`: `DictationSessionTest` (reiner JVM-Test), `DictationUiTest` (Panel, Fehlercodes,
-  Taste). Der echte Erkenner und das Mikrofon sind nicht getestet (kein Gerät mit
-  On-device-Erkennung).
+- **Ablauf:** Taste `DICTATE` oder „Diktieren“ im Panel → `AgentEditorController.openDictation` → `DictationSession.start` prüft der Reihe nach Editor (`captureAnchor`: schlichte
+  Schreibmarke, kein geschütztes Feld), Erkenner und Mikrofonrecht. Dann beendet `endWord` ein angefangenes Wort so, wie es dasteht (135; vorher lehnte das Diktat
+  es ab), und die Schreibmarke wird festgehalten. Erst danach läuft das Mikrofon → „Fertig“ → Vorschau → eigener Klick „Einfügen“ → `AndroidEditorAdapter.insert` →
+  `InputLogic.insertSpokenText`.
+- `Dictation.kt`: `SpeechEngine` (Nahtstelle zum Erkenner; `report` = warum der letzte Start scheiterte), `DictationError` (`LANGUAGE`: der Erkenner kennt die Sprache nicht,
+  `LANGUAGE_MISSING`: ihr Paket fehlt und lässt sich laden), `DictationSession` (Zustandsautomat auf dem Main-Thread, ohne Android-Abhängigkeit; der Text liegt nur im Speicher; späte
+  Rückrufe einer älteren Erkennung werden über eine Epoche ignoriert). Verlässt die Schreibmarke ihre Stelle, wechselt das Feld oder greift ein Schutz, ist das Gesprochene weg.
+  Sperre und Inkognito lösen kein Editor-Ereignis aus; deshalb prüft jedes Zwischenergebnis `isCurrent`.
+- `SpeechLanguage.kt` (135): `tag` macht aus der Sprache des Layouts das, was Erkenner führen: Sprache mit Region (eigene, sonst die des Telefons, sonst die übliche: `de` → `de-DE`),
+  ohne Erweiterungen (P527). `best` wählt aus einer Liste des Erkenners dieselbe Sprache in derselben Schrift, nie eine andere. `SpeechLanguages` = was auf dem Telefon ist, was kommt, was ladbar ist;
+  `silent` = der Dienst nennt gar nichts (so antwortet Googles Dienst vor dem ersten Paket), das ist kein Nein. `SpeechReport` = Gefragtes, zuletzt Versuchtes, Meldung und Listen, nie Gesprochenes.
+  `askLanguages` (`checkRecognitionSupport`, Android 13) antwortet genau einmal, spätestens nach 3 s, mit den Listen oder der Nummer des Fehlers; nennt der Dienst beides, zählen die Listen.
+- `OnDeviceSpeechEngine.kt`: einzige Implementierung, `SpeechRecognizer.createOnDeviceSpeechRecognizer` (Android 12+). Fehlt die On-device-Erkennung, ist das Diktat nicht verfügbar. Der
+  allgemeine `SpeechRecognizer`, der laut Plattform-Doku Ton an Server streamen kann, wird nie erzeugt. Die Erkennung selbst macht der Systemdienst, nicht die App. Je Start ein
+  `Attempt`: Bei Meldung 12 oder 13 fragt er denselben Erkenner nach seinen Sprachen; hat das Telefon eine andere Region derselben Sprache, hört er mit ihr zu und merkt sie sich bis zum Ende
+  des Dienstes (`taken`), sonst geht `SpeechReport` an die Seite. Nennt der Dienst bei Meldung 12 keine Sprachen, probiert er einmal die übliche Region (`usual`: `de-AT` → `de-DE`). Meldung 11 gleich am Anfang: ein
+  zweiter Versuch nach der Ruhezeit. Meldung 9, obwohl die Tastatur das Mikrofonrecht hat, ist kein fehlendes Recht (Mikrofon in den Schnelleinstellungen aus), sondern `FAILED` mit eigenem Satz. Meldung 10 heißt
+  „zu viele Anfragen“, seit Android 16 aber auch „Dienst fehlt oder ist aus“: Die Seite bietet dann neben „Noch einmal“ immer einen anderen Weg an. Ein Lebenszeichen und die Antwort nach „Fertig“ müssen
+  in 15 s kommen (`ANSWER_MILLIS`). Bricht die Erkennung ab, zählt, was sie bis dahin verstanden hat. `SpeechConnection`: Ruhezeit von 250 ms zwischen zwei Erkennern (P526).
+- `SpeechPacks.kt` (135, ab Android 13): Zustand der Sprachpakete und Laden, nur für die Einstellungen (der Dienst kann ein eigenes Fenster zeigen, dafür muss eine App vorne sein) und nur nach einem Tipp.
+  Ein Erkenner für alles; er bleibt, solange ein Paket lädt (höchstens 10 min), sonst bis 2 s nach dem Verlassen der Seite. Ein Diktat dazwischen gibt seinen Erkenner solange an `keep` ab, statt ihn zu beenden (P526).
+  `want`: „Sprachpaket laden“ auf der Diktat-Seite merkt den Wunsch 30 s, die Einstellungen lösen ihn ein. Android 13 meldet keinen Verlauf, ab 14 `ModelDownloadListener`; Meldung 15 heißt „nichts gestartet“, dann ohne
+  Zuhörer. Zwei Buchführungen: `loading` (unterwegs, hält die Verbindung) und `heard` (letztes Lebenszeichen, entscheidet die Anzeige). Ohne Lebenszeichen gilt ein Download nach 25 s, mit Prozentwert nach 120 s als
+  gescheitert; meldet er sich später doch, steht er wieder da. Solange etwas lädt oder der Dienst noch keine Listen genannt hat, wird alle 10 s nachgesehen. Meldung 11: neuer Erkenner, einmal noch.
+- `DictationProblem.kt` (135): aus Fehler, Ablehnung und `SpeechReport` wird Satz, hilfreicher Knopf (`help`, hell), zweiter Weg (`also`), Hinweis auf die Sprachtastatur (`note`) und die Zeile mit der
+  Meldung (`detail`: gefragte Sprachen, Nummer, Sprachen auf dem Telefon, Dienst aus `config_defaultOnDeviceSpeechRecognitionService`). Die Zeile steht nur auf der Seite, in keinem Log.
+- `DictationView.kt` (135, `agent_dictation_page` in `main_keyboard_frame.xml`): Seite im Block-Look statt der Tasten: Kopf mit rundem Zurück (`BlockPanel.roundKey`), Statuszeile mit `BlockListenBar`
+  darüber, ein großer Stein mit Text und Kleingedrucktem, unten die Schritte (der nächste hell). Zustände: `showStarting`, `showListening`, `showProcessing`, `showReview`, `showKept` (Feld nahm den Text nicht
+  oder nur zum Teil), `showProblem`. Beim Zuhören bleibt der Bildschirm an. Auf niedrigen Tastaturen rollt die ganze Seite (der Text behält mindestens 60 Einheiten) und beginnt an der Statuszeile; auf schmalen
+  schreibt `fitSteps` alle Schritte kleiner, damit kein Wort bricht. Ein Schritt nimmt erst 400 ms nach seinem Erscheinen einen Tipp an („Einfügen“ steht, wo „Fertig“ stand). Schließt ein Tipp die Seite, verwirft
+  `AgentKeyboardFrame.ignoreSecondTap` eine Berührung, die in der Doppeltipp-Zeit an derselben Stelle folgt: Dort liegt jetzt eine Taste, in Chats oft „Senden“.
+- `AgentEditorController.kt`: `cursorUnmoved` (Feld, Schutz und Stelle nach der Engine, nicht nach der letzten Meldung der App, P528), `insertSpoken`, `keepSpoken`, `helpDictation`, `closeDictation` (ein vom Diktat
+  beendetes Wort wird wieder aufgenommen, wenn die Seite ohne Text schließt). Mitten im Wort bleibt die Schreibmarke stehen, bis wirklich Text hineingeht (`endWord(leaving = true)`). Vor dem Start wartet das Diktat bis
+  zu 300 ms auf das Wort einer Wischgeste. Verbietet das Feld das Diktat schon vorher, bleiben die Tasten stehen und ein Toast nennt den Grund. Setzt die App ihr Feld neu, während die Seite einen nicht angenommenen
+  Text zeigt, bleibt er lesbar (`startEditor(restarting)`), außer das Feld ist jetzt geschützt.
+- `InputLogic.insertSpokenText` (135): Leerzeichen vor und hinter dem Text, wo Wörter anstoßen (`standsApart`, `somethingEndsBeforeCursor`), großer Anfang am Satzbeginn nach den Regeln des Tippens
+  (`getCursorCapsMode`; Felder für Großbuchstaben oder Namen: `withCapitals`), danach steht `PHANTOM` wie nach einem gewählten Vorschlag und die Leiste wird neu gefüllt. Beginnt das Gesprochene mit einem
+  Satzzeichen, fällt das wartende Leerzeichen weg. Kein Leerzeichen in Adressen, nach „@“, „/“, „(“ oder einem öffnenden Anführungszeichen und in Sprachen ohne Leerzeichen. Ein Apostroph gehört nur zwischen
+  zwei Buchstaben zum Wort (`leaveWord`), sonst ist er ein Anführungszeichen.
+- **Einstellungen:** `PlanAi.kt`: „Auf dem Gerät“, „Mikrofon“ (`MICROPHONE_DESTINATION`), „Sprachpaket …“ je Sprache der Layouts (`SPEECH_PACK_DESTINATION`, ab Android 13). `AgentDictationScreen.kt`: Erklärung und
+  Verfügbarkeit. Das Mikrofonrecht fragen nur die Einstellungen an (ein Tastaturdienst kann den Systemdialog nicht zeigen).
+- **Regeln:** keine Aufnahme vor den drei Prüfungen; kein Einfügen ohne Klick; nie eine Auswahl ersetzen; diktierter Text wird wie erzeugter Text nicht gelernt; kein Journal, weil nichts das Gerät verlässt. Die
+  `VOICE`-Taste (Wechsel zu einer System-Sprachtastatur) ist davon unabhängig; die Seite bietet sie nur an und sagt, dass sie den Ton an einen Server senden kann.
+- **Tests** in `AT/`: `DictationSessionTest` (reiner JVM-Test), `SpeechLanguageTest`, `OnDeviceSpeechEngineTest` (Reihenfolge der Meldungen, zweite Region, Ruhezeit, Fristen), `SpeechPacksTest`, `SettingsSpeechPacksTest`,
+  `DictationUiTest` (Seite, Meldungen, Taste), `DictationPageSizeTest` (niedrige und schmale Tastaturen, große Schrift), `BlockListenBarTest` (Balken, Maße der Seite), `DictationFlowTest` (ganze Tastatur mit
+  `InputLogic`: mitten im Wort, Abstände, Anführungszeichen, Satzanfang, Leiste danach, Wischgeste, Doppeltipp, Feld nimmt den Text nicht oder nur zum Teil an).
+  Der echte Erkenner und das Mikrofon sind nicht getestet (kein Gerät mit On-device-Erkennung).
 
 ## Lerndaten
 
@@ -7220,13 +7243,24 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   nicht. `onCursorTrackEnd(-1)` macht einen laufenden Löschwisch deshalb ausdrücklich ungültig (`deleteSlideField = Any()`).
 - **P525** Mehrere `setSelection` kurz hintereinander: Eine späte Meldung des ersten Schritts gilt in `isBelatedExpectedUpdate` als Bewegung des Nutzers und setzt die erwartete
   Auswahl zurück (133). Vor dem Löschen vergleicht `holdsMarking` mit dem, was der Wisch zuletzt markiert hat.
+- **P526** Alle `SpeechRecognizer` der App teilen sich eine Verbindung zum Dienst (135): `destroy()` nimmt sie einen Moment später mit, ein sofort danach erzeugter Erkenner bekommt Meldung 11, eine laufende Frage oder
+  ein Download verliert still die Antwort. Jeder Erkenner endet deshalb über `SpeechConnection.end`, der nächste wartet `rest()` ab; solange ein Paket lädt, endet keiner (`SpeechPacks.keep`). In Tests ist
+  diese Zeit statisch: `setUp` lässt sie ablaufen.
+- **P527** Meldung 12 (Sprache unbekannt) und 13 (Paket fehlt) kommen nur vom Erkennungsdienst selbst, nie von Android (135). Eine Sprache ohne Region („de“, „es“ aus unseren Layouts) lehnen Dienste ab; Erweiterungen
+  („-u-co-…“) stören ebenso. Wer beide Nummern in einen Satz wirft, nimmt dem Nutzer den Weg heraus.
+- **P528** `AndroidEditorAdapter.isCurrent` vergleicht mit der letzten Meldung der App. Direkt nach dem Tippen kommen noch alte Meldungen an, die wie eine Bewegung des Nutzers aussehen (135). Wo eine Seite länger offen ist als
+  ein Tipp, fragt `InputLogic.isCursorAt` die Engine und im Zweifel das Feld selbst.
+- **P529** Abstände (`marginStart` …) an vorhandenen `LayoutParams` wirken erst, wenn sie neu gesetzt werden (`updateLayoutParams`); vorher sah man die Fuge zwischen später gezeigten Steinen nicht (135).
+- **P530** Schließt ein Tipp eine Seite über den Tasten, trifft die zweite Hälfte eines Doppeltipps die Taste darunter (135). Wer eine Seite mit Knöpfen im unteren Drittel baut, ruft nach dem Schließen
+  `AgentKeyboardFrame.ignoreSecondTap`.
+- **P531** Robolectric stellt die Uhr mit jedem gezeichneten Bild weiter, sobald die Tastatur in einem Fenster steht (135): `idleFor(20)` kann 300 ms dauern. Wer Fristen prüft, ruft vorher `ShadowChoreographer.setPaused(true)`.
 
 ## Datei-Inventar
 
 > Erzeugte Liste aller kartierten Dateien nach Ordner.
 
 <!-- gen:inventory -->
-<details><summary>Alle kartierten Dateien nach Ordner (896 files; generated, do not edit)</summary>
+<details><summary>Alle kartierten Dateien nach Ordner (906 files; generated, do not edit)</summary>
 
 - `.claude/` (1): settings
 - `.claude/hooks/` (1): session-start
@@ -7237,27 +7271,28 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `.github/workflows/` (6): agent-apk, agent-tests, build-debug-apk, build-test-auto, device-tests,
   docs-check
 - `/` (1): settings
-- `A/` (116): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
+- `A/` (120): Abbreviations, ActionRunJournal, AgentDocumentIO, AgentEditorController,
   AgentFileProvider, AgentKeyboardFrame, AgentPanelView, AgentPreferences, AgentStorageContexts,
   AgentWheelView, AndroidEditorAdapter, ApprovedActionRunner, BarCalmCounters, BlockListenBar,
   BlockLooks, CalculatorView, CharacterCommand, ClipVault, ClipVaultSection, ContactCommand,
   ContextLearning, ConvertCommand, CorrectionGuards, CorrectionMemory, CorrectionUndoChip,
   CurrentWordShown, CursorTrackDiag, CursorTrackpad, DateCommand, DebugModeReset, Diagnose,
-  Dictation, EmailDomainChips, EmojiCommand, EmojiMixPalette, EmojiSuggestions,
-  EncryptedActionRunStore, EventCommand, FieldCorrections, FieldSuggestionChips, FlatMenuView,
-  FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords, FormatGuardChips, GermanVerbLemmas,
-  HapticChain, InformalWordsStore, InlineAutofill, InlineEmojiSearch, JournaledModelCall,
-  JournaledRun, KeyLatency, KeyboardCommands, KeyboardProfileStore, LastField, LearningData,
-  LearningWrites, LoadingDotsView, LockState, ManualWorkflowDraft, Memory, MemoryChips,
-  ModelSettings, MyData, NounCapitals, OnDeviceSpeechEngine, OtherLanguageDictionaries, PillColors,
-  PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting, RgbOwnPatterns, RgbStrip,
-  RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec, SavedPlaces, ScreenshotChip,
-  SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore, SkillLabels, SliderFeel,
-  SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures, SpellingGuard, SubtypeSwitchLog,
-  SwipeRailControl, SymbolDrawing, SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView,
-  ToolLauncher, TouchCalibration, TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf,
-  UndoOffer, WordBeforeDelete, WorkflowApprovalSummary, WorkflowBuilderContract,
-  WorkflowConditionSummary, WorkflowDraftRunner, WorkflowInputSummary, WorkflowStore
+  Dictation, DictationProblem, DictationView, EmailDomainChips, EmojiCommand, EmojiMixPalette,
+  EmojiSuggestions, EncryptedActionRunStore, EventCommand, FieldCorrections, FieldSuggestionChips,
+  FlatMenuView, FlatPanelStyle, FlatPreset, ForcedApps, ForeignWords, FormatGuardChips,
+  GermanVerbLemmas, HapticChain, InformalWordsStore, InlineAutofill, InlineEmojiSearch,
+  JournaledModelCall, JournaledRun, KeyLatency, KeyboardCommands, KeyboardProfileStore, LastField,
+  LearningData, LearningWrites, LoadingDotsView, LockState, ManualWorkflowDraft, Memory,
+  MemoryChips, ModelSettings, MyData, NounCapitals, OnDeviceSpeechEngine, OtherLanguageDictionaries,
+  PillColors, PlaceCommand, PromptStore, RetroCorrections, RgbKeyPainter, RgbLighting,
+  RgbOwnPatterns, RgbStrip, RgbTexture, RuleClassCleanup, RuleCorrections, RunSubjectCodec,
+  SavedPlaces, ScreenshotChip, SearchCommand, SelectionChips, SettingsLauncher, SkillBindingStore,
+  SkillLabels, SliderFeel, SliderHaptics, SmartPasteChips, SpaceDetents, SpaceGestures,
+  SpeechLanguage, SpeechPacks, SpellingGuard, SubtypeSwitchLog, SwipeRailControl, SymbolDrawing,
+  SymbolInk, SymbolPerf, ToolApprovalSummary, ToolGridView, ToolLauncher, TouchCalibration,
+  TouchModel, TypedWordFirst, TypingPerf, TypoMemory, UiPerf, UndoOffer, WordBeforeDelete,
+  WorkflowApprovalSummary, WorkflowBuilderContract, WorkflowConditionSummary, WorkflowDraftRunner,
+  WorkflowInputSummary, WorkflowStore
 - `A/charart/` (5): CharArtCanvas, CharArtImages, CharArtKey, CharArtKeys, CharArtView
 - `A/commands/` (22): AiCommandChips, AlarmCommand, AreaCommands, AskCommand, ClipCommand,
   CommandAppSettings, CommandSystem, EmojiMixCommand, EmojiMixRecents, EmojiMixer, InstalledApps,
@@ -7270,7 +7305,7 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
 - `A/shelf/` (5): Shelf, ShelfAdapter, ShelfStore, ShelfThumbnails, ShelfUi
 - `A/updates/` (7): GitHubUpdateClient, UpdateCheckJob, UpdateInstaller, UpdateOnOpen,
   UpdatePrompts, UpdateSettings, Updates
-- `AT/` (148): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
+- `AT/` (154): AgentDocumentIOTest, AgentPanelViewTest, AgentSliderTest, AgentSpaceGestureTest,
   AgentStorageContextsTest, AgentWheelViewTest, AndroidEditorAdapterTest, ApprovedActionRunnerTest,
   ApprovedWorkflowRunnerTest, AskCommandTest, AutocorrectAndStripFixesTest, BarCalmCountersTest,
   BarEditModeTest, BarIconVisibilityTest, BarToolsTest, BlockListenBarTest, BlockLooksTest,
@@ -7279,26 +7314,28 @@ Keine Kopien: Die Ablage zeigt Verweise auf `MediaStore` (ID = `_ID`), gespeiche
   ClipCachesTest, ClipCommandTest, ClipVaultTest, CommandReplaceTest, CommandTemplatesTest,
   ContactCommandTest, CorrectionGuardsTest, CorrectionMemoryTest, CurrentWordShownTest,
   CursorGestureTrackerTest, CursorTrackDiagTest, CursorTrackpadReasonTest, DatePlaceCommandsTest,
-  DebugPrivacyTest, DiagnoseCorrectionTest, DiagnoseScreenTest, DictationSessionTest,
-  DictationUiTest, EditorDialogsTest, EmojiMixPaletteTest, EmojiMixRecentsTest,
-  EncryptedActionRunStoreTest, EncryptedCredentialStoreTest, FieldCorrectionMemoryTest,
-  FieldSuggestionChipsTest, FixedBarTest, FlatClipboardTest, FlatMenuTest, FlatPanelTest,
-  FlatStyleRenderTest, FlatStyleTest, ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest,
-  GridPillsTest, HapticChainTest, HardeningClipHistoryTest, ImagePasteTest, InformalWordsStoreTest,
-  InlineAutofillCardTest, InlineAutofillGenerationTest, InlineAutofillResponseTest,
-  InlineAutofillSizingTest, InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest,
-  KeyNodePositionTest, KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest,
-  LearningDataTest, LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
+  DebugPrivacyTest, DiagnoseCorrectionTest, DiagnoseScreenTest, DictationFlowTest,
+  DictationPageSizeTest, DictationSessionTest, DictationUiTest, EditorDialogsTest,
+  EmojiMixPaletteTest, EmojiMixRecentsTest, EncryptedActionRunStoreTest,
+  EncryptedCredentialStoreTest, FieldCorrectionMemoryTest, FieldSuggestionChipsTest, FixedBarTest,
+  FlatClipboardTest, FlatMenuTest, FlatPanelTest, FlatStyleRenderTest, FlatStyleTest,
+  ForkIdentityTest, ForkUpgradeTest, FormatGuardChipsTest, GridPillsTest, HapticChainTest,
+  HardeningClipHistoryTest, ImagePasteTest, InformalWordsStoreTest, InlineAutofillCardTest,
+  InlineAutofillGenerationTest, InlineAutofillResponseTest, InlineAutofillSizingTest,
+  InlineAutofillSlotsTest, InsertAtCursorTest, JournaledModelCallTest, KeyNodePositionTest,
+  KeyboardCommandsTest, KeyboardProfileStoreTest, LastFieldTest, LearningDataTest,
+  LearningWritesTest, LiveLockGateTest, LoadingDotsViewTest, LongTextBudgetTest,
   ManualWorkflowDraftTest, MemoryScreenTest, MoreCommandsTest, MoreProvidersTest, MyDataScreenTest,
-  MyDataStoreTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest, PromptsWindowTest,
-  RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest, RgbSettingsScreenTest,
-  RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest, SelectedTextCommitTest,
-  SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest, SettingsBlockLookTest,
-  SettingsFoldTest, SettingsKeysScreenTest, SettingsKitTest, SettingsLookScreenTest,
-  SettingsPageTest, SettingsPlanTest, SettingsProfilePagesTest, SettingsSearchTest,
-  SettingsStartScreenTest, SettingsSystemAreaTest, SettingsTypingAreaTest, SkillBindingStoreTest,
-  SkillSettingsTest, SliderFeelTest, SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest,
-  SpaceGesturesTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
+  MyDataStoreTest, OnDeviceSpeechEngineTest, OpenAiProviderTest, PromptStoreTest, PromptsScreenTest,
+  PromptsWindowTest, RgbFrameRateCardTest, RgbLightingRenderTest, RgbPatternEditorTest,
+  RgbSettingsScreenTest, RgbTilesTest, ScreenshotChipTest, SecureWindowTest, SeenSurfaceTest,
+  SelectedTextCommitTest, SettingsAreaAiTest, SettingsAreaGesturesTest, SettingsBarAreaTest,
+  SettingsBlockLookTest, SettingsFoldTest, SettingsKeysScreenTest, SettingsKitTest,
+  SettingsLookScreenTest, SettingsPageTest, SettingsPlanTest, SettingsProfilePagesTest,
+  SettingsSearchTest, SettingsSpeechPacksTest, SettingsStartScreenTest, SettingsSystemAreaTest,
+  SettingsTypingAreaTest, SkillBindingStoreTest, SkillSettingsTest, SliderFeelTest,
+  SmartPasteChipsTest, SnipCommandTest, SpaceDetentsTest, SpaceGesturesTest, SpeechLanguageTest,
+  SpeechPacksTest, StripRequestsTest, SymbolInkTest, SymbolPagesTest, SymbolSettingsScreenTest,
   TestRunJournal, ToolRunnerTest, TouchModelTest, TouchScenesScreenTest, TouchZonesDynamicTest,
   TypedWordFirstTest, TypingPerfTest, TypoMemoryTest, UndoOfferHooksTest, UndoOfferTest,
   UpdateCheckTest, UpdateChipTest, UpdateOnOpenTest, UpdatePromptsTest, WordBeforeDeleteTest,

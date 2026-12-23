@@ -215,7 +215,7 @@ public final class InputLogic {
     // the composing word and are never learned, nor are the words whose n-gram context they are
     private final dev.agentkeyboard.core.clip.PrivateRanges mPrivateRanges = new dev.agentkeyboard.core.clip.PrivateRanges();
     private final dev.agentkeyboard.core.clip.PrivateRanges.Editor mPrivateEditor = new dev.agentkeyboard.core.clip.PrivateRanges.Editor() {
-        @Override public int getCursor() { return mConnection.hasSelection() ? -1 : mConnection.getExpectedSelectionStart(); }
+        @Override public int getCursor() { return InputLogic.this.getCursor(); }
         @Override public CharSequence before(final int n) { return mConnection.getTextBeforeCursor(n, 0); }
         @Override public CharSequence after(final int n) { return mConnection.getTextAfterCursor(n, 0); }
     };
@@ -288,19 +288,145 @@ public final class InputLogic {
      * would stick to the previous word.
      */
     public ApplyOutcome insertGeneratedText(final String text, final int position) {
-        final SettingsValues settingsValues = Settings.getValues();
-        final boolean pendingSpace = SpaceState.PHANTOM == mSpaceState
-                && settingsValues.shouldInsertSpacesAutomatically()
-                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
-                && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
-                && !mConnection.textBeforeCursorLooksLikeURL()
-                && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
-        final String toInsert = pendingSpace ? " " + text : text;
-        final ApplyOutcome outcome = applyGenerated(() -> mConnection.insertTextIfCursorUnchanged(toInsert, position), true);
+        final ApplyOutcome outcome = insertAfterPendingSpace(text, position);
         // stage 119: a field with a length limit or a filter took less than the user asked for
         if (mConnection.takeInsertWasCut() && outcome == ApplyOutcome.SUBMITTED)
             android.widget.Toast.makeText(mLatinIME, helium314.keyboard.latin.R.string.agent_insert_cut, android.widget.Toast.LENGTH_LONG).show();
         return outcome;
+    }
+
+    private ApplyOutcome insertAfterPendingSpace(final String text, final int position) {
+        final boolean pendingSpace = SpaceState.PHANTOM == mSpaceState && automaticSpaceFitsHere(Settings.getValues());
+        final String toInsert = pendingSpace ? " " + text : text;
+        return applyGenerated(() -> mConnection.insertTextIfCursorUnchanged(toInsert, position), true);
+    }
+
+    /** The conditions of {@link #insertAutomaticSpaceIfOptionsAndTextAllow} for a text that is put in with one commit. */
+    private boolean automaticSpaceFitsHere(final SettingsValues settingsValues) {
+        return settingsValues.shouldInsertSpacesAutomatically()
+                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true)
+                && !mConnection.textBeforeCursorLooksLikeURL()
+                && !(mConnection.getCodePointBeforeCursor() == Constants.CODE_PERIOD && mConnection.wordBeforeCursorMayBeEmail());
+    }
+
+    /**
+     * Fork, stage 135: puts a text the user has spoken in at the unchanged cursor like {@link #insertGeneratedText}, apart from the
+     * words around it and with the capitals that typing gives there. What is typed next stands apart from it, and the strip goes on,
+     * as after a picked suggestion. {@link #takeInsertWasCut} tells whether the field took all of it.
+     */
+    public ApplyOutcome insertSpokenText(final String text, final int position) {
+        final SettingsValues settingsValues = Settings.getValues();
+        final boolean spaces = !text.isEmpty() && automaticSpaceFitsHere(settingsValues);
+        final boolean apart = spaces && standsApart(text, settingsValues);
+        final int spaceState = mSpaceState;
+        if (!apart) mSpaceState = SpaceState.NONE; // a comma that was spoken belongs to the word before it
+        final boolean front = apart && SpaceState.PHANTOM != mSpaceState && somethingEndsBeforeCursor(settingsValues);
+        final CharSequence following = mConnection.getTextAfterCursor(3, 0); // an emoji, or a sign and what it stands before
+        final boolean behind = spaces && !TextUtils.isEmpty(following) && standsApart(following, settingsValues);
+        final String spoken = withCapitals(text, settingsValues, front || SpaceState.PHANTOM == mSpaceState);
+        final ApplyOutcome outcome = insertAfterPendingSpace((front ? " " : "") + spoken + (behind ? " " : ""), position);
+        if (outcome == ApplyOutcome.REJECTED) mSpaceState = spaceState;
+        if (outcome != ApplyOutcome.SUBMITTED) return outcome;
+        if (spaces && !behind && settingsValues.mAutospaceAfterSuggestion) mSpaceState = SpaceState.PHANTOM;
+        mLatinIME.mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_NONE); // else a tap on the last word writes it once more
+        return outcome;
+    }
+
+    /** Whether {@code text} and a word before it have a space between them: a word, an emoji, a sign that opens something, a dash. */
+    private static boolean standsApart(final CharSequence text, final SettingsValues settingsValues) {
+        final int first = Character.codePointAt(text, 0);
+        if (Character.isLetterOrDigit(first) || settingsValues.isUsuallyPrecededBySpace(first) || StringUtilsKt.isEmoji(first)
+                || "\u201E\u201A\u00BF\u00A1".indexOf(first) >= 0) return true;
+        if (text.length() < 2) return false;
+        final int second = Character.codePointAt(text, 1); // the signs below are single characters
+        return "-\u2013\u2014".indexOf(first) >= 0 ? Character.isWhitespace(second) // no hyphen: "gut – aber"
+                : "\"'\u201C\u201D\u2018\u2019\u00AB\u00BB#@".indexOf(first) >= 0 && Character.isLetterOrDigit(second); // a quote that opens, a tag
+    }
+
+    /** Whether something that a word stands apart from ends right before the cursor: a word, a number, an emoji, a sign, a quote. */
+    private boolean somethingEndsBeforeCursor(final SettingsValues settingsValues) {
+        final CharSequence cached = mConnection.getTextBeforeCursor(32, 0); // long enough for an emoji of several code points
+        String text = cached == null ? "" : cached.toString();
+        if (!text.isEmpty() && "\"'\u201C\u201D\u2018\u2019\u00AB\u00BB".indexOf(text.charAt(text.length() - 1)) >= 0)
+            text = text.substring(0, text.length() - 1); // a quote closes when it stands directly behind something
+        if (text.isEmpty()) return false;
+        final int last = text.codePointBefore(text.length());
+        if (last == '\u2013' || last == '\u2014') // a dash between words, not "10–20"
+            return text.length() == 1 || Character.isWhitespace(text.charAt(text.length() - 2));
+        final int type = Character.getType(last);
+        return Character.isLetterOrDigit(last) || settingsValues.isUsuallyFollowedBySpace(last)
+                || type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK // part of a letter
+                || type == Character.OTHER_NUMBER || "%\u2030\u00B0\u2026\u060C\u061B\u061F\u0964\u0965".indexOf(last) >= 0
+                || StringUtils.mightBeEmoji(last) && StringUtilsKt.isEmoji(StringUtilsKt.getLastGrapheme(text));
+    }
+
+    /** {@code text} with the capitals that typing it here gives; {@code afterSpace}: a space will stand before it. */
+    private String withCapitals(final String text, final SettingsValues settingsValues, final boolean afterSpace) {
+        final EditorInfo ei = getCurrentInputEditorInfo();
+        if (!settingsValues.mAutoCap || ei == null) return text;
+        final java.util.Locale locale = settingsValues.mLocale;
+        final int inputType = settingsValues.capsInputType(ei.inputType);
+        final int caps = mConnection.getCursorCapsMode(inputType, settingsValues.mSpacingAndPunctuations, afterSpace);
+        if ((caps & TextUtils.CAP_MODE_CHARACTERS) != 0) return text.toUpperCase(locale);
+        final boolean names = (inputType & TextUtils.CAP_MODE_WORDS) != 0;
+        final StringBuilder result = new StringBuilder();
+        for (final String word : text.split("(?<=\\s)")) { // each with the space behind it
+            final boolean capital = result.length() == 0 ? caps != 0 : names;
+            // a word with capitals of its own stays ("iPhone")
+            result.append(capital && word.equals(word.toLowerCase(locale)) ? StringUtils.capitalizeFirstCodePoint(word, locale) : word);
+        }
+        return result.toString();
+    }
+
+    /**
+     * Fork, stage 135: a word that is still being typed, or that was taken up again by a tap into it, stays as it is shown: no
+     * automatic correction, no space, nothing learned, and the cursor stays where it is, in the middle of the word too. For a
+     * window that writes at the cursor. False while a gesture is still being worked out.
+     */
+    public boolean endWordAsShown() {
+        if (hasPendingBatchInput()) return false;
+        if (mWordComposer.isComposingWord()) {
+            mConnection.beginBatchEdit();
+            mConnection.finishComposingText();
+            mConnection.endBatchEdit();
+            resetComposingState(true);
+        }
+        return true;
+    }
+
+    /** Fork, stage 135: a cursor in the middle of a word goes to its end, where a text can be put in. */
+    public void leaveWord() {
+        final int cursor = getCursor();
+        final CharSequence before = mConnection.getTextBeforeCursor(3, 0);
+        if (cursor < 0 || TextUtils.isEmpty(before) || !Settings.getValues().mSpacingAndPunctuations.mCurrentLanguageHasSpaces) return;
+        // an apostrophe belongs to the word between two letters only ("geht's"), at its beginning or end it is a quote
+        final int last = before.length() - 1;
+        final int inside = isApostrophe(before.charAt(last)) ? last : before.length();
+        if (inside == 0 || isApostrophe(before.charAt(inside - 1)) || !isWordLetter(Character.codePointBefore(before, inside))) return;
+        final String rest = wordLettersBehindCursor();
+        int letters = rest.length();
+        while (letters > 0 && isApostrophe(rest.charAt(letters - 1))) letters--;
+        if (letters > 0) mConnection.setSelection(cursor + letters, cursor + letters);
+    }
+
+    /** Fork, stage 135: where the cursor is as far as the keyboard knows, -1 when something is selected or it does not know. */
+    public int getCursor() {
+        return mConnection.hasSelection() ? -1 : mConnection.getExpectedSelectionStart();
+    }
+
+    /**
+     * Fork, stage 135: whether the cursor is at {@code position}. Where the keyboard does not think so, the field is asked itself: a
+     * delete among late reports looks like a cursor the user moved, until the last of them has arrived.
+     */
+    public boolean isCursorAt(final int position) {
+        return position >= 0 && (getCursor() == position || mConnection.readEditorCursor() == position);
+    }
+
+    /** Fork, stage 135: looks for a cursor the keyboard does not know, also in an app that reports none. */
+    public void findCursor() {
+        if (findCursorAgain() || mReportedSelectionStart >= 0) return;
+        mConnection.tryFixIncorrectCursorPosition();
     }
 
     /**
@@ -329,10 +455,7 @@ public final class InputLogic {
         if (cached == null || !TextUtils.equals(expected, cached.toString())) return ApplyOutcome.REJECTED;
         if (mWordComposer.isComposingWord()) {
             if (mWordComposer.isCursorFrontOrMiddleOfComposingWord()) return ApplyOutcome.REJECTED;
-            mConnection.beginBatchEdit();
-            mConnection.finishComposingText();
-            mConnection.endBatchEdit();
-            resetComposingState(true);
+            endWordAsShown();
         }
         return applyGenerated(() -> mConnection.replaceTextBeforeCursorIfUnchanged(expected, replacement, position), generated);
     }
@@ -659,6 +782,8 @@ public final class InputLogic {
                 // In the batch input mode, a manually picked suggested word should just replace
                 // the current batch input text and there is no need for a phantom space.
                 && !mWordComposer.isBatchMode()
+                // fork, stage 135: a swiped word that a dictation has ended and that was taken up again is replaced as well
+                && !mWordComposer.isComposingWord()
                 // when a commit was reverted and user chose a different suggestion, we don't want
                 // to insert a space before the picked word
                 && !mJustRevertedACommit) {
@@ -2588,19 +2713,27 @@ public final class InputLogic {
         if (start > 0 && (Character.isDigit(before.charAt(start - 1)) || "@/_#\\".indexOf(before.charAt(start - 1)) >= 0)) return "";
         final String word = before.subSequence(start, before.length()).toString();
         if (mConnection.hasSlowInputConnection()) return word;
-        final CharSequence after = mConnection.getTextAfterCursor(MAX_TOUCHED_WORD, 0);
-        int end = 0;
-        while (after != null && end < after.length() && isWordLetter(Character.codePointAt(after, end)))
-            end += Character.charCount(Character.codePointAt(after, end));
-        mTouchedLettersAfter = end;
-        return end == 0 ? word : word + after.subSequence(0, end);
+        final String behind = wordLettersBehindCursor();
+        mTouchedLettersAfter = behind.length();
+        return word + behind;
     }
     /** How much of the last {@link #touchedWord} stands behind the cursor. */
     private int mTouchedLettersAfter = 0;
 
+    /** Fork, stage 114: the rest of the word the cursor stands in, or "". */
+    @NonNull private String wordLettersBehindCursor() {
+        final CharSequence after = mConnection.getTextAfterCursor(MAX_TOUCHED_WORD, 0);
+        int end = 0;
+        while (after != null && end < after.length() && isWordLetter(Character.codePointAt(after, end)))
+            end += Character.charCount(Character.codePointAt(after, end));
+        return end == 0 ? "" : after.subSequence(0, end).toString();
+    }
+
+    private static boolean isApostrophe(final int codePoint) { return codePoint == '\'' || codePoint == '’'; }
+
     private static boolean isWordLetter(final int codePoint) {
         final int type = Character.getType(codePoint); // a mark belongs to its letter (Hindi vowels, an umlaut written as two characters)
-        return Character.isLetter(codePoint) || codePoint == '\'' || codePoint == '’'
+        return Character.isLetter(codePoint) || isApostrophe(codePoint)
                 || type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK;
     }
 

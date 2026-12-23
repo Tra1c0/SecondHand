@@ -980,7 +980,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
-        mAgentEditorController.startEditor(editorInfo);
+        mAgentEditorController.startEditor(editorInfo, restarting);
         if (!restarting) mInputLogic.onFreshEditorSession();
         mHandler.onStartInput(editorInfo, restarting);
     }
@@ -998,7 +998,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInputView(final EditorInfo editorInfo, final boolean restarting) {
-        mAgentEditorController.startEditor(editorInfo);
+        mAgentEditorController.startEditor(editorInfo, restarting);
         mHandler.onStartInputView(editorInfo, restarting);
         mStatsUtilsManager.onStartInputView();
     }

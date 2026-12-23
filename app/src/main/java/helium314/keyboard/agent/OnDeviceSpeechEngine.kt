@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.agent
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 
 /**
  * The system's on-device speech recognizer (SpeechRecognizer.createOnDeviceSpeechRecognizer,
@@ -15,103 +22,241 @@ import android.speech.SpeechRecognizer
  * missing, dictation is unavailable. The general SpeechRecognizer, which the platform documents
  * as likely to stream audio to remote servers, is never created. The recognition itself is done
  * by the system's recognition service, not by this app.
+ *
+ * Stage 135: a refused language is not the last word. The recognizer is asked which languages the phone has; one of them
+ * that speaks the wanted language is taken, else [report] says which pack is missing. All of that on one recognizer
+ * ([SpeechConnection]).
  */
 class OnDeviceSpeechEngine(context: Context) : SpeechEngine {
     private val context = context.applicationContext
-    private var recognizer: SpeechRecognizer? = null
+    private val waiting = Handler(Looper.getMainLooper())
+    /** The [start] that is being served; null when nobody listens. */
+    private var attempt: Attempt? = null
+    /** Wanted languages that the phone has under another region, so that they are asked for at once; and since when, for their own pack may come. */
+    private val taken = HashMap<String, Pair<String, Long>>()
+
+    override var report: SpeechReport? = null
+        private set
 
     override val available: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
 
     override fun start(languageTag: String, listener: SpeechEngine.Listener) {
         release()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !available) {
-            listener.onError(DictationError.UNAVAILABLE)
-            return
-        }
-        val created = try { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }
-            catch (_: Exception) { listener.onError(DictationError.UNAVAILABLE); return }
-        recognizer = created
-        var partial = ""
-        onSilence = {
-            release()
-            if (partial.isBlank()) listener.onError(DictationError.FAILED) else listener.onFinal(partial)
-        }
-        created.setRecognitionListener(object : RecognitionListener {
-            override fun onResults(results: Bundle?) {
-                if (recognizer !== created) return
-                release()
-                listener.onFinal(best(results))
-            }
-            override fun onPartialResults(partialResults: Bundle?) {
-                if (recognizer !== created) return
-                partial = best(partialResults)
-                listener.onPartial(partial)
-            }
-            override fun onError(error: Int) {
-                if (recognizer !== created) return
-                release()
-                listener.onError(map(error))
-            }
-            override fun onReadyForSpeech(params: Bundle?) = Unit
-            override fun onBeginningOfSpeech() = Unit
-            override fun onRmsChanged(rmsdB: Float) {
-                if (recognizer === created) listener.onLevel(rmsdB)
-            }
-            override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() = Unit
-            override fun onEvent(eventType: Int, params: Bundle?) = Unit
-        })
-        try {
-            created.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true))
-        } catch (_: Exception) {
-            release()
-            listener.onError(DictationError.FAILED)
-        }
+        report = null
+        if (!available) return listener.onError(DictationError.UNAVAILABLE)
+        val attempt = Attempt(languageTag, listener).also { attempt = it }
+        val rest = SpeechConnection.rest()
+        if (rest > 0) waiting.postDelayed(attempt::begin, rest) else attempt.begin()
     }
 
-    override fun stop() {
-        val current = recognizer ?: return
-        runCatching { current.stopListening() }
-        // stage 119: a recognizer that never answers left the panel at "processing" for ever; what was heard so far is kept
-        waiting.postDelayed({ if (recognizer === current) onSilence?.invoke() }, ANSWER_MILLIS)
-    }
+    override fun stop() { attempt?.done() }
 
-    override fun cancel() {
-        waiting.removeCallbacksAndMessages(null)
-        val old = recognizer
-        recognizer = null // first: its late callbacks are ignored by the identity checks
-        runCatching { old?.cancel() }
-        runCatching { old?.destroy() }
-    }
-
-    private val waiting = android.os.Handler(android.os.Looper.getMainLooper())
-    private var onSilence: (() -> Unit)? = null
+    override fun cancel() = release()
 
     private fun release() {
         waiting.removeCallbacksAndMessages(null)
-        val old = recognizer
-        recognizer = null
-        runCatching { old?.destroy() }
+        val old = attempt
+        attempt = null // first: its late callbacks are ignored by the identity checks
+        old?.drop()
     }
 
-    private fun best(results: Bundle?): String =
-        results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+    /** One [start]: listens with one recognizer, and once more at most, with the language the phone has or after a lost connection. */
+    private inner class Attempt(private val wanted: String, private val listener: SpeechEngine.Listener) : RecognitionListener {
+        private var recognizer: SpeechRecognizer? = null
+        private var asked = taken[wanted]?.takeIf { SystemClock.elapsedRealtime() - it.second < TAKEN_MILLIS }?.first ?: wanted
+        private var partial = ""
+        /** startListening was called and the recognizer has not said that it is over. */
+        private var listening = false
+        /** The recognizer gave a sign of life. */
+        private var alive = false
+        /** Nothing more is said: the answer is due. */
+        private var ending = false
+        /** What the recognizer said about its languages when it refused the first one. */
+        private var told: SpeechReport? = null
+        private var connectedAgain = false
+        /** No answer in time. */
+        private val silence = Runnable { end(DictationError.FAILED, 0) }
+
+        fun begin() {
+            val created = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null
+                else runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
+            recognizer = created ?: return fail(DictationError.UNAVAILABLE, 0)
+            created.setRecognitionListener(this)
+            listen(asked)
+        }
+
+        private fun listen(tag: String) {
+            asked = tag
+            alive = false
+            listening = true
+            try { recognizer?.startListening(request(tag)) } catch (_: Exception) { return fail(DictationError.FAILED, 0) }
+            answerDue() // a service that cannot be reached answers nothing at all
+        }
+
+        private fun answerDue() {
+            waiting.removeCallbacks(silence)
+            waiting.postDelayed(silence, ANSWER_MILLIS)
+        }
+
+        fun done() {
+            if (!listening) return fail(DictationError.NO_SPEECH, 0) // the microphone was not on yet
+            ending = true
+            runCatching { recognizer?.stopListening() }
+            answerDue() // stage 119: a recognizer that never answers left the panel at "processing" for ever
+        }
+
+        fun drop() {
+            val old = recognizer ?: return
+            recognizer = null
+            if (listening) runCatching { old.cancel() }
+            // the microphone may be on: then it goes off at once, whatever else is going on
+            if (listening || !SpeechPacks.keep(old)) SpeechConnection.end(old)
+            listening = false
+        }
+
+        private fun fail(error: DictationError, code: Int, said: SpeechReport = SpeechReport(wanted, code, tried = asked)) {
+            report = said
+            release()
+            listener.onError(error)
+        }
+
+        /** The recognition is over without a result: what was heard so far is not lost with it. */
+        private fun end(error: DictationError, code: Int) {
+            if (partial.isBlank()) return fail(error, code)
+            release()
+            listener.onFinal(partial)
+        }
+
+        private val current get() = attempt === this && listening
+
+        /** Any sign of life: the microphone is on. */
+        private fun sign() {
+            if (alive) return
+            alive = true
+            if (!ending) waiting.removeCallbacks(silence)
+            listener.onReady()
+        }
+
+        override fun onReadyForSpeech(params: Bundle?) { if (current) sign() }
+        override fun onBeginningOfSpeech() { if (current) sign() }
+        override fun onBufferReceived(buffer: ByteArray?) = Unit
+        override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        override fun onRmsChanged(rmsdB: Float) {
+            if (!current) return
+            sign()
+            listener.onLevel(rmsdB)
+        }
+        override fun onPartialResults(partialResults: Bundle?) {
+            if (!current) return
+            best(partialResults).let { if (it.isNotBlank()) partial = it }
+            sign()
+            if (ending) answerDue() // still at work
+            listener.onPartial(partial)
+        }
+        override fun onEndOfSpeech() {
+            if (!current) return
+            ending = true
+            sign()
+            answerDue()
+        }
+        override fun onResults(results: Bundle?) {
+            if (!current) return
+            listening = false
+            release()
+            listener.onFinal(best(results).ifBlank { partial }) // the words that were shown stay
+        }
+        override fun onError(error: Int) {
+            if (!current) return
+            listening = false
+            waiting.removeCallbacks(silence)
+            when {
+                map(error) == DictationError.LANGUAGE -> refused(error)
+                error == SpeechConnection.LOST && !alive && !ending && !connectedAgain -> {
+                    connectedAgain = true
+                    drop()
+                    waiting.postDelayed(::begin, SpeechConnection.REST_MILLIS)
+                }
+                map(error) != DictationError.PERMISSION -> end(map(error), error)
+                // the keyboard may use the microphone: then the recognizer does not get it, for example because it is off in the quick settings
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> end(DictationError.FAILED, error)
+                else -> fail(DictationError.PERMISSION, error)
+            }
+        }
+
+        /** The recognizer does not take the language: which ones does the phone have? Asked once, and one of them is tried at most. */
+        private fun refused(code: Int) {
+            taken.remove(wanted)
+            val before = told
+            when {
+                before != null -> give(SpeechReport(wanted, code, before.languages, loadable = true, tried = asked))
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ask(code)
+                else -> fail(DictationError.LANGUAGE, code)
+            }
+        }
+
+        @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        private fun ask(code: Int) {
+            recognizer?.askLanguages(asked, waiting) { languages, _ ->
+                if (attempt !== this) return@askLanguages
+                val said = SpeechReport(wanted, code, languages, loadable = true, tried = asked).also { told = it }
+                // a recognizer that knows the language only with another region may name nothing before its first pack: then the usual one
+                val other = if (languages != null && !languages.silent) languages.here(wanted) else SpeechLanguage.usual(wanted).takeIf { code == SpeechReport.UNKNOWN }
+                if (other == null || other == asked) return@askLanguages give(said)
+                taken[wanted] = other to SystemClock.elapsedRealtime()
+                if (ending) fail(DictationError.NO_SPEECH, code) else listen(other) // done speaking already: the microphone stays off
+            }
+        }
+
+        private fun give(said: SpeechReport) = fail(if (said.pack != null) DictationError.LANGUAGE_MISSING else DictationError.LANGUAGE, said.code, said)
+    }
 
     companion object {
-        /** How long the recognizer may work after the user is done speaking. */
+        /** How long the recognizer may work after the user is done speaking, and how long it may take to give a sign of life. */
         internal const val ANSWER_MILLIS = 15_000L
+        /** A day: then the wanted region is asked for again. */
+        private const val TAKEN_MILLIS = 86_400_000L
+
+        /** What the recognizer is asked with, the same for listening, for its languages and for loading a pack. */
+        internal fun request(languageTag: String): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+
+        private fun best(results: Bundle?): String =
+            results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
         internal fun map(error: Int): DictationError = when (error) {
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> DictationError.PERMISSION
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> DictationError.NO_SPEECH
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY, 10 /* ERROR_TOO_MANY_REQUESTS */ -> DictationError.BUSY
-            12 /* ERROR_LANGUAGE_NOT_SUPPORTED */, 13 /* ERROR_LANGUAGE_UNAVAILABLE */ -> DictationError.LANGUAGE
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechReport.NOBODY -> DictationError.BUSY
+            SpeechReport.UNKNOWN, SpeechReport.MISSING -> DictationError.LANGUAGE
             else -> DictationError.FAILED
         }
     }
+}
+
+/**
+ * Stage 135: the recognizers of an app share one connection to the recognition service, and a destroyed one takes it along a moment
+ * later: a new one that was made before that answers "disconnected". So the next one waits until the last one is really gone.
+ */
+internal object SpeechConnection {
+    /** When a recognizer was destroyed last (uptime). */
+    private var goneAt = -1L
+
+    fun end(recognizer: SpeechRecognizer) {
+        runCatching { recognizer.destroy() }
+        goneAt = SystemClock.uptimeMillis()
+    }
+
+    /** How long a new recognizer still has to wait. */
+    fun rest(): Long {
+        val since = SystemClock.uptimeMillis() - goneAt
+        return if (goneAt >= 0 && since in 0 until REST_MILLIS) REST_MILLIS - since else 0L
+    }
+
+    const val REST_MILLIS = 250L
+    /** SpeechRecognizer.ERROR_SERVER_DISCONNECTED (Android 12). */
+    const val LOST = 11
 }

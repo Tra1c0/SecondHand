@@ -1,5 +1,27 @@
 # Prüfnachweise
 
+## Etappe 135: Mikrofon (2026-12-23)
+
+Meldung des Besitzers mit Build 70: „Zudem geht das Mikrofon nicht mehr.“ und, mit Bild, „Das Mic leitet mich auf diese Seite weiter“ (leere Textaktionen mit einer
+Meldung über die Tastatursprache). Aufbau und Regeln: `docs/ARCHITECTURE.md` → Diktat.
+
+- **Ursache, so weit sie sich ohne sein Telefon belegen lässt:** Die Meldung entsteht nur aus den Nummern 12 und 13, und beide gibt nur der Erkennungsdienst selbst. Der Dienst war also da, das
+  Mikrofon erlaubt, die Sprache abgelehnt. Gefragt wurde nach „de“ ohne Region. Ob ihm die Region oder das Sprachpaket fehlte, zeigt erst sein Telefon: Die Seite nennt jetzt Nummer, Sprachen und Dienst.
+- **Automatische Tests:** alle Klassen, die Diktat, Einfügen, Leiste, Seiten oder Einstellungen berühren, auch mit der echten Vorschlags-Engine und `InputLogicTest` vollständig: 830 Tests, 2 Fehler. Der eine ist der alte
+  Hangul-Test, den auch das Ursprungsprojekt hat. Der andere erwartete bei jedem Link in die Einstellungen eine Gruppe; seit 135 kann ein Link auch eine Zeile nennen. Der Test prüft jetzt beides (Gruppe offen, Zeile
+  sichtbar). Nach den Korrekturen aus der Prüfung noch einmal 615 Tests der betroffenen Klassen, 1 Fehler (Hangul). `OnDeviceSpeechEngineTest` und `SpeechPacksTest` spielen den Dienst nach: jede Reihenfolge von Meldung und
+  Listen, andere Region, abgerissene Verbindung, Schweigen, Laden mit und ohne Verlauf. `DictationFlowTest` spielt die ganze Tastatur: Tippen, Mikrofon mitten im Wort, späte Meldungen der App, Einfügen neben jedem Zeichen,
+  abgelehnter und gekürzter Text, Doppeltipp. `DictationPageSizeTest` misst die Seite in niedrigen und schmalen Fenstern.
+- **Lint** fand drei Aufrufe, die auf Android 5 bis 11 fehlen (einer davon beim Bestimmen der Sprache); behoben, danach 0 Fehler.
+- **Bilder:** alle 14 Zustände der Seite in zwei Looks und die Zeilen in den Einstellungen, je angesehen. Daran behoben: fehlende Fugen zwischen später gezeigten Steinen, umbrechende Beschriftung, Kleingedrucktes ohne Platz.
+- **Prüfer (nur lesend):** Vier Leser (Projektregeln, Erkennung, Seite, Einfügen) meldeten 36 Punkte; ein zweiter Leser prüfte die Befunde nach und fand weitere. Die schwersten, alle behoben und mit Test:
+  Ein Diktat kappte das laufende Laden eines Sprachpakets, danach antwortete der Dienst nur noch „getrennt“; schwieg der Dienst, stand „Wird geladen“ für immer da; nach einem Diktat bot die Leiste das letzte Wort an, und
+  ein Tipp darauf schrieb es ein zweites Mal; die zweite Hälfte eines Doppeltipps auf „Einfügen“ drückte die Taste darunter, auch Senden; das Mikrofon versetzte den Cursor, obwohl nichts eingefügt wurde; neben „…“, „%“,
+  Emojis und Anführungszeichen fehlte der Abstand; auf niedrigen Tastaturen verschwanden die Knöpfe. Bewusst gelassen: Den kurzen Hinweis über der Leiste (markierter Text,
+  Passwortfeld) liest TalkBack nicht vor; er stammt vom Ursprungsprojekt.
+- **Nicht getestet:** ein echter Erkenner, ein echtes Mikrofon, Rechts-nach-links, sehr große Schrift.
+- **Nicht geprüft:** auf keinem Telefon. Ob „de-DE“ angenommen wird, ob das Paket da ist oder sich laden lässt und wie gut das Diktat versteht, zeigt nur das Gerät.
+
 ## Etappe 134: Einstellungen neu geordnet, zum Aufklappen (2026-12-22)
 
 Auftrag des Besitzers: „das komplette Settings restructering bis auf die fertige Main page im block style“, dann zum Entwurf: „Aufklappen bauen“. Aufbau, Zuordnung und

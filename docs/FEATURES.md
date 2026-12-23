@@ -225,9 +225,12 @@ Zwischenablage und Autofill sind noch nicht dabei (ROADMAP 73b, 73c). Ein Emulat
 
 | Funktion | Was sie macht | Status |
 | --- | --- | --- |
-| Diktieren auf dem Gerät | Knopf „Diktieren“ im Aktionspanel oder die Toolbar-Taste „Diktieren (auf dem Gerät)“. Die Tastatur nutzt nur die Erkennung, die Android für Spracherkennung auf dem Gerät bereitstellt (ab Android 12); fehlt sie, gibt es kein Diktat. Getestet ist der Ablauf mit einem nachgebauten Erkenner; mit echtem Mikrofon und echter Erkennung noch nie ausprobiert. (18a) | T |
-| Vorschau vor dem Einfügen | Das Gehörte wird erst angezeigt. Eingefügt wird nur nach deinem Klick, an der Schreibmarke, und nur wenn sich im Textfeld nichts geändert hat. Eine Auswahl wird nie ersetzt. (18a) | T |
-| Mikrofon erlauben | Unter Einstellungen → Diktat erlaubst du das Mikrofon. Ohne Erlaubnis startet keine Aufnahme. (18a) | T |
+| Diktieren auf dem Gerät | Mikrofon im Kreis der Leiste oder „Diktieren“ in den Textaktionen. Die Tastatur nutzt nur die Erkennung, die Android für Spracherkennung auf dem Gerät bereitstellt (ab Android 12); fehlt sie, gibt es kein Diktat. Seit 135 hat es eine eigene Seite im Block-Look (vorher stand es zwischen leeren Textaktionen) und geht auch mitten im Wort: Das Wort bleibt stehen, wie du es siehst. Getestet ist der Ablauf mit einem nachgebauten Erkenner; mit echter Stimme noch nie. (18a, 135) | T |
+| Die Sprache, die dein Telefon hat | Das Diktat fragt nach der Sprache der Tastatur mit Region (Deutsch → „de-DE“); bis Build 70 fragte es nur nach „de“, und das Telefon lehnte ab. Hat das Telefon nur eine andere Region derselben Sprache, nimmt es die. Lehnt es trotzdem ab, sagt die Seite, ob es die Sprache nicht kennt oder das Sprachpaket fehlt; die kleine Zeile darunter zeigt die Antwort des Telefons für die Fehlersuche. (135) | T |
+| Sprachpaket laden | Fehlt das Paket, lädt es ein Tipp auf „Sprachpaket laden“. Dauerhaft steht es unter KI & Automationen → Diktat: eine Zeile je Sprache deiner Layouts mit „Bereit“, „Laden“, Prozent oder „Eingeplant“. Geladen wird nur nach deinem Tipp. Ab Android 13. (135) | T |
+| Hilfe statt Sackgasse | Jede Meldung der Seite hat den Knopf, der weiterhilft: „Mikrofon erlauben“, „Sprachpaket laden“, „Noch einmal“ oder „Sprachtastatur“ (die des Telefons; die Seite sagt dazu, dass diese den Ton an einen Server senden kann). (135) | T |
+| Vorschau vor dem Einfügen | Das Gehörte wird erst angezeigt. Eingefügt wird nur nach deinem Klick, an der Schreibmarke, und nur wenn sie noch dort steht. Der Text steht mit Abstand zu den Wörtern daneben und am Satzanfang groß. Nimmt das Feld ihn nicht oder nur zum Teil an, bleibt er zum Kopieren stehen. Eine Auswahl wird nie ersetzt. (18a, 135) | T |
+| Mikrofon erlauben | Unter Einstellungen → KI & Automationen → Diktat erlaubst du das Mikrofon. Ohne Erlaubnis startet keine Aufnahme. (18a) | T |
 
 ## Gelernte Wörter
 

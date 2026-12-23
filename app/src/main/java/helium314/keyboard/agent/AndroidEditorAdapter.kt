@@ -66,6 +66,12 @@ class AndroidEditorAdapter(
     /** Stage 120: the real cursor of the field that has just started, read from its text. */
     fun cursorKnown(start: Int, end: Int) = selectionChanged(start, end, composingStart, composingEnd)
 
+    /**
+     * Stage 135: the keyboard ended the word at the cursor itself: the cursor is at [cursor] and nothing is being composed. The app says
+     * the same a moment later, which is no change then.
+     */
+    fun wordEnded(cursor: Int) = selectionChanged(cursor, cursor, -1, -1)
+
     fun selectionChanged(start: Int, end: Int, compositionStart: Int, compositionEnd: Int) {
         val changed = start != selectionStart || end != selectionEnd ||
             compositionStart != composingStart || compositionEnd != composingEnd
