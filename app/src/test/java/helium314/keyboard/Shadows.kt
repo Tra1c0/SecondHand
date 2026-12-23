@@ -184,6 +184,8 @@ class ShadowInputMethodService {
         var inputViewShown = true
         /** The ids of the keyboards the service handed over to (stage 135: the voice keyboard). */
         val switchedTo = java.util.Collections.synchronizedList(mutableListOf<String>())
+        /** How often the service asked the system to hide it. */
+        var hideRequests = 0
 
         // convenience for access
         val textBeforeCursor get() = text.substring(0, selectionStart)
@@ -224,11 +226,15 @@ class ShadowInputMethodService {
             callListener = null
             inputViewShown = true
             switchedTo.clear()
+            hideRequests = 0
         }
     }
 
     @Implementation
     fun switchInputMethod(id: String, subtype: InputMethodSubtype?) { switchedTo.add(id) }
+
+    @Implementation
+    fun requestHideSelf(flags: Int) { hideRequests++ }
 
     @Implementation
     fun getCurrentInputEditorInfo() = EditorInfo().apply {

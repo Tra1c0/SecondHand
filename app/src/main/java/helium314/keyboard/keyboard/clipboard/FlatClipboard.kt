@@ -41,7 +41,7 @@ internal object FlatClipboard {
     const val MAX_HEADER_KEYS = 3
     private const val BUTTON_DP = 34f
     private const val EDGE_DP = 6f
-    private const val STRIP_TOP_DP = 4f // as in FlatStrip, so that the header sits where the toolbar sits
+    const val STRIP_TOP_DP = 4f // as in FlatStrip, so that the header sits where the toolbar sits
     private const val TITLE_GAP_DP = 13f
     private const val TITLE_TEXT_DP = 22f
     private const val ACTION_GAP_DP = 16f

@@ -38,6 +38,7 @@ class OnDeviceSpeechEngineTest {
     private val events = mutableListOf<String>()
     private val listener = object : SpeechEngine.Listener {
         override fun onReady() { events += "ready" }
+        override fun onWaiting() { events += "waiting" }
         override fun onPartial(text: String) { events += "partial:$text" }
         override fun onFinal(text: String) { events += "final:$text" }
         override fun onError(error: DictationError) { events += "error:$error" }
@@ -145,9 +146,24 @@ class OnDeviceSpeechEngineTest {
         val report = assertNotNull(engine.report)
         assertEquals(listOf("de-DE", "de-AT"), listOf(report.asked, report.tried))
         assertEquals(12, report.code)
+        assertEquals("de-DE", report.pack, "the one that the recognizer knows")
+        assertEquals("error:LANGUAGE_MISSING", events.last())
         settle()
         start()
         assertEquals("de-DE", asked(), "what was refused is not taken again")
+        refuse(12)
+        has(installed = listOf("de-AT"))
+        refuse(13)
+        assertEquals("de-AT", assertNotNull(engine.report).pack, "no button that asks for the one it does not know")
+        settle()
+        start()
+        refuse(12)
+        has(installed = listOf("de-AT"))
+        refuse(12)
+        assertNull(assertNotNull(engine.report).pack)
+        assertEquals("error:LANGUAGE", events.last())
+        settle()
+        start()
         refuse(13)
         has(installed = listOf("de-AT"))
         refuse(3)
@@ -159,11 +175,12 @@ class OnDeviceSpeechEngineTest {
         start()
         shadow().triggerOnReadyForSpeech(Bundle())
         refuse(13)
+        assertEquals(listOf("ready", "waiting"), events, "nobody listens while the languages are asked for")
         has(installed = listOf("de-AT"))
         assertEquals("de-AT", asked())
         shadow().triggerOnReadyForSpeech(Bundle())
         looper.idleFor(Duration.ofMinutes(1))
-        assertEquals(listOf("ready", "ready"), events)
+        assertEquals(listOf("ready", "waiting", "ready"), events)
         assertFalse(shadow().isDestroyed)
     }
 
@@ -174,7 +191,7 @@ class OnDeviceSpeechEngineTest {
         refuse(13)
         has(installed = listOf("de-AT"))
         assertEquals("de-DE", asked())
-        assertEquals(listOf("ready", "error:NO_SPEECH"), events)
+        assertEquals(listOf("ready", "waiting", "error:NO_SPEECH"), events)
         assertTrue(shadow().isDestroyed)
         settle()
         start()
@@ -397,6 +414,20 @@ class OnDeviceSpeechEngineTest {
             refuse(13)
             assertEquals(listOf("error:LANGUAGE"), events)
             assertNull(assertNotNull(engine.report).pack)
+        } finally { ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk) }
+    }
+
+    /** It does not say either that it has German as "de-DE" only: a phone set to Austrian German tries that one too, once. */
+    @Test fun onAndroid12TheUsualRegionIsTriedToo() {
+        val sdk = Build.VERSION.SDK_INT
+        start("de-AT")
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 32)
+        try {
+            refuse(12)
+            assertEquals("de-DE", asked())
+            assertEquals(emptyList(), events)
+            refuse(12)
+            assertEquals(listOf("error:LANGUAGE"), events)
         } finally { ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk) }
     }
 

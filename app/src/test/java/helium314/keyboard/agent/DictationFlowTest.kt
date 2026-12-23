@@ -20,6 +20,7 @@ import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodSubtype
 import android.widget.Button
 import android.widget.TextView
+import dev.agentkeyboard.core.DenialReason
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.ShadowLocaleManagerCompat
@@ -462,6 +463,24 @@ class DictationFlowTest {
         assertEquals(null, ShadowSpeechRecognizer.getLatestSpeechRecognizer(), "nobody has listened")
     }
 
+    /** A field that takes nothing any more, for example because the phone is locked meanwhile: no text goes in, and none to the clipboard. */
+    @Test fun aFieldThatIsClosedMeanwhileGetsNothing() {
+        val clipboard = ime.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        for (step in listOf(R.id.agent_dictation_insert, R.id.agent_dictation_copy)) {
+            field("ich ")
+            microphone()
+            hear("guten Morgen")
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "vorher"))
+            ime.prefs().edit().putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true).commit()
+            tap(step)
+            assertEquals("ich ", field)
+            assertEquals("vorher", clipboard.primaryClip!!.getItemAt(0).text.toString())
+            assertEquals(ime.getString(DictationProblem.messageOf(DenialReason.STALE_CONTEXT)), words(), "and the text is gone from the page")
+            ime.prefs().edit().putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false).commit()
+            ime.agentEditorController.close()
+        }
+    }
+
     /** The volume keys belong to the phone: music can be turned down while speaking. */
     @Test fun theVolumeKeysLeaveThePageOpen() {
         microphone()
@@ -469,6 +488,7 @@ class DictationFlowTest {
             assertFalse(ime.onKeyDown(key, KeyEvent(KeyEvent.ACTION_DOWN, key)))
             rig.idle()
             assertListening()
+            assertEquals(0, ShadowInputMethodService.hideRequests, "the keyboard stays, and the page with it")
         }
     }
 
@@ -570,6 +590,76 @@ class DictationFlowTest {
         assertEquals("", words())
     }
 
+    /** The text cannot be kept for sure, as the field may be another one; but the page does not vanish without a word. */
+    @Test fun aFieldThatBeginsAnewSaysThatTheTextIsGone() {
+        for (review in listOf(false, true)) {
+            field("ich ")
+            microphone()
+            if (review) hear("bin da")
+            rig.startField("ich", restarting = true)
+            assertEquals(View.GONE, page.visibility)
+            assertEquals(ime.getString(R.string.agent_dictation_stale), toast.text.toString())
+            toast.visibility = View.GONE // a line that is still there is not replaced, and its time does not pass in a closed window
+            toast.text = ""
+        }
+        rig.startField("ich", restarting = true)
+        assertEquals("", toast.text.toString(), "nothing was spoken")
+    }
+
+    /** All fields of a web page are one view: going from one to the next looks like the same field that begins anew. */
+    @Test fun aKeptTextStaysWithItsField() {
+        fun cut() {
+            field("ich ")
+            microphone()
+            hear("guten Morgen")
+            ShadowInputMethodService.inputFilter = { it.take(5) }
+            insert()
+            ShadowInputMethodService.inputFilter = null
+            assertEquals("guten Morgen", words())
+        }
+        cut()
+        rig.idle(3_000) // read, and then the next field was tapped, or the message was sent
+        rig.startField("", restarting = true)
+        assertEquals(View.GONE, page.visibility)
+        assertEquals("", words())
+        cut()
+        rig.startField("", restarting = true, inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        assertEquals(View.GONE, page.visibility)
+        assertEquals("", words())
+    }
+
+    /** A field that is full takes nothing: the cursor went to the end of the word for the text only, and goes back. */
+    @Test fun aRefusedTextLeavesTheCursorInTheWord() {
+        field("ein haustür", cursor = 8)
+        microphone()
+        report()
+        hear("schönes")
+        ShadowInputMethodService.inputFilter = { "" }
+        insert()
+        ShadowInputMethodService.inputFilter = null
+        assertEquals(ime.getString(R.string.agent_dictation_not_taken), status())
+        assertEquals("ein haustür", field)
+        assertEquals(8, ShadowInputMethodService.selectionStart)
+        tap(R.id.agent_dictation_close)
+        report()
+        type("s")
+        assertEquals("ein hausstür", field)
+    }
+
+    /** The space that was still to come before the text comes before the next word instead. */
+    @Test fun aRefusedTextLeavesThePendingSpace() {
+        dictated("das ", "", "haus")
+        microphone()
+        hear(", und dann")
+        ShadowInputMethodService.nullTextBeforeCursor = true
+        insert()
+        ShadowInputMethodService.nullTextBeforeCursor = false
+        assertEquals("das haus", field)
+        tap(R.id.agent_dictation_close)
+        type("x")
+        assertEquals("das haus x", field)
+    }
+
     /** The keys lie below the page, and the one below "insert" may send the message. */
     @Test fun theSecondHalfOfADoubleTapReachesNoKey() {
         ShadowChoreographer.setPaused(true) // else every frame that is drawn sets the clock forward
@@ -604,6 +694,67 @@ class DictationFlowTest {
             touch(place.exactCenterX(), place.exactCenterY())
             assertTrue(field != "ich ", "there is a key")
         }
+
+        // another finger rests on the step beside it all the time; and a busy keyboard gets to the second tap late
+        field("ich ")
+        microphone()
+        hear("bin da")
+        rig.idle(400)
+        fun middle(view: View) = Rect(0, 0, view.width, view.height).also { input.offsetDescendantRectToMyCoords(view, it) }.let { it.exactCenterX() to it.exactCenterY() }
+        val tip = middle(page.findViewById(R.id.agent_dictation_insert))
+        val rest = middle(page.findViewById(R.id.agent_dictation_copy))
+        val down = SystemClock.uptimeMillis()
+        fun two(action: Int, vararg fingers: Pair<Float, Float>, at: Long = SystemClock.uptimeMillis()) {
+            val ids = Array(fingers.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+            val places = Array(fingers.size) { i -> MotionEvent.PointerCoords().apply { x = fingers[i].first; y = fingers[i].second; pressure = 1f; size = 1f } }
+            MotionEvent.obtain(down, at, action, fingers.size, ids, places, 0, 0, 1f, 1f, 0, 0, 0, 0).also(input::dispatchTouchEvent).recycle()
+            rig.idle(20)
+        }
+        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        two(MotionEvent.ACTION_DOWN, rest)
+        two(MotionEvent.ACTION_POINTER_DOWN or second, rest, tip)
+        two(MotionEvent.ACTION_POINTER_UP or second, rest, tip)
+        assertEquals("ich bin da", field)
+        val touched = SystemClock.uptimeMillis()
+        rig.idle(500)
+        two(MotionEvent.ACTION_POINTER_DOWN or second, rest, tip, at = touched)
+        two(MotionEvent.ACTION_POINTER_UP or second, rest, tip)
+        two(MotionEvent.ACTION_UP, rest)
+        assertEquals("ich bin da", field)
+        touch(tip.first, tip.second)
+        assertTrue(field.length > "ich bin da".length, "the next tap is a key again")
+
+        // another finger brushes the page while the step is held
+        fun insertBrushed() {
+            field("ich ")
+            microphone()
+            hear("bin da")
+            rig.idle(400)
+            val aside = middle(page.findViewById(R.id.agent_dictation_status))
+            two(MotionEvent.ACTION_DOWN, tip)
+            two(MotionEvent.ACTION_POINTER_DOWN or second, tip, aside)
+            two(MotionEvent.ACTION_POINTER_UP or second, tip, aside)
+            two(MotionEvent.ACTION_UP, tip)
+            assertEquals(View.GONE, page.visibility)
+        }
+        insertBrushed()
+        touch(tip.first, tip.second)
+        assertEquals("ich bin da", field)
+
+        // two thumbs that go on typing elsewhere at once are no double tap, however close their keys are
+        rig.idle(500)
+        insertBrushed()
+        val keys = input.findViewById<View>(R.id.keyboard_view).let { Rect(0, 0, it.width, it.height).also { r -> input.offsetDescendantRectToMyCoords(it, r) } }
+        val left = keys.left + keys.width() * 0.05f to keys.top + keys.height() * 0.35f
+        val right = keys.left + keys.width() * 0.15f to left.second
+        assertTrue(tip.second - left.second > 100, "far from the step")
+        two(MotionEvent.ACTION_DOWN, left)
+        two(MotionEvent.ACTION_POINTER_DOWN or second, left, right)
+        two(MotionEvent.ACTION_POINTER_UP or second, left, right)
+        two(MotionEvent.ACTION_UP, left)
+        assertEquals("q", field.removePrefix("ich bin da").trim(), "the letter of the first thumb; the test device gives the keys one finger only")
+        touch(right.first, right.second)
+        assertEquals("qw", field.removePrefix("ich bin da").trim())
     }
 
     // --- the text in the field ---
@@ -622,9 +773,12 @@ class DictationFlowTest {
         assertEquals("sie sagt „hallo", dictated("sie sagt „", "", "hallo"))
         assertEquals("\"Hallo.\" sagt sie", dictated("\"Hallo.\"", "", "sagt sie"))
         assertEquals("sie sagt \"hallo", dictated("sie sagt \"", "", "hallo"))
-        for (before in listOf("Warte…", "Gut –", "50 %", "20°", "5 m²", "Cafe\u0301", "(so)", "5 €", "Hm...", "–"))
+        for (before in listOf("Warte…", "Gut –", "50 %", "20°", "5 m²", "Cafe\u0301", "(so)", "5 €", "Hm...", "–", "Gut -", "-"))
             assertEquals("$before ich komme", dictated(before, "", "ich komme"))
-        for (before in listOf("10–", "Karl-", "3/", "a@", "#")) assertEquals(before + "20", dictated(before, "", "20"))
+        for (before in listOf("10–", "Karl-", "3/", "a@", "#", "es sind -")) assertEquals(before + "20", dictated(before, "", "20"))
+        for (amount in listOf("-5 Grad", "\u22125 Grad", "$5", "€ 5", "£5", "½ Liter", "+49 170", "§ 5"))
+            assertEquals("es sind $amount", dictated("es sind", "", amount))
+        for (sign in listOf("² groß", "-Zimmer", "/m", "% davon", "…")) assertEquals("m$sign", dictated("m", "", sign))
         for (after in listOf("„Hallo“", "\"Hallo\"", "'Hallo'", "»Hallo«", "#urlaub", "@anna", "¿Qué?", "– leise", "(leise)", "👍"))
             assertEquals("ich sage $after", dictated("", after, "ich sage"))
         for (after in listOf("“ sagt sie", "\" sagt sie", "-Zimmer", "…", ", und", " %")) assertEquals("fünf$after", dictated("", after, "fünf"))
@@ -639,6 +793,18 @@ class DictationFlowTest {
         assertEquals("wie geht's dir heute", dictated("wie geh", "t's heute", "dir"))
         assertEquals("wie geht's dir heute", dictated("wie geht'", "s heute", "dir"))
         assertEquals("wie geht’s dir", dictated("wie geht", "’s", "dir"))
+        assertEquals("er sagt:\"hallo", dictated("er sagt:\"", "", "hallo"))
+        assertEquals("er nennt es \"Punkt 1:\" und geht", dictated("er nennt es \"Punkt 1:\"", "", "und geht"))
+        assertEquals("Hans' Auto", dictated("Hans'", "", "Auto"))
+    }
+
+    /** French joins its short words with an apostrophe: what is spoken there is the word it leads to. */
+    @Test fun anElisionIsNoQuote() {
+        layout("fr")
+        assertEquals("l'homme", dictated("l'", "", "homme"))
+        assertEquals("d’accord", dictated("d’", "", "accord"))
+        assertEquals("il dit 'bonjour' et sort", dictated("il dit 'bonjour'", "", "et sort"))
+        assertEquals("il dit homme", dictated("il dit", "", "homme"))
     }
 
     /** The recognizer may hear a comma or a question mark: it belongs to the word before it, as when typing. */
@@ -649,6 +815,11 @@ class DictationFlowTest {
         hear("? danke")
         insert()
         assertEquals("wie geht es? danke", field)
+        dictated("", "", "es kostet")
+        microphone()
+        hear("$5")
+        insert()
+        assertEquals("es kostet $5", field)
     }
 
     /** The strip goes on as after a picked word: the last word stands beside the next ones, and a tap on it does not write it once more. */

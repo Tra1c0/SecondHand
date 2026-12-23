@@ -28,6 +28,8 @@ interface SpeechEngine {
     interface Listener {
         /** The microphone is on now, before any word (stage 135). */
         fun onReady() = Unit
+        /** The microphone is off again before any word, and is asked for once more (stage 135). */
+        fun onWaiting() = Unit
         fun onPartial(text: String)
         fun onFinal(text: String)
         fun onError(error: DictationError)
@@ -98,6 +100,9 @@ class DictationSession(
         speech.start(languageTag(), object : SpeechEngine.Listener {
             override fun onReady() {
                 if (mine == epoch && isListening && !finishing) ui.listening("")
+            }
+            override fun onWaiting() {
+                if (mine == epoch && isListening && !finishing) ui.starting()
             }
             override fun onPartial(text: String) {
                 if (mine != epoch || !isListening) return

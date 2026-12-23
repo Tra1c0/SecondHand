@@ -37,7 +37,8 @@ class SpeechLanguageTest {
     }
 
     @Test fun theUsualRegionIsTheOneRecognizersHave() {
-        for ((tag, usual) in mapOf("de-AT" to "de-DE", "de-DE" to "de-DE", "es-419" to "es-ES", "en-GB" to "en-US", "sr-Latn-ME" to "sr-Latn-RS"))
+        for ((tag, usual) in mapOf("de-AT" to "de-DE", "de-DE" to "de-DE", "es-419" to "es-ES", "en-GB" to "en-US", "sr-Latn-ME" to "sr-Latn-RS",
+                "zh-TW" to "zh-TW", "zh-Hant-HK" to "zh-Hant-TW", "zh-SG" to "zh-CN"))
             assertEquals(usual, SpeechLanguage.usual(tag))
     }
 

@@ -445,15 +445,14 @@
     <string name="plan_speech_pack">Sprachpaket %s</string>
     <string name="plan_speech_pack_ready">Das Diktat geht ohne Internet</string>
     <string name="plan_speech_pack_missing">Noch nicht auf diesem Telefon</string>
-    <string name="plan_speech_pack_loading">Wird geladen</string>
+    <string name="plan_speech_pack_loading">Wird geladen …</string>
     <string name="plan_speech_pack_planned">Android lädt es, wenn es passt</string>
     <string name="plan_speech_pack_unsupported">Die Spracherkennung dieses Telefons kennt die Sprache nicht</string>
     <string name="plan_speech_pack_unknown">Die Spracherkennung sagt nicht, ob es da ist</string>
     <string name="plan_speech_pack_failed">Nicht geladen, Meldung %d</string>
-    <string name="plan_speech_pack_silent">Die Spracherkennung antwortet nicht</string>
+    <string name="plan_speech_pack_silent">Vom Laden kam keine Rückmeldung</string>
     <string name="plan_speech_pack_load">Laden</string>
     <string name="plan_speech_pack_waits">Eingeplant</string>
-    <string name="plan_speech_pack_percent">%d %%</string>
     <string name="plan_runs">Auftragsstatus</string>
     <string name="plan_runs_last">Letzte Läufe</string>
     <string name="plan_runs_about">Was fertig ist, wartet oder gescheitert ist</string>

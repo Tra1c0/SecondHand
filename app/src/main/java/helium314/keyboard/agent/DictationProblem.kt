@@ -40,11 +40,11 @@ internal class DictationProblem(val message: String, val help: Help? = Help.AGAI
             val note = instead.takeIf { voice }
             return when (error) {
                 DictationError.PERMISSION -> DictationProblem(say(R.string.agent_dictation_permission), Help.ALLOW)
-                DictationError.LANGUAGE_MISSING -> if (report?.loading == true)
+                DictationError.LANGUAGE_MISSING -> if (report != null && (report.loading || SpeechPacks.isLoading(report.asked)))
                     DictationProblem(context.getString(R.string.agent_dictation_pack_loading, language), Help.AGAIN, other, detail, note)
                     else DictationProblem(context.getString(R.string.agent_dictation_pack_missing, language), Help.LOAD, other, detail, note)
                 DictationError.LANGUAGE -> DictationProblem(
-                    context.getString(if (report?.code == SpeechReport.MISSING) R.string.agent_dictation_pack_missing else R.string.agent_dictation_language, language),
+                    context.getString(if (report?.missing == true) R.string.agent_dictation_pack_missing else R.string.agent_dictation_language, language),
                     if (voice) Help.VOICE else Help.KEYBOARDS, detail = detail, note = instead)
                 DictationError.UNAVAILABLE -> DictationProblem(say(R.string.agent_dictation_unavailable), if (voice) Help.VOICE else Help.KEYBOARDS, note = instead)
                 // a blocked microphone sounds like silence: the number helps to tell them apart

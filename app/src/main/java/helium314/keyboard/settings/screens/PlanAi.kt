@@ -12,6 +12,8 @@ import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -115,7 +117,7 @@ internal val aiPlan by lazy { AreaPlan(SettingsArea.AI, around = { NoScreenshots
             stringResource(if (recognizer()) R.string.plan_dictation_there else R.string.plan_dictation_missing)
         },
         PlanRow("dictation_microphone", R.string.plan_microphone, R.string.plan_microphone_about) { PermissionRow(it.title, Manifest.permission.RECORD_AUDIO) },
-        PlanRow("dictation_pack", R.string.plan_speech_packs, shown = { loadsSpeechPacks(it) }) { SpeechPackRows(it) },
+        PlanRow("dictation_pack", R.string.plan_speech_packs, shown = { loadsSpeechPacks(it) }, extra = ::speechLanguages) { SpeechPackRows(it) },
     )) {
         stringResource(when {
             !recognizer() -> R.string.plan_dictation_missing
@@ -208,6 +210,10 @@ private fun PlanScope.recognizer() = read { runCatching { dictationAvailable(con
 private fun loadsSpeechPacks(context: Context) =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runCatching { dictationAvailable(context) }.getOrDefault(false)
 
+/** The names of the languages whose packs are shown, for the search. */
+private fun speechLanguages(context: Context): List<String> = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) emptyList()
+    else SpeechLanguage.ofLayouts().map { DictationProblem.languageName(context, it) }
+
 /** Stage 135: the speech pack of each language that has a layout. A missing one is loaded with a tap. */
 @Composable
 private fun PlanScope.SpeechPackRows(row: PlanRow) {
@@ -239,7 +245,7 @@ private fun PlanScope.SpeechPackRow(tag: String, name: String, pack: SpeechPack)
         SpeechPack.State.ASKING -> null to null
         SpeechPack.State.READY -> R.string.plan_speech_pack_ready to stringResource(R.string.plan_dictation_there)
         SpeechPack.State.MISSING -> R.string.plan_speech_pack_missing to stringResource(R.string.plan_speech_pack_load)
-        SpeechPack.State.LOADING -> R.string.plan_speech_pack_loading to pack.percent?.let { stringResource(R.string.plan_speech_pack_percent, it) }
+        SpeechPack.State.LOADING -> R.string.plan_speech_pack_loading to pack.percent?.let { stringResource(R.string.plan_percent, it) }
         SpeechPack.State.PLANNED -> R.string.plan_speech_pack_planned to stringResource(R.string.plan_speech_pack_waits)
         SpeechPack.State.UNSUPPORTED -> R.string.plan_speech_pack_unsupported to stringResource(R.string.plan_dictation_missing)
         SpeechPack.State.UNKNOWN -> R.string.plan_speech_pack_unknown to stringResource(R.string.plan_speech_pack_load)
@@ -247,12 +253,19 @@ private fun PlanScope.SpeechPackRow(tag: String, name: String, pack: SpeechPack)
             stringResource(R.string.agent_dictation_again)
     }
     val loads = pack.state in LOADABLE
+    val load = stringResource(R.string.agent_dictation_load)
     BlockRow(look, stringResource(R.string.plan_speech_pack, name), about?.let { stringResource(it, pack.code) },
         action = { source, usable ->
-            if (loads) Modifier.clickable(source, null, usable, role = Role.Button) { SpeechPacks.load(context, tag) }
+            if (loads) Modifier.clickable(source, null, usable, onClickLabel = load, role = Role.Button) { SpeechPacks.load(context, tag) }
             else Modifier.semantics(mergeDescendants = true) {} // read aloud as one row all the same
         },
-    ) { ink -> if (value != null) RowValue(value, look, ink) }
+    ) { ink ->
+        if (value != null) RowValue(value, look, ink)
+        if (loads) { // a row that does something shows it at its end
+            Spacer(Modifier.width(6.u))
+            BlockIcon(if (pack.state == SpeechPack.State.FAILED) R.drawable.block_ic_redo else R.drawable.block_ic_download, look.dim, 16f)
+        }
+    }
 }
 
 private val LOADABLE = setOf(SpeechPack.State.MISSING, SpeechPack.State.PLANNED, SpeechPack.State.UNKNOWN, SpeechPack.State.FAILED)

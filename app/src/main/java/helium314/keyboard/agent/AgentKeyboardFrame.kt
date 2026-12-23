@@ -2,6 +2,7 @@
 package helium314.keyboard.agent
 
 import android.content.Context
+import android.graphics.PointF
 import android.os.Build
 import android.os.SystemClock
 import android.util.AttributeSet
@@ -67,20 +68,33 @@ class AgentKeyboardFrame(context: Context, attrs: AttributeSet?) : FrameLayout(c
         RgbLighting.setOverlayOpen(false) // a new frame reports its own overlays when it is attached
     }
 
-    private var touchX = 0f
-    private var touchY = 0f
+    /** Where a finger was lifted last, and where the one was that closed a page. */
+    private var lift = PointF()
+    private var closedAt = PointF()
     private var secondTapUntil = 0L
     private var swallowing = false
 
     /** Stage 135: a tap has closed a page. A second one at the same place right after it is not meant for the key that lies there now. */
-    fun ignoreSecondTap() { secondTapUntil = SystemClock.uptimeMillis() + ViewConfiguration.getDoubleTapTimeout() }
+    fun ignoreSecondTap() {
+        closedAt = lift
+        secondTapUntil = SystemClock.uptimeMillis() + ViewConfiguration.getDoubleTapTimeout()
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            swallowing = SystemClock.uptimeMillis() < secondTapUntil &&
-                hypot(event.x - touchX, event.y - touchY) < SAME_PLACE * resources.displayMetrics.density
-            touchX = event.x
-            touchY = event.y
+        val action = event.actionMasked
+        val x = event.getX(event.actionIndex)
+        val y = event.getY(event.actionIndex)
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) lift = PointF(x, y)
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+            // when it was touched, not when a busy keyboard gets to it
+            val second = event.eventTime < secondTapUntil && hypot(x - closedAt.x, y - closedAt.y) < SAME_PLACE * resources.displayMetrics.density
+            if (action == MotionEvent.ACTION_DOWN) swallowing = second
+            else if (second && !swallowing) { // another finger still rests on the page: all of this touch ends, as every key below may be hit
+                val end = MotionEvent.obtain(event).apply { this.action = MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(end)
+                end.recycle()
+                swallowing = true
+            }
         }
         return swallowing || super.dispatchTouchEvent(event)
     }

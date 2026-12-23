@@ -320,7 +320,7 @@ Schlüssel oder eigene Texte zeigen würden, nur „Erst das Gerät entsperren�
 - **Workflows**: „Meine Workflows“ (mit Anzahl), „Neuer Workflow“; selten gebraucht: „Import und Export“.
 - **Diktat**: „Auf dem Gerät“ zeigt „Bereit“ oder „Nicht verfügbar“ (kein On-device-Erkenner, vor Android 12) und öffnet die Seite „Diktat“; „Mikrofon“ zeigt, ob der Zugriff
   erlaubt ist, und fragt beim Antippen danach. Ab Android 13 steht darunter je eine Zeile „Sprachpaket Deutsch“ für jede Sprache deiner Layouts: „Bereit“, „Laden“ (ein Tipp
-  lädt das Paket), der Stand in Prozent, „Eingeplant“ (Android lädt es, wenn es passt) oder „Noch einmal“ nach einem Fehler oder wenn die Spracherkennung nicht antwortet.
+  lädt das Paket), der Stand in Prozent, „Eingeplant“ (Android lädt es, wenn es passt) oder „Noch einmal“ nach einem Fehler oder wenn vom Laden keine Rückmeldung kam.
 - **Auftragsstatus**: „Letzte Läufe“ öffnet die Liste der letzten 20 Aufträge.
 
 ### System & Daten
@@ -543,14 +543,15 @@ Im Panel unter „Werkzeuge“:
    einmal“ verwirft ihn und hört neu zu.
 
 Eingefügt steht der Text mit Abstand zu den Wörtern daneben und am Satzanfang groß, so wie beim Tippen. Nimmt das Feld ihn
-nicht oder nur zum Teil an, bleibt er auf der Seite stehen und lässt sich kopieren.
+nicht oder nur zum Teil an, bleibt er auf der Seite stehen und lässt sich kopieren. Gehst du in ein anderes Feld oder setzt die
+App das Feld neu, ist er verworfen.
 
 Geht etwas nicht, sagt die Seite, was fehlt, und zeigt den Knopf, der hilft:
 
 | Die Seite sagt | Der Knopf |
 | --- | --- |
 | „Die Tastatur darf das Mikrofon noch nicht benutzen.“ | „Mikrofon erlauben“ öffnet Einstellungen → KI & Automationen → Diktat an der Zeile „Mikrofon“. |
-| „Für Deutsch fehlt das Sprachpaket auf diesem Telefon.“ | „Sprachpaket laden“ öffnet dieselbe Seite und lädt es (ab Android 13). Danach geht das Diktat ohne Internet. |
+| „Für Deutsch fehlt das Sprachpaket auf diesem Telefon.“ | „Sprachpaket laden“ öffnet dieselbe Seite und lädt es (ab Android 13). Danach geht das Diktat ohne Internet. Lädt es schon, sagt die Seite das. |
 | „Die Spracherkennung dieses Telefons kennt Deutsch nicht.“ | „Sprachtastatur“ wechselt zur Sprachtastatur des Telefons; ist keine an, öffnet der Knopf die Liste der Tastaturen. |
 | „Die Spracherkennung bekommt das Mikrofon gerade nicht.“ | Meist ist der Mikrofonzugriff in den Schnelleinstellungen aus. Schalte ihn ein, dann „Noch einmal“. |
 | „Die Spracherkennung ist gerade belegt.“ | „Noch einmal“. Hilft das nicht, ist die Spracherkennung vielleicht abgeschaltet; dann geht die Sprachtastatur, der Knopf steht daneben. |

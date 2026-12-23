@@ -321,7 +321,7 @@ public final class InputLogic {
         final boolean apart = spaces && standsApart(text, settingsValues);
         final int spaceState = mSpaceState;
         if (!apart) mSpaceState = SpaceState.NONE; // a comma that was spoken belongs to the word before it
-        final boolean front = apart && SpaceState.PHANTOM != mSpaceState && somethingEndsBeforeCursor(settingsValues);
+        final boolean front = apart && SpaceState.PHANTOM != mSpaceState && somethingEndsBeforeCursor(text, settingsValues);
         final CharSequence following = mConnection.getTextAfterCursor(3, 0); // an emoji, or a sign and what it stands before
         final boolean behind = spaces && !TextUtils.isEmpty(following) && standsApart(following, settingsValues);
         final String spoken = withCapitals(text, settingsValues, front || SpaceState.PHANTOM == mSpaceState);
@@ -333,26 +333,41 @@ public final class InputLogic {
         return outcome;
     }
 
-    /** Whether {@code text} and a word before it have a space between them: a word, an emoji, a sign that opens something, a dash. */
+    /** Whether {@code text} and a word before it have a space between them: a word, an amount, an emoji, a sign that opens something, a dash. */
     private static boolean standsApart(final CharSequence text, final SettingsValues settingsValues) {
         final int first = Character.codePointAt(text, 0);
+        final int type = Character.getType(first);
         if (Character.isLetterOrDigit(first) || settingsValues.isUsuallyPrecededBySpace(first) || StringUtilsKt.isEmoji(first)
-                || "\u201E\u201A\u00BF\u00A1".indexOf(first) >= 0) return true;
+                || type == Character.CURRENCY_SYMBOL || type == Character.OTHER_NUMBER && "\u00B9\u00B2\u00B3".indexOf(first) < 0 // "\u00BD", no "m\u00B2"
+                || "\u201E\u201A\u00BF\u00A1\u00A7".indexOf(first) >= 0) return true;
         if (text.length() < 2) return false;
         final int second = Character.codePointAt(text, 1); // the signs below are single characters
+        if ("-+\u2212".indexOf(first) >= 0 && Character.isDigit(second)) return true; // "-5 Grad", "+49"
         return "-\u2013\u2014".indexOf(first) >= 0 ? Character.isWhitespace(second) // no hyphen: "gut – aber"
                 : "\"'\u201C\u201D\u2018\u2019\u00AB\u00BB#@".indexOf(first) >= 0 && Character.isLetterOrDigit(second); // a quote that opens, a tag
     }
 
-    /** Whether something that a word stands apart from ends right before the cursor: a word, a number, an emoji, a sign, a quote. */
-    private boolean somethingEndsBeforeCursor(final SettingsValues settingsValues) {
+    /** Languages that join a short word to the next one with an apostrophe. */
+    private static final java.util.Set<String> ELISION_LANGUAGES = java.util.Set.of("fr", "it", "ca", "oc");
+    private static final java.util.regex.Pattern OPEN_SINGLE_QUOTE = java.util.regex.Pattern.compile("(?:^|[\\s(\\[])['\u2018]");
+
+    /** Whether something that {@code spoken} stands apart from ends right before the cursor: a word, a number, an emoji, a sign, a quote. */
+    private boolean somethingEndsBeforeCursor(final String spoken, final SettingsValues settingsValues) {
         final CharSequence cached = mConnection.getTextBeforeCursor(32, 0); // long enough for an emoji of several code points
         String text = cached == null ? "" : cached.toString();
-        if (!text.isEmpty() && "\"'\u201C\u201D\u2018\u2019\u00AB\u00BB".indexOf(text.charAt(text.length() - 1)) >= 0)
+        final char sign = text.isEmpty() ? ' ' : text.charAt(text.length() - 1);
+        if ("\"'\u201C\u201D\u2018\u2019\u00AB\u00BB".indexOf(sign) >= 0) {
             text = text.substring(0, text.length() - 1); // a quote closes when it stands directly behind something
+            // but not here: 'he says:"Hello' (unless one is open already: '"part 1:"')
+            if (text.endsWith(":") && sign == '"' && (text.length() - text.replace("\"", "").length()) % 2 == 0) return false;
+            if (!text.isEmpty() && isApostrophe(sign) && Character.isLetter(text.codePointBefore(text.length()))
+                    && ELISION_LANGUAGES.contains(settingsValues.mLocale.getLanguage())
+                    && !OPEN_SINGLE_QUOTE.matcher(text).find()) return false; // "l'" + "homme"
+        }
         if (text.isEmpty()) return false;
         final int last = text.codePointBefore(text.length());
-        if (last == '\u2013' || last == '\u2014') // a dash between words, not "10–20"
+        if (last == '-' && Character.isDigit(spoken.codePointAt(0))) return false; // it may be a minus
+        if ("-\u2013\u2014".indexOf(last) >= 0) // a dash between words, not "10–20"
             return text.length() == 1 || Character.isWhitespace(text.charAt(text.length() - 2));
         final int type = Character.getType(last);
         return Character.isLetterOrDigit(last) || settingsValues.isUsuallyFollowedBySpace(last)
@@ -408,6 +423,11 @@ public final class InputLogic {
         int letters = rest.length();
         while (letters > 0 && isApostrophe(rest.charAt(letters - 1))) letters--;
         if (letters > 0) mConnection.setSelection(cursor + letters, cursor + letters);
+    }
+
+    /** Fork, stage 135: the text did not go in: the cursor goes back from the end of the word to where the user had it. */
+    public void returnToWord(final int position) {
+        if (position >= 0 && getCursor() > position) mConnection.setSelection(position, position);
     }
 
     /** Fork, stage 135: where the cursor is as far as the keyboard knows, -1 when something is selected or it does not know. */

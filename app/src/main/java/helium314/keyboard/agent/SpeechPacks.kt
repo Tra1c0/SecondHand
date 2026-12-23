@@ -43,10 +43,14 @@ object SpeechPacks {
     private var tags = emptyList<String>()
     private var packs = emptyMap<String, SpeechPack>()
     private var page: ((Map<String, SpeechPack>) -> Unit)? = null
-    /** On their way, as far as anybody told: the connection stays for them. */
-    private val loading = HashSet<String>()
+    /** On their way, as far as anybody told, with the name the recognizer has for the pack: the connection stays for them. */
+    private val loading = HashMap<String, String>()
+    /** What the phone had of the language when its download began, maybe with another region: that is not the pack on its way. */
+    private val had = HashMap<String, String?>()
     /** When something was heard of a download last. Without an entry the lists decide what the page shows. */
     private val heard = HashMap<String, Long>()
+    /** Asked for, and this recognizer does not tell whether it loads: without its lists saying so that is a hope for a while only. */
+    private val hoped = HashSet<String>()
     /** Loaded while the page is open: the lists may take a moment to know. */
     private val arrived = HashSet<String>()
     private var question = 0
@@ -63,6 +67,12 @@ object SpeechPacks {
     /** Whether a [recognizer] that a dictation is done with has to stay for now: a pack loads, and the download might end with the connection. */
     fun keep(recognizer: SpeechRecognizer): Boolean = loading.isNotEmpty().also { if (it) kept += recognizer }
 
+    /** Whether the pack for [tag] is on its way for certain: the recognizer said how far it is, and not long ago. */
+    fun isLoading(tag: String): Boolean {
+        val pack = packs[tag] ?: return false
+        return pack.percent != null && heard[tag]?.let { !isSilent(tag, pack, it) } == true
+    }
+
     /** The page shows the packs of the languages [tags]; [onChange] gets them now and whenever something changes. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     fun open(context: Context, tags: List<String>, onChange: (Map<String, SpeechPack>) -> Unit) {
@@ -78,9 +88,8 @@ object SpeechPacks {
         val report = wanted?.takeIf { SystemClock.elapsedRealtime() - wantedAt < WANTED_MILLIS }
         wanted = null
         if (report == null || report.asked !in tags) return ask(app)
-        languages = report.languages
-        show()
-        load(app, report.asked, report.pack ?: report.asked)
+        report.languages?.let { languages = it; show() } // without lists the other rows wait for the next question
+        if (isLoading(report.asked)) ask(app) else load(app, report.asked, report.pack ?: report.asked)
     }
 
     /** The page is gone. What is loading goes on. */
@@ -97,7 +106,7 @@ object SpeechPacks {
     /** Loads the pack of the layout's language [tag], which the recognizer knows as [name]. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun load(app: Context, tag: String, name: String, again: Boolean = false) {
-        news(tag, SpeechPack(SpeechPack.State.LOADING))
+        news(tag, name, SpeechPack(SpeechPack.State.LOADING))
         connect(app) { loader ->
             if (loader == null || runCatching { start(app, loader, tag, name, again) }.isFailure) end(tag, SpeechPack(SpeechPack.State.FAILED))
         }
@@ -109,7 +118,7 @@ object SpeechPacks {
         val request = OnDeviceSpeechEngine.request(name)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             loader.triggerModelDownload(request)
-            return news(tag, SpeechPack(SpeechPack.State.PLANNED))
+            return news(tag, name, SpeechPack(SpeechPack.State.PLANNED), sure = false)
         }
         loader.triggerModelDownload(request, { told.post(it) }, object : ModelDownloadListener {
             override fun onProgress(completedPercent: Int) = goesOn(SpeechPack(SpeechPack.State.LOADING, completedPercent.coerceIn(0, 100)))
@@ -124,7 +133,7 @@ object SpeechPacks {
                     // nothing was started: this recognizer loads without telling how it goes
                     error == SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS -> {
                         runCatching { loader.triggerModelDownload(request) }
-                        goesOn(SpeechPack(SpeechPack.State.PLANNED))
+                        goesOn(SpeechPack(SpeechPack.State.PLANNED), sure = false)
                     }
                     error == SpeechConnection.LOST && !again -> { lost(); load(app, tag, name, again = true) }
                     // it has the language with another region only and did not say so
@@ -133,8 +142,8 @@ object SpeechPacks {
                 }
             }
 
-            private fun goesOn(pack: SpeechPack) {
-                news(tag, pack)
+            private fun goesOn(pack: SpeechPack, sure: Boolean = true) {
+                news(tag, name, pack, sure)
                 if (next == null) lookAgain(app) // it had been given up
             }
         })
@@ -153,11 +162,14 @@ object SpeechPacks {
         connect(app) { asker -> if (asker == null) answer(null, 0) else asker.askLanguages(tags.firstOrNull() ?: return@connect, main, ::answer) }
     }
 
-    /** The lists are looked at again from time to time while a pack is on its way, and until they have come once: the service may only be starting. */
+    /**
+     * The lists are looked at again from time to time while a pack is not there but could come: nobody tells how the recognizer's own
+     * question was answered, nor what became of a download after a lost connection. And until they have come once: the service may only be starting.
+     */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun lookAgain(app: Context) {
         next?.let(main::removeCallbacks)
-        val open = languages == null || packs.values.any { it.state == SpeechPack.State.LOADING || it.state == SpeechPack.State.PLANNED }
+        val open = languages == null || packs.values.any { it.state != SpeechPack.State.READY && it.state != SpeechPack.State.UNSUPPORTED }
         next = Runnable { ask(app) }.takeIf { page != null && open }?.also { main.postDelayed(it, AGAIN_MILLIS) }
     }
 
@@ -174,9 +186,11 @@ object SpeechPacks {
         val known = languages
         val before = packs[tag]
         val sign = heard[tag]
+        val here = known?.here(tag)
+        val name = loading[tag]
         return when {
-            known?.here(tag) != null || tag in arrived -> SpeechPack(SpeechPack.State.READY)
-            before != null && sign != null && !isSilent(before, sign) -> before
+            tag in arrived || here != null && (name == null || sameTag(name, here) || had[tag]?.let { sameTag(it, here) } != true) -> SpeechPack(SpeechPack.State.READY)
+            before != null && sign != null && !isSilent(tag, before, sign) -> before
             known?.coming(tag) != null -> SpeechPack(SpeechPack.State.PLANNED)
             sign != null -> SpeechPack(SpeechPack.State.FAILED)
             before?.state == SpeechPack.State.FAILED -> before // the number stays to be read
@@ -186,14 +200,26 @@ object SpeechPacks {
         }
     }
 
-    /** Whether more should have been heard of a [pack] that loads since the last [sign] of it. */
-    private fun isSilent(pack: SpeechPack, sign: Long) = pack.state == SpeechPack.State.LOADING &&
-        SystemClock.elapsedRealtime() - sign >= if (pack.percent == null) STARTED_MILLIS else PROGRESS_MILLIS
+    /** Whether two tags are the same in the spellings of two services ("de-DE", "de_DE"). */
+    private fun sameTag(a: String, b: String) = a.replace('_', '-').equals(b.replace('_', '-'), ignoreCase = true)
 
-    private fun news(tag: String, pack: SpeechPack) {
-        loading += tag
+    /** Whether more should have been heard of the [pack] of [tag] since the last [sign] of it. One that the system planned may take its time. */
+    private fun isSilent(tag: String, pack: SpeechPack, sign: Long): Boolean {
+        val limit = when {
+            pack.state == SpeechPack.State.LOADING -> if (pack.percent == null) STARTED_MILLIS else PROGRESS_MILLIS
+            tag in hoped -> PROGRESS_MILLIS
+            else -> return false
+        }
+        return SystemClock.elapsedRealtime() - sign >= limit
+    }
+
+    private fun news(tag: String, name: String, pack: SpeechPack, sure: Boolean = true) {
+        if (sure) hoped -= tag else hoped += tag
+        if (tag !in loading) had[tag] = languages?.here(tag)
+        loading[tag] = name
         heard[tag] = SystemClock.elapsedRealtime()
         set(tag, pack)
+        if (page == null) close() // the time until it is given up begins anew
     }
 
     private fun end(tag: String, pack: SpeechPack) {
@@ -236,9 +262,12 @@ object SpeechPacks {
         languages = null
     }
 
-    /** When the recognizer cannot be reached, only its listener is told, not the one of a download. */
+    /** When the recognizer cannot be reached, only its listener is told, not the one of a download. The next try needs a new one: this one still holds the old requests. */
     private object Unreachable : RecognitionListener {
-        override fun onError(error: Int) = loading.toList().forEach { end(it, SpeechPack(SpeechPack.State.FAILED, code = error)) }
+        override fun onError(error: Int) {
+            loading.keys.toList().forEach { end(it, SpeechPack(SpeechPack.State.FAILED, code = error)) }
+            drop()
+        }
         override fun onReadyForSpeech(params: Bundle?) = Unit
         override fun onBeginningOfSpeech() = Unit
         override fun onRmsChanged(rmsdB: Float) = Unit
@@ -257,5 +286,6 @@ object SpeechPacks {
     private const val PROGRESS_MILLIS = 120_000L
     /** A page that comes back at once finds its recognizer again. */
     private const val CLOSED_MILLIS = 2_000L
+    /** How long the connection stays for a download without the page, from the last thing heard of it. */
     private const val LOADING_MILLIS = 10 * 60_000L
 }

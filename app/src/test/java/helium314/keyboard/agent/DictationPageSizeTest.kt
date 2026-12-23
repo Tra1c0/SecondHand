@@ -107,6 +107,64 @@ class DictationPageSizeTest {
         }
     }
 
+    /** The longest lines end with the advice what to do. */
+    @Test fun theLineIsNotCut() {
+        for (width in listOf(1200, 900, 600)) for (message in listOf(R.string.agent_dictation_unclear, R.string.agent_insert_cut, R.string.agent_dictation_not_taken)) {
+            page.showKept("Hallo", message, again = false)
+            layOut(width)
+            val line: TextView = page.findViewById(R.id.agent_dictation_status)
+            assertTrue((0 until line.layout.lineCount).all { line.layout.getEllipsisCount(it) == 0 } && line.layout.height <= line.height, "${line.text} at $width")
+            if (width == 1200) assertEquals(BlockStrip.px(context, 13f), line.textSize, 1f)
+        }
+    }
+
+    @Test @Config(qualifiers = "en-w369dp-h821dp-520dpi")
+    fun inEnglishNothingIsCutEither() {
+        noWordOfAStepIsBroken()
+        theLineIsNotCut()
+    }
+
+    /** The clipboard is the pattern: its line begins at the same place, and its back key and title stand at the same height. */
+    @Test fun theLineBeginsWhereTheOneOfTheClipboardDoes() {
+        page.showReview("Hallo")
+        layOut()
+        assertEquals(BlockStrip.px(context, 11.7f), place(R.id.agent_dictation_status).left.toFloat(), 1.5f)
+        val density = context.resources.displayMetrics.density
+        assertEquals(22 * density, place(R.id.agent_dictation_close).exactCenterY(), 2f)
+    }
+
+    /** With nothing to do the text has the whole plate: no empty ground below it, and round corners. */
+    @Test fun withoutAStepTheTextHasTheWholePlate() {
+        page.showReview("Hallo")
+        layOut()
+        val before = place(stone)
+        page.showProblem(DictationProblem.of(context, dev.agentkeyboard.core.DenialReason.INCOGNITO))
+        layOut()
+        assertEquals(emptyList(), steps)
+        assertEquals(KEYBOARD - BlockStrip.px(context, BlockPanel.EDGE), place(stone).bottom.toFloat(), 2f)
+        val all = BlockPanel.TOP_START or BlockPanel.TOP_END or BlockPanel.BOTTOM_START or BlockPanel.BOTTOM_END
+        assertEquals(all, (stone.background as BlockPanel.Stone).corners)
+        page.showReview("Hallo")
+        layOut()
+        assertEquals(before, place(stone))
+        assertEquals(BlockPanel.TOP_START or BlockPanel.TOP_END, (stone.background as BlockPanel.Stone).corners)
+    }
+
+    /** The next step is lit only when it can be done, and it shows a finger on it: a light on a lit stone needs another colour. */
+    @Test fun theLitStepShowsThatItIsPressed() {
+        fun look(id: Int) = (page.findViewById<View>(id).background as BlockPanel.Stone).let { it.fill to it.light }
+        val palette = BlockStyle.palette(BlockLooks.DEFAULT)
+        page.showStarting()
+        assertEquals(palette.key to palette.lit, look(R.id.agent_dictation_done))
+        page.showListening("")
+        assertEquals(palette.lit to android.graphics.Color.WHITE, look(R.id.agent_dictation_done))
+        assertEquals(palette.key to palette.lit, look(R.id.agent_dictation_cancel))
+        page.showProcessing()
+        assertEquals(palette.key to palette.lit, look(R.id.agent_dictation_done))
+        page.showReview("Hallo")
+        assertEquals(palette.lit to android.graphics.Color.WHITE, look(R.id.agent_dictation_insert))
+    }
+
     /** A finger on the title is no tap on the text: the text would light up like a key and could not be read. */
     @Test fun theTextIsNoKey() {
         page.showReview("Hallo")

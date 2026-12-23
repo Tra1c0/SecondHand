@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.os.SystemClock
 import android.text.TextPaint
+import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
@@ -19,9 +20,11 @@ import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.TextViewCompat
 import helium314.keyboard.keyboard.BlockMotion
 import helium314.keyboard.keyboard.BlockPanel
 import helium314.keyboard.keyboard.BlockStyle
+import helium314.keyboard.keyboard.clipboard.FlatClipboard
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.suggestions.BlockStrip
 
@@ -43,7 +46,7 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
     internal val bar = BlockListenBar(context, palette)
     private val words = label(R.id.agent_dictation_text, WORDS_TEXT, BlockStyle.face(500, 100), palette.ink)
     private val note = label(R.id.agent_dictation_note, STATUS_TEXT, BlockStyle.face(550, 100), palette.dim)
-    private val detail = label(R.id.agent_dictation_detail, DETAIL_TEXT, BlockStyle.face(500, 100), palette.dim)
+    private val detail = label(R.id.agent_dictation_detail, STATUS_TEXT, BlockStyle.face(550, 100), palette.dim)
     private val scroll = ScrollView(context)
 
     private val also = stone(R.id.agent_dictation_also) { alsoHelp?.let { onHelp?.invoke(it) } }
@@ -63,6 +66,7 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
     private var following = false
 
     private val plates = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val row = LinearLayout(context).apply { isBaselineAligned = false }
     private val headerHeight = resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height)
     /** The page has another state: it is shown from its line on when it does not fit. */
     private var fromTheLine = false
@@ -75,10 +79,13 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
         plates.setPadding(0, 0, 0, units(BlockPanel.EDGE))
         addView(plates, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        val header = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, Math.round(FlatClipboard.STRIP_TOP_DP * resources.displayMetrics.density), 0, 0)
+        }
         val back = ImageButton(context, null, 0).apply {
             id = R.id.agent_dictation_close
-            contentDescription = context.getString(R.string.agent_panel_close)
+            contentDescription = context.getString(R.string.agent_clipboard_back)
             setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_arrow_back)?.mutate()?.apply { setTint(palette.ink) })
             // it may stand where the microphone was tapped
             setOnClickListener { act(openedAt) { onClose?.invoke() } }
@@ -93,9 +100,12 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
 
         status.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         status.gravity = Gravity.CENTER_VERTICAL
-        status.maxLines = 2
+        status.maxLines = 3 // on a narrow keyboard, written smaller: the end of the line says what to do
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(status, units(STATUS_TEXT_LEAST), units(STATUS_TEXT), 1, TypedValue.COMPLEX_UNIT_PX)
+        status.ellipsize = TextUtils.TruncateAt.END
         val line = FrameLayout(context)
-        line.addView(status, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { marginStart = units(STATUS_START); marginEnd = units(STATUS_START) })
+        val start = units(STATUS_START) - units(BlockPanel.EDGE) // the line stands in by the edge already
+        line.addView(status, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { marginStart = start; marginEnd = start })
         line.addView(bar, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
         plates.addView(line, plate(units(LINE)))
 
@@ -120,7 +130,6 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
         scroll.addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         plates.addView(scroll, plate(units(WORDS_LEAST)))
 
-        val row = LinearLayout(context).apply { isBaselineAligned = false }
         steps.forEach { row.addView(it, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)) }
         plates.addView(row, plate(units(STEP)).apply { topMargin = units(BlockPanel.GAP) })
         hide()
@@ -129,7 +138,7 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         fitSteps(MeasureSpec.getSize(widthMeasureSpec))
         // the text has all the room that the other parts leave, and one line at least
-        val others = headerHeight + units(LINE) + units(BlockPanel.GAP) + units(STEP) + units(BlockPanel.EDGE)
+        val others = headerHeight + units(LINE) + (if (row.visibility == GONE) 0 else units(BlockPanel.GAP) + units(STEP)) + units(BlockPanel.EDGE)
         val height = maxOf(MeasureSpec.getSize(heightMeasureSpec) - others, units(WORDS_LEAST))
         if (scroll.layoutParams.height != height) {
             scroll.layoutParams.height = height
@@ -166,8 +175,8 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
         if (text != 0) setText(text)
         isAllCaps = false
         gravity = Gravity.CENTER
-        maxLines = 2
-        ellipsize = android.text.TextUtils.TruncateAt.END
+        maxLines = STEP_LINES
+        ellipsize = TextUtils.TruncateAt.END
         setTextSize(TypedValue.COMPLEX_UNIT_PX, BlockStrip.px(context, STEP_TEXT))
         typeface = BlockStyle.face(650, 100)
         val side = units(STEP_PADDING)
@@ -184,20 +193,33 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
         if (visibility != VISIBLE) (parent as? AgentKeyboardFrame)?.ignoreSecondTap()
     }
 
-    /** No word of a step is broken: on a keyboard of this [width] that is too narrow all of them are written smaller. */
+    /** No word of a step is broken or left out: on a keyboard of this [width] that is too narrow all of them are written smaller. */
     private fun fitSteps(width: Int) {
         if (offered.isEmpty()) return
         val room = (width - 2 * units(BlockPanel.EDGE) - (offered.size - 1) * units(BlockPanel.GAP)) / offered.size - 2 * units(STEP_PADDING) - 1
-        val words = offered.flatMap { it.text.split(' ') }
         val paint = TextPaint(done.paint)
         paint.textSize = BlockStrip.px(context, STEP_TEXT)
         val least = BlockStrip.px(context, STEP_TEXT_LEAST)
-        while (paint.textSize > least && words.maxOf(paint::measureText) > room) paint.textSize -= 1f
+        fun fits(text: CharSequence): Boolean {
+            val words = text.split(' ')
+            var lines = 1
+            var line = ""
+            for (word in words) {
+                if (paint.measureText(word) > room) return false
+                val longer = if (line.isEmpty()) word else "$line $word"
+                if (paint.measureText(longer) <= room) line = longer else { lines++; line = word }
+            }
+            return lines <= STEP_LINES && lines * paint.fontSpacing <= units(STEP)
+        }
+        while (paint.textSize > least && !offered.all { fits(it.text) }) paint.textSize -= 1f
         offered.filter { it.textSize != paint.textSize }.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_PX, paint.textSize) }
     }
 
-    /** What can be done now, from the start of the row to its end; [lit] is the next step. */
+    /** What can be done now, from the start of the row to its end; [lit] is the next step. With nothing to do the text has the whole plate. */
     private fun offer(vararg shown: Button, lit: Button? = shown.lastOrNull()) {
+        row.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
+        (scroll.background as BlockPanel.Stone).corners = BlockPanel.TOP_START or BlockPanel.TOP_END or
+            (if (shown.isEmpty()) BlockPanel.BOTTOM_START or BlockPanel.BOTTOM_END else 0)
         if (shown.toList() != offered) {
             offeredAt = SystemClock.uptimeMillis()
             if (offered.isEmpty()) openedAt = offeredAt
@@ -212,7 +234,8 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
             step.alpha = 1f
             val stone = step.background as BlockPanel.Stone
             stone.corners = (if (step === shown.first()) BlockPanel.BOTTOM_START else 0) or (if (step === shown.last()) BlockPanel.BOTTOM_END else 0)
-            stone.fill = if (step === lit) palette.lit else palette.functionalKey
+            stone.fill = if (step === lit) palette.lit else palette.key
+            stone.light = if (step === lit) Color.WHITE else palette.lit // as the Enter key and the microphone
             val ink = if (step === lit) palette.onLit else palette.ink
             stone.onInk = { step.setTextColor(BlockMotion.mix(ink, palette.onLit, it)) }
             step.setTextColor(BlockMotion.mix(ink, palette.onLit, stone.inkNow))
@@ -246,7 +269,7 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
     fun showStarting() {
         bar.stop()
         page(R.string.agent_dictation_starting, "", listening = true)
-        offer(cancel, done)
+        offer(cancel, done, lit = null)
         usable(done, false)
     }
 
@@ -265,7 +288,7 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
         val heard = words.text.toString()
         bar.stop()
         page(R.string.agent_dictation_processing, heard, listening = true)
-        offer(cancel, done)
+        offer(cancel, done, lit = null)
         usable(done, false)
     }
 
@@ -322,19 +345,21 @@ class DictationView @JvmOverloads constructor(context: Context, attrs: Attribute
     private companion object {
         // lengths in units of the Block design (BlockStrip.px)
         const val LINE = 42f // the height of the bar
-        const val STATUS_TEXT = 13.5f
-        const val STATUS_START = 11.7f // as the line above the cards of the clipboard
+        const val STATUS_TEXT = 13f // this and the next as the line above the cards of the clipboard
+        const val STATUS_TEXT_LEAST = 9f
+        const val STATUS_START = 11.7f
         const val WORDS_TEXT = 17f
         const val WORDS_LINE = 1.12f
         const val WORDS_PADDING = 16f
         const val WORDS_LEAST = 60f // one line with its padding
-        const val DETAIL_TEXT = 12f
+
         const val SMALL_PRINT_GAP = 8f
         const val STEP = 52f
         const val STEP_TEXT = 15f
         const val STEP_TEXT_LEAST = 8f
+        const val STEP_LINES = 3
         const val STEP_PADDING = 8f
-        const val OFF_ALPHA = 0.45f
+        const val OFF_ALPHA = 0.4f
         const val SECOND_TAP_MILLIS = 400L
     }
 }

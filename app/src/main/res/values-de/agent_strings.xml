@@ -236,7 +236,7 @@
     <string name="agent_dictation_title">Diktat</string>
     <string name="agent_dictation_description">Das Diktat nutzt nur die Erkennung, die Android für Spracherkennung auf dem Gerät bereitstellt (ab Android 12). Die Erkennung macht dieser Systemdienst, nicht die Tastatur. Die Tastatur verwendet nie die allgemeine Erkennung von Android, die Ton an einen Server senden kann; fehlt die Erkennung auf dem Gerät, gibt es einfach kein Diktat. Das Gehörte wird zuerst angezeigt und erst eingefügt, wenn du „Einfügen“ antippst. Diktierter Text wird nicht gelernt.</string>
     <string name="agent_dictation_available">Die Spracherkennung auf dem Gerät ist verfügbar.</string>
-    <string name="agent_dictation_unavailable">Auf diesem Gerät gibt es keine Spracherkennung, die auf dem Gerät bleibt. Das Diktat bleibt aus; es wird nichts gesendet.</string>
+    <string name="agent_dictation_unavailable">Dieses Telefon hat keine Spracherkennung, die auf dem Gerät arbeitet. Das Diktat bleibt aus; es wird nichts gesendet.</string>
     <string name="agent_dictation_permission_granted">Das Mikrofon ist für das Diktat erlaubt.</string>
     <string name="agent_dictation_permission_missing">Das Mikrofon ist noch nicht erlaubt.</string>
     <string name="agent_dictation_allow">Mikrofon erlauben</string>
@@ -264,6 +264,7 @@
     <string name="agent_dictation_hint">Was du sagst, erscheint hier.</string>
     <string name="agent_dictation_off">Das Mikrofon ist aus.</string>
     <string name="agent_dictation_not_taken">Nicht eingefügt. Du kannst den Text kopieren.</string>
+    <string name="agent_dictation_copied">Text kopiert</string>
     <string name="agent_dictation_unclear">Unklar, ob der Text im Feld steht. Sieh erst nach und kopiere ihn, wenn er fehlt.</string>
     <string name="agent_dictation_stale">Das Feld oder die Schreibmarke hat sich geändert. Das Gesprochene ist verworfen.</string>
     <string name="agent_dictation_protected">Hier ist das Diktat aus: Passwortfeld, Inkognito oder gesperrtes Telefon.</string>

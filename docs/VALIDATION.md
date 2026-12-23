@@ -9,16 +9,31 @@ Meldung über die Tastatursprache). Aufbau und Regeln: `docs/ARCHITECTURE.md` �
   Mikrofon erlaubt, die Sprache abgelehnt. Gefragt wurde nach „de“ ohne Region. Ob ihm die Region oder das Sprachpaket fehlte, zeigt erst sein Telefon: Die Seite nennt jetzt Nummer, Sprachen und Dienst.
 - **Automatische Tests:** alle Klassen, die Diktat, Einfügen, Leiste, Seiten oder Einstellungen berühren, auch mit der echten Vorschlags-Engine und `InputLogicTest` vollständig: 830 Tests, 2 Fehler. Der eine ist der alte
   Hangul-Test, den auch das Ursprungsprojekt hat. Der andere erwartete bei jedem Link in die Einstellungen eine Gruppe; seit 135 kann ein Link auch eine Zeile nennen. Der Test prüft jetzt beides (Gruppe offen, Zeile
-  sichtbar). Nach den Korrekturen aus der Prüfung noch einmal 615 Tests der betroffenen Klassen, 1 Fehler (Hangul). `OnDeviceSpeechEngineTest` und `SpeechPacksTest` spielen den Dienst nach: jede Reihenfolge von Meldung und
+  sichtbar). Nach den Korrekturen aus der ersten Prüfung noch einmal 615 Tests der betroffenen Klassen, nach denen aus der zweiten 901, im letzten Stand 903 (35 Klassen), je 1 Fehler (Hangul). `OnDeviceSpeechEngineTest` und `SpeechPacksTest` spielen den Dienst nach: jede Reihenfolge von Meldung und
   Listen, andere Region, abgerissene Verbindung, Schweigen, Laden mit und ohne Verlauf. `DictationFlowTest` spielt die ganze Tastatur: Tippen, Mikrofon mitten im Wort, späte Meldungen der App, Einfügen neben jedem Zeichen,
   abgelehnter und gekürzter Text, Doppeltipp. `DictationPageSizeTest` misst die Seite in niedrigen und schmalen Fenstern.
-- **Lint** fand drei Aufrufe, die auf Android 5 bis 11 fehlen (einer davon beim Bestimmen der Sprache); behoben, danach 0 Fehler.
+- **Lint** fand vier Aufrufe, die auf Android 5 bis 11 fehlen (einer davon beim Bestimmen der Sprache); behoben, danach 0 Fehler.
 - **Bilder:** alle 14 Zustände der Seite in zwei Looks und die Zeilen in den Einstellungen, je angesehen. Daran behoben: fehlende Fugen zwischen später gezeigten Steinen, umbrechende Beschriftung, Kleingedrucktes ohne Platz.
 - **Prüfer (nur lesend):** Vier Leser (Projektregeln, Erkennung, Seite, Einfügen) meldeten 36 Punkte; ein zweiter Leser prüfte die Befunde nach und fand weitere. Die schwersten, alle behoben und mit Test:
   Ein Diktat kappte das laufende Laden eines Sprachpakets, danach antwortete der Dienst nur noch „getrennt“; schwieg der Dienst, stand „Wird geladen“ für immer da; nach einem Diktat bot die Leiste das letzte Wort an, und
   ein Tipp darauf schrieb es ein zweites Mal; die zweite Hälfte eines Doppeltipps auf „Einfügen“ drückte die Taste darunter, auch Senden; das Mikrofon versetzte den Cursor, obwohl nichts eingefügt wurde; neben „…“, „%“,
-  Emojis und Anführungszeichen fehlte der Abstand; auf niedrigen Tastaturen verschwanden die Knöpfe. Bewusst gelassen: Den kurzen Hinweis über der Leiste (markierter Text,
+  Emojis und Anführungszeichen fehlte der Abstand; auf niedrigen Tastaturen verschwanden die Knöpfe. Drei weitere Gegenprüfer brachen am Nutzungslimit ab und wurden nicht wiederholt; einer hatte bis dahin rund 130 Zeilen
+  des Codes probeweise verändert: Die Tests bemerkten fast alle; für die wichtigsten der übrigen gibt es seitdem Tests, der Rest ist gleichwertig oder ein zweiter Schutz. Bewusst gelassen: Den kurzen Hinweis über der Leiste (markierter Text,
   Passwortfeld) liest TalkBack nicht vor; er stammt vom Ursprungsprojekt.
+- **Zweite Prüfung, nur der Korrekturen** (zwei Leser, zwei Gegenprüfer): 16 Befunde, alle bestätigt, und zehn weitere der Gegenprüfer. Der schwerste: Ein nicht angenommener Text blieb auch dann lesbar, wenn
+  man auf einer Webseite in ein anderes Feld ging. Außerdem: „$5“ und „-5 Grad“ klebten am Wort davor; nach einem abgelehnten Text blieb der Cursor am Wortende; nach dem Fenster des Dienstes wurde der Stand
+  eines Sprachpakets nie wieder nachgesehen; der Knopf konnte dasselbe Paket zweimal laden; ein langsamer Download verlor nach 10 min seine Verbindung; „Eingeplant“ stand da, obwohl niemand etwas eingeplant hatte.
+  Alle behoben, bis auf drei bewusst gelassene: Abstände bei französischen Anführungszeichen mit Leerzeichen, der stumme Toast für TalkBack und Apps, die das Versetzen der Schreibmarke ignorieren (dort geht nach dem
+  Lesen des Codes kein Text verloren).
+- **Letzter Blick auf diese Korrekturen** (zwei Leser): sechs kleine Befunde, alle behoben. Drei davon waren neu durch die Korrekturen: Ein zweiter Finger, der die Seite beim „Einfügen“ streifte, schaltete den Schutz vor
+  dem Doppeltipp aus; ein schließendes Anführungszeichen hinter einem Doppelpunkt oder nach einem französischen Wort verlor den Abstand; ein vom System eingeplantes Paket blieb auf „Eingeplant“, wenn es unter einer
+  anderen Region ankam. Dazu eine Sicherung: Meldet sich ein schon beendetes Diktat doch noch, wird das Mikrofon noch einmal abgeschaltet.
+- **Vergleich der Seite** mit Zwischenablage, Raster und Emoji-Seite (zwei Leser; einer bekam eine Kopie mit einem absichtlich eingebauten Fehler und fand ihn): behoben sind Einzug und Größe der Zeile, die Farbe ruhender
+  Knöpfe, „Fertig“ hell, obwohl es noch nicht ging, eine leere Reihe ohne Knöpfe, das Leuchten unter dem Finger auf hellen Steinen, Wörter und Zeichen in den Einstellungszeilen; auf halb so breiten Tastaturen waren
+  Meldungen und Knopfnamen abgeschnitten. Gewollt anders: Beim Zuhören sind Balken und „Fertig“ hell, und neben dem Zurück gibt es „Abbrechen“.
+- **GitHub, erster Stand der Etappe (`b8704630`):** alle Tests grün, Docs-Prüfung grün, Emulator 58 von 59 Szenarien; `autofill_inline` bekam in 13 s keine Chips (dieselbe Störung wie bei Etappe 79b und Build 68). In der Wiederholung war es grün, dafür
+  rissen zwei andere ihre Zeitgrenze (∞ nach 1002 ms; 2895 statt 3000 ms beobachtet). Jedes Szenario war mindestens einmal grün; keines davon startet das Diktat.
+  Ergebnis des ausgelieferten Stands: `docs/HANDOFF.md`, Build-Log.
 - **Nicht getestet:** ein echter Erkenner, ein echtes Mikrofon, Rechts-nach-links, sehr große Schrift.
 - **Nicht geprüft:** auf keinem Telefon. Ob „de-DE“ angenommen wird, ob das Paket da ist oder sich laden lässt und wie gut das Diktat versteht, zeigt nur das Gerät.
 

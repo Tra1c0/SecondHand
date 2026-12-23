@@ -10,7 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.widget.Toast
+import androidx.annotation.StringRes
 import dev.agentkeyboard.core.ApplyOutcome
 import dev.agentkeyboard.core.AnchorResult
 import dev.agentkeyboard.core.CaptureResult
@@ -232,9 +234,14 @@ class AgentEditorController @JvmOverloads constructor(
     /** Puts the spoken text in where the dictation began. */
     private fun insertSpoken(target: InsertionAnchor, text: String): ApplyOutcome {
         if (!cursorUnmoved(target) || !endWord(leaving = true)) return ApplyOutcome.REJECTED
-        val here = editor.captureAnchor() as? AnchorResult.Captured ?: return ApplyOutcome.REJECTED
+        val here = editor.captureAnchor() as? AnchorResult.Captured
         speaking = true
-        try { return editor.insert(here.anchor, text) } finally { speaking = false }
+        val outcome = try { here?.let { editor.insert(it.anchor, text) } } finally { speaking = false } ?: ApplyOutcome.REJECTED
+        if (outcome == ApplyOutcome.REJECTED) {
+            inputLogic.returnToWord(target.position)
+            inputLogic.cursor.let { if (it >= 0) editor.wordEnded(it) }
+        }
+        return outcome
     }
 
     private fun insertDictation() {
@@ -255,12 +262,13 @@ class AgentEditorController @JvmOverloads constructor(
     private fun keepSpoken(text: String, message: Int) {
         if (editor.protection() != null) { dictationUi.denied(DenialReason.STALE_CONTEXT); return }
         cutResult = text
+        keptAt = SystemClock.uptimeMillis()
         dictationPage?.showKept(text, message, again = !needsCursorRefresh)
     }
 
     private fun copyDictation() {
         if (dictation.isActive && dictation.editorChanged() || editor.protection() != null) { dictationUi.denied(DenialReason.STALE_CONTEXT); return }
-        copyToClipboard(dictation.reviewText ?: cutResult ?: return)
+        copyToClipboard(dictation.reviewText ?: cutResult ?: return, R.string.agent_dictation_copied)
     }
 
     private fun helpDictation(help: DictationProblem.Help) {
@@ -307,10 +315,18 @@ class AgentEditorController @JvmOverloads constructor(
     /** Stage 120: how the engine reads the current field, from the same [EditorInfo] as [editor] (the settings are read later). */
     private var fieldAttributes: helium314.keyboard.latin.InputAttributes? = null
 
-    /** [restarting]: the same field begins anew because the app has set its text. */
+    /** Stage 135: when [cutResult] was kept for the page of the dictation, and which field the keyboard writes in. */
+    private var keptAt = 0L
+    private var inField: List<Any?> = emptyList()
+
+    /** [restarting]: the same view begins anew: the app has set its text, or the user went to another field of a web page. */
     fun startEditor(info: EditorInfo, restarting: Boolean = false) {
-        // stage 135: an app that cuts a text sets the field again at once; what was spoken stays readable and can still be copied
-        val spoken = cutResult?.takeIf { restarting && dictationPage?.visibility == View.VISIBLE }
+        // stage 135: an app that cuts a text sets the field again at once; what was spoken stays readable and can still be copied.
+        // A little later it is the user who did something, in another field or in this one: then the page is over like every other
+        val before = inField
+        inField = listOf(info.packageName, info.fieldId, info.inputType)
+        val lost = restarting && dictation.isActive // the user was speaking or reading, and the field stays: a page that is gone needs a word
+        val spoken = cutResult?.takeIf { restarting && inField == before && SystemClock.uptimeMillis() - keptAt < SET_AGAIN_MILLIS && dictationPage?.visibility == View.VISIBLE }
         close(keep = dictationPage.takeIf { spoken != null })
         cutResult = spoken
         fieldAttributes = helium314.keyboard.latin.InputAttributes(info, false, ime.packageName)
@@ -321,6 +337,7 @@ class AgentEditorController @JvmOverloads constructor(
         needsCursorRefresh = false
         editor.startEditor(info.inputType, info.imeOptions, info.initialSelStart, info.initialSelEnd)
         if (spoken != null && editor.protection() != null) close()
+        if (lost) KeyboardSwitcher.getInstance().showToast(ime.getString(DictationProblem.messageOf(DenialReason.STALE_CONTEXT)), false)
     }
     /** Stage 120: the cursor the engine read from the text, when the one the field was started with was wrong. */
     fun cursorKnown(start: Int, end: Int) = editor.cursorKnown(start, end)
@@ -1474,12 +1491,12 @@ class AgentEditorController @JvmOverloads constructor(
         copyToClipboard(preparedResult ?: return)
     }
 
-    private fun copyToClipboard(text: String) {
+    private fun copyToClipboard(text: String, @StringRes said: Int = R.string.agent_panel_copied) {
         val clip = ClipData.newPlainText(ime.getString(R.string.english_ime_name), text)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
         (ime.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.setPrimaryClip(clip)
-        Toast.makeText(ime, R.string.agent_panel_copied, Toast.LENGTH_SHORT).show()
+        Toast.makeText(ime, said, Toast.LENGTH_SHORT).show()
     }
 
     fun close() = close(keep = null)
@@ -1530,6 +1547,8 @@ class AgentEditorController @JvmOverloads constructor(
 /** Stage 135: how often and after how long the dictation asks again whether the word of a gesture has arrived. */
 private const val GESTURE_TRIES = 3
 private const val GESTURE_MILLIS = 100L
+/** How soon an app sets a field again that it has cut. */
+private const val SET_AGAIN_MILLIS = 1_000L
 
 /** Denials that only mean "select the text now": a workflow chosen with `@wf` waits for them to pass. */
 private val WAITS_FOR_SELECTION = setOf(DenialReason.NO_SELECTION, DenialReason.COMPOSITION)

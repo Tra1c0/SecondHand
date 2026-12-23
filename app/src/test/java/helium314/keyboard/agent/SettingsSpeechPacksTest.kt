@@ -9,12 +9,15 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.lifecycle.Lifecycle
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.settings.screens.PLAN_ROW_TAG
 import helium314.keyboard.settings.screens.SettingsArea
+import helium314.keyboard.settings.screens.SettingsPlan
+import helium314.keyboard.settings.screens.SettingsSearch
 import helium314.keyboard.settings.screens.dictationAvailable
 import org.junit.After
 import org.junit.Before
@@ -89,7 +92,7 @@ class SettingsSpeechPacksTest : SettingsPageTest(SettingsArea.AI) {
 
         load("Deutsch")
         assertEquals(listOf("de-DE"), ShadowSpeechDownload.asked)
-        pack("Deutsch").assert(hasText("Wird geladen"))
+        pack("Deutsch").assert(hasText("Wird geladen …"))
         assertTrue(!loads("Deutsch"), "one tap is enough")
         tell { onProgress(40) }
         pack("Deutsch").assert(hasText("40 %"))
@@ -108,8 +111,22 @@ class SettingsSpeechPacksTest : SettingsPageTest(SettingsArea.AI) {
         has(installed = emptyList(), supported = listOf("de-DE"))
         load("Deutsch")
         repeat(3) { looper.idleFor(Duration.ofSeconds(10)); has(installed = emptyList(), supported = listOf("de-DE")) }
-        pack("Deutsch").assert(hasText("Die Spracherkennung antwortet nicht")).assert(hasText("Noch einmal"))
+        pack("Deutsch").assert(hasText("Vom Laden kam keine Rückmeldung")).assert(hasText("Noch einmal"))
         assertTrue(loads("Deutsch"))
+    }
+
+    /** Nothing of the recognizer stays when the page is left. */
+    @Test fun aPageOutOfSightLetsTheRecognizerGo() {
+        layouts()
+        page()
+        open("dictation")
+        val asked = shadowOf(assertNotNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer()))
+        has(installed = listOf("en-US"), supported = listOf("de-DE"))
+        looper.idleFor(Duration.ofSeconds(5))
+        assertTrue(!asked.isDestroyed, "the page is open")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        looper.idleFor(Duration.ofSeconds(5))
+        assertTrue(asked.isDestroyed)
     }
 
     /** Two packs of one language are told apart by their regions. */
@@ -132,9 +149,15 @@ class SettingsSpeechPacksTest : SettingsPageTest(SettingsArea.AI) {
         settle()
         assertTrue(hasRow("dictation_pack"), "the group is open")
         assertEquals(listOf("de-DE"), ShadowSpeechDownload.asked)
-        pack("Deutsch").assert(hasText("Wird geladen"))
+        pack("Deutsch").assert(hasText("Wird geladen …"))
         pack("Spanisch").assert(hasText("Laden"))
         assertEquals(1, compose.onAllNodes(hasTestTag(PLAN_ROW_TAG + "dictation_pack")).fetchSemanticsNodes().size)
+    }
+
+    @Test fun theSearchFindsThePackByItsLanguage() {
+        layouts()
+        val place = SettingsPlan.route(SettingsArea.AI, "dictation_pack")
+        for (term in listOf("Sprachpaket", "Spanisch")) assertTrue(place in SettingsSearch(app).find(term).map { it.route }, term)
     }
 
     @Test fun withoutARecognizerThereIsNothingToLoad() {

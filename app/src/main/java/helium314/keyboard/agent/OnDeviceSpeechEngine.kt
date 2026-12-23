@@ -64,6 +64,8 @@ class OnDeviceSpeechEngine(context: Context) : SpeechEngine {
     /** One [start]: listens with one recognizer, and once more at most, with the language the phone has or after a lost connection. */
     private inner class Attempt(private val wanted: String, private val listener: SpeechEngine.Listener) : RecognitionListener {
         private var recognizer: SpeechRecognizer? = null
+        /** It was told to stop and is kept for a download. */
+        private var silenced: SpeechRecognizer? = null
         private var asked = taken[wanted]?.takeIf { SystemClock.elapsedRealtime() - it.second < TAKEN_MILLIS }?.first ?: wanted
         private var partial = ""
         /** startListening was called and the recognizer has not said that it is over. */
@@ -109,11 +111,15 @@ class OnDeviceSpeechEngine(context: Context) : SpeechEngine {
         fun drop() {
             val old = recognizer ?: return
             recognizer = null
-            if (listening) runCatching { old.cancel() }
-            // the microphone may be on: then it goes off at once, whatever else is going on
-            if (listening || !SpeechPacks.keep(old)) SpeechConnection.end(old)
+            // the microphone may be on: that alone switches it off. The end of the recognizer would take the connection of a download along
+            val quiet = !listening || runCatching { old.cancel() }.isSuccess
             listening = false
+            partial = "" // a recognizer that is kept keeps its listener, but not what was spoken
+            if (quiet && SpeechPacks.keep(old)) silenced = old else SpeechConnection.end(old)
         }
+
+        /** Whether what the recognizer says still counts. A microphone that goes on after the end is switched off: the stop can overtake a start that waits for the service. */
+        private fun hears() = current.also { if (!it) silenced?.runCatching { cancel() } }
 
         private fun fail(error: DictationError, code: Int, said: SpeechReport = SpeechReport(wanted, code, tried = asked)) {
             report = said
@@ -123,9 +129,10 @@ class OnDeviceSpeechEngine(context: Context) : SpeechEngine {
 
         /** The recognition is over without a result: what was heard so far is not lost with it. */
         private fun end(error: DictationError, code: Int) {
-            if (partial.isBlank()) return fail(error, code)
+            val heard = partial
+            if (heard.isBlank()) return fail(error, code)
             release()
-            listener.onFinal(partial)
+            listener.onFinal(heard)
         }
 
         private val current get() = attempt === this && listening
@@ -138,12 +145,12 @@ class OnDeviceSpeechEngine(context: Context) : SpeechEngine {
             listener.onReady()
         }
 
-        override fun onReadyForSpeech(params: Bundle?) { if (current) sign() }
-        override fun onBeginningOfSpeech() { if (current) sign() }
+        override fun onReadyForSpeech(params: Bundle?) { if (hears()) sign() }
+        override fun onBeginningOfSpeech() { if (hears()) sign() }
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
         override fun onRmsChanged(rmsdB: Float) {
-            if (!current) return
+            if (!hears()) return
             sign()
             listener.onLevel(rmsdB)
         }
@@ -163,8 +170,9 @@ class OnDeviceSpeechEngine(context: Context) : SpeechEngine {
         override fun onResults(results: Bundle?) {
             if (!current) return
             listening = false
+            val heard = best(results).ifBlank { partial } // the words that were shown stay
             release()
-            listener.onFinal(best(results).ifBlank { partial }) // the words that were shown stay
+            listener.onFinal(heard)
         }
         override fun onError(error: Int) {
             if (!current) return
@@ -187,25 +195,27 @@ class OnDeviceSpeechEngine(context: Context) : SpeechEngine {
         /** The recognizer does not take the language: which ones does the phone have? Asked once, and one of them is tried at most. */
         private fun refused(code: Int) {
             taken.remove(wanted)
+            if (alive) listener.onWaiting() // it said "ready" and refused after that
+            alive = false
             val before = told
             when {
-                before != null -> give(SpeechReport(wanted, code, before.languages, loadable = true, tried = asked))
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ask(code)
-                else -> fail(DictationError.LANGUAGE, code)
+                before != null -> give(SpeechReport(wanted, code, before.languages, loads, tried = asked, first = before.code))
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> recognizer?.askLanguages(asked, waiting) { languages, _ ->
+                    if (attempt === this) tryAnother(SpeechReport(wanted, code, languages, loads, tried = asked))
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> tryAnother(SpeechReport(wanted, code, tried = asked))
             }
         }
 
-        @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-        private fun ask(code: Int) {
-            recognizer?.askLanguages(asked, waiting) { languages, _ ->
-                if (attempt !== this) return@askLanguages
-                val said = SpeechReport(wanted, code, languages, loadable = true, tried = asked).also { told = it }
-                // a recognizer that knows the language only with another region may name nothing before its first pack: then the usual one
-                val other = if (languages != null && !languages.silent) languages.here(wanted) else SpeechLanguage.usual(wanted).takeIf { code == SpeechReport.UNKNOWN }
-                if (other == null || other == asked) return@askLanguages give(said)
-                taken[wanted] = other to SystemClock.elapsedRealtime()
-                if (ending) fail(DictationError.NO_SPEECH, code) else listen(other) // done speaking already: the microphone stays off
-            }
+        @RequiresApi(Build.VERSION_CODES.S)
+        private fun tryAnother(said: SpeechReport) {
+            told = said
+            val languages = said.languages
+            // a recognizer that knows the language only with another region may not say so (none does before Android 13): then the usual one
+            val other = if (languages != null && !languages.silent) languages.here(wanted) else SpeechLanguage.usual(wanted).takeIf { said.code == SpeechReport.UNKNOWN }
+            if (other == null || other == asked) return give(said)
+            taken[wanted] = other to SystemClock.elapsedRealtime()
+            if (ending) fail(DictationError.NO_SPEECH, said.code) else listen(other) // done speaking already: the microphone stays off
         }
 
         private fun give(said: SpeechReport) = fail(if (said.pack != null) DictationError.LANGUAGE_MISSING else DictationError.LANGUAGE, said.code, said)
@@ -216,6 +226,9 @@ class OnDeviceSpeechEngine(context: Context) : SpeechEngine {
         internal const val ANSWER_MILLIS = 15_000L
         /** A day: then the wanted region is asked for again. */
         private const val TAKEN_MILLIS = 86_400_000L
+
+        /** Whether this Android can load a pack. */
+        private val loads get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
         /** What the recognizer is asked with, the same for listening, for its languages and for loading a pack. */
         internal fun request(languageTag: String): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)

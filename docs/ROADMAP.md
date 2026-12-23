@@ -71,7 +71,8 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
   „de“ ohne Region und warf „Sprache unbekannt“ und „Paket fehlt“ in einen Satz; die Seite bot keinen Weg heraus. Gebaut: `docs/ARCHITECTURE.md` → Diktat. **Offen am Telefon:** ob das
   deutsche Paket da ist oder sich laden lässt (HyperOS könnte Googles Rückfrage blockieren), Qualität, Verhalten bei Pausen.
   Vorschläge, nicht beauftragt: nach „Einfügen“ gleich weiter diktieren; Satzzeichen vom Erkenner setzen lassen (`EXTRA_ENABLE_FORMATTING`); eine Auswahl durch Gesprochenes ersetzen; Diktat ohne den
-  zweiten Tipp; langes Drücken auf den Kreis; den geprüften Text behalten, wenn die Schreibmarke wandert; die Taste „Spracheingabe“ statt des Diktats im Kreis.
+  zweiten Tipp; langes Drücken auf den Kreis; den geprüften Text behalten, wenn die Schreibmarke wandert oder die App ihr Feld neu setzt (heute schließt die Seite und sagt es); die Taste „Spracheingabe“ statt des
+  Diktats im Kreis; den kurzen Hinweis über der Leiste auch für TalkBack vorlesen lassen.
 - **136 „Passt zum Text“**: „Die Idee ist fenomenal, aber nicht ausgereift. Ich glaube die app kennt vorallem einprogrammierte Fälle oder?“ Beispiel „komme heute Sparring“ → nur 🫴.
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)

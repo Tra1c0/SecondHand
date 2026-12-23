@@ -2,11 +2,13 @@
 package helium314.keyboard.agent
 
 import android.content.Intent
+import android.os.Bundle
 import android.os.Looper
 import android.speech.ModelDownloadListener
 import android.speech.RecognitionSupport
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import helium314.keyboard.latin.R
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -38,11 +40,19 @@ class ShadowSpeechDownload : ShadowSpeechRecognizerImpl() {
         listeners += { act -> executor.execute { listener.act() } }
     }
 
+    @Implementation
+    protected fun cancel() {
+        cancelled++
+        if (cancelFails) throw IllegalStateException("not connected")
+    }
+
     companion object {
+        var cancelled = 0
+        var cancelFails = false
         /** The languages whose packs were asked for with a listener, and how to tell each of them something. */
         val asked = mutableListOf<String>()
         val listeners = mutableListOf<(ModelDownloadListener.() -> Unit) -> Unit>()
-        fun reset() { asked.clear(); listeners.clear() }
+        fun reset() { asked.clear(); listeners.clear(); cancelled = 0; cancelFails = false }
     }
 }
 
@@ -143,9 +153,11 @@ class SpeechPacksTest {
         assertEquals("READY", state().state.name)
         assertEquals("MISSING", state("es-ES").state.name)
         load("es-ES")
+        pass(10_000) // the lists do not know the new pack yet
+        has(installed = listOf("en-US"), supported = listOf("de-AT", "es-ES"))
+        assertEquals("READY", state().state.name, "the one that arrived stays, whatever the lists say")
         tell { onError(SpeechRecognizer.ERROR_NETWORK) }
         assertEquals(SpeechPack(SpeechPack.State.FAILED, code = 2), state("es-ES"))
-        assertEquals("READY", state().state.name, "the one that arrived stays, whatever the lists say")
         load("es-ES") // once more
         assertEquals(SpeechPack(SpeechPack.State.LOADING), state("es-ES"))
     }
@@ -183,11 +195,14 @@ class SpeechPacksTest {
         has(supported = listOf("de-DE"))
         load("de-DE")
         tell { onError(SpeechRecognizer.ERROR_NETWORK) }
+        load("es-ES") // the lists are still looked at for this one
         repeat(3) {
             pass(10_000)
-            has(supported = listOf("de-DE"))
+            tell { onProgress(5) }
+            has(supported = listOf("de-DE", "es-ES"))
             assertEquals(SpeechPack(SpeechPack.State.FAILED, code = 2), state())
         }
+        tell { onSuccess() }
         close()
         pass(3_000)
         open()
@@ -222,6 +237,12 @@ class SpeechPacksTest {
         load("de-DE")
         repeat(3) { pass(10_000); has(pending = listOf("de-DE")) }
         assertEquals("PLANNED", state().state.name)
+        load("de-DE")
+        repeat(3) { pass(10_000); has(supported = listOf("de-DE")) }
+        assertEquals(SpeechPack(SpeechPack.State.FAILED), state())
+        pass(10_000)
+        has(installed = listOf("de-DE"))
+        assertEquals("READY", state().state.name, "it came after all, and nobody said so")
     }
 
     /**
@@ -230,9 +251,9 @@ class SpeechPacksTest {
      */
     @Test fun aDictationInBetweenDoesNotEndTheDownload() {
         val heard = mutableListOf<String>()
-        fun dictate(end: (OnDeviceSpeechEngine) -> Unit): SpeechRecognizer {
+        fun dictate(tag: String = "de-DE", end: (OnDeviceSpeechEngine) -> Unit): SpeechRecognizer {
             val engine = OnDeviceSpeechEngine(app)
-            engine.start("de-DE", object : SpeechEngine.Listener {
+            engine.start(tag, object : SpeechEngine.Listener {
                 override fun onFinal(text: String) { heard += text }
                 override fun onError(error: DictationError) { heard += "$error" }
                 override fun onPartial(text: String) = Unit
@@ -250,7 +271,7 @@ class SpeechPacksTest {
         open()
         has(supported = listOf("de-DE"))
         val loader = recognizer()
-        assertTrue(shadowOf(dictate(refuse)).isDestroyed, "nothing loads")
+        assertTrue(shadowOf(dictate(end = refuse)).isDestroyed, "nothing loads")
         pass(SpeechConnection.REST_MILLIS)
 
         load("de-DE") // the lists say that the connection is lost, or the download does
@@ -264,10 +285,19 @@ class SpeechPacksTest {
         assertEquals(listOf("de-DE", "de-DE"), ShadowSpeechDownload.asked)
         tell { onProgress(12) }
         close()
-        val used = dictate(refuse)
+        val used = dictate(end = refuse)
         assertEquals(listOf("LANGUAGE_MISSING", "LANGUAGE_MISSING"), heard)
         assertFalse(shadowOf(used).isDestroyed, "the connection stays")
         assertFalse(shadowOf(second).isDestroyed)
+        // in a language that is there already
+        val well = dictate("en-US") {
+            shadow().triggerOnReadyForSpeech(Bundle())
+            shadow().triggerOnResults(Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf("hello")) })
+        }
+        assertEquals("hello", heard.last())
+        assertFalse(shadowOf(well).isDestroyed)
+        val stopped = dictate("en-US") { shadow().triggerOnReadyForSpeech(Bundle()); it.cancel() }
+        assertFalse(shadowOf(stopped).isDestroyed)
         tell { onProgress(60) }
         open()
         assertEquals(60, state().percent)
@@ -275,27 +305,128 @@ class SpeechPacksTest {
         assertEquals("READY", state().state.name)
         close()
         pass(2_000)
-        assertTrue(shadowOf(used).isDestroyed)
-        assertTrue(shadowOf(second).isDestroyed)
+        for (each in listOf(used, well, stopped, second)) assertTrue(shadowOf(each).isDestroyed)
     }
 
-    /** What listens is always ended for good, whatever loads: nobody may ask himself whether the microphone is still on. */
+    /** Whatever loads: a dictation that is cancelled switches the microphone off at once, and a recognizer that cannot do that has to go. */
     @Test fun aCancelledDictationIsOverWhateverLoads() {
         open()
         has(supported = listOf("de-DE"))
         load("de-DE")
         close()
-        val engine = OnDeviceSpeechEngine(app)
-        engine.start("en-US", object : SpeechEngine.Listener {
-            override fun onFinal(text: String) = Unit
-            override fun onError(error: DictationError) = Unit
-            override fun onPartial(text: String) = Unit
-        })
+        for (broken in listOf(false, true)) {
+            ShadowSpeechDownload.cancelled = 0
+            ShadowSpeechDownload.cancelFails = broken
+            val engine = OnDeviceSpeechEngine(app)
+            engine.start("en-US", object : SpeechEngine.Listener {
+                override fun onFinal(text: String) = Unit
+                override fun onError(error: DictationError) = Unit
+                override fun onPartial(text: String) = Unit
+            })
+            pass(SpeechConnection.REST_MILLIS)
+            val used = recognizer()
+            shadow().triggerOnReadyForSpeech(Bundle())
+            engine.cancel()
+            assertEquals(1, ShadowSpeechDownload.cancelled)
+            // the stop overtook the start: a microphone that comes on after all is switched off again
+            shadow().triggerOnReadyForSpeech(Bundle())
+            assertEquals(if (ShadowSpeechDownload.cancelFails) 1 else 2, ShadowSpeechDownload.cancelled)
+            assertEquals(broken, shadowOf(used).isDestroyed)
+        }
+    }
+
+    /** Without the page a slow download has its time from the last thing it told, not from the tap. */
+    @Test fun aSlowDownloadIsNotCutOff() {
+        open()
+        has(supported = listOf("de-DE"))
+        load("de-DE")
+        close()
+        pass(9 * 60_000L)
+        tell { onProgress(50) }
+        pass(9 * 60_000L)
+        assertFalse(shadow().isDestroyed)
+        pass(60_000L)
+        assertTrue(shadow().isDestroyed)
+        tell { onProgress(60) } // the service goes on without the connection: that must not hold later recognizers for ever
+        pass(10 * 60_000L)
+        assertFalse(SpeechPacks.keep(recognizer()))
+    }
+
+    /** The phone has German of Austria, and the pack for Germany is on its way: that one is not "ready" yet. */
+    @Test fun anotherRegionIsNotThePackOnItsWay() {
+        SpeechPacks.want(SpeechReport("de-DE", 13, SpeechLanguages(listOf("de-AT"), emptyList(), listOf("de-DE")), loadable = true))
+        open()
+        assertEquals(listOf("de-DE"), ShadowSpeechDownload.asked)
+        tell { onProgress(20) }
+        pass(10_000)
+        has(installed = listOf("de-AT"), supported = listOf("de-DE"))
+        assertEquals(20, state().percent)
+        close()
+        pass(3_000)
+        assertFalse(shadow().isDestroyed)
+        open()
+        has(installed = listOf("de-AT", "de_DE"))
+        assertEquals("READY", state().state.name)
+    }
+
+    /** The same before the recognizer told how far it is, with its own window in front in between: the page left and came back. */
+    @Test fun anotherRegionIsNotThePackAfterTheQuestionEither() {
+        SpeechPacks.want(SpeechReport("de-DE", 13, SpeechLanguages(listOf("de-AT"), emptyList(), listOf("de-DE")), loadable = true))
+        open()
+        close()
+        open()
+        has(installed = listOf("de-AT"), supported = listOf("de-DE"))
+        assertEquals("MISSING", state().state.name)
+        close()
+        pass(3_000)
+        assertFalse(shadow().isDestroyed, "the connection stays for the download")
+        open()
+        has(installed = listOf("de-AT", "de-DE"))
+        assertEquals("READY", state().state.name)
+    }
+
+    /** A pack that was not there before the tap counts, whatever region the recognizer writes behind it. */
+    @Test fun aPlannedPackMayArriveUnderAnotherRegion() {
+        open("de-AT")
+        has()
+        load("de-AT")
+        tell { onScheduled() }
+        pass(10_000)
+        assertEquals("PLANNED", state("de-AT").state.name)
+        has(installed = listOf("de-DE"))
+        assertEquals("READY", state("de-AT").state.name)
+    }
+
+    /** The microphone is tried while the pack loads: the page says so, and its button does not load it a second time. */
+    @Test fun aPackOnItsWayIsNotLoadedTwice() {
+        open()
+        has(supported = listOf("de-DE"))
+        load("de-DE")
+        assertFalse(SpeechPacks.isLoading("de-DE"), "nobody has said so yet")
+        tell { onProgress(12) }
+        close()
+        assertTrue(SpeechPacks.isLoading("de-DE"))
+        val report = SpeechReport("de-DE", 13, SpeechLanguages(listOf("en-US"), emptyList(), listOf("de-DE")), loadable = true)
+        assertEquals(app.getString(R.string.agent_dictation_pack_loading, DictationProblem.languageName(app, "de-DE")),
+            DictationProblem.of(app, DictationError.LANGUAGE_MISSING, report, voice = false).message)
+        SpeechPacks.want(report)
+        open()
+        assertEquals(listOf("de-DE"), ShadowSpeechDownload.asked)
+        assertEquals(12, state().percent)
+        pass(121_000)
+        assertFalse(SpeechPacks.isLoading("de-DE"), "stuck")
+    }
+
+    /** The page of the settings is closed long before a download has ended: nothing of it is held. */
+    @Test fun thePageIsNotHeldByADownload() {
+        val activity = object : android.content.ContextWrapper(app) { override fun getApplicationContext() = app }
+        SpeechPacks.open(activity, listOf("de-DE")) { shown = it }
         looper.idle()
-        val used = recognizer()
-        shadow().triggerOnReadyForSpeech(android.os.Bundle())
-        engine.cancel()
-        assertTrue(shadowOf(used).isDestroyed)
+        has(supported = listOf("de-DE"))
+        SpeechPacks.load(activity, "de-DE")
+        looper.idle()
+        close()
+        for (name in listOf("page", "next")) assertNull(org.robolectric.util.ReflectionHelpers.getField(SpeechPacks, name), name)
     }
 
     /** The recognizer asks in its own window, and the owner goes back to his chat before the first per cent: the download goes on. */
@@ -388,6 +519,82 @@ class SpeechPacksTest {
         assertEquals("PLANNED", state().state.name)
         tell { onProgress(3) } // said yes: it goes on
         assertEquals(3, state().percent)
+    }
+
+    /** The connection is gone and with it the one who told: the lists are looked at until the pack is there. */
+    @Test fun aDownloadAfterALostConnectionIsSeen() {
+        open()
+        has(supported = listOf("de-DE"))
+        load("de-DE")
+        tell { onProgress(12) }
+        close()
+        open()
+        shadow().triggerSupportError(11)
+        pass(100 + SpeechConnection.REST_MILLIS)
+        has(supported = listOf("de-DE"))
+        assertEquals("MISSING", state().state.name)
+        pass(10_000)
+        has(installed = listOf("de-DE"))
+        assertEquals("READY", state().state.name)
+    }
+
+    /** "Planned" is only a hope when the recognizer does not tell what it does: it asks in its window, and the window may be blocked. */
+    @Test fun whatNobodyPlannedIsNotPlannedForEver() {
+        open()
+        has(supported = listOf("de-DE"))
+        load("de-DE")
+        tell { onError(SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS) }
+        repeat(11) { pass(10_000); has(supported = listOf("de-DE")) }
+        assertEquals("PLANNED", state().state.name)
+        pass(10_000)
+        has(supported = listOf("de-DE"))
+        assertEquals(SpeechPack(SpeechPack.State.FAILED), state())
+        load("de-DE")
+        tell { onScheduled() } // this one was planned
+        repeat(20) { pass(10_000); has(supported = listOf("de-DE")) }
+        assertEquals("PLANNED", state().state.name)
+    }
+
+    /** The recognizer refused German and did not tell its languages: nothing is said about the others before it was asked. */
+    @Test fun aReportWithoutListsSaysNothingAboutTheOthers() {
+        SpeechPacks.want(SpeechReport("de-DE", 13, null, loadable = true))
+        open()
+        assertEquals(listOf("de-DE"), ShadowSpeechDownload.asked)
+        assertEquals("ASKING", state("es-ES").state.name)
+        pass(10_000)
+        has(installed = listOf("es-ES"), supported = listOf("de-DE"))
+        assertEquals("READY", state("es-ES").state.name)
+    }
+
+    /** A recognizer that never reached its service still holds the request and would send it with the next one. */
+    @Test fun afterAFailedConnectionTheNextTapGetsANewRecognizer() {
+        open()
+        has(supported = listOf("de-DE"))
+        load("de-DE")
+        val first = recognizer()
+        shadow().triggerOnError(10)
+        looper.idle()
+        assertEquals(SpeechPack(SpeechPack.State.FAILED, code = 10), state())
+        pass(SpeechConnection.REST_MILLIS)
+        load("de-DE")
+        assertNotSame(first, recognizer())
+        assertTrue(shadowOf(first).isDestroyed)
+    }
+
+    /** It asks in its window and then loads without a word: the lists are looked at until the pack is there. */
+    @Test fun aSilentDownloadAfterTheWindowIsSeen() {
+        open()
+        has(supported = listOf("de-DE"))
+        load("de-DE")
+        tell { onError(SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS) }
+        close()
+        open()
+        has(supported = listOf("de-DE"))
+        assertEquals("MISSING", state().state.name)
+        repeat(2) { pass(10_000); has(supported = listOf("de-DE")) }
+        pass(10_000)
+        has(installed = listOf("de-DE"))
+        assertEquals("READY", state().state.name)
     }
 
     @Test fun aRecognizerThatLoadsSilentlyIsLookedAtUntilThePackIsThere() {

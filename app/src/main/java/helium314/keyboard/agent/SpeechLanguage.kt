@@ -32,8 +32,12 @@ internal object SpeechLanguage {
     }
 
     /** The language of [tag] with its usual region, for a recognizer that does not know the region and does not say which ones it knows ("de-AT": "de-DE"). */
-    fun usual(tag: String): String =
-        Locale.forLanguageTag(tag).let { tag(Locale.Builder().setLanguage(it.language).setScript(it.script).build(), emptyList()) }
+    fun usual(tag: String): String {
+        val asked = Locale.forLanguageTag(tag)
+        val usual = tag(Locale.Builder().setLanguage(asked.language).setScript(asked.script).build(), emptyList())
+        return if (sameLanguage(Locale.forLanguageTag(usual), asked)) usual else tag // no simplified Chinese for "zh-TW"
+    }
+
 
     /** The languages of the layouts that are switched on, each once. */
     fun ofLayouts(): List<String> {
@@ -78,15 +82,19 @@ class SpeechLanguages(val installed: List<String>, val pending: List<String>, va
 /**
  * Stage 135: what the recognizer said when it could not be used, for the page and the settings; nothing of what was spoken.
  * [asked] is the language that is wanted, [tried] the one it was asked for last (the phone may have it with another region), [code] the
- * number it gave then (12: it does not know the language, 13: the pack of the language is not on the phone).
+ * number it gave then (12: it does not know the language, 13: the pack of the language is not on the phone), [first] the one for [asked].
  * [languages] is null where it did not tell them, [loadable] whether this Android can load a pack.
  */
-class SpeechReport(val asked: String, val code: Int, val languages: SpeechLanguages? = null, private val loadable: Boolean = false, val tried: String = asked) {
+class SpeechReport(val asked: String, val code: Int, val languages: SpeechLanguages? = null, private val loadable: Boolean = false,
+                   val tried: String = asked, private val first: Int = code) {
+    /** Whether the recognizer knows the language and only its pack is missing. */
+    val missing: Boolean get() = first == MISSING || code == MISSING
+
     /** The pack that brings the language, as the recognizer names it, or null when it has none. Where it names nothing, the one of the last try. */
     val pack: String? get() = when {
         !loadable -> null
         languages == null || languages.silent -> tried
-        else -> languages.pack(asked) ?: asked.takeIf { code == MISSING }
+        else -> languages.pack(asked) ?: if (first == MISSING) asked else tried.takeIf { code == MISSING }
     }
 
     /** Whether the pack is on its way already. */

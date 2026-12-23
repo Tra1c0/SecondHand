@@ -148,6 +148,9 @@ internal object BlockPanel {
         /** The surface at rest. */
         var fill = palette.key
             set(value) { if (field != value) { field = value; invalidateSelf() } }
+        /** The light of a press. A stone that is lit already needs another one to show it (stage 135). */
+        var light = palette.lit
+            set(value) { if (field != value) { field = value; invalidateSelf() } }
         var stroke = 0
             set(value) { if (field != value) { field = value; invalidateSelf() } }
         var onInk: ((Float) -> Unit)? = null
@@ -253,7 +256,7 @@ internal object BlockPanel {
             canvas.drawPath(path, paint)
             val light = light(time)
             if (light > 0f) {
-                paint.color = palette.lit
+                paint.color = this.light
                 if (light >= 1f) canvas.drawPath(path, paint)
                 else {
                     val x = (if (px.isNaN()) rect.centerX() else px).coerceIn(rect.left, rect.right)

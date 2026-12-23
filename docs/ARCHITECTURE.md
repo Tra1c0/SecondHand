@@ -625,7 +625,7 @@ Engine-Einbindung (nur eng ändern, jede Änderung von einem Prüfer lesen lasse
   `onDeleteSwipeCancelled`; Feld `mInPhantomUp`), `KeyboardActionListener.java` (diese drei Methoden mit Vorgabe im `Adapter`), `KeyboardView.java` und `MainKeyboardView.java`
   (`drawOver` nach den Tasten, `hidesLabel`, `touchEnded` beim Abbruch), `SettingsValues.java` (`mSwipeWords`). `InputLogic.java` und `RichInputConnection.java` sind unverändert.
 - Etappe 135 (Diktat, siehe dort): `InputLogic.java`: `insertGeneratedText` ist in `insertAfterPendingSpace` und `automaticSpaceFitsHere` geteilt, das Verhalten bleibt; neu sind
-  `insertSpokenText`, `endWordAsShown` (der Block aus `replaceCommandText`, den auch dieser jetzt ruft), `leaveWord`, `getCursor`, `isCursorAt`, `findCursor`; `wordLettersBehindCursor` ist aus
+  `insertSpokenText`, `endWordAsShown` (der Block aus `replaceCommandText`, den auch dieser jetzt ruft), `leaveWord`, `returnToWord`, `getCursor`, `isCursorAt`, `findCursor`; `wordLettersBehindCursor` ist aus
   `caretInWordOrRefuse` herausgelöst; `onPickSuggestionManually` setzt das wartende Leerzeichen nur noch, wenn kein Wort im Bau ist (ein wieder aufgenommenes Wischwort bekam sonst eins hinter sich).
   `RichInputConnection.java`: `readEditorCursor` (Zugang zu `editorCursor`). `LatinIME.java`: `startEditor` erfährt, ob das Feld nur neu startet (`restarting`). `KeyboardActionListenerImpl.kt`:
   Lautstärketasten kehren in `onKeyDown` sofort zurück; vorher schloss jede offene Seite. `InputView.java` und `main_keyboard_frame.xml`: die Diktat-Seite als weitere Überlagerung.
@@ -3416,30 +3416,38 @@ Symbole ohne Verzögerung (Etappe 84, Fallstricke P370–P374). Zeilen, die die 
 - `OnDeviceSpeechEngine.kt`: einzige Implementierung, `SpeechRecognizer.createOnDeviceSpeechRecognizer` (Android 12+). Fehlt die On-device-Erkennung, ist das Diktat nicht verfügbar. Der
   allgemeine `SpeechRecognizer`, der laut Plattform-Doku Ton an Server streamen kann, wird nie erzeugt. Die Erkennung selbst macht der Systemdienst, nicht die App. Je Start ein
   `Attempt`: Bei Meldung 12 oder 13 fragt er denselben Erkenner nach seinen Sprachen; hat das Telefon eine andere Region derselben Sprache, hört er mit ihr zu und merkt sie sich bis zum Ende
-  des Dienstes (`taken`), sonst geht `SpeechReport` an die Seite. Nennt der Dienst bei Meldung 12 keine Sprachen, probiert er einmal die übliche Region (`usual`: `de-AT` → `de-DE`). Meldung 11 gleich am Anfang: ein
+  des Dienstes (`taken`), sonst geht `SpeechReport` an die Seite. Nennt der Dienst bei Meldung 12 keine Sprachen (Android 12 kann danach gar nicht fragen), probiert er einmal die übliche Region (`usual`: `de-AT` →
+  `de-DE`). War das Mikrofon schon an, sagt die Seite für diese Zeit wieder „Das Mikrofon wird eingeschaltet …“ (`onWaiting`). Lehnt der Dienst beide Versuche ab, nennt der Bericht den ersten und den letzten; geladen wird das Paket,
+  das laut Listen oder Meldung 13 fehlt (`SpeechReport.pack`). Ein abgebrochenes Diktat schaltet den Erkenner mit `cancel` still, auch wenn er wegen eines ladenden Pakets bleibt. Meldung 11 gleich am Anfang: ein
   zweiter Versuch nach der Ruhezeit. Meldung 9, obwohl die Tastatur das Mikrofonrecht hat, ist kein fehlendes Recht (Mikrofon in den Schnelleinstellungen aus), sondern `FAILED` mit eigenem Satz. Meldung 10 heißt
   „zu viele Anfragen“, seit Android 16 aber auch „Dienst fehlt oder ist aus“: Die Seite bietet dann neben „Noch einmal“ immer einen anderen Weg an. Ein Lebenszeichen und die Antwort nach „Fertig“ müssen
   in 15 s kommen (`ANSWER_MILLIS`). Bricht die Erkennung ab, zählt, was sie bis dahin verstanden hat. `SpeechConnection`: Ruhezeit von 250 ms zwischen zwei Erkennern (P526).
 - `SpeechPacks.kt` (135, ab Android 13): Zustand der Sprachpakete und Laden, nur für die Einstellungen (der Dienst kann ein eigenes Fenster zeigen, dafür muss eine App vorne sein) und nur nach einem Tipp.
-  Ein Erkenner für alles; er bleibt, solange ein Paket lädt (höchstens 10 min), sonst bis 2 s nach dem Verlassen der Seite. Ein Diktat dazwischen gibt seinen Erkenner solange an `keep` ab, statt ihn zu beenden (P526).
+  Ein Erkenner für alles; er bleibt, solange ein Paket lädt (höchstens 10 min seit dem letzten Lebenszeichen), sonst bis 2 s nach dem Verlassen der Seite. Ein Diktat dazwischen gibt seinen Erkenner solange an `keep` ab,
+  statt ihn zu beenden (P526). Eine Region, die schon vor dem Laden da war (`had`), macht ein ladendes Paket nicht „bereit“. Lädt es nachweislich (`isLoading`), sagt das auch die Diktat-Seite, und ihr Knopf lädt es
+  nicht noch einmal.
   `want`: „Sprachpaket laden“ auf der Diktat-Seite merkt den Wunsch 30 s, die Einstellungen lösen ihn ein. Android 13 meldet keinen Verlauf, ab 14 `ModelDownloadListener`; Meldung 15 heißt „nichts gestartet“, dann ohne
   Zuhörer. Zwei Buchführungen: `loading` (unterwegs, hält die Verbindung) und `heard` (letztes Lebenszeichen, entscheidet die Anzeige). Ohne Lebenszeichen gilt ein Download nach 25 s, mit Prozentwert nach 120 s als
-  gescheitert; meldet er sich später doch, steht er wieder da. Solange etwas lädt oder der Dienst noch keine Listen genannt hat, wird alle 10 s nachgesehen. Meldung 11: neuer Erkenner, einmal noch.
+  gescheitert; meldet er sich später doch, steht er wieder da. „Eingeplant“ ohne Zusage des Dienstes (Android 13, Meldung 15; `hoped`) gilt nach 120 s als gescheitert. Solange die Seite offen ist und ein Paket weder
+  bereit noch dem Dienst unbekannt ist, wird alle 10 s nachgesehen. Meldung 11: neuer Erkenner, einmal noch.
 - `DictationProblem.kt` (135): aus Fehler, Ablehnung und `SpeechReport` wird Satz, hilfreicher Knopf (`help`, hell), zweiter Weg (`also`), Hinweis auf die Sprachtastatur (`note`) und die Zeile mit der
   Meldung (`detail`: gefragte Sprachen, Nummer, Sprachen auf dem Telefon, Dienst aus `config_defaultOnDeviceSpeechRecognitionService`). Die Zeile steht nur auf der Seite, in keinem Log.
 - `DictationView.kt` (135, `agent_dictation_page` in `main_keyboard_frame.xml`): Seite im Block-Look statt der Tasten: Kopf mit rundem Zurück (`BlockPanel.roundKey`), Statuszeile mit `BlockListenBar`
-  darüber, ein großer Stein mit Text und Kleingedrucktem, unten die Schritte (der nächste hell). Zustände: `showStarting`, `showListening`, `showProcessing`, `showReview`, `showKept` (Feld nahm den Text nicht
+  darüber, ein großer Stein mit Text und Kleingedrucktem, unten die Schritte (der nächste hell, wenn er schon geht; ohne Schritt füllt der Text die ganze Platte). Zustände: `showStarting`, `showListening`, `showProcessing`, `showReview`, `showKept` (Feld nahm den Text nicht
   oder nur zum Teil), `showProblem`. Beim Zuhören bleibt der Bildschirm an. Auf niedrigen Tastaturen rollt die ganze Seite (der Text behält mindestens 60 Einheiten) und beginnt an der Statuszeile; auf schmalen
   schreibt `fitSteps` alle Schritte kleiner, damit kein Wort bricht. Ein Schritt nimmt erst 400 ms nach seinem Erscheinen einen Tipp an („Einfügen“ steht, wo „Fertig“ stand). Schließt ein Tipp die Seite, verwirft
-  `AgentKeyboardFrame.ignoreSecondTap` eine Berührung, die in der Doppeltipp-Zeit an derselben Stelle folgt: Dort liegt jetzt eine Taste, in Chats oft „Senden“.
+  `AgentKeyboardFrame.ignoreSecondTap` eine Berührung, die in der Doppeltipp-Zeit an derselben Stelle folgt (auch als zweiter Finger; es zählt die Zeit der Berührung, nicht die ihrer Verarbeitung): Dort liegt jetzt eine
+  Taste, in Chats oft „Senden“.
 - `AgentEditorController.kt`: `cursorUnmoved` (Feld, Schutz und Stelle nach der Engine, nicht nach der letzten Meldung der App, P528), `insertSpoken`, `keepSpoken`, `helpDictation`, `closeDictation` (ein vom Diktat
   beendetes Wort wird wieder aufgenommen, wenn die Seite ohne Text schließt). Mitten im Wort bleibt die Schreibmarke stehen, bis wirklich Text hineingeht (`endWord(leaving = true)`). Vor dem Start wartet das Diktat bis
-  zu 300 ms auf das Wort einer Wischgeste. Verbietet das Feld das Diktat schon vorher, bleiben die Tasten stehen und ein Toast nennt den Grund. Setzt die App ihr Feld neu, während die Seite einen nicht angenommenen
-  Text zeigt, bleibt er lesbar (`startEditor(restarting)`), außer das Feld ist jetzt geschützt.
+  zu 300 ms auf das Wort einer Wischgeste. Verbietet das Feld das Diktat schon vorher, bleiben die Tasten stehen und ein Toast nennt den Grund. Nimmt das Feld den Text nicht, geht die Schreibmarke ins Wort zurück
+  (`returnToWord`). Setzt die App ihr Feld sofort danach neu (binnen 1 s, dasselbe Feld), bleibt der nicht angenommene Text lesbar (`startEditor(restarting)`), außer das Feld ist jetzt geschützt. Später und bei jedem
+  anderen Feld ist er weg: Alle Felder einer Webseite sind für die Tastatur dieselbe Ansicht, ein Neustart heißt also nicht „dasselbe Feld“. Beginnt ein Feld neu, während das Diktat läuft oder zur Durchsicht steht,
+  schließt die Seite, und ein Toast sagt, dass das Gesprochene verworfen ist.
 - `InputLogic.insertSpokenText` (135): Leerzeichen vor und hinter dem Text, wo Wörter anstoßen (`standsApart`, `somethingEndsBeforeCursor`), großer Anfang am Satzbeginn nach den Regeln des Tippens
   (`getCursorCapsMode`; Felder für Großbuchstaben oder Namen: `withCapitals`), danach steht `PHANTOM` wie nach einem gewählten Vorschlag und die Leiste wird neu gefüllt. Beginnt das Gesprochene mit einem
-  Satzzeichen, fällt das wartende Leerzeichen weg. Kein Leerzeichen in Adressen, nach „@“, „/“, „(“ oder einem öffnenden Anführungszeichen und in Sprachen ohne Leerzeichen. Ein Apostroph gehört nur zwischen
-  zwei Buchstaben zum Wort (`leaveWord`), sonst ist er ein Anführungszeichen.
+  Satzzeichen, fällt das wartende Leerzeichen weg; Beträge und Vorzeichen („$5“, „-5 Grad“) sind keine Satzzeichen. Kein Leerzeichen in Adressen, nach „@“, „/“, „(“ oder einem öffnenden Anführungszeichen und in Sprachen
+  ohne Leerzeichen. Ein Apostroph gehört nur zwischen zwei Buchstaben zum Wort (`leaveWord`), sonst ist er ein Anführungszeichen; im Französischen, Italienischen, Katalanischen und Okzitanischen führt er zum nächsten Wort.
 - **Einstellungen:** `PlanAi.kt`: „Auf dem Gerät“, „Mikrofon“ (`MICROPHONE_DESTINATION`), „Sprachpaket …“ je Sprache der Layouts (`SPEECH_PACK_DESTINATION`, ab Android 13). `AgentDictationScreen.kt`: Erklärung und
   Verfügbarkeit. Das Mikrofonrecht fragen nur die Einstellungen an (ein Tastaturdienst kann den Systemdialog nicht zeigen).
 - **Regeln:** keine Aufnahme vor den drei Prüfungen; kein Einfügen ohne Klick; nie eine Auswahl ersetzen; diktierter Text wird wie erzeugter Text nicht gelernt; kein Journal, weil nichts das Gerät verlässt. Die
