@@ -76,6 +76,9 @@ Build 64 = Build 63 plus 127, 128 und 129, je ein Commit; danach je Build eine E
 - **136 „Passt zum Text“**: „Die Idee ist fenomenal, aber nicht ausgereift. Ich glaube die app kennt vorallem einprogrammierte Fälle oder?“ Beispiel „komme heute Sparring“ → nur 🫴.
   Gebaut: ein kleines Modell für den ganzen Satz und das Merken seiner Wahl (`docs/EMOJI-KONZEPT.md` → 8). **Offen am Telefon:** ob die Reihe zu seinen echten Nachrichten passt, wo sie albern ist.
   Vorschläge, nicht beauftragt: dasselbe Modell für die Emojis in der Leiste beim Tippen; die Reihe auch während des Tippens zeigen; eine Mitteilung „passt nicht“ je Emoji (lange drücken → nie mehr hier); ernste Nachrichten ohne deutliches Wort („Papa trinkt wieder“) besser erkennen.
+- **Vorschlag, nicht beauftragt: GitHub-Läufe scheitern an Downloads.** In den Läufen zu Build 67, 68, 71 und 72 lehnte Maven Central einzelne Jobs mit 429 ab. Beleg aus 51368464622: Jeder der fünf Jobs
+  meldet „Failed to restore gradle-home … Cache service responded with 400“, lädt also alle Bibliotheken neu. Vermutung: `gradle/actions/setup-gradle@v3` spricht den alten, abgeschalteten Zwischenspeicher von
+  GitHub an; eine neuere Fassung könnte das beheben. Ungeprüft.
 
 ### Runde 4 (Auftrag des Owners, 2026-11-25)
 
